@@ -86,4 +86,16 @@
     <string name="sports_col_gf">DG</string>
     <string name="sports_col_ga">PG</string>
     <string name="sports_last5">Zadnjih 5</string>
+    <!-- International football competitions. -->
+    <string name="sports_competition_world_cup">Svjetsko prvenstvo</string>
+    <string name="sports_competition_world_cup_qualifying">Kvalifikacije za SP (Evropa)</string>
+    <string name="sports_competition_euro">Evropsko prvenstvo</string>
+    <string name="sports_competition_euro_qualifying">Kvalifikacije za EP</string>
+    <string name="sports_competition_nations_league">UEFA Liga nacija</string>
+    <string name="sports_competition_friendlies">Prijateljske utakmice reprezentacija</string>
+    <string name="sports_competition_gold_cup">CONCACAF Gold Cup</string>
+    <string name="sports_competition_concacaf_nations_league">CONCACAF Liga nacija</string>
+    <string name="sports_competition_copa_america">Copa América</string>
+    <string name="sports_competition_asian_cup">Azijski kup</string>
+    <string name="sports_competition_africa_cup">Afrički kup nacija</string>
 </resources>

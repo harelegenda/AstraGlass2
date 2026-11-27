@@ -81,4 +81,16 @@
     <string name="sports_col_gf">T</string>
     <string name="sports_col_ga">GT</string>
     <string name="sports_last5">Letzte 5</string>
+    <!-- International football competitions. -->
+    <string name="sports_competition_world_cup">Weltmeisterschaft</string>
+    <string name="sports_competition_world_cup_qualifying">WM-Qualifikation (Europa)</string>
+    <string name="sports_competition_euro">Europameisterschaft</string>
+    <string name="sports_competition_euro_qualifying">EM-Qualifikation</string>
+    <string name="sports_competition_nations_league">UEFA Nations League</string>
+    <string name="sports_competition_friendlies">Länderspiele (Freundschaftsspiele)</string>
+    <string name="sports_competition_gold_cup">CONCACAF Gold Cup</string>
+    <string name="sports_competition_concacaf_nations_league">CONCACAF Nations League</string>
+    <string name="sports_competition_copa_america">Copa América</string>
+    <string name="sports_competition_asian_cup">Asienmeisterschaft</string>
+    <string name="sports_competition_africa_cup">Afrika-Cup</string>
 </resources>

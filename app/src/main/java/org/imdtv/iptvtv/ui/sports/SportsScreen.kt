@@ -107,6 +107,22 @@ fun sportName(s: Sport) = stringResource(when (s) {
 })
 
 @Composable
+private fun competitionName(l: League): String = when (l.id) {
+    "soccer/fifa.world" -> stringResource(R.string.sports_competition_world_cup)
+    "soccer/fifa.worldq.uefa" -> stringResource(R.string.sports_competition_world_cup_qualifying)
+    "soccer/uefa.euro" -> stringResource(R.string.sports_competition_euro)
+    "soccer/uefa.euroq" -> stringResource(R.string.sports_competition_euro_qualifying)
+    "soccer/uefa.nations" -> stringResource(R.string.sports_competition_nations_league)
+    "soccer/fifa.friendly" -> stringResource(R.string.sports_competition_friendlies)
+    "soccer/concacaf.gold" -> stringResource(R.string.sports_competition_gold_cup)
+    "soccer/concacaf.nations.league" -> stringResource(R.string.sports_competition_concacaf_nations_league)
+    "soccer/conmebol.america" -> stringResource(R.string.sports_competition_copa_america)
+    "soccer/afc.asian.cup" -> stringResource(R.string.sports_competition_asian_cup)
+    "soccer/caf.nations" -> stringResource(R.string.sports_competition_africa_cup)
+    else -> l.name
+}
+
+@Composable
 private fun regionName(r: org.imdtv.iptvtv.data.sports.Region) = when (r) {
     org.imdtv.iptvtv.data.sports.Region.NONE -> ""
     org.imdtv.iptvtv.data.sports.Region.ENGLAND -> stringResource(R.string.sports_region_england)
@@ -571,7 +587,7 @@ private fun TeamsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     val driverTeams by vm.driverTeams.collectAsState()
     Row(Modifier.padding(start = 24.dp, top = 104.dp, end = 24.dp, bottom = 12.dp)) {
         LazyColumn(Modifier.width(210.dp).fillMaxSize().panel().padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(leagues, key = { it.id }) { l -> Pill(l.name, Modifier.fillMaxWidth(), selected = l == league) { league = l } }
+            items(leagues, key = { it.id }) { l -> Pill(competitionName(l), Modifier.fillMaxWidth(), selected = l == league) { league = l } }
         }
         Column(Modifier.padding(start = 12.dp).fillMaxSize().panel().padding(12.dp)) {
             Text(stringResource(R.string.sports_your_teams), fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium)
@@ -631,7 +647,7 @@ private fun LeaguesPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
                                 onFocused = { if (row == 0) scope.launch { block.bringIntoView() } }) { f ->
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Text(l.name, fontSize = 13.sp, color = if (f) colors.onFocus else Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                                    Text(competitionName(l), fontSize = 13.sp, color = if (f) colors.onFocus else Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                                     org.imdtv.iptvtv.ui.settings.Toggle(on, f)
                                 }
                             }
@@ -697,7 +713,7 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     Column(Modifier.padding(start = 24.dp, top = 104.dp, end = 24.dp, bottom = 12.dp).focusProperties { enter = { picker } }.focusGroup()) {
         if (leagues.isEmpty()) { Text(stringResource(R.string.sports_no_tables), fontSize = 13.sp, color = colors.muted); return@Column }
         // One button for the competition: OK drops the list down over the table, on this screen.
-        Box(Modifier.zIndex(1f)) { DropDown((league?.name ?: "") + " ▾", leagues.map { it.name }, leagues.indexOf(league), Modifier.focusRequester(picker)) { league = leagues[it] } }
+        Box(Modifier.zIndex(1f)) { DropDown((league?.let { competitionName(it) } ?: "") + " ▾", leagues.map { competitionName(it) }, leagues.indexOf(league), Modifier.focusRequester(picker)) { league = leagues[it] } }
         // Up from the table goes to the competition button (it went past it to the menu).
         Box(Modifier.padding(top = 10.dp).fillMaxSize().panel().padding(12.dp)
             .focusProperties { exit = { if (it == androidx.compose.ui.focus.FocusDirection.Up) picker else FocusRequester.Default } }.focusGroup()) {
