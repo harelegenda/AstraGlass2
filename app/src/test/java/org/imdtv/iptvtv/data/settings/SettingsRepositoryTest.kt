@@ -26,6 +26,17 @@ class SettingsRepositoryTest {
 
     @After fun tearDown() = scope.cancel()
 
+    @Test fun lastLiveEntrySurvivesReloadAndCanBeCleared() = runTest {
+        for (key in listOf("favourites", "custom:42")) {
+            repo.update { it.copy(lastLiveChannelId = 42L, lastLiveEntryKey = key) }
+            val loaded = SettingsRepository(prefs).settings.first()
+            assertEquals(42L, loaded.lastLiveChannelId)
+            assertEquals(key, loaded.lastLiveEntryKey)
+        }
+        repo.update { it.copy(lastLiveEntryKey = null) }
+        assertNull(SettingsRepository(prefs).settings.first().lastLiveEntryKey)
+    }
+
     @Test fun defaultsMatchSpec() = runTest { assertEquals(AppSettings(), repo.settings.first()) }
 
     @Test fun tvmazeDefaultsOnAndCanBePersistentlyDisabled() = runTest {

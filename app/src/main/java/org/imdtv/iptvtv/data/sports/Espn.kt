@@ -293,6 +293,10 @@ fun parseCricket(root: JsonElement, league: League): List<Game> = root.first("sp
     l.a("events").mapNotNull { e -> runCatching { game(e, e, league, name, null) }.getOrNull() }
 }
 
+/** ESPN marks a level game settled on penalties W or L ("1-1 L"); football counts it as a draw (#68). */
+internal fun formResult(result: String, score: String): String =
+    score.split('-').map { it.trim() }.let { if (it.size == 2 && it[0].isNotEmpty() && it[0] == it[1]) "D" else result }
+
 fun parseSummary(root: JsonElement, league: League): Match {
     val header = root.o("header")
     val comp = header.first("competitions")
@@ -301,7 +305,7 @@ fun parseSummary(root: JsonElement, league: League): Match {
     val sides = comp.a("competitors").mapNotNull { side(it) }
     val forms = root.a("lastFiveGames").associate { f ->
         f.o("team").s("id") to f.a("events").mapNotNull { e ->
-            FormGame(e.s("gameResult") ?: return@mapNotNull null, e.s("score").orEmpty(), e.o("opponent").s("displayName").orEmpty(),
+            FormGame(formResult(e.s("gameResult") ?: return@mapNotNull null, e.s("score").orEmpty()), e.s("score").orEmpty(), e.o("opponent").s("displayName").orEmpty(),
                 e.s("atVs").orEmpty(), e.s("leagueAbbreviation").orEmpty(), time(e.s("gameDate")) ?: 0)
         }
     }
@@ -459,17 +463,20 @@ fun gameMatch(text: String, home: Side, away: Side): Int? {
 // --- Network + cache. ---
 
 private val DAY = DateTimeFormatter.BASIC_ISO_DATE
+private val USER_AGENT = "AstraGlass2/${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} (Android)"
 
 class EspnClient(private val http: OkHttpClient, private val json: Json, private val cacheDir: File) {
     private val site = "https://site.api.espn.com/apis/site/v2/sports"
 
     /** The URL's body, cached per URL; on failure the last good copy (stale), else the error. */
     /** [cacheOnly]: the last saved answer (stale), no network; throws when there is none. */
-    private suspend fun get(url: String, cacheOnly: Boolean = false): Fetched<JsonElement> = withContext(Dispatchers.IO) {
+    private suspend fun get(url: String, cacheOnly: Boolean = false, maxAgeMs: Long = 0): Fetched<JsonElement> = withContext(Dispatchers.IO) {
         val file = File(cacheDir, "%08x".format(url.hashCode()) + ".json")
         try {
             if (cacheOnly) throw java.io.IOException("cache only")
-            val body = http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            val saved = file.lastModified()
+            if (saved > 0 && System.currentTimeMillis() - saved < maxAgeMs) return@withContext Fetched(json.parseToJsonElement(file.readText()), saved, false)
+            val body = http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use { r ->
                 if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
                 r.body!!.string()
             }
@@ -487,15 +494,16 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     // shortcut: ESPN's dates= is its own (US Eastern) day, so a US game after midnight UK shows on the day before; ranges 400 on some sports
     /** [cacheOnly]: the last saved answers only, to show at once while the network answers. */
     suspend fun day(leagues: List<League>, day: LocalDate, cacheOnly: Boolean = false): Fetched<List<Game>>? = coroutineScope {
+        val maxAge = if (day < LocalDate.now().minusDays(1)) Long.MAX_VALUE else 0L
         val parts = leagues.map { l ->
             async {
                 runCatching {
-                    if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly).let { f ->
+                    if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge).let { f ->
                         Fetched(parseCricket(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
-                    } else if (l.sport == Sport.F1) get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly).let { f ->
+                    } else if (l.sport == Sport.F1) get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
                         Fetched(parseRacing(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
-                    } else get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly).let { Fetched(parseScoreboard(it.value, l), it.updatedAt, it.stale) }
+                    } else get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { Fetched(parseScoreboard(it.value, l), it.updatedAt, it.stale) }
                 }.getOrNull()
             }
         }.awaitAll().filterNotNull()
@@ -505,12 +513,12 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     suspend fun match(g: Game): Fetched<Match> = get("$site/${g.league.sport.key}/${g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
 
     suspend fun standings(l: League): Fetched<List<Table>> =
-        get("https://site.api.espn.com/apis/v2/sports/${l.sport.key}/${l.slug}/standings").let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
+        get("https://site.api.espn.com/apis/v2/sports/${l.sport.key}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
 
-    suspend fun teams(l: League): List<Side> = parseTeams(get("$site/${l.sport.key}/${l.slug}/teams").value)
+    suspend fun teams(l: League): List<Side> = parseTeams(get("$site/${l.sport.key}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
 
     /** F1 drivers' teams (Jolpica, the open Ergast successor), cached like the rest. */
-    suspend fun driverTeams(): List<DriverTeam> = parseDriverTeams(get("https://api.jolpi.ca/ergast/f1/current/driverStandings.json").value)
+    suspend fun driverTeams(): List<DriverTeam> = parseDriverTeams(get("https://api.jolpi.ca/ergast/f1/current/driverStandings.json", maxAgeMs = 12 * 3_600_000L).value)
 }
 
 /** ESPN's image resizer: badges come as 500 px PNGs; the screens draw them at ~40 dp. */
