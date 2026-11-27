@@ -8,3 +8,10 @@
 # mbassador creates its handler invocations (ReflectiveHandlerInvocation etc.) by reflection on their (SubscriptionContext) constructors;
 # R8 stripped them in release builds, so every SMB connection failed ("did not specify the necessary constructor").
 -keep class net.engio.mbassy.** { *; }
+
+# Encrypted, process-local remote catalogue staging uses Object{Input,Output}Stream.
+-keep class org.imdtv.iptvtv.data.model.Category { *; }
+-keep class org.imdtv.iptvtv.data.model.Channel { *; }
+-keep class org.imdtv.iptvtv.data.model.Movie { *; }
+-keep class org.imdtv.iptvtv.data.model.Series { *; }
+-keep class org.imdtv.iptvtv.data.source.Drm { *; }

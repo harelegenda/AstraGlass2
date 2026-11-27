@@ -104,7 +104,10 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         }
 
         // Glass and Liquid: the grid runs off the right edge and stops 12dp above the bottom, so the last row's border shows; GuideGrid splits it into 5–9 whole rows.
-        val grid = (if (backdrop != null) LIQUID_GRID else GLASS_GRID).copy(gap = if (rows > 5) 2.dp else 4.dp)
+        val grid = (if (backdrop != null) LIQUID_GRID else GLASS_GRID).copy(
+            gap = if (rows > 5) 2.dp else 4.dp,
+            focusedProgramme = if (colors.cinema) colors.focus else if (backdrop != null) LIQUID_GRID.focusedProgramme else GLASS_GRID.focusedProgramme,
+            focusedProgrammeText = if (colors.cinema) colors.onFocus else GLASS_GRID.focusedProgrammeText)
         GuideGrid(vm, state, grid, onFullScreen, onLeftAtStart = { state.railOpen = true }, rows = rows,
             modifier = Modifier.backOpensRail(vm, state).padding(start = 24.dp, top = gridTop, bottom = 12.dp).fillMaxSize().glass(blur = false).padding(inset)) // no backdrop patch on the grid: the performance gate (ledger)
         if (state.railOpen) CategoryRail(vm, state, menuFocus)

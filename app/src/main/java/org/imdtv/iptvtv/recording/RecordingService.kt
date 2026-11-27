@@ -114,8 +114,8 @@ class RecordingService : Service() {
     }
 
     companion object {
-        private const val ACTION_START = "org.imdtv.iptvtv.recording.RUN"
-        private const val ACTION_STOP = "org.imdtv.iptvtv.recording.STOP"
+        private const val ACTION_START = "com.astraglass2.iptv.recording.RUN"
+        private const val ACTION_STOP = "com.astraglass2.iptv.recording.STOP"
         private const val EXTRA_ID = "id"
         private const val CHANNEL = "recording"
 

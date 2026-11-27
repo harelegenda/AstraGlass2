@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "iptv-tv"
+rootProject.name = "AstraGlass2 IPTV"
 include(":app")

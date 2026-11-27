@@ -1,0 +1,140 @@
+package org.imdtv.iptvtv.data.metadata
+
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.imdtv.iptvtv.data.model.Episode
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.rules.TemporaryFolder
+import org.robolectric.RobolectricTestRunner
+import java.util.concurrent.TimeUnit
+
+@RunWith(RobolectricTestRunner::class)
+class MetadataRepositoryTest {
+    @get:Rule val folder = TemporaryFolder()
+    private fun episode(season: Int = 1, number: Int = 1, thumb: String? = null, plot: String? = null) =
+        Episode("provider-id", season, number, "Provider title", plot, thumb, 100, "http://provider/stream")
+    private val payload = """[{"season":1,"number":1,"image":{"medium":"https://img/medium","original":"https://img/original"},"summary":"<p>Hello <b>world</b> &amp; friends.</p>"}]"""
+
+    @Test fun parsesImagesAndRemovesHtml() {
+        val parsed = Json.decodeFromString<List<MazeEpisode>>(payload)
+        val merged = mergeMetadata(listOf(episode()), parsed).single()
+        assertEquals("https://img/medium", merged.thumb)
+        assertEquals("Hello world & friends.", merged.plot)
+        assertEquals(episode().copy(thumb = merged.thumb, plot = merged.plot), merged)
+    }
+
+    @Test fun matchesBySeasonAndNumberAndPreservesProviderFields() {
+        val parsed = Json.decodeFromString<List<MazeEpisode>>(payload)
+        val original = listOf(episode(thumb = "provider-image", plot = "provider-plot"), episode(2), episode(number = 2))
+        assertEquals(original, mergeMetadata(original, parsed))
+        assertEquals("https://original", mergeMetadata(listOf(episode()), listOf(MazeEpisode(1, 1, MazeImage(original = "https://original")))).single().thumb)
+        assertEquals(listOf(episode()), mergeMetadata(listOf(episode()), parsed + parsed))
+    }
+
+    @Test fun persistentCacheSurvivesRepositoryRecreationAndExpires() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            var time = 1000L
+            val dir = folder.newFolder()
+            fun repo() = MetadataRepository(dir, OkHttpClient(), { time }, server.url("/").toString())
+            fun respond() {
+                server.enqueue(MockResponse().setBody("""[{"show":{"id":42,"name":"Show","premiered":"2020-01-01"}}]"""))
+                server.enqueue(MockResponse().setBody(payload))
+            }
+            respond()
+            val result = repo().enrich("Show (2020) HD", 2020, null, listOf(episode()))
+            assertEquals("https://img/medium", result.single().thumb)
+            assertEquals(result, repo().enrich("Show (2020) HD", 2020, null, listOf(episode())))
+            assertEquals(2, server.requestCount)
+            time += TimeUnit.DAYS.toMillis(8)
+            respond()
+            repo().enrich("Show (2020) HD", 2020, null, listOf(episode()))
+            assertEquals(4, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun replacesAllSeriesCoversButKeepsIndividualProviderImagesAndFields() {
+        val covers = listOf("catalogue", "detail", "backdrop")
+        val original = (covers + listOf("shared", " shared ", "individual", " ", null)).mapIndexed { index, url ->
+            episode(number = index + 1, thumb = url, plot = "Provider plot")
+        }
+        val metadata = original.map { MazeEpisode(it.season, it.number, MazeImage(medium = "maze-${it.number}")) }
+        val merged = mergeMetadata(original, metadata, covers)
+        original.indices.forEach { index ->
+            assertEquals(original[index].copy(thumb = if (index == 5) "individual" else "maze-${index + 1}"), merged[index])
+        }
+    }
+
+    @Test fun unavailableOrAmbiguousMetadataKeepsPlaceholderVisible() {
+        val original = listOf(episode(thumb = "cover", plot = "Provider plot"))
+        val match = MazeEpisode(1, 1, MazeImage(medium = " ", original = ""))
+        assertEquals(original, mergeMetadata(original, emptyList(), listOf("cover")))
+        assertEquals(original, mergeMetadata(original, listOf(match), listOf("cover")))
+        val withImage = match.copy(image = MazeImage(medium = "maze"))
+        assertEquals(original, mergeMetadata(original, listOf(withImage, withImage), listOf("cover")))
+        assertEquals("maze", mergeMetadata(original, listOf(withImage), listOf(" cover ")).single().thumb)
+    }
+
+    @Test fun placeholdersTriggerLookupDespiteCompletePlotsAndCachedImagesAreMergedAgain() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val dir = folder.newFolder()
+            fun repo() = MetadataRepository(dir, OkHttpClient(), endpoint = server.url("/").toString())
+            server.enqueue(MockResponse().setBody("""{"id":7,"name":"Show"}"""))
+            server.enqueue(MockResponse().setBody(payload))
+            val covers = listOf(episode(thumb = "cover", plot = "Provider plot"))
+            assertEquals("https://img/medium", repo().enrich("Show", null, "tt12345", covers, listOf("cover")).single().thumb)
+            val repeated = listOf(episode(thumb = "shared", plot = "Plot"), episode(number = 2, thumb = "shared", plot = "Plot"))
+            val cached = repo().enrich("Show", null, "tt12345", repeated)
+            assertEquals("https://img/medium", cached[0].thumb)
+            assertEquals(repeated[1], cached[1])
+            val individual = listOf(episode(thumb = "individual", plot = "Plot"))
+            assertEquals(individual, repo().enrich("Other", null, null, individual))
+            assertEquals(2, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun cachesNegativeMatchesButNotServerFailures() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val dir = folder.newFolder()
+            fun repo() = MetadataRepository(dir, OkHttpClient(), endpoint = server.url("/").toString())
+            server.enqueue(MockResponse().setBody("[]"))
+            assertEquals(listOf(episode()), repo().enrich("Missing", null, null, listOf(episode())))
+            repo().enrich("Missing", null, null, listOf(episode()))
+            assertEquals(1, server.requestCount)
+            server.enqueue(MockResponse().setResponseCode(500))
+            try { repo().enrich("Other", null, null, listOf(episode())); fail("Must report failure") } catch (_: java.io.IOException) { }
+            server.enqueue(MockResponse().setBody("[]"))
+            repo().enrich("Other", null, null, listOf(episode()))
+            assertEquals(3, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun knownIdSkipsSearchAndYearDisambiguatesRemakes() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val repo = MetadataRepository(folder.newFolder(), OkHttpClient(), endpoint = server.url("/").toString())
+            server.enqueue(MockResponse().setBody("""{"id":7,"name":"Original"}"""))
+            server.enqueue(MockResponse().setBody(payload))
+            repo.enrich("Localized name", null, "tt12345", listOf(episode()))
+            assertEquals("/lookup/shows?imdb=tt12345", server.takeRequest().path)
+            assertEquals("/shows/7/episodes", server.takeRequest().path)
+            server.enqueue(MockResponse().setBody("""[{"show":{"id":1,"name":"Show","premiered":"1990-01-01"}},{"show":{"id":2,"name":"Show","premiered":"2020-01-01"}}]"""))
+            server.enqueue(MockResponse().setBody(payload))
+            repo.enrich("Show", 2020, null, listOf(episode()))
+            server.takeRequest()
+            assertEquals("/shows/2/episodes", server.takeRequest().path)
+        } finally { server.shutdown() }
+    }
+}

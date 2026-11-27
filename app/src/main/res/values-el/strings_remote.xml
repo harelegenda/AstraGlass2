@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Απομακρυσμένη ρύθμιση</string>
+    <string name="remote_fetch">Λήψη διαμόρφωσης</string>
+    <string name="remote_automatic">Λήψη κατά την εκκίνηση</string>
+    <string name="remote_idle">Εισαγάγετε Device-ID και Device-Key στον ιστότοπο ρύθμισης.</string>
+    <string name="remote_fetching">Έλεγχος διαμόρφωσης…</string>
+    <string name="remote_preparing">Λήψη λίστας…</string>
+    <string name="remote_applying">Εφαρμογή λίστας…</string>
+    <string name="remote_applied">Η διαμόρφωση εφαρμόστηκε.</string>
+    <string name="remote_unchanged">Η διαμόρφωση είναι ενημερωμένη.</string>
+    <string name="remote_not_configured">Δεν έχει οριστεί ακόμη διαμόρφωση.</string>
+    <string name="remote_auth_error">Το Device-ID ή το Device-Key δεν έγινε αποδεκτό.</string>
+    <string name="remote_offline">Ο διακομιστής ή η λίστα δεν είναι διαθέσιμα. Η αποθηκευμένη λίστα παραμένει διαθέσιμη.</string>
+    <string name="remote_error">Δεν ήταν δυνατή η εφαρμογή. Δοκιμάστε ξανά.</string>
+    <string name="remote_identity_error">Δεν ήταν δυνατό το ασφαλές άνοιγμα του κλειδιού. Επανεκκινήστε την εφαρμογή.</string>
+    <string name="remote_follower">Αυτή η TV ακολουθεί μια κύρια συσκευή LAN. Ρυθμίστε τη λίστα στην κύρια συσκευή.</string>
+</resources>

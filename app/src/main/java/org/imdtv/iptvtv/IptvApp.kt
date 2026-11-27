@@ -5,10 +5,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.imdtv.iptvtv.data.db.login
 
 class IptvApp : Application(), coil.ImageLoaderFactory {
+    private val startup = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     lateinit var container: AppContainer
         private set
 
@@ -18,7 +22,7 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
         super.onCreate()
         container = AppContainer(this)
         // Once per old playlist: encrypt its login and take it out of saved links (no-op afterwards).
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        startup.launch {
             org.imdtv.iptvtv.data.support.LogCollector.start(this@IptvApp)
             container.sync.start()
             container.search // created here, not lazily on the main thread (it registers a Room observer)
@@ -27,6 +31,18 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
             runCatching { container.recordingScheduler.rearm { container.recordings.running.value.keys } }
                 .onFailure { android.util.Log.e("IptvApp", "Setting recording alarms failed", it) }
         }
+    }
+
+    /** Android emulators/Robolectric terminate an Application before resetting SQLite. Join our jobs
+     * first so a recording/provider observer cannot query a connection belonging to the previous app.
+     * Physical Android processes are killed without this callback.
+     */
+    override fun onTerminate() {
+        runBlocking {
+            startup.coroutineContext[Job]?.cancelAndJoin()
+            if (::container.isInitialized) container.background.coroutineContext[Job]?.cancelAndJoin()
+        }
+        super.onTerminate()
     }
 
     /** Coil's loader with one change: Plex image links get their server's token back (saved with PASS_TOKEN, see PlexSource). */

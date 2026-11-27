@@ -73,12 +73,12 @@ class M3uSource(
                 remoteId = id,
                 categoryRemoteId = first.attrs["group-title"],
                 name = M3uParser.seriesTitle(first.name) ?: first.name,
-                poster = first.attrs["tvg-logo"],
+                poster = relativeImageUrl(first.attrs["tvg-logo"], url),
                 year = null, rating = null,
             )
             val episodes = eps.distinctBy { it.key }.mapIndexed { i, e ->
                 val (season, number) = M3uParser.seasonEpisode(e.name) ?: (1 to i + 1)
-                Episode(e.key, season, number, e.name, null, e.attrs["tvg-logo"], null, e.url)
+                Episode(e.key, season, number, e.name, null, relativeImageUrl(e.attrs["tvg-logo"], url), null, e.url)
             }.sortedWith(compareBy({ it.season }, { it.number }))
             SeriesDetail(s, backdrop = null, plot = null, genre = null, episodes = episodes)
         }

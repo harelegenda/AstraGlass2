@@ -68,6 +68,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val smb = SmbAddFlow(c, viewModelScope)
     val stremio = StremioAddFlow(c, viewModelScope)
     val deletingPlaylists = c.providerRepository.removing
+    val remotePlaylists get() = c.remotePlaylists
+    fun fetchRemotePlaylist() { viewModelScope.launch { c.remotePlaylists.refresh() } }
     val sync get() = c.sync
     private val categoryRepo = CategoryRepository(c.db)
 

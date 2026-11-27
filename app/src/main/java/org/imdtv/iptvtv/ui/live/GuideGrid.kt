@@ -401,9 +401,9 @@ private fun GuideRow(
                 Modifier.fillMaxSize()
                     // A bordered logo row stays its size: grown, its border's left edge was clipped by the column.
                     .graphicsLayer { val s = if (fill && !style.boxed) 1.03f else 1f; scaleX = s; scaleY = s }
-                    .then(if (fill && !style.boxed) Modifier.shadow(14.dp, RoundedCornerShape(5.dp), ambientColor = Color(0xFFA0BEFF), spotColor = Color(0xFFA0BEFF)) else Modifier)
+                    .then(if (fill && !style.boxed && !colors.cinema) Modifier.shadow(14.dp, RoundedCornerShape(5.dp), ambientColor = Color(0xFFA0BEFF), spotColor = Color(0xFFA0BEFF)) else Modifier)
                     .background(if (moving) Color(0xFFE5A00D) else if (fill) colors.focus else colors.cell, if (style.boxed) BOX else PILL)
-                    .then(if (f && !fill) Modifier.border(1.5.dp, colors.focus, if (style.boxed) BOX else PILL) else Modifier)
+                    .then(if (f && !fill) Modifier.border(1.5.dp, if (colors.cinema) colors.focusBorder else colors.focus, if (style.boxed) BOX else PILL) else Modifier)
                     .padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -476,11 +476,11 @@ private fun GuideRow(
                     // Flat cells: rounded with a small gap (Glass, Liquid) or touching (Xcube).
                     focusedNow -> Modifier.width(style.dpPerMin * span.lengthMin - if (style.roundedCells) 2.dp else 0.dp)
                         .background(style.focusedProgramme, if (style.roundedCells) CELL else RectangleShape)
-                        .border(1.dp, FOCUS_BORDER, if (style.roundedCells) CELL else RectangleShape)
+                        .border(1.dp, if (colors.cinema) colors.focusBorder else FOCUS_BORDER, if (style.roundedCells) CELL else RectangleShape)
                     // Glass/Liquid: the theme's cell colour plus a faint edge, so boxes stay distinct on the lighter right of the background.
                     style.roundedCells -> Modifier.width(style.dpPerMin * span.lengthMin - 2.dp)
-                        .background(colors.cellDim.copy(alpha = if (past) .19f else .35f), CELL)
-                        .border(1.dp, Color.White.copy(alpha = if (past) .08f else .16f), CELL)
+                        .background(if (colors.cinema) colors.cellDim else colors.cellDim.copy(alpha = if (past) .19f else .35f), CELL)
+                        .border(1.dp, if (colors.cinema) colors.outline else Color.White.copy(alpha = if (past) .08f else .16f), CELL)
                     else -> Modifier.width(style.dpPerMin * span.lengthMin)
                         .background(colors.cellDim.copy(alpha = if (past) .19f else .35f), RectangleShape)
                 }

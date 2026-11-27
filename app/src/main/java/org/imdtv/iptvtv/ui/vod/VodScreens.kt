@@ -290,7 +290,7 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
         if (f && item != null) LaunchedEffect(item.id) { onFocused() }
         Box(
             Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
-                .border(2.dp, if (f) Color.White else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
+                .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
                 .size(width, height).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard),
             contentAlignment = Alignment.BottomStart,
         ) {
@@ -309,11 +309,12 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
 
 @Composable
 fun Backdrop(url: String?) {
+    val colors = LocalTheme.current.colors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
         Box(Modifier.size(700.dp, 410.dp)) {
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to LocalTheme.current.colors.vodBg, .22f to LocalTheme.current.colors.vodBg.copy(alpha = .85f), .6f to LocalTheme.current.colors.vodBg.copy(alpha = .2f), 1f to Color.Transparent)))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, .75f to LocalTheme.current.colors.vodBg.copy(alpha = .6f), 1f to LocalTheme.current.colors.vodBg)))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to colors.vodBg, .22f to colors.vodBg.copy(alpha = if (colors.cinema) .96f else .85f), .6f to colors.vodBg.copy(alpha = if (colors.cinema) .7f else .2f), 1f to colors.vodBg.copy(alpha = if (colors.cinema) .3f else 0f))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to colors.vodBg.copy(alpha = if (colors.cinema) .2f else 0f), .75f to colors.vodBg.copy(alpha = if (colors.cinema) .85f else .6f), 1f to colors.vodBg)))
         }
     }
 }
@@ -375,7 +376,7 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
             FocusBox(onClick = { onPick(rc?.category) }, modifier = (if (key(rc) == selectedKey) Modifier.focusRequester(focus) else Modifier).then(railKeys.track(key(rc)))
                 .then(rc?.category?.takeIf { it.id != VodViewModel.CONTINUE_ID }?.let { c -> Modifier.onLongOk { onLongPress(c) } } ?: Modifier)
                 .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onPick(rc?.category); true } else false }) { f ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) Color.White else Color.Transparent)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent)
                     .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp)) {
                     val fg = if (f) Color.Black else Color.White
                     Text(rc?.category?.name?.ifEmpty { stringResource(R.string.vod_uncategorised) } ?: stringResource(R.string.vod_all), fontSize = 14.sp, color = fg, maxLines = 1,
@@ -472,6 +473,10 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             val seriesRows = rows.filter { it.kind == item.kind && it.itemId == item.id }
             val next = nextEpisode(eps, seriesRows)
             val sel = season ?: next?.episode?.season ?: seasons.firstOrNull()
+            val selectedEpisodes = eps.filter { it.season == sel }
+            val episodeList = rememberLazyListState()
+            val firstEpisode = remember(item.id) { FocusRequester() }
+            LaunchedEffect(item.id, sel) { episodeList.scrollToItem(0) }
             var menuFor by remember(item.id) { mutableStateOf<Episode?>(null) }
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, extra = seasons.size.takeIf { it > 0 }?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.vod_seasons, it, it) }, resolution = resolution)
@@ -489,29 +494,52 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             }
             Column(Modifier.padding(start = 50.dp, top = 300.dp)) {
                 if (d == null) Text(stringResource(R.string.vod_loading_episodes), fontSize = 12.sp, color = LocalTheme.current.colors.muted)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 13.dp)) {
-                    seasons.forEach { s ->
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 50.dp),
+                    modifier = Modifier.fillMaxWidth().height(36.dp).onPreviewKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && selectedEpisodes.isNotEmpty()) {
+                            scope.launch {
+                                episodeList.scrollToItem(0)
+                                withFrameNanos { }
+                                firstEpisode.requestFocus()
+                            }
+                            true
+                        } else false
+                    },
+                ) {
+                    items(seasons, key = { it }) { s ->
                         FocusBox(onClick = { season = s }, onFocused = { season = s }) { f ->
                             Text(stringResource(R.string.vod_season_tab, s), fontSize = 11.5.sp, fontWeight = FontWeight.Medium,
+                                maxLines = 1, softWrap = false,
                                 color = if (s == sel) Color.Black else LocalTheme.current.colors.muted,
-                                modifier = Modifier.border(1.5.dp, if (f) Color.White else Color.Transparent, RoundedCornerShape(17.dp)).padding(2.dp)
+                                modifier = Modifier.border(1.5.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(17.dp)).padding(2.dp)
                                     .clip(RoundedCornerShape(15.dp)).background(if (s == sel) Color.White else Color(0x14FFFFFF))
                                     .padding(horizontal = 13.dp, vertical = 5.dp))
                         }
                     }
                 }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(13.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 50.dp)) {
-                    items(eps.filter { it.season == sel }, key = { it.remoteId }) { ep ->
+                Spacer(Modifier.height(8.dp))
+                // 36 + 8 + 190 dp fits below the 300 dp header on the 540 dp TV canvas.
+                LazyRow(state = episodeList, modifier = Modifier.fillMaxWidth().height(190.dp),
+                    horizontalArrangement = Arrangement.spacedBy(13.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 50.dp, top = 6.dp, bottom = 6.dp)) {
+                    itemsIndexed(selectedEpisodes, key = { _, ep -> ep.remoteId }) { index, ep ->
                         val r = seriesRows.find { it.episode == ep.remoteId }
                         FocusBox(onClick = { onPlay(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) },
-                            modifier = Modifier.width(216.dp).onLongOk { menuFor = ep }) { f ->
+                            modifier = Modifier.width(216.dp)
+                                .then(if (index == 0) Modifier.focusRequester(firstEpisode) else Modifier)
+                                .onLongOk { menuFor = ep }) { f ->
                             Column {
                                 Box(
                                     Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
-                                        .border(2.dp, if (f) Color.White else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
+                                        .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
                                         .size(210.dp, 118.dp).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard),
                                 ) {
-                                    (ep.thumb ?: d?.backdrop)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                                    androidx.compose.runtime.key(item.id, ep.remoteId) {
+                                        EpisodeImage(ep.thumb, d?.backdrop, d?.poster, item.poster, Modifier.fillMaxSize())
+                                    }
                                     Chip(stringResource(R.string.vod_episode_short, ep.number), Modifier.align(Alignment.BottomStart))
                                     ep.durationSecs?.takeIf { it > 0 }?.let { Chip(duration(it * 1000L), Modifier.align(Alignment.BottomEnd)) }
                                     if (r != null && !r.completed && r.durationMs > 0) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Color(0x66FFFFFF))) {

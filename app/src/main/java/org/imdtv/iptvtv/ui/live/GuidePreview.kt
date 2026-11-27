@@ -116,21 +116,21 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             val left = ImageBitmap(size.width.toInt(), size.height.toInt())
             CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(left), size) {
                 drawImage(bg)
-                drawRect(Brush.horizontalGradient(0f to Color.Black, .45f to Color.Transparent), blendMode = BlendMode.DstIn)
+                drawRect(Brush.horizontalGradient(0f to Color.Black, (if (colors.cinema) .25f else 0f) to Color.Black, (if (colors.cinema) .85f else .45f) to Color.Transparent), blendMode = BlendMode.DstIn)
             }
             val bottom = ImageBitmap(size.width.toInt(), size.height.toInt())
             CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bottom), size) {
                 drawImage(bg)
-                drawRect(Brush.verticalGradient(.6f to Color.Transparent, 1f to Color.Black), blendMode = BlendMode.DstIn)
+                drawRect(Brush.verticalGradient((if (colors.cinema) .3f else .6f) to Color.Transparent, 1f to Color.Black), blendMode = BlendMode.DstIn)
             }
             onDrawBehind { drawImage(left); drawImage(bottom) }
         })
         Row(
             Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 45.dp).clip(RoundedCornerShape(10.dp))
-                .background(Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
+                .background(if (colors.cinema) colors.accent else Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(Color(0xFFFF3B3B)))
+            Box(Modifier.size(5.dp).clip(CircleShape).background(if (colors.cinema) Color.White else Color(0xFFFF3B3B)))
             Text(stringResource(R.string.live_badge_live), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
     }
@@ -204,7 +204,7 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
         if (cur != null && !later && !aired && size != HeaderSize.SMALL) {
             val f = ((now - cur.start).toFloat() / (cur.stop - cur.start)).coerceIn(0f, 1f)
             Box(Modifier.padding(top = 9.dp).size(210.dp, 2.5.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x24FFFFFF))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(Color.White))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.accent else Color.White))
             }
         }
     }

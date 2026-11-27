@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Instellen op afstand</string>
+    <string name="remote_fetch">Configuratie ophalen</string>
+    <string name="remote_automatic">Ophalen bij starten van app</string>
+    <string name="remote_idle">Voer Device-ID en Device-Key in op je configuratiewebsite.</string>
+    <string name="remote_fetching">Configuratie controleren…</string>
+    <string name="remote_preparing">Afspeellijst downloaden…</string>
+    <string name="remote_applying">Afspeellijst toepassen…</string>
+    <string name="remote_applied">Configuratie toegepast.</string>
+    <string name="remote_unchanged">De configuratie is actueel.</string>
+    <string name="remote_not_configured">Er is nog geen configuratie toegewezen.</string>
+    <string name="remote_auth_error">Device-ID of Device-Key is niet geaccepteerd.</string>
+    <string name="remote_offline">Server of afspeellijst niet beschikbaar. Je opgeslagen afspeellijst blijft beschikbaar.</string>
+    <string name="remote_error">De configuratie kon niet worden toegepast. Probeer opnieuw.</string>
+    <string name="remote_identity_error">De apparaatsleutel kon niet veilig worden geopend. Start de app opnieuw.</string>
+    <string name="remote_follower">Deze tv volgt een LAN-master. Stel de afspeellijst in op de master.</string>
+</resources>

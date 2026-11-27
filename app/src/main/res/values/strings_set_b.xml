@@ -98,9 +98,9 @@
     <string name="set_b_start_boot_expl">Open the app when the TV box starts</string>
     <string name="set_b_allow_overlay">Allow Display over other apps</string>
     <string name="set_b_allow_overlay_expl">Android blocks this until you allow Display over other apps — OK to open that setting</string>
-    <string name="set_b_sync_limits">• Both boxes must be on, with IMD TV open or used recently.\n• A follower gets the master\'s changes the next time it opens IMD TV (or within 6 hours) while the master can be reached.\n• Changes made on a follower are replaced at its next sync.\n• Logins are sent only to boxes you pair, on this network.</string>
-    <string name="set_b_master_steps">This box is now the master. To add a follower, go to the other box:\n1. On the other box, open IMD TV › Settings › Backup &amp; sync › Sync.\n2. Set Role to Follower, then choose Turn on and OK.\n3. Still on the other box, choose Master, then pick this box from the list.\n4. A six-digit code appears on this screen. Type it on the other box and choose Pair.\nRepeat for as many boxes as you like; they\'re listed here under Followers.</string>
-    <string name="set_b_follower_steps">This box is now a follower. To pair it:\n1. On the box to copy, open IMD TV › Settings › Backup &amp; sync › Sync and set Role to Master.\n2. Back on this box, choose Master, then pick that box from the list.\n3. A six-digit code appears on that box\'s screen. Type it here and choose Pair.\nThis box then copies the master each time IMD TV opens and every 6 hours.</string>
+    <string name="set_b_sync_limits">• Both boxes must be on, with AstraGlass2 IPTV open or used recently.\n• A follower gets the master\'s changes the next time it opens AstraGlass2 IPTV (or within 6 hours) while the master can be reached.\n• Changes made on a follower are replaced at its next sync.\n• Logins are sent only to boxes you pair, on this network.</string>
+    <string name="set_b_master_steps">This box is now the master. To add a follower, go to the other box:\n1. On the other box, open AstraGlass2 IPTV › Settings › Backup &amp; sync › Sync.\n2. Set Role to Follower, then choose Turn on and OK.\n3. Still on the other box, choose Master, then pick this box from the list.\n4. A six-digit code appears on this screen. Type it on the other box and choose Pair.\nRepeat for as many boxes as you like; they\'re listed here under Followers.</string>
+    <string name="set_b_follower_steps">This box is now a follower. To pair it:\n1. On the box to copy, open AstraGlass2 IPTV › Settings › Backup &amp; sync › Sync and set Role to Master.\n2. Back on this box, choose Master, then pick that box from the list.\n3. A six-digit code appears on that box\'s screen. Type it here and choose Pair.\nThis box then copies the master each time AstraGlass2 IPTV opens and every 6 hours.</string>
     <string name="set_b_role_off">Off</string>
     <string name="set_b_role_master">Master</string>
     <string name="set_b_role_follower">Follower</string>
@@ -122,7 +122,7 @@
     <string name="set_b_choose_box">Choose a box</string>
     <string name="set_b_master_on_network">Master on this network</string>
     <string name="set_b_cant_reach">Couldn\'t reach %1$s</string>
-    <string name="set_b_looking">Looking for masters… (the other box must be set to Master with IMD TV open)</string>
+    <string name="set_b_looking">Looking for masters… (the other box must be set to Master with AstraGlass2 IPTV open)</string>
     <string name="set_b_code_shown">Code shown on %1$s</string>
     <string name="set_b_code_expl">Six digits, on that box\'s screen</string>
     <string name="set_b_not_set">Not set</string>
@@ -185,17 +185,17 @@
     <string name="set_b_no_folders_files">No folders or backup files here</string>
     <string name="set_b_website">Website</string>
     <string name="set_b_website_expl">News and help</string>
-    <string name="set_b_source">Source</string>
-    <string name="set_b_source_expl">The source code</string>
+    <string name="set_b_source">AstraFlow</string>
+    <string name="set_b_source_expl">News and help</string>
     <string name="set_b_licence">Licence</string>
     <string name="set_b_licence_expl">Free and open source software</string>
     <string name="set_b_contact">Contact</string>
     <string name="set_b_contact_expl">Questions and feedback</string>
-    <string name="set_b_support">Support IMD TV</string>
-    <string name="set_b_support_expl">Free and open source. Buy me a coffee if you\'d like</string>
+    <string name="set_b_support">Support AstraGlass2 IPTV</string>
+    <string name="set_b_support_expl">News and help</string>
     <string name="set_b_version">Version</string>
     <string name="set_b_version_available">Version %1$s is available. Press OK to update</string>
-    <string name="set_b_version_check">IMD TV for Android TV. Press OK to check for updates</string>
+    <string name="set_b_version_check">AstraGlass2 IPTV for Android TV. App updates are installed manually.</string>
     <string name="set_b_check_failed">Couldn\'t check for updates. Check your connection</string>
     <string name="set_b_latest">You have the latest version</string>
     <string name="set_b_qr_for">QR code for %1$s</string>
@@ -257,6 +257,8 @@
     <string name="set_b_parental_word_hint">Unlocks if you forget the PIN</string>
     <string name="set_b_parental_bad_pin">The PIN must be 4 digits</string>
     <string name="set_b_parental_mismatch">The PINs didn\'t match, try again</string>
+    <string name="set_b_tvmaze">Load missing series images from TVMaze</string>
+    <string name="set_b_tvmaze_expl">Fetch missing episode images and descriptions when opening a series. Metadata: TVmaze (CC BY-SA), https://www.tvmaze.com</string>
     <string name="set_b_vod_sort">Sort by</string>
     <string name="set_b_vod_sort_expl">Order of movies and series in every category</string>
     <string name="set_b_vod_sort_playlist">Playlist</string>
@@ -267,7 +269,7 @@
     <string name="set_b_finish">Finish</string>
     <string name="set_b_loading_playlist">Loading playlist…</string>
     <string name="set_b_pair_again">Pair with the master again</string>
-    <string name="set_b_unreachable">%1$s isn\'t reachable: is it on with IMD TV open?</string>
+    <string name="set_b_unreachable">%1$s isn\'t reachable: is it on with AstraGlass2 IPTV open?</string>
     <string name="set_b_not_copied">Not copied: %1$s</string>
     <string name="set_b_no_longer_allows">%1$s no longer allows this box: choose it again to pair</string>
     <string name="set_b_sync_failed_status">Sync failed (%1$s answered %2$d)</string>
@@ -283,13 +285,13 @@
     <string name="set_b_update_failed_retry">Update failed: %1$s. Check your connection and try again.</string>
     <string name="set_b_install_failed">The update didn\'t install (%1$s).</string>
     <string name="set_b_install_error">error %1$d</string>
-    <string name="set_b_update_available">IMD TV %1$s is available</string>
-    <string name="set_b_update_ready">A new version of IMD TV is ready to install.</string>
+    <string name="set_b_update_available">AstraGlass2 IPTV %1$s is available</string>
+    <string name="set_b_update_ready">A new version of AstraGlass2 IPTV is ready to install.</string>
     <string name="set_b_hide">Hide</string>
     <string name="set_b_try_again">Try again</string>
     <string name="set_b_update_now">Update now</string>
     <string name="set_b_later">Later</string>
-    <string name="set_b_whats_new">What\'s new in IMD TV %1$s</string>
+    <string name="set_b_whats_new">What\'s new in AstraGlass2 IPTV %1$s</string>
     <string name="set_b_drm_unsupported">Unsupported DRM type “%1$s”</string>
     <string name="set_b_drm_widevine_url">Widevine needs a licence URL, not keys</string>
     <string name="set_b_drm_no_keys">ClearKey channel without keys</string>
@@ -368,4 +370,5 @@
     <string name="set_b_stremio_no_catalogs">The add-ons on this Stremio account have no movie or series catalogs</string>
     <string name="set_b_stremio_limit">Only direct links play: titles whose add-ons offer only torrents can\'t play here.</string>
     <string name="set_b_show">Show</string>
+    <string name="set_a_theme_astra_cinema" translatable="false">Astra Cinema</string>
 </resources>

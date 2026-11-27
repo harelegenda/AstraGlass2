@@ -28,6 +28,12 @@ class SettingsRepositoryTest {
 
     @Test fun defaultsMatchSpec() = runTest { assertEquals(AppSettings(), repo.settings.first()) }
 
+    @Test fun tvmazeDefaultsOnAndCanBePersistentlyDisabled() = runTest {
+        assertEquals(true, repo.settings.first().tvmazeImages)
+        repo.update { it.copy(tvmazeImages = false) }
+        assertFalse(SettingsRepository(prefs).settings.first().tvmazeImages)
+    }
+
     @Test fun updateRoundTripsEveryField() = runTest {
         val s = AppSettings(ThemeId.CELESTIAL_GLASS, true, AudioDecoder.HARDWARE, false, false, true, 24, true, false, 14, 0, 42L, true)
             .copy(subtitlesOn = true, subtitleLanguage = "fr", zapLeftRight = true, backToFullScreen = true, showChannelNumbers = false, themeDark = true, clock24h = false, playerClock = PlayerClock.LIVE, liveSubtitlesOn = true, headerSize = HeaderSize.SMALL, previewFade = false, vodTwoRows = true,
@@ -52,7 +58,7 @@ class SettingsRepositoryTest {
     }
 
     @Test fun eachThemeKeepsItsOwnLook() {
-        val liquid = AppSettings().copy(headerSize = HeaderSize.MEDIUM, themeColour = ThemeColour.TEAL).withTheme(ThemeId.LIQUID_GLASS)
+        val liquid = AppSettings(theme = ThemeId.CELESTIAL_GLASS).copy(headerSize = HeaderSize.MEDIUM, themeColour = ThemeColour.TEAL).withTheme(ThemeId.LIQUID_GLASS)
         assertEquals(HeaderSize.LARGE, liquid.headerSize) // Celestial's Medium doesn't carry over
         assertEquals(ThemeColour.DEFAULT, liquid.themeColour)
         val back = liquid.copy(guideRows = 8).withTheme(ThemeId.CELESTIAL_GLASS)
@@ -80,6 +86,33 @@ class SettingsRepositoryTest {
     @Test fun unknownHeaderSizeFallsBackToLarge() = runTest {
         prefs.edit { it[stringPreferencesKey("header_size")] = "HUGE" }
         assertEquals(HeaderSize.LARGE, repo.settings.first().headerSize)
+    }
+
+    @Test fun savedThemesLoadAsGlassAndPreserveTheirLooks() = runTest {
+        for (theme in ThemeId.entries.filter { it !in APPEARANCE_THEMES }) {
+            val saved = AppSettings(theme = theme, themeColour = ThemeColour.RED, guideRows = 8,
+                themeLooks = mapOf(ThemeId.CELESTIAL_GLASS.name to "TEAL;true;7;MEDIUM;false"),
+                subtitleLanguage = "de", recordingOn = true)
+            repo.update { saved }
+            val loaded = repo.settings.first()
+            assertEquals(saved.withTheme(ThemeId.CELESTIAL_GLASS).clamped(), loaded)
+            repo.update { it.copy(showPing = true) }
+            assertEquals(ThemeId.CELESTIAL_GLASS.name, prefs.data.first()[stringPreferencesKey("theme")])
+            assertEquals(loaded.copy(showPing = true), SettingsRepository(prefs).settings.first())
+        }
+    }
+
+    @Test fun cinemaAndGlassSurviveReloadWithTheirSavedAppearance() = runTest {
+        for (theme in APPEARANCE_THEMES) {
+            val saved = AppSettings(theme = theme, themeColour = ThemeColour.GRAPHITE, themeDark = true,
+                guideRows = 8, headerSize = HeaderSize.SMALL, previewFade = false,
+                themeLooks = mapOf(ThemeId.LIQUID_GLASS.name to "TEAL;true;7;MEDIUM;false"))
+            repo.update { saved }
+            assertEquals(saved, SettingsRepository(prefs).settings.first())
+            repo.update { it.copy(showPing = true) }
+            assertEquals(theme.name, prefs.data.first()[stringPreferencesKey("theme")])
+            assertEquals(saved.copy(showPing = true), SettingsRepository(prefs).settings.first())
+        }
     }
 
     @Test fun themeRoundTrips() = runTest {

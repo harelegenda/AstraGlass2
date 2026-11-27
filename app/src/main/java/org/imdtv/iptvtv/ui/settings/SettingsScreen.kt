@@ -248,8 +248,11 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.MEDIA_SERVERS -> MediaServerRows(vm, first, serverOpeners) { park(); server = it }
                     SettingsGroup.EPG -> EpgGroupRows(vm, first, Modifier.focusRequester(sourcesOpener)) { park(); sourcesOpen = true }
                     SettingsGroup.CHANNELS -> ChannelGroupRows(vm, first, openers) { park(); page = it }
-                    SettingsGroup.VOD -> ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), org.imdtv.iptvtv.data.settings.VodSort.entries, s.vodSort,
-                        { stringResource(it.labelRes) }, first, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }
+                    SettingsGroup.VOD -> {
+                        SwitchRow(stringResource(R.string.set_b_tvmaze), stringResource(R.string.set_b_tvmaze_expl), s.tvmazeImages, first) { on -> vm.update { it.copy(tvmazeImages = on) } }
+                        ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), org.imdtv.iptvtv.data.settings.VodSort.entries, s.vodSort,
+                        { stringResource(it.labelRes) }, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }
+                    }
                     SettingsGroup.PLAYBACK -> {
                         SwitchRow(stringResource(R.string.set_b_autoplay_title), stringResource(R.string.set_b_autoplay_expl),
                             s.autoplayOnScroll, first) { on -> vm.update { it.copy(autoplayOnScroll = on) } }

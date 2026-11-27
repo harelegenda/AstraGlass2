@@ -1,0 +1,46 @@
+<resources>
+    <string name="remote_title">Remote setup</string>
+    <string name="remote_fetch">Retrieve configuration</string>
+    <string name="remote_automatic">Retrieve on app start</string>
+    <string name="remote_idle">Enter this Device-ID and Device-Key on your setup website.</string>
+    <string name="remote_fetching">Checking configuration…</string>
+    <string name="remote_preparing">Downloading playlist…</string>
+    <string name="remote_applying">Applying playlist…</string>
+    <string name="remote_applied">Configuration applied.</string>
+    <string name="remote_unchanged">Configuration is up to date.</string>
+    <string name="remote_not_configured">No configuration has been assigned yet.</string>
+    <string name="remote_auth_error">Device-ID or Device-Key was not accepted.</string>
+    <string name="remote_offline">Server or playlist unavailable. Your saved playlist is still available.</string>
+    <string name="remote_error">Configuration could not be applied. Please try again.</string>
+    <string name="remote_identity_error">Device key could not be opened securely. Please restart the app.</string>
+    <string name="remote_follower">This TV follows a LAN master. Configure the playlist on the master.</string>
+    <string name="remote_invalid_request">The server rejected the configuration request.</string>
+    <string name="remote_rate_limited">Too many requests. Please wait 15 minutes.</string>
+    <string name="remote_unavailable">The configuration service is temporarily unavailable.</string>
+    <string name="remote_method_not_allowed">The server rejected the HTTP method.</string>
+    <string name="remote_json_required">The server requires a JSON request.</string>
+    <string name="remote_body_too_large">The configuration request is too large.</string>
+    <string name="remote_http_error">The server returned an HTTP error.</string>
+    <string name="remote_timeout">The request timed out. Please try again.</string>
+    <string name="remote_server_unreachable">The configuration server could not be reached.</string>
+    <string name="remote_playlist_unreachable">The playlist provider could not be reached.</string>
+    <string name="remote_invalid_response">The server returned an invalid configuration.</string>
+    <string name="remote_import_failed">The configuration was retrieved, but the playlist could not be imported.</string>
+    <string name="remote_device_id">Device-ID</string>
+    <string name="remote_device_key">Device-Key</string>
+    <string name="remote_validation_error">%1$s %2$s: %3$s</string>
+    <string name="remote_http_details">%1$s (HTTP %2$d%3$s)</string>
+    <string name="remote_reason_unknown_playlist_type">Unknown playlist type</string>
+    <string name="remote_reason_invalid_configuration">Invalid configuration</string>
+    <string name="remote_reason_missing_body">Response body is missing</string>
+    <string name="remote_reason_invalid_json">Invalid JSON</string>
+    <string name="remote_reason_expected_object">Expected a JSON object</string>
+    <string name="remote_reason_unsupported_version">Unsupported version</string>
+    <string name="remote_reason_invalid_playlist_object">Playlist object is missing or has an invalid type</string>
+    <string name="remote_reason_unknown_status">Unknown configuration status</string>
+    <string name="remote_reason_missing_field">Required field is missing</string>
+    <string name="remote_reason_invalid_type">Invalid data type</string>
+    <string name="remote_reason_playlist_type_changed">Changing the type requires a new playlist ID</string>
+    <string name="remote_reason_missing_host">Host is missing</string>
+    <string name="remote_setup_address" translatable="false">www.astraflow.stream/upload</string>
+</resources>

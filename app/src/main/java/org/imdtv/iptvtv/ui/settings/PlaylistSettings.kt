@@ -51,7 +51,8 @@ private fun ProviderEntity.typeLabel() = when (type) { ProviderType.XTREAM -> "X
 fun PlaylistGroupRows(vm: SettingsViewModel, first: Modifier, openers: MutableMap<Long, FocusRequester>, onAdd: () -> Unit, onOpen: (Long) -> Unit) {
     val providers by vm.providers.collectAsState()
     val activeId by vm.providerId.collectAsState()
-    SettingRow(stringResource(R.string.set_a_add_playlist), stringResource(R.string.set_a_add_playlist_expl), null, first, onClick = onAdd)
+    org.imdtv.iptvtv.ui.DeviceSetupCard(vm.remotePlaylists, vm.sync, vm::fetchRemotePlaylist, first)
+    SettingRow(stringResource(R.string.set_a_add_playlist), stringResource(R.string.set_a_add_playlist_expl), null, onClick = onAdd)
     PlaylistUpdateRow(vm)
     providers.forEach { p ->
         SettingRow(p.name, stringResource(if (p.id == activeId) R.string.set_a_playlist_row_in_use else R.string.set_a_playlist_row, p.typeLabel(), updatedLabel(p.lastSync)), "›",

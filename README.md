@@ -1,8 +1,8 @@
 <p align="center">
-<a href="https://imd-tv.com"><img src="site/img/logo.png" width="132" alt="IMD TV logo"></a>
+<a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraGlass2 IPTV logo"></a>
 </p>
 
-<h1 align="center">IMD TV</h1>
+<h1 align="center">AstraGlass2 IPTV</h1>
 
 <p align="center">
 <b>Live TV, films and series on Android TV. One app.</b><br>
@@ -10,22 +10,19 @@ Free and open source, with no ads, accounts or tracking.
 </p>
 
 <p align="center">
-<a href="https://github.com/majorleeevil/imd-tv/releases/latest"><img src="https://img.shields.io/github/v/release/majorleeevil/imd-tv?style=flat-square&label=release" alt="Latest release"></a>
-<a href="https://github.com/majorleeevil/imd-tv/releases"><img src="https://img.shields.io/github/downloads/majorleeevil/imd-tv/total?style=flat-square&label=downloads&color=2ea44f" alt="Downloads"></a>
 <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="Licence: GPL-3.0"></a>
 <img src="https://img.shields.io/badge/Android%20TV-7.1%2B-2ea44f?style=flat-square" alt="Android TV 7.1 or newer">
-<a href="https://ko-fi.com/majorleeevil"><img src="https://img.shields.io/badge/buy%20me%20a%20coffee-Ko--fi-ffdd00?style=flat-square&logo=kofi&logoColor=black" alt="Buy me a coffee via Ko-fi"></a>
 </p>
 
 <p align="center">
-<b><a href="#get-imd-tv">Download</a></b> · <b><a href="https://imd-tv.com">Website</a></b> · <b><a href="#everything-inside">Everything inside</a></b> · <b><a href="https://github.com/majorleeevil/imd-tv/releases/latest">What's new</a></b>
+<b><a href="#get-astraglass2-iptv">Download</a></b> · <b><a href="https://astraflow.stream">Website</a></b> · <b><a href="#everything-inside">Everything inside</a></b> · <b><a href="https://astraflow.stream">What's new</a></b>
 </p>
 
-<h3 align="center">On your TV: install Downloader from the Play Store and enter code <code>7573990</code></h3>
+<h3 align="center">AstraGlass2 IPTV: installation and support at https://astraflow.stream</h3>
 
 <p align="center"><img src="site/img/guide-logos.webp" width="100%" alt="The TV guide in Celestial Glass: Blaze playing in the corner, channel logos beside each name"></p>
 
-IMD TV plays your own IPTV playlist (Xtream login, M3U link or Stalker portal), with your Plex, Jellyfin and Stremio
+AstraGlass2 IPTV plays your own IPTV playlist (Xtream login, M3U link or Stalker portal), with your Plex, Jellyfin and Stremio
 libraries alongside. It exists because few free IPTV apps offer a complete feature set without a licence, a
 subscription or a paywall, and most open-source ones sit outside Android TV.
 
@@ -36,13 +33,13 @@ boxes. Your logins stay encrypted on your box, and nothing about what you watch 
 > [!IMPORTANT]
 > **New in 0.7.1:** bug fixes. Plex no longer takes over Live TV, 4K movies from Plex and Jellyfin stop buffering, the
 > TV guide and logos find more channels, follower sync carries hidden and renamed channels, and it installs on older Fire
-> TV Sticks. [All the changes](https://github.com/majorleeevil/imd-tv/releases/tag/v0.7.1).
+> TV Sticks. [All the changes](https://astraflow.stream).
 >
 > **0.7.0** brought Plex, Jellyfin and Stremio next to your playlist, TV guide search, parental controls and more.
-> [0.7.0 changes](https://github.com/majorleeevil/imd-tv/releases/tag/v0.7.0).
+> [0.7.0 changes](https://astraflow.stream).
 
 > [!NOTE]
-> IMD TV is a media player. It does not provide, sell or link to any channels or content. Use the playlist you
+> AstraGlass2 IPTV is a media player. It does not provide, sell or link to any channels or content. Use the playlist you
 > already have from your provider.
 
 ## Everything, one remote away
@@ -179,7 +176,7 @@ Six themes, all with the same fast guide:
 - Channel logos from open-source sets, your playlist, the TV guide or your own logo pack. You choose which source channels use first, second or third
 - The ability to record shows to local storage, external storage or network storage
 - Backup and restore, with logins never written to the file
-- Sync between the boxes in your home: set one as the master and the others copy its playlists, logins and settings each time IMD TV opens and every 6 hours. Pair each box once with a code
+- Sync between the boxes in your home: set one as the master and the others copy its playlists, logins and settings each time AstraGlass2 IPTV opens and every 6 hours. Pair each box once with a code
 - Live TV, Movies and Series switches for each playlist, so you only load what you watch
 - The ability to start the application when your TV box starts
 - DRM channels: M3U channels protected with ClearKey or Widevine play too
@@ -192,7 +189,7 @@ Six themes, all with the same fast guide:
 - Change channel with Up/Down or Left/Right, and step back through the channels you watched
 - Aspect ratio in the player: Auto, 16:9, 4:3 or Fill
 - An on-screen clock, 12- or 24-hour and also while you watch, and an optional connection ping
-- One-click updates, with a short “what's new” after each one
+- App updates are installed manually using an AstraGlass2 IPTV APK. Upstream update checks are disabled.
 
 </details>
 
@@ -326,13 +323,13 @@ Six themes, all with the same fast guide:
 
 </details>
 
-## Get IMD TV
+## Get AstraGlass2 IPTV
 
 | Platform | Get it | Notes |
 |---|---|---|
-| Android TV / Google TV | Downloader code `7573990` | Install the free Downloader app from the Play Store, enter the code, allow installs. |
-| Android TV / Google TV | [imd-tv.apk](https://github.com/majorleeevil/imd-tv/releases/latest/download/imd-tv.apk) | Always the newest version. Sideload with adb or a USB drive. |
-| All versions | [Releases](https://github.com/majorleeevil/imd-tv/releases) | Every version with its change notes. |
+| Android TV / Google TV | Downloader URL `https://astraflow.stream` | Install the free Downloader app from the Play Store, visit the URL and choose the AstraGlass2 IPTV APK, allow installs. |
+| Android TV / Google TV | [app-release.apk](https://astraflow.stream) | Obtain the AstraGlass2 IPTV APK here; sideload with adb or a USB drive. |
+| All versions | [AstraFlow](https://astraflow.stream) | Every version with its change notes. |
 
 <details>
 <summary><b>Step-by-step install</b></summary>
@@ -342,15 +339,15 @@ Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or n
 ### Option 1: Downloader (on the TV)
 
 1. On your TV, install the free **Downloader** app from the Play Store.
-2. Open Downloader, type the code `7573990` and press Go. When asked, allow Downloader to install apps, then choose Install.
-3. Open IMD TV and add your Xtream login, M3U link or Stalker portal.
+2. Open Downloader, type the URL `https://astraflow.stream` and press Go. When asked, allow Downloader to install apps, then choose Install.
+3. Open AstraGlass2 IPTV and add your Xtream login, M3U link or Stalker portal.
 
 ### Option 2: Sideloading (from a computer)
 
-1. Download `imd-tv.apk` from [Releases](https://github.com/majorleeevil/imd-tv/releases) on your computer.
+1. Download `app-release.apk` from [AstraFlow](https://astraflow.stream) on your computer.
 2. On the TV, turn on Developer options and USB or network debugging, then run `adb connect <your TV's IP>` and
-   `adb install imd-tv.apk`. Or copy the file to a USB drive and open it with a file manager app on the TV.
-3. Open IMD TV and add your Xtream login, M3U link or Stalker portal.
+   `adb install app-release.apk`. Or copy the file to a USB drive and open it with a file manager app on the TV.
+3. Open AstraGlass2 IPTV and add your Xtream login, M3U link or Stalker portal.
 
 </details>
 
@@ -386,7 +383,7 @@ Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or n
 - Internal storage on small boxes holds only a few hours (a Chromecast with Google TV: about 2 hours of HD). Use a USB
   drive or a network share.
 - Recordings on the box or a USB drive are removed if you uninstall the app (they live in the app's own folder; on a
-  USB drive that's `Android/data/org.imdtv.iptvtv/files/Recordings`). Network-share recordings stay.
+  USB drive that's `Android/data/com.astraglass2.iptv/files/Recordings`). Network-share recordings stay.
 - DASH and encrypted streams can't be recorded. Recordings are saved as received (`.ts`), not converted.
 - No live pause and no series recording.
 
@@ -394,10 +391,10 @@ Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or n
 
 ## Free forever, private by default
 
-IMD TV is free and always will be. No accounts, no ads, no analytics, and logins are encrypted on the device. If it's
-useful to you, you can [buy me a coffee](https://ko-fi.com/majorleeevil), entirely optional.
+AstraGlass2 IPTV is free and always will be. No accounts, no ads, no analytics, and logins are encrypted on the device. If it's
+useful to you, you can [visit AstraFlow](https://astraflow.stream), entirely optional.
 
-Questions or problems: support@imd-tv.com or [GitHub issues](https://github.com/majorleeevil/imd-tv/issues).
+Questions or problems: support@astraflow.stream or [AstraFlow](https://astraflow.stream).
 
 ## For developers
 
@@ -411,11 +408,28 @@ You need JDK 17 and the Android SDK (platform 35), or Android Studio.
 ./gradlew testDebugUnitTest # unit tests
 ```
 
+AstraGlass2 IPTV uses application ID `com.astraglass2.iptv`; Kotlin namespace `org.imdtv.iptvtv` is retained.
+
 Release builds are signed with the key described in `~/.config/iptv-tv/keystore.properties` (path overridable with
 `IPTV_KEYSTORE_PROPERTIES`); without it they fall back to the debug key.
+
+On this Windows account the default properties file is
+`C:\Users\mutni\.config\iptv-tv\keystore.properties`. Its exact format is:
+
+```properties
+storeFile=C:\\Users\\mutni\\.config\\iptv-tv\\astraglass2-release.jks
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyAlias=astraglass2
+keyPassword=YOUR_KEY_PASSWORD
+```
+
+Replace the password placeholders with the actual passwords. Java Properties requires doubled backslashes
+in Windows paths (forward slashes also work). Keep the properties file and keystore outside this repository.
+The `IPTV_KEYSTORE_PROPERTIES` environment variable, if set, overrides this default path.
+
 
 </details>
 
 ## Licence
 
-[GPL-3.0](LICENSE). You may use, study, change and share IMD TV; shared changes must stay under the same licence.
+[GPL-3.0](LICENSE). You may use, study, change and share AstraGlass2 IPTV; shared changes must stay under the same licence.

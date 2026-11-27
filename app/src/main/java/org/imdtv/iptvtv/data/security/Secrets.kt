@@ -48,6 +48,13 @@ object Secrets {
         }.onSuccess { plain[it] = s }.onFailure { Log.e(TAG, "Encrypt failed; stored unencrypted", it) }.getOrDefault(s)
     }
 
+    /** Fail closed for new device secrets; legacy playlist encryption keeps its existing behavior. */
+    fun encryptRequired(s: String): String {
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return (PREFIX + Base64.encodeToString(c.iv + c.doFinal(s.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP))
+            .also { plain[it] = s }
+    }
+
     /** Null when [s] can't be decrypted (e.g. the keystore was wiped): the login reads as empty, to be entered again. */
     fun decrypt(s: String?): String? {
         if (s == null || !isEncrypted(s)) return s

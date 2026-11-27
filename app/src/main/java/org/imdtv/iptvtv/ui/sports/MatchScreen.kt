@@ -209,7 +209,7 @@ private fun EventsPanel(events: List<KeyEvent>, kit: (String?) -> Color?, modifi
     val step = with(androidx.compose.ui.platform.LocalDensity.current) { 60.dp.toPx() }
     // Down from the channels focuses it; Up/Down scroll, and Up at the top hands focus back to the channels.
     Column(modifier.panel()
-        .border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(20.dp))
+        .border(2.dp, if (focused) LocalTheme.current.colors.focusBorder else Color.Transparent, RoundedCornerShape(20.dp))
         .onFocusChanged { focused = it.isFocused }
         .onPreviewKeyEvent { e ->
             if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -274,7 +274,7 @@ private fun WatchCard(tv: OnTv, modifier: Modifier, onWatch: () -> Unit) = Focus
     val now = tv.liveAt(System.currentTimeMillis())
     // A button named after the channel: a red dot when it's on now, else its start time.
     Row(Modifier.clip(RoundedCornerShape(15.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (now) Box(Modifier.padding(end = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFFFF3B3B)))
+        if (now) Box(Modifier.padding(end = 6.dp).size(7.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.accent else Color(0xFFFF3B3B)))
         Text(tv.ch.name + if (now) "" else "  " + clockTime(tv.p.start), fontSize = 13.sp, fontWeight = FontWeight.Medium,
             color = if (f) colors.onFocus else Color.White, maxLines = 1)
     }

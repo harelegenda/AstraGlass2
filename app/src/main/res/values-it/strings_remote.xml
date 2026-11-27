@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Configurazione remota</string>
+    <string name="remote_fetch">Recupera configurazione</string>
+    <string name="remote_automatic">Recupera all’avvio dell’app</string>
+    <string name="remote_idle">Inserisci Device-ID e Device-Key sul sito di configurazione.</string>
+    <string name="remote_fetching">Verifica della configurazione…</string>
+    <string name="remote_preparing">Download della playlist…</string>
+    <string name="remote_applying">Applicazione della playlist…</string>
+    <string name="remote_applied">Configurazione applicata.</string>
+    <string name="remote_unchanged">La configurazione è aggiornata.</string>
+    <string name="remote_not_configured">Non è ancora stata assegnata una configurazione.</string>
+    <string name="remote_auth_error">Device-ID o Device-Key non accettato.</string>
+    <string name="remote_offline">Server o playlist non disponibile. La playlist salvata resta disponibile.</string>
+    <string name="remote_error">Impossibile applicare la configurazione. Riprova.</string>
+    <string name="remote_identity_error">Impossibile aprire la chiave in modo sicuro. Riavvia l’app.</string>
+    <string name="remote_follower">Questa TV segue un dispositivo principale LAN. Configura la playlist sul dispositivo principale.</string>
+</resources>

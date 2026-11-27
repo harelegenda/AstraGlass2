@@ -52,6 +52,7 @@ data class VodItem(
 data class VodDetail(
     val backdrop: String?, val plot: String?, val genre: String?, val director: String?, val cast: String?,
     val durationSecs: Int?, val episodes: List<Episode> = emptyList(), val height: Int? = null,
+    val poster: String? = null,
 )
 
 fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, year, rating, categoryId, streamUrl, providerId)
@@ -184,6 +185,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     data class Reopen(val kind: Kind, val gridId: Long?, val row: Any?, val index: Int, val listIndex: Int, val listOffset: Int)
     var reopen: Reopen? = null
     val details = MutableStateFlow<Map<Long, VodDetail>>(emptyMap())
+    private val providerDetails = mutableMapOf<Long, VodDetail>()
+    private val detailLoads = mutableSetOf<Long>()
 
     init {
         viewModelScope.launch { clearQueryOnScopeChange(searchScope, query) }
@@ -220,19 +223,33 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     /** Loads plot/backdrop/episodes once per item; failures are logged and leave the hero without them. */
     fun loadDetail(item: VodItem) {
-        if (details.value.containsKey(item.id)) return
+        if (!detailLoads.add(item.id)) return
         viewModelScope.launch {
+            try {
             val p = providerOf(item) ?: return@launch
             // M3U has no movie details, and asking would download and hold the whole playlist; Stalker has no detail call.
             if (item.kind == Kind.MOVIE && p.type != ProviderType.XTREAM && !p.type.mediaServer) return@launch
             runCatching {
-                if (item.kind == Kind.MOVIE) source(p).movieDetail(item.remoteId).let {
+                providerDetails[item.id] ?: if (item.kind == Kind.MOVIE) source(p).movieDetail(item.remoteId).let {
                     VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
                 } else source(p).seriesDetail(item.remoteId).let {
-                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes)
+                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster)
                 }
-            }.onSuccess { d -> details.value = details.value + (item.id to d) }
+            }.onSuccess { d ->
+                providerDetails[item.id] = d
+                details.value = details.value + (item.id to d)
+                if (item.kind == Kind.SERIES && c.settings.settings.first().tvmazeImages) {
+                    try {
+                        val imdb = item.remoteId.takeIf { Regex("tt\\d+").matches(it) }
+                        val enriched = c.metadata.enrich(item.name, item.year, imdb, d.episodes,
+                            seriesImageUrls = listOf(item.poster, d.poster, d.backdrop))
+                        if (c.settings.settings.first().tvmazeImages) details.value = details.value + (item.id to d.copy(episodes = enriched))
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { Log.w("IptvVod", "TVmaze enrichment unavailable", e) }
+                }
+            }
                 .onFailure { Log.w("IptvVod", "Detail failed for ${item.name}", it) }
+            } finally { detailLoads.remove(item.id) }
         }
     }
 

@@ -3,13 +3,45 @@ package org.imdtv.iptvtv.ui.theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.graphics.luminance
 import org.imdtv.iptvtv.data.settings.ThemeId
 import org.imdtv.iptvtv.data.settings.ThemeColour
 import org.imdtv.iptvtv.data.settings.themeIdOf
 
 class ThemesTest {
+    @Test fun cinemaIsTheDefaultAndOnlyTwoThemesAreOffered() {
+        assertEquals(ThemeId.ASTRA_CINEMA, org.imdtv.iptvtv.data.settings.AppSettings().theme)
+        assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf(null))
+        assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf("ASTRA_CINEMA"))
+        assertEquals(ThemeId.CELESTIAL_GLASS, themeIdOf("CELESTIAL_GLASS"))
+        assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES)
+    }
+
+    @Test fun cinemaPaletteStaysHighContrastWithAnySavedColourOrMode() {
+        val c = colorsOf(ThemeId.ASTRA_CINEMA)
+        val white = androidx.compose.ui.graphics.Color.White
+        assertEquals(listOf(androidx.compose.ui.graphics.Color(0xFF0D0D10), androidx.compose.ui.graphics.Color(0xFF141418)), c.bg)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFE50914), c.accent)
+        assertEquals(c.accent, c.focusBorder)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF2D2D37), c.outline)
+        assertEquals(white, c.focus)
+        assertEquals(white, c.text)
+        assertTrue(c.cell.alpha > .8f && c.cell.alpha < 1f)
+        // WCAG relative luminance contrast for the main text and inverse focus text.
+        fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+            val x = a.luminance(); val y = b.luminance()
+            return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
+        }
+        assertTrue(contrast(c.text, c.vodBg) >= 7f)
+        assertTrue(contrast(c.focus, c.onFocus) >= 7f)
+        ThemeColour.entries.forEach { colour ->
+            assertEquals(c, colorsOf(ThemeId.ASTRA_CINEMA, colour))
+            assertEquals(c, colorsOf(ThemeId.ASTRA_CINEMA, colour, dark = true))
+        }
+    }
+
     @Test fun oldNamesReadAsCelestialGlass() {
-        listOf("SKY_GLASS", "MIDNIGHT", "PLEZY", "CUSTOM", "nonsense", null)
+        listOf("SKY_GLASS", "MIDNIGHT", "PLEZY", "CUSTOM", "nonsense")
             .forEach { assertEquals(it, ThemeId.CELESTIAL_GLASS, themeIdOf(it)) }
     }
 
@@ -51,5 +83,5 @@ class ThemesTest {
     }
 
     @Test fun interOnlyForTheGlassThemes() = assertEquals(
-        setOf(ThemeId.CELESTIAL_GLASS, ThemeId.LIQUID_GLASS), ThemeId.entries.filter { usesInter(it) }.toSet())
+        setOf(ThemeId.ASTRA_CINEMA, ThemeId.CELESTIAL_GLASS, ThemeId.LIQUID_GLASS), ThemeId.entries.filter { usesInter(it) }.toSet())
 }

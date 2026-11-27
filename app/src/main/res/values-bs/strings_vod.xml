@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigation labels (XMB, Xcube) -->
+    <string name="vod_nav_search">Pretraga</string>
+    <string name="vod_nav_live">TV uživo</string>
+    <string name="vod_nav_movies">Filmovi</string>
+    <string name="vod_nav_series">Serije</string>
+    <string name="vod_nav_recordings">Snimci</string>
+    <string name="vod_nav_settings">Postavke</string>
+
+    <!-- Retro -->
+    <string name="vod_retro_tab_search">PRETRAGA</string>
+    <string name="vod_retro_tab_guide">TV VODIČ</string>
+    <string name="vod_retro_tab_movies">FILMOVI</string>
+    <string name="vod_retro_tab_series">SERIJE</string>
+    <string name="vod_retro_tab_recordings">SNIMCI</string>
+    <string name="vod_retro_tab_settings">POSTAVKE</string>
+    <string name="vod_retro_more">VIŠE…</string>
+    <string name="vod_retro_back">NAZAD</string>
+    <string name="vod_retro_press">"Pritisnite "</string>
+    <string name="vod_retro_select">SELECT</string>
+    <string name="vod_retro_to_view">" za gledanje"</string>
+
+    <!-- Xcube -->
+    <string name="vod_xcube_blade_search">pretraga</string>
+    <string name="vod_xcube_blade_live">tv uživo</string>
+    <string name="vod_xcube_blade_movies">filmovi</string>
+    <string name="vod_xcube_blade_series">serije</string>
+    <string name="vod_xcube_blade_recordings">snimci</string>
+    <string name="vod_xcube_blade_settings">postavke</string>
+    <string name="vod_xcube_back">↩ Nazad</string>
+    <string name="vod_xcube_select_ok">Odaberite tipkom OK</string>
+    <string name="vod_xcube_blades">◀ kartice ▶</string>
+
+    <!-- Shared -->
+    <string name="vod_uncategorised">Bez kategorije</string>
+    <string name="vod_live_categories_hidden">Sve kategorije TV-a uživo su skrivene. Ponovo ih prikažite u Postavke › Kanali i kategorije.</string>
+    <string name="vod_all">Sve</string>
+    <string name="vod_all_movies">Svi filmovi</string>
+    <string name="vod_all_series">Sve serije</string>
+    <string name="vod_search_in">Pretraži %1$s…</string>
+    <string name="vod_no_matches">Nema rezultata</string>
+    <string name="vod_nothing_here">Ovdje nema sadržaja</string>
+    <string name="vod_no_channels">Nema kanala</string>
+    <string name="vod_no_guide_info">Nema podataka u vodiču</string>
+    <string name="vod_next_programme">Slijedi: %1$s %2$s</string>
+    <string name="vod_now_programme">Sada: %1$s %2$s–%3$s</string>
+    <string name="vod_cancel">Odustani</string>
+    <string name="vod_ok">OK</string>
+    <string name="vod_minutes_short">%1$d min</string>
+    <string name="vod_hours_short">%1$d h</string>
+    <string name="vod_hours_minutes_short">%1$d h %2$d min</string>
+
+    <!-- Search -->
+    <string name="vod_search_hint">Pretraži kanale, filmove i serije</string>
+    <string name="vod_search_prompt">Unesite ili izgovorite dio naziva</string>
+    <string name="vod_search_channels">Kanali</string>
+    <string name="vod_search_movies">Filmovi</string>
+    <string name="vod_search_series">Serije</string>
+    <string name="vod_search_no_channels">Nijedan kanal nije pronađen</string>
+    <string name="vod_search_no_movies">Nijedan film nije pronađen</string>
+    <string name="vod_search_no_series">Nijedna serija nije pronađena</string>
+    <string name="vod_search_none_found">Ništa nije pronađeno</string>
+    <string name="vod_search_count_of">%1$d od %2$d</string>
+    <string name="vod_search_heading">"%1$s  %2$s"</string>
+    <string name="vod_xmb_search">Pretraži…</string>
+    <string name="vod_xmb_search_query">Pretraga: %1$s</string>
+    <string name="vod_xmb_search_section">%1$s (%2$s)</string>
+    <string name="vod_xmb_no_recordings">Još nema snimaka. Držite OK na kanalu u TV-u uživo da ga snimite.</string>
+
+    <!-- Movies and series -->
+    <string name="vod_continue_watching">Nastavi gledati</string>
+    <string name="vod_updating_movies">Ažuriranje filmova…</string>
+    <string name="vod_updating_series">Ažuriranje serija…</string>
+    <string name="vod_category">Kategorija</string>
+    <string name="vod_category_pill">◀ %1$s</string>
+    <string name="vod_favourites_row">★ Omiljeni</string>
+    <string name="vod_categories_header">KATEGORIJE</string>
+    <string name="vod_director">Režija: %1$s</string>
+    <string name="vod_cast">Uloge: %1$s</string>
+    <string name="vod_btn_resume_from">"▶  Nastavi od %1$s"</string>
+    <string name="vod_btn_from_start">"↺  Od početka"</string>
+    <string name="vod_btn_play">"▶  Reproduciraj"</string>
+    <string name="vod_btn_choose_source">Odaberi izvor</string>
+    <string name="vod_btn_favourited">"★  U omiljenima"</string>
+    <string name="vod_btn_favourite">"☆  Dodaj u omiljene"</string>
+    <string name="vod_btn_watched">"✓  Odgledano"</string>
+    <string name="vod_btn_mark_watched">Označi kao odgledano</string>
+    <string name="vod_btn_resume_episode">"▶  Nastavi S%1$d · E%2$d"</string>
+    <string name="vod_btn_play_episode">"▶  Reproduciraj S%1$d · E%2$d"</string>
+    <string name="vod_btn_mark_episode_watched">Označi E%1$d kao odgledanu</string>
+    <string name="vod_more_like_this">Slični naslovi</string>
+    <string name="vod_loading_episodes">Učitavanje epizoda…</string>
+    <string name="vod_season_tab">Sezona %1$d</string>
+    <string name="vod_episode_short">E%1$d</string>
+    <string name="vod_season_episode">S%1$d · E%2$d</string>
+    <string name="vod_episode_title">%1$s S%2$dE%3$d</string>
+    <string name="vod_menu_play_from_start">Reproduciraj od početka</string>
+    <string name="vod_menu_mark_unwatched">Označi kao neodgledano</string>
+    <plurals name="vod_seasons">
+        <item quantity="one">%d sezona</item>
+        <item quantity="few">%d sezone</item>
+        <item quantity="other">%d sezona</item>
+    </plurals>
+
+    <!-- Recording: prompts and notices -->
+    <string name="vod_rec_starts_soon">Snimanje uskoro počinje</string>
+    <string name="vod_rec_starts_soon_body">Snimanje emisije %1$s na kanalu %2$s počinje za 1 minutu. Vaš račun dozvoljava jedan stream, pa će se gledanje prekinuti.</string>
+    <string name="vod_rec_record">Snimi</string>
+    <string name="vod_rec_keep_watching">Nastavi gledati</string>
+    <string name="vod_rec_stop_q">Zaustaviti snimanje?</string>
+    <string name="vod_rec_stop_to_watch_body">Za gledanje je potrebna vaša jedina veza, pa će se snimanje emisije %1$s zaustaviti. Zaustaviti snimanje?</string>
+    <string name="vod_rec_keep_recording">Nastavi snimati</string>
+    <string name="vod_rec_stop_recording">Zaustavi snimanje</string>
+    <string name="vod_rec_record_channel_q">Snimiti %1$s?</string>
+    <string name="vod_rec_record_now_body">Za snimanje je potrebna vaša jedina veza, pa će se gledanje prekinuti.</string>
+    <string name="vod_rec_notice_recording">Snimanje: %1$s</string>
+    <string name="vod_rec_notice_no_free">Nema slobodne veze: snima se %1$s</string>
+    <string name="vod_rec_notice_scheduled">Zakazano: %1$s, %2$s %3$s</string>
+    <string name="vod_rec_notice_watching_stopped">Snimanje: %1$s — gledanje je prekinuto</string>
+    <string name="vod_rec_notice_only_connection">Snimanje emisije %1$s koristi vašu jedinu vezu</string>
+    <string name="vod_rec_notice_no_usb">Snimanje nije uspjelo: USB uređaj nije pronađen</string>
+    <string name="vod_rec_notice_title_reason">%1$s: %2$s</string>
+
+    <!-- Recording: notification -->
+    <string name="vod_rec_channel_name">Snimanje</string>
+    <string name="vod_rec_notification_starting">Pokretanje snimanja</string>
+    <string name="vod_rec_notification_one">Snimanje: %1$s</string>
+    <plurals name="vod_rec_notification_many">
+        <item quantity="one">Snima se %1$d emisija</item>
+        <item quantity="few">Snimaju se %1$d emisije</item>
+        <item quantity="other">Snima se %1$d emisija</item>
+    </plurals>
+
+    <!-- Recording: list -->
+    <string name="vod_rec_status_scheduled">Zakazano</string>
+    <string name="vod_rec_status_recording">Snimanje · završava u %1$s</string>
+    <string name="vod_rec_status_stopped">Zaustavljeno</string>
+    <string name="vod_rec_status_failed">Neuspjelo</string>
+    <string name="vod_rec_reason_app_closed">Zaustavljeno — aplikacija je zatvorena</string>
+    <string name="vod_rec_reason_missed">Propušteno — uređaj je bio isključen</string>
+    <string name="vod_rec_reason_skipped">Preskočeno — gledali ste TV</string>
+    <string name="vod_rec_reason_channel_gone">Kanal više nije na listi</string>
+    <string name="vod_rec_reason_no_connection">Nema slobodne veze</string>
+    <string name="vod_rec_reason_cant_start">Neuspjelo — snimanje nije moguće pokrenuti</string>
+    <string name="vod_rec_reason_no_usb">Neuspjelo — USB uređaj nije pronađen</string>
+    <string name="vod_rec_reason_stream_lost">Zaustavljeno — stream je prekinut</string>
+    <string name="vod_rec_reason_second_stream">Neuspjelo — operater je odbio drugi stream</string>
+    <string name="vod_rec_reason_storage_full">Zaustavljeno — pohrana je puna</string>
+    <string name="vod_rec_reason_drm">Ovaj kanal koristi DRM (%1$s) i nije ga moguće snimati</string>
+    <string name="vod_rec_reason_unsupported">Ovaj kanal nije moguće snimati (%1$s)</string>
+    <string name="vod_rec_reason_no_start">Neuspjelo — kanal se nije pokrenuo</string>
+    <string name="vod_rec_reason_no_start_http">Neuspjelo — kanal se nije pokrenuo (HTTP %1$s)</string>
+    <string name="vod_rec_reason_cant_save">Neuspjelo — nije moguće sačuvati na %1$s: %2$s</string>
+    <string name="vod_rec_store_internal">internu pohranu</string>
+    <string name="vod_rec_store_usb">USB uređaj</string>
+    <string name="vod_rec_store_smb">mrežnu dijeljenu mapu</string>
+    <string name="vod_rec_delete_q">Izbrisati %1$s?</string>
+    <string name="vod_rec_delete">Izbriši</string>
+    <string name="vod_rec_play">Reproduciraj</string>
+    <string name="vod_rec_cancel_recording">Otkaži snimanje</string>
+    <string name="vod_rec_none_guide">Još nema snimaka. Držite OK na kanalu u vodiču da ga snimite.</string>
+
+    <!-- Recording: settings -->
+    <string name="vod_rec_title">Snimanje</string>
+    <string name="vod_rec_switch_expl">Snimajte kanale uživo iz vodiča (držite OK na kanalu)</string>
+    <string name="vod_rec_save_to">Sačuvaj u</string>
+    <string name="vod_rec_save_to_expl">Odredište novih snimaka</string>
+    <string name="vod_rec_store_internal_title">Interna pohrana</string>
+    <string name="vod_rec_store_smb_title">Mrežna dijeljena mapa</string>
+    <string name="vod_rec_usb">USB uređaj</string>
+    <string name="vod_rec_usb_none">USB uređaj (nije pronađen)</string>
+    <string name="vod_rec_usb_expl">Uređaj na koji se snimci spremaju</string>
+    <string name="vod_rec_plug_usb">Prvo priključite USB uređaj</string>
+    <string name="vod_rec_not_set">Nije postavljeno</string>
+    <string name="vod_rec_server">Server</string>
+    <string name="vod_rec_server_expl">Naziv ili adresa, npr. nas ili 192.168.1.20</string>
+    <string name="vod_rec_share">Dijeljena mapa</string>
+    <string name="vod_rec_share_expl">Naziv dijeljene mape na serveru</string>
+    <string name="vod_rec_folder">Podmapa</string>
+    <string name="vod_rec_folder_expl">Unutar dijeljene mape; prazno = početna mapa</string>
+    <string name="vod_rec_folder_top">Početak dijeljene mape</string>
+    <string name="vod_rec_username">Korisničko ime</string>
+    <string name="vod_rec_username_expl">Prazno = gost</string>
+    <string name="vod_rec_guest">Gost</string>
+    <string name="vod_rec_password">Lozinka</string>
+    <string name="vod_rec_password_expl">Čuva se šifrirano na ovom uređaju; ne ulazi u sigurnosne kopije</string>
+    <string name="vod_rec_test">Testiraj</string>
+    <string name="vod_rec_test_expl">Kreira i briše malu datoteku</string>
+    <string name="vod_rec_testing">Testiranje…</string>
+    <string name="vod_rec_test_failed">Neuspjelo: %1$s</string>
+    <string name="vod_rec_free_space_title">Slobodan prostor</string>
+    <string name="vod_rec_free_space_expl">Na lokaciji za snimke</string>
+    <string name="vod_rec_free_unknown">Slobodan prostor nije poznat</string>
+    <string name="vod_rec_free_space">Oko %1$s GB slobodno ≈ %2$s HD</string>
+    <string name="vod_rec_start_early">Započni ranije</string>
+    <string name="vod_rec_start_early_expl">Vremena u vodiču mogu odstupati: zakazana snimanja počinju ovoliko ranije</string>
+    <string name="vod_rec_end_late">Završi kasnije</string>
+    <string name="vod_rec_end_late_expl">…i završavaju ovoliko kasnije</string>
+    <string name="vod_rec_keep_awake">Drži uređaj budnim tokom snimanja</string>
+    <string name="vod_rec_keep_awake_expl">Sprječava prelazak uređaja u stanje mirovanja ili isključivanje Wi-Fi veze tokom snimanja</string>
+    <string name="vod_rec_before_title">Prije snimanja</string>
+    <string name="vod_rec_info">Za snimanje jednog kanala dok gledate drugi potrebne su dvije veze kod operatera. Xtream računi aplikaciji daju podatak o ograničenju, a M3U liste ne. Mali uređaji imaju malo prostora: Chromecast s Google TV-om ima oko 4 GB slobodno, što je oko 2 sata HD snimka. Za više prostora koristite USB uređaj ili mrežnu dijeljenu mapu. Snimci na uređaju ili USB-u brišu se ako deinstalirate aplikaciju.</string>
+    <string name="vod_rec_off_title">Isključiti snimanje?</string>
+    <string name="vod_rec_off_body">Zakazana snimanja se otkazuju, a sva trenutna snimanja zaustavljaju. Vaši snimci ostaju sačuvani.</string>
+    <string name="vod_rec_turn_off">Isključi</string>
+
+    <!-- Files and logo packs -->
+    <string name="vod_files_internal">Interna pohrana</string>
+    <string name="vod_files_usb">USB</string>
+    <string name="vod_files_choose_manager">Odaberite upravitelj datoteka</string>
+    <string name="vod_pack_no_space">Nema dovoljno prostora za uvoz ovog paketa</string>
+    <string name="vod_pack_no_images">U ovoj ZIP arhivi nema slika</string>
+    <string name="vod_pack_unreadable">Ovu ZIP arhivu nije moguće pročitati</string>
+    <string name="vod_search_later">Kasnije</string>
+    <string name="vod_search_no_programmes">Nijedna emisija nije pronađena</string>
+    <string name="vod_search_on_now">Trenutno se emituje</string>
+    <string name="vod_stremio_no_stream">Nema streama za reprodukciju: dodaci za ovaj naslov nude samo torrente ili nemaju sadržaja</string>
+</resources>

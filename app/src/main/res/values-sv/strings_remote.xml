@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Fjärrinstallation</string>
+    <string name="remote_fetch">Hämta konfiguration</string>
+    <string name="remote_automatic">Hämta när appen startar</string>
+    <string name="remote_idle">Ange Device-ID och Device-Key på din installationswebbplats.</string>
+    <string name="remote_fetching">Kontrollerar konfiguration…</string>
+    <string name="remote_preparing">Hämtar spellista…</string>
+    <string name="remote_applying">Tillämpar spellista…</string>
+    <string name="remote_applied">Konfigurationen har tillämpats.</string>
+    <string name="remote_unchanged">Konfigurationen är aktuell.</string>
+    <string name="remote_not_configured">Ingen konfiguration har tilldelats ännu.</string>
+    <string name="remote_auth_error">Device-ID eller Device-Key accepterades inte.</string>
+    <string name="remote_offline">Servern eller spellistan är inte tillgänglig. Din sparade spellista finns kvar.</string>
+    <string name="remote_error">Konfigurationen kunde inte tillämpas. Försök igen.</string>
+    <string name="remote_identity_error">Enhetsnyckeln kunde inte öppnas säkert. Starta om appen.</string>
+    <string name="remote_follower">Denna TV följer en LAN-master. Konfigurera spellistan på mastern.</string>
+</resources>

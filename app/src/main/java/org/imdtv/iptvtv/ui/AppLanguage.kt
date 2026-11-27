@@ -15,7 +15,7 @@ import java.util.Locale
  */
 object AppLanguage {
     /** Offered in Settings, after "System default". Each is shown in its own language. */
-    val TAGS = listOf("en", "fr", "es", "pl", "nl", "de", "it", "pt", "tr", "ro", "el", "sv", "sq")
+    val TAGS = listOf("en", "fr", "es", "pl", "nl", "de", "it", "pt", "tr", "ro", "el", "sv", "sq", "bs")
 
     private const val PREFS = "app_language"
     private const val KEY = "tag"
@@ -48,5 +48,5 @@ object AppLanguage {
     }
 
     /** "Deutsch", "Ελληνικά", … */
-    fun nativeName(tag: String): String = Locale.forLanguageTag(tag).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.titlecase(Locale.forLanguageTag(tag)) }
+    fun nativeName(tag: String): String = if (tag == "bs") "Bosanski" else Locale.forLanguageTag(tag).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.titlecase(Locale.forLanguageTag(tag)) }
 }

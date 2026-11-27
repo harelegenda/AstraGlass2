@@ -13,7 +13,7 @@ import kotlinx.serialization.json.put
 import java.util.Base64
 
 /** A channel's DRM as the playlist gave it (Kodi `license_type` / `license_key`); read with [drmSpec] at play time. */
-data class Drm(val type: String, val key: String?)
+data class Drm(val type: String, val key: String?) : java.io.Serializable
 
 enum class DrmScheme { CLEARKEY, WIDEVINE }
 

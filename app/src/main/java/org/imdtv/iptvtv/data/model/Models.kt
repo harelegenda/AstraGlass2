@@ -6,7 +6,7 @@ enum class Kind { LIVE, MOVIE, SERIES }
 
 enum class StreamFormat { TS, HLS }
 
-data class Category(val remoteId: String, val name: String, val kind: Kind)
+data class Category(val remoteId: String, val name: String, val kind: Kind) : java.io.Serializable
 
 data class Channel(
     val remoteId: String,
@@ -21,7 +21,7 @@ data class Channel(
     val archiveDays: Int? = null,
     /** M3U catch-up, packed "type|template"; see ChannelEntity. */
     val catchupSource: String? = null,
-)
+) : java.io.Serializable
 
 data class Movie(
     val remoteId: String,
@@ -33,7 +33,7 @@ data class Movie(
     val streamUrl: String?,
     /** When the provider added it (epoch ms); null = it doesn't say (M3U). */
     val added: Long? = null,
-)
+) : java.io.Serializable
 
 data class Series(
     val remoteId: String,
@@ -44,7 +44,7 @@ data class Series(
     val rating: Double?,
     /** When the provider added or last changed it (epoch ms); null = it doesn't say. */
     val added: Long? = null,
-)
+) : java.io.Serializable
 
 data class Episode(
     val remoteId: String,

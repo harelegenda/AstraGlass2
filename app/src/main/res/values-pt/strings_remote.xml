@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Configuração remota</string>
+    <string name="remote_fetch">Obter configuração</string>
+    <string name="remote_automatic">Obter ao iniciar a aplicação</string>
+    <string name="remote_idle">Introduza Device-ID e Device-Key no seu site de configuração.</string>
+    <string name="remote_fetching">A verificar a configuração…</string>
+    <string name="remote_preparing">A transferir a lista…</string>
+    <string name="remote_applying">A aplicar a lista…</string>
+    <string name="remote_applied">Configuração aplicada.</string>
+    <string name="remote_unchanged">A configuração está atualizada.</string>
+    <string name="remote_not_configured">Ainda não foi atribuída nenhuma configuração.</string>
+    <string name="remote_auth_error">Device-ID ou Device-Key não foi aceite.</string>
+    <string name="remote_offline">Servidor ou lista indisponível. A lista guardada continua disponível.</string>
+    <string name="remote_error">Não foi possível aplicar a configuração. Tente novamente.</string>
+    <string name="remote_identity_error">Não foi possível abrir a chave do dispositivo em segurança. Reinicie a aplicação.</string>
+    <string name="remote_follower">Esta TV segue um mestre da LAN. Configure a lista no mestre.</string>
+</resources>

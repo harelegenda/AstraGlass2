@@ -21,6 +21,7 @@ import androidx.tv.material3.Icon
 import kotlinx.coroutines.delay
 import org.imdtv.iptvtv.R
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -64,7 +65,8 @@ enum class Tab(val label: String, @androidx.annotation.DrawableRes val icon: Int
 
 /** The main menu's entries: Recordings only while recording is switched on, SportsHub unless hidden in its settings. */
 fun visibleTabs(recordingOn: Boolean, sportsOn: Boolean = false): List<Tab> =
-    Tab.entries.filter { (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) }
+    listOf(Tab.SEARCH, Tab.LIVE, Tab.SPORTS, Tab.MOVIES, Tab.SERIES, Tab.RECORDINGS, Tab.SETTINGS)
+        .filter { (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) }
 
 /** A D-pad focusable, OK-clickable box that tells its content whether it has focus. */
 @Composable
@@ -81,6 +83,7 @@ fun FocusBox(
     val self = remember { FocusRequester() }
     Box(
         modifier
+            .then(if (focused && LocalTheme.current.colors.cinema) Modifier.border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(10.dp)) else Modifier)
             .focusRequester(self)
             .onFocusChanged { if (it.isFocused != focused) { focused = it.isFocused; if (focused) onFocused() } }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = { runCatching { self.requestFocus() }; if (!focused) onFocused(); onClick() }),
@@ -101,10 +104,11 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
     ) {
         tabs.forEach { t ->
             FocusBox(onClick = { onSelect(t) }, modifier = if (t == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier) { f ->
-                val fg = when { f -> Color.Black; t == selected -> Color.White; else -> LocalTheme.current.colors.muted }
+                val active = LocalTheme.current.colors.cinema && t == selected
+                val fg = when { f || active -> Color.Black; t == selected -> Color.White; else -> LocalTheme.current.colors.muted }
                 Row(
                     Modifier.clip(RoundedCornerShape(15.dp))
-                        .background(when { f -> Color.White; t == selected -> Color(0x1FFFFFFF); else -> Color.Transparent })
+                        .background(when { f || active -> Color.White; t == selected -> Color(0x1FFFFFFF); else -> Color.Transparent })
                         .padding(horizontal = 13.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

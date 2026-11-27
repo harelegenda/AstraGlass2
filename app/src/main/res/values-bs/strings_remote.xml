@@ -1,0 +1,46 @@
+<resources>
+    <string name="remote_title">Udaljeno podešavanje</string>
+    <string name="remote_fetch">Preuzmi konfiguraciju</string>
+    <string name="remote_automatic">Preuzmi pri pokretanju aplikacije</string>
+    <string name="remote_idle">Unesite ovaj ID i ključ uređaja na web-stranici za podešavanje.</string>
+    <string name="remote_fetching">Provjera konfiguracije…</string>
+    <string name="remote_preparing">Preuzimanje liste kanala…</string>
+    <string name="remote_applying">Primjena liste kanala…</string>
+    <string name="remote_applied">Konfiguracija je primijenjena.</string>
+    <string name="remote_unchanged">Konfiguracija je ažurna.</string>
+    <string name="remote_not_configured">Konfiguracija još nije dodijeljena.</string>
+    <string name="remote_auth_error">ID ili ključ uređaja nije prihvaćen.</string>
+    <string name="remote_offline">Server ili lista kanala nisu dostupni. Sačuvana lista kanala je i dalje dostupna.</string>
+    <string name="remote_error">Konfiguraciju nije moguće primijeniti. Pokušajte ponovo.</string>
+    <string name="remote_identity_error">Nije moguće sigurno pristupiti ključu uređaja. Ponovo pokrenite aplikaciju.</string>
+    <string name="remote_follower">Ovaj TV prati glavni uređaj u lokalnoj mreži. Podesite listu kanala na glavnom uređaju.</string>
+    <string name="remote_invalid_request">Server je odbio zahtjev za konfiguraciju.</string>
+    <string name="remote_rate_limited">Previše zahtjeva. Sačekajte 15 minuta.</string>
+    <string name="remote_unavailable">Usluga konfiguracije privremeno nije dostupna.</string>
+    <string name="remote_method_not_allowed">Server je odbio HTTP metodu.</string>
+    <string name="remote_json_required">Server zahtijeva zahtjev u JSON formatu.</string>
+    <string name="remote_body_too_large">Zahtjev za konfiguraciju je prevelik.</string>
+    <string name="remote_http_error">Server je vratio HTTP grešku.</string>
+    <string name="remote_timeout">Zahtjev je istekao. Pokušajte ponovo.</string>
+    <string name="remote_server_unreachable">Nije moguće pristupiti serveru za konfiguraciju.</string>
+    <string name="remote_playlist_unreachable">Nije moguće pristupiti operateru liste kanala.</string>
+    <string name="remote_invalid_response">Server je vratio neispravnu konfiguraciju.</string>
+    <string name="remote_import_failed">Konfiguracija je preuzeta, ali listu kanala nije moguće uvesti.</string>
+    <string name="remote_device_id">ID uređaja</string>
+    <string name="remote_device_key">Ključ uređaja</string>
+    <string name="remote_validation_error">%1$s %2$s: %3$s</string>
+    <string name="remote_http_details">%1$s (HTTP %2$d%3$s)</string>
+    <string name="remote_reason_unknown_playlist_type">Nepoznata vrsta liste kanala</string>
+    <string name="remote_reason_invalid_configuration">Neispravna konfiguracija</string>
+    <string name="remote_reason_missing_body">Nedostaje tijelo odgovora</string>
+    <string name="remote_reason_invalid_json">Neispravan JSON</string>
+    <string name="remote_reason_expected_object">Očekivan je JSON objekt</string>
+    <string name="remote_reason_unsupported_version">Nepodržana verzija</string>
+    <string name="remote_reason_invalid_playlist_object">Objekt liste kanala nedostaje ili je pogrešnog tipa</string>
+    <string name="remote_reason_unknown_status">Nepoznat status konfiguracije</string>
+    <string name="remote_reason_missing_field">Nedostaje obavezno polje</string>
+    <string name="remote_reason_invalid_type">Neispravan tip podataka</string>
+    <string name="remote_reason_playlist_type_changed">Promjena vrste zahtijeva novi ID liste kanala</string>
+    <string name="remote_reason_missing_host">Nedostaje naziv servera</string>
+    <string name="remote_setup_address" translatable="false">www.astraflow.stream/upload</string>
+</resources>

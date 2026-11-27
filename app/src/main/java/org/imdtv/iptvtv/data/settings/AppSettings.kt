@@ -5,13 +5,17 @@ import org.imdtv.iptvtv.R
 
 /** Layout themes (spec §6A); each sub-stage appends its entry, so the drop-down lists only built themes. */
 enum class ThemeId(val label: String, @StringRes val labelRes: Int) {
+    ASTRA_CINEMA("Astra Cinema", R.string.set_a_theme_astra_cinema),
     CELESTIAL_GLASS("Celestial Glass", R.string.set_a_theme_celestial_glass), CELESTIAL_PLUS("Celestial +", R.string.set_a_theme_celestial_plus),
     CELESTIAL_RETRO("Celestial Retro", R.string.set_a_theme_celestial_retro), LIQUID_GLASS("Liquid Glass", R.string.set_a_theme_liquid_glass),
     XCUBE_180("Xcube 360", R.string.set_a_theme_xcube), GAMESTATION("Gamestation", R.string.set_a_theme_gamestation)
 }
 
 /** A stored theme name this build doesn't know (old SKY_GLASS/MIDNIGHT…, or a newer build's theme) reads as the default. */
-fun themeIdOf(stored: String?): ThemeId = ThemeId.entries.find { it.name == stored } ?: ThemeId.CELESTIAL_GLASS
+val APPEARANCE_THEMES = listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA)
+
+fun themeIdOf(stored: String?): ThemeId =
+    if (stored == null) ThemeId.ASTRA_CINEMA else ThemeId.entries.find { it.name == stored } ?: ThemeId.CELESTIAL_GLASS
 
 /**
  * Background colour for Celestial Glass and Liquid Glass (Appearance › Theme colour). ARGB stops: [glass] is Celestial
@@ -139,7 +143,7 @@ fun Map<String, Int>.encodeChannelDelays() = entries.joinToString("\n") { "${it.
 enum class VodSort(@StringRes val labelRes: Int) { PLAYLIST(R.string.set_b_vod_sort_playlist), AZ(R.string.set_b_vod_sort_az), ADDED(R.string.set_b_vod_sort_added) }
 
 data class AppSettings(
-    val theme: ThemeId = ThemeId.CELESTIAL_GLASS,
+    val theme: ThemeId = ThemeId.ASTRA_CINEMA,
     val autoplayOnScroll: Boolean = false,
     val audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE,
     val lastChannelOnStart: Boolean = true,
@@ -220,6 +224,7 @@ data class AppSettings(
     val mergeAcross: Boolean = false,
     val mergeBy: MergeBy = MergeBy.RESOLUTION,
     val vodTwoRows: Boolean = false,
+    val tvmazeImages: Boolean = true,
     val titleSize: TitleSize = TitleSize.LARGE,
     val vodTitleSize: TitleSize = TitleSize.LARGE,
     val epgTextSize: EpgTextSize = EpgTextSize.MEDIUM,
@@ -325,5 +330,5 @@ fun guideRowChoices(h: HeaderSize, liquid: Boolean): List<Int> =
     headerRowFactor(h, liquid).let { f -> (Math.round(GUIDE_ROWS.first() * f)..Math.round(GUIDE_ROWS.last() * f)).toList() }
 
 /** The Subtitle language choices besides "TV language" (ISO 639-1); shown sorted by display name. */
-val SUBTITLE_LANGUAGES = listOf("ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi", "fr", "he", "hi", "hr",
+val SUBTITLE_LANGUAGES = listOf("ar", "bg", "bs", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi", "fr", "he", "hi", "hr",
     "hu", "id", "it", "ja", "ko", "nl", "no", "pl", "pt", "ro", "ru", "sk", "sv", "th", "tr")

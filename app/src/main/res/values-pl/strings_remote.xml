@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Konfiguracja zdalna</string>
+    <string name="remote_fetch">Pobierz konfigurację</string>
+    <string name="remote_automatic">Pobieraj przy uruchomieniu</string>
+    <string name="remote_idle">Wpisz Device-ID i Device-Key na stronie konfiguracji.</string>
+    <string name="remote_fetching">Sprawdzanie konfiguracji…</string>
+    <string name="remote_preparing">Pobieranie playlisty…</string>
+    <string name="remote_applying">Stosowanie playlisty…</string>
+    <string name="remote_applied">Konfiguracja zastosowana.</string>
+    <string name="remote_unchanged">Konfiguracja jest aktualna.</string>
+    <string name="remote_not_configured">Nie przypisano jeszcze konfiguracji.</string>
+    <string name="remote_auth_error">Device-ID lub Device-Key nie został zaakceptowany.</string>
+    <string name="remote_offline">Serwer lub playlista jest niedostępna. Zapisana playlista pozostaje dostępna.</string>
+    <string name="remote_error">Nie można zastosować konfiguracji. Spróbuj ponownie.</string>
+    <string name="remote_identity_error">Nie można bezpiecznie otworzyć klucza urządzenia. Uruchom aplikację ponownie.</string>
+    <string name="remote_follower">Ten telewizor podąża za urządzeniem nadrzędnym LAN. Skonfiguruj playlistę na urządzeniu nadrzędnym.</string>
+</resources>

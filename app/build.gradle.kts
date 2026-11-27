@@ -14,12 +14,16 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "org.imdtv.iptvtv"
+        applicationId = "com.astraglass2.iptv"
         // 25: Fire Stick 4K 1st gen (Fire OS 6 = Android 7.1) said "problem parsing the package" at 26 (#30).
         minSdk = 25
         targetSdk = 35
         versionCode = 15
         versionName = "0.8.2"
+        val supabaseUrl = providers.gradleProperty("SUPABASE_BASE_URL")
+            .orElse("https://rgbkxreqwyqgfrhuvlps.supabase.co").get()
+        require(supabaseUrl.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) { "SUPABASE_BASE_URL must be an HTTPS origin" }
+        buildConfigField("String", "SUPABASE_BASE_URL", "\"${supabaseUrl.trimEnd('/')}\"")
     }
 
     // Release key, kept outside the repo: ~/.config/iptv-tv/keystore.properties (storeFile, storePassword, keyAlias,

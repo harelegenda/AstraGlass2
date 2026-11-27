@@ -1,0 +1,7 @@
+project_id = "AstraGlass2"
+
+[functions.get-device-playlist]
+verify_jwt = false
+
+[functions.set-device-playlist]
+verify_jwt = false

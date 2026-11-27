@@ -130,7 +130,9 @@ class ProviderRepository(
      * Saves edited URL/login/user agent; the catalogue is kept until the next sync. EPG sources the provider
      * itself supplied (Xtream's xmltv.php carries the login) move to the new URLs, keeping id, name and offset.
      */
-    suspend fun update(p: ProviderEntity) = db.withTransaction {
+    suspend fun update(p: ProviderEntity) = lockFor(p.id).withLock { updateLocked(p) }
+
+    private suspend fun updateLocked(p: ProviderEntity) = db.withTransaction {
         val old = db.providerDao().get(p.id) ?: return@withTransaction
         db.providerDao().update(p)
         if (p.epgOverrideUrls.isNotEmpty()) return@withTransaction
@@ -181,18 +183,20 @@ class ProviderRepository(
 
     /** Inserts the provider with its EPG sources and default name rules; becomes active if none is. */
     suspend fun add(p: ProviderEntity): Long {
-        val epgUrls = p.epgOverrideUrls.ifEmpty { sourceFor(p).epgUrls() }
-        val id = db.withTransaction {
-            val id = db.providerDao().insert(p.copy(id = 0))
-            epgUrls.forEachIndexed { i, url ->
-                db.epgDao().insertSource(EpgSourceEntity(providerId = id, url = url, priority = i, offsetMinutes = 0))
-            }
-            db.ruleDao().insertNameRules(BuiltinRule.entries.mapIndexed { i, r ->
-                NameRuleEntity(providerId = id, order = i, enabled = true, type = NameRuleType.BUILTIN, pattern = r.name)
-            })
-            id
-        }
+        val id = db.withTransaction { insertProvider(p) }
         if (prefs.data.first()[activeKey] == null) setActive(id)
+        return id
+    }
+
+    private suspend fun insertProvider(p: ProviderEntity): Long {
+        val epgUrls = p.epgOverrideUrls.ifEmpty { sourceFor(p).epgUrls() }
+        val id = db.providerDao().insert(p.copy(id = 0))
+        epgUrls.forEachIndexed { i, url ->
+            db.epgDao().insertSource(EpgSourceEntity(providerId = id, url = url, priority = i, offsetMinutes = 0))
+        }
+        db.ruleDao().insertNameRules(BuiltinRule.entries.mapIndexed { i, r ->
+            NameRuleEntity(providerId = id, order = i, enabled = true, type = NameRuleType.BUILTIN, pattern = r.name)
+        })
         return id
     }
 
@@ -221,20 +225,68 @@ class ProviderRepository(
 
     // Off the caller's thread: Settings calls from Main, and mapping/diffing 185k movies there froze the app (ANR).
     suspend fun syncNow(providerId: Long, onProgress: (String) -> Unit = {}): SyncResult = withContext(Dispatchers.Default) {
-        val p = db.providerDao().get(providerId) ?: throw NoSuchElementException("No provider $providerId")
         val result = lockFor(providerId).withLock { try {
+            val p = db.providerDao().get(providerId) ?: throw NoSuchElementException("No provider $providerId")
             // Each kind reads the switch as saved now: it may change while the sync runs.
             // A day's overlap: the TV's and the server's clocks may differ.
-            sync.sync(providerId, sourceFor(p), { k -> db.providerDao().get(providerId)?.loads(k) ?: false }, onProgress, { k ->
+            val result = sync.sync(providerId, sourceFor(p), { k -> db.providerDao().get(providerId)?.loads(k) ?: false }, onProgress, { k ->
                 syncing.value = syncing.value + (providerId to k)
             }, since = p.lastSync?.minus(24 * 3600_000L))
+            db.providerDao().setLastSync(providerId, now())
+            result
         } finally {
             syncing.value = syncing.value - providerId
         } }
-        db.providerDao().setLastSync(providerId, now())
         importResume(providerId, minGapMs = 0)
         runAfterSync(providerId)
         result
+    }
+
+    /** All network work is prepared first. Provider, all kinds and binding commit or roll back together.
+     * Uses the same per-provider lock as the catalogue worker, edit and delete paths. */
+    suspend fun applyRemote(
+        candidate: ProviderEntity,
+        prepared: PlaylistSource,
+        binding: org.imdtv.iptvtv.data.db.RemotePlaylistBinding,
+        expected: org.imdtv.iptvtv.data.db.RemotePlaylistBinding?,
+        original: ProviderEntity?,
+    ): Long = withContext(Dispatchers.Default) {
+        val id = lockFor(candidate.id).withLock {
+            db.withTransaction {
+                check(db.remotePlaylistBindingDao().get(binding.remotePlaylistId) == expected) { "Remote binding changed" }
+                // A delete/edit/content-switch during preparation must never be overwritten.
+                val old = if (candidate.id != 0L) requireNotNull(db.providerDao().get(candidate.id)) else null
+                if (old != null) {
+                    check(old.copy(lastSync = original?.lastSync, maxConnections = original?.maxConnections) == original) {
+                        "Playlist changed during preparation"
+                    }
+                    db.providerDao().update(candidate.copy(maxConnections = old.maxConnections))
+                }
+                val id = if (old == null) {
+                    // add() also installs EPG sources and default name rules; active selection follows commit below.
+                    insertProvider(candidate)
+                } else candidate.id
+                if (old != null) {
+                    val previousOwn = old.epgOverrideUrls.ifEmpty { sourceFor(old).epgUrls() }.toSet()
+                    val existingSources = db.epgDao().sources(id)
+                    val managed = existingSources.filter { it.url in previousOwn }
+                    val incoming = candidate.epgOverrideUrls.ifEmpty { prepared.epgUrls() }.distinct()
+                    // Keep source IDs, names, priorities and offsets, including after a login change.
+                    managed.forEachIndexed { i, source ->
+                        incoming.getOrNull(i)?.let { db.epgDao().setUrl(source.id, it) } ?: removeEpgSource(source.id)
+                    }
+                    incoming.drop(managed.size).filter { url -> existingSources.none { it.url == url } }
+                        .forEach { addEpgSource(id, it, null) }
+                }
+                sync.sync(id, prepared, { candidate.loads(it) })
+                db.providerDao().setLastSync(id, now())
+                db.remotePlaylistBindingDao().put(binding.copy(providerId = id))
+                id
+            }
+        }
+        if (activeProviderId.first() == null || prefs.data.first()[activeKey] == null) setActive(id)
+        runAfterSync(id)
+        id
     }
 
     private suspend fun runAfterSync(providerId: Long) {

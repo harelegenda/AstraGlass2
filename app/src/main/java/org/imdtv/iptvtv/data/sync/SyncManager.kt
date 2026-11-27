@@ -61,7 +61,7 @@ data class FoundBox(val name: String, val host: String, val port: Int)
 
 private const val TAG = "IptvSync"
 /** Android 14's advertiser wants names unique across service types, and a TV's own services already use its name. */
-private const val SERVICE_SUFFIX = " (IMD TV)"
+private const val SERVICE_SUFFIX = " (AstraGlass2 IPTV)"
 private val stateJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
 /**
@@ -119,7 +119,11 @@ class SyncManager(
     }
 
     /** A new role forgets the old pairings. */
-    suspend fun setRole(r: SyncRole) = edit { if (it.role == r) it else SyncState(role = r) }
+    suspend fun setRole(r: SyncRole) = pullLock.withLock { edit { if (it.role == r) it else SyncState(role = r) } }
+
+    suspend fun withRemoteImportAllowed(block: suspend () -> Unit): Boolean = pullLock.withLock {
+        if (current().role == SyncRole.FOLLOWER) false else { block(); true }
+    }
     suspend fun removeFollower(id: String) = edit { s -> s.copy(followers = s.followers.filter { it.id != id }) }
     suspend fun forgetMaster() = edit { it.copy(master = null) }
 

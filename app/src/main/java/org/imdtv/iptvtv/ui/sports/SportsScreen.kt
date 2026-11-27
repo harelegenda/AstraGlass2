@@ -139,8 +139,8 @@ internal fun Modifier.sportsBackground(onScreen: (Size) -> Unit = {}): Modifier 
 internal val PANEL_TINT = Color(0x12FFFFFF)
 
 @Composable
-internal fun Modifier.panel(): Modifier = clip(RoundedCornerShape(20.dp)).background(PANEL_TINT)
-    .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(20.dp)).glass(RoundedCornerShape(20.dp), blur = false)
+internal fun Modifier.panel(): Modifier = clip(RoundedCornerShape(20.dp)).background(if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.cell else PANEL_TINT)
+    .border(1.dp, if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color(0x22FFFFFF), RoundedCornerShape(20.dp)).glass(RoundedCornerShape(20.dp), blur = false)
 
 @Composable
 internal fun Pill(text: String, modifier: Modifier = Modifier, selected: Boolean = false, small: Boolean = false, onClick: () -> Unit) =
@@ -200,7 +200,7 @@ internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modif
                 }
             }
             Text(status(g, day), fontSize = 10.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                color = when { g.state == GameState.IN -> if (f) Color(0xFFC62828) else colors.accent; f -> colors.onFocus; else -> colors.muted },
+                color = when { g.state == GameState.IN -> if (f && !colors.cinema) Color(0xFFC62828) else colors.accent; f -> colors.onFocus; else -> colors.muted },
                 fontWeight = if (g.state == GameState.IN) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).width(44.dp))
         }
     }
@@ -397,7 +397,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                     color = if (f) Color.Black else Color.White,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else Color(0x59000000))
                         .padding(horizontal = 10.dp, vertical = 5.dp))
-                else if (f) Box(Modifier.fillMaxSize().border(2.dp, Color.White, RoundedCornerShape(16.dp)))
+                else if (f) Box(Modifier.fillMaxSize().border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(16.dp)))
             }
         }
     }
@@ -447,7 +447,7 @@ private fun PanelFade(screen: Size) {
         fun edge(brush: androidx.compose.ui.graphics.Brush): androidx.compose.ui.graphics.ImageBitmap {
             val img = androidx.compose.ui.graphics.ImageBitmap(w, h)
             androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(img), size) {
-                drawImage(bg); drawRect(PANEL_TINT)
+                drawImage(bg); drawRect(if (colors.cinema) colors.cell else PANEL_TINT)
                 drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }
             return img

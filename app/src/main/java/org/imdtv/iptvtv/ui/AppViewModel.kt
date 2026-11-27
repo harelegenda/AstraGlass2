@@ -3,7 +3,6 @@ package org.imdtv.iptvtv.ui
 import org.imdtv.iptvtv.data.source.uiText
 import org.imdtv.iptvtv.R
 import android.app.Application
-import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,7 +20,6 @@ import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.db.ProviderType
-import org.imdtv.iptvtv.data.model.StreamFormat
 import org.imdtv.iptvtv.data.source.XtreamAuthException
 import org.imdtv.iptvtv.ui.vod.VodItem
 import org.imdtv.iptvtv.work.EpgRefreshWorker
@@ -68,6 +66,9 @@ data class FormState(val busy: Boolean = false, val error: String? = null, val r
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
     private fun str(@androidx.annotation.StringRes id: Int, vararg a: Any): String = getApplication<Application>().getString(id, *a)
+    val remotePlaylists get() = c.remotePlaylists
+    val sync get() = c.sync
+    fun fetchRemotePlaylist() { viewModelScope.launch { c.remotePlaylists.refresh() } }
     val player get() = c.playerManager
 
     val stack = MutableStateFlow<List<Screen>>(listOf(Screen.Loading))
@@ -79,6 +80,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var hasProvider = false
 
     init {
+        viewModelScope.launch { c.remotePlaylists.fetchOnStart() }
+        viewModelScope.launch {
+            c.remotePlaylists.state.collect { remote ->
+                if (remote.status == org.imdtv.iptvtv.data.remote.RemoteStatus.APPLIED &&
+                    remote.providerId?.let { c.db.providerDao().get(it) } != null) {
+                    hasProvider = true
+                    if (stack.value == listOf(Screen.Setup())) done()
+                }
+            }
+        }
         // EPG schedule follows the interval setting (re-enqueued with UPDATE when it changes).
         viewModelScope.launch {
             c.settings.settings.map { it.epgUpdateIntervalHours }.distinctUntilChanged()
@@ -105,6 +116,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } else {
                 stack.value = start
             }
+            // A very fast remote import may have completed while initial local state was loading.
+            if (stack.value == listOf(Screen.Setup()) &&
+                c.remotePlaylists.state.value.status == org.imdtv.iptvtv.data.remote.RemoteStatus.APPLIED &&
+                c.providerRepository.activeProviderId.first() != null) done()
         }
     }
 
@@ -167,8 +182,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A blank [name] keeps the automatic one: the URL's host. */
     fun save(type: ProviderType, url: String, username: String, password: String, epgUrls: String, userAgent: String, editing: ProviderEntity? = null, name: String = "") {
-        val trimmed = url.trim().trimEnd('/')
-        if (Uri.parse(trimmed).host.isNullOrEmpty()) {
+        val entity = try {
+            org.imdtv.iptvtv.data.repo.normalizeProvider(type, url, username, password, userAgent,
+                name, if (editing == null) listOf(epgUrls) else null, editing)
+        } catch (e: org.imdtv.iptvtv.data.repo.ProviderInputException) {
             form.value = FormState(error = str(R.string.set_b_enter_full_url))
             return
         }
@@ -178,17 +195,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         form.value = FormState(busy = true)
         viewModelScope.launch {
-            val login = username.trim().ifEmpty { null }?.let { if (type == ProviderType.STALKER) it.uppercase() else it }
-            val pass = password.ifEmpty { null }
-            val agent = userAgent.trim().ifEmpty { null }
-            if (editing != null) { saveEdit(editing, editing.copy(name = name.trim().ifEmpty { Uri.parse(trimmed).host ?: editing.name }, url = trimmed, username = login, password = pass, userAgent = agent)); return@launch }
-            val entity = ProviderEntity(
-                name = name.trim().ifEmpty { Uri.parse(trimmed).host!! }, type = type, url = trimmed,
-                username = login, password = pass,
-                userAgent = agent, streamFormat = StreamFormat.TS,
-                epgOverrideUrls = epgUrls.split('\n', ',', ' ').map { it.trim() }.filter { it.isNotEmpty() },
-                lastSync = null,
-            )
+            if (editing != null) { saveEdit(editing, entity); return@launch }
             var id: Long? = null
             try {
                 id = c.providerRepository.add(entity)

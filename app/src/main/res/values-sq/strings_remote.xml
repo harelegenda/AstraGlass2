@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Konfigurim në distancë</string>
+    <string name="remote_fetch">Merr konfigurimin</string>
+    <string name="remote_automatic">Merr në nisjen e aplikacionit</string>
+    <string name="remote_idle">Vendos Device-ID dhe Device-Key në faqen e konfigurimit.</string>
+    <string name="remote_fetching">Duke kontrolluar konfigurimin…</string>
+    <string name="remote_preparing">Duke shkarkuar listën…</string>
+    <string name="remote_applying">Duke zbatuar listën…</string>
+    <string name="remote_applied">Konfigurimi u zbatua.</string>
+    <string name="remote_unchanged">Konfigurimi është i përditësuar.</string>
+    <string name="remote_not_configured">Ende nuk është caktuar një konfigurim.</string>
+    <string name="remote_auth_error">Device-ID ose Device-Key nuk u pranua.</string>
+    <string name="remote_offline">Serveri ose lista nuk është e disponueshme. Lista e ruajtur mbetet e disponueshme.</string>
+    <string name="remote_error">Konfigurimi nuk mund të zbatohej. Provo përsëri.</string>
+    <string name="remote_identity_error">Çelësi nuk mund të hapej në mënyrë të sigurt. Rinis aplikacionin.</string>
+    <string name="remote_follower">Ky televizor ndjek një pajisje kryesore LAN. Konfiguro listën në pajisjen kryesore.</string>
+</resources>

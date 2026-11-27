@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.lerp
 data class ThemeColors(
     val bg: List<Color>, val panel: Color, val cell: Color, val cellDim: Color, val focus: Color, val onFocus: Color,
     val accent: Color, val text: Color, val muted: Color, val vodBg: Color, val vodCard: Color,
+    val outline: Color = Color(0x29FFFFFF),
+    val focusBorder: Color = Color.White,
+    val cinema: Boolean = false,
 )
 
 /** How far Theme mode › Dark pulls each gradient stop towards black (still reads as the colour). */
@@ -45,6 +48,13 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
 }
 
 private fun baseColors(id: ThemeId): ThemeColors = when (id) {
+    ThemeId.ASTRA_CINEMA -> ThemeColors(
+        bg = listOf(Color(0xFF0D0D10), Color(0xFF141418)),
+        panel = Color(0xF21B1B22), cell = Color(0xE61B1B22), cellDim = Color(0xCC1B1B22),
+        focus = Color.White, onFocus = Color(0xFF0D0D10), accent = Color(0xFFE50914),
+        text = Color.White, muted = Color(0xCCFFFFFF), vodBg = Color(0xFF0D0D10), vodCard = Color(0xE61B1B22),
+        outline = Color(0xFF2D2D37), focusBorder = Color(0xFFE50914), cinema = true,
+    )
     // Spec §6A.3: the old blue ~10% darker.
     ThemeId.CELESTIAL_GLASS -> ThemeColors(
         bg = listOf(Color(0xFF0A1753), Color(0xFF1A39A6), Color(0xFF3459CA)),
@@ -93,10 +103,10 @@ data class Theme(val id: ThemeId, val colors: ThemeColors)
 
 fun themeOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false) = Theme(id, colorsOf(id, colour, dark))
 
-val LocalTheme = staticCompositionLocalOf { themeOf(ThemeId.CELESTIAL_GLASS) }
+val LocalTheme = staticCompositionLocalOf { themeOf(ThemeId.ASTRA_CINEMA) }
 
-/** Celestial Glass and Liquid Glass use Inter (the website's font); the other themes keep the TV's default font. */
-fun usesInter(id: ThemeId) = id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
+/** Cinema and the glass themes share Inter; the legacy layouts keep the TV's default font. */
+fun usesInter(id: ThemeId) = id == ThemeId.ASTRA_CINEMA || id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
 
 /** Inter, one variable font file at the weights the app uses. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)

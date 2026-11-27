@@ -51,6 +51,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val mergeAcross = booleanPreferencesKey("merge_across")
     private val mergeBy = stringPreferencesKey("merge_by")
     private val vodTwoRows = booleanPreferencesKey("vod_two_rows")
+    private val tvmazeImages = booleanPreferencesKey("tvmaze_images")
     private val titleSize = stringPreferencesKey("title_size")
     private val vodTitleSize = stringPreferencesKey("vod_title_size")
     private val epgTextSize = stringPreferencesKey("epg_text_size")
@@ -149,6 +150,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             mergeAcross = this[mergeAcross] ?: d.mergeAcross,
             mergeBy = MergeBy.entries.find { it.name == this[mergeBy] } ?: d.mergeBy,
             vodTwoRows = this[vodTwoRows] ?: d.vodTwoRows,
+            tvmazeImages = this[tvmazeImages] ?: d.tvmazeImages,
             titleSize = TitleSize.entries.find { it.name == this[titleSize] } ?: d.titleSize,
             vodTitleSize = TitleSize.entries.find { it.name == this[vodTitleSize] } ?: d.vodTitleSize,
             epgTextSize = EpgTextSize.entries.find { it.name == this[epgTextSize] } ?: d.epgTextSize,
@@ -201,7 +203,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             smbFolder = this[smbFolder] ?: "",
             smbUser = this[smbUser] ?: "",
             smbPassword = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[smbPassword]) ?: "",
-        ).clamped()
+        ).let { if (it.theme in APPEARANCE_THEMES) it else it.withTheme(ThemeId.CELESTIAL_GLASS) }.clamped()
     }
 
     private fun MutablePreferences.write(s: AppSettings) {
@@ -233,6 +235,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[mergeAcross] = s.mergeAcross
         this[mergeBy] = s.mergeBy.name
         this[vodTwoRows] = s.vodTwoRows
+        this[tvmazeImages] = s.tvmazeImages
         this[titleSize] = s.titleSize.name
         this[vodTitleSize] = s.vodTitleSize.name
         this[epgTextSize] = s.epgTextSize.name

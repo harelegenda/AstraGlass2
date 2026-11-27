@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Configurare de la distanță</string>
+    <string name="remote_fetch">Preia configurația</string>
+    <string name="remote_automatic">Preia la pornirea aplicației</string>
+    <string name="remote_idle">Introdu Device-ID și Device-Key pe site-ul de configurare.</string>
+    <string name="remote_fetching">Se verifică configurația…</string>
+    <string name="remote_preparing">Se descarcă lista…</string>
+    <string name="remote_applying">Se aplică lista…</string>
+    <string name="remote_applied">Configurație aplicată.</string>
+    <string name="remote_unchanged">Configurația este actualizată.</string>
+    <string name="remote_not_configured">Nu a fost atribuită încă o configurație.</string>
+    <string name="remote_auth_error">Device-ID sau Device-Key nu a fost acceptat.</string>
+    <string name="remote_offline">Serverul sau lista nu este disponibilă. Lista salvată rămâne disponibilă.</string>
+    <string name="remote_error">Configurația nu a putut fi aplicată. Încearcă din nou.</string>
+    <string name="remote_identity_error">Cheia nu a putut fi deschisă în siguranță. Repornește aplicația.</string>
+    <string name="remote_follower">Acest televizor urmează un dispozitiv principal LAN. Configurează lista pe dispozitivul principal.</string>
+</resources>

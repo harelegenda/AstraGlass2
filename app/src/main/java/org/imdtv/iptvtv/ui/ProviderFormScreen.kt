@@ -133,6 +133,9 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
     // One 1080p screen (960×540 dp): labels sit beside the fields, progress and Watch on the right.
     // Scrolls only when the Name box is open on the tallest (Stalker) form.
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (editing == null && vm.stack.collectAsState().value.size == 1) {
+            DeviceSetupCard(vm.remotePlaylists, vm.sync, vm::fetchRemotePlaylist)
+        }
         Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = Color.White)
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             // Loading: every field, type button, Name and Save ignore OK (editing mid-load could crash), dimmed to show it.

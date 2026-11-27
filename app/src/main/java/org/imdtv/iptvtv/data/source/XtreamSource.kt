@@ -236,7 +236,7 @@ class XtreamSource(
                     number = ep.episodeNum ?: 0,
                     title = ep.title ?: "Episode ${ep.episodeNum ?: ""}".trim(),
                     plot = epInfo?.plot,
-                    thumb = epInfo?.movieImage,
+                    thumb = relativeImageUrl(epInfo?.movieImage, "$base/"),
                     durationSecs = epInfo?.durationSecs,
                     streamUrl = streamUrl("series", "$epId.${ep.containerExtension ?: "mp4"}"),
                 )
@@ -246,12 +246,12 @@ class XtreamSource(
             remoteId = id,
             categoryRemoteId = info?.categoryId,
             name = info?.name ?: id,
-            poster = info?.cover,
+            poster = relativeImageUrl(info?.cover, "$base/"),
             year = yearOf(info?.releaseDate),
             rating = info?.rating,
         )
         // Providers sometimes repeat an episode id; duplicate list keys crash the detail screen.
-        return SeriesDetail(series, firstUrl(info?.backdropPath), info?.plot, info?.genre, episodes.distinctBy { it.remoteId })
+        return SeriesDetail(series, relativeImageUrl(firstUrl(info?.backdropPath), "$base/"), info?.plot, info?.genre, episodes.distinctBy { it.remoteId })
     }
 
     override fun epgUrls() = listOf(

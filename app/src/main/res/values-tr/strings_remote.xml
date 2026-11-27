@@ -1,0 +1,17 @@
+<resources>
+    <string name="remote_title">Uzaktan kurulum</string>
+    <string name="remote_fetch">Yapılandırmayı al</string>
+    <string name="remote_automatic">Uygulama açılışında al</string>
+    <string name="remote_idle">Kurulum sitenize Device-ID ve Device-Key girin.</string>
+    <string name="remote_fetching">Yapılandırma kontrol ediliyor…</string>
+    <string name="remote_preparing">Oynatma listesi indiriliyor…</string>
+    <string name="remote_applying">Oynatma listesi uygulanıyor…</string>
+    <string name="remote_applied">Yapılandırma uygulandı.</string>
+    <string name="remote_unchanged">Yapılandırma güncel.</string>
+    <string name="remote_not_configured">Henüz yapılandırma atanmamış.</string>
+    <string name="remote_auth_error">Device-ID veya Device-Key kabul edilmedi.</string>
+    <string name="remote_offline">Sunucuya veya listeye ulaşılamıyor. Kayıtlı listeniz kullanılabilir durumda.</string>
+    <string name="remote_error">Yapılandırma uygulanamadı. Tekrar deneyin.</string>
+    <string name="remote_identity_error">Cihaz anahtarı güvenli biçimde açılamadı. Uygulamayı yeniden başlatın.</string>
+    <string name="remote_follower">Bu TV bir LAN ana cihazını takip ediyor. Listeyi ana cihazda yapılandırın.</string>
+</resources>

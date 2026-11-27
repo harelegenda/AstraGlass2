@@ -1,0 +1,171 @@
+package org.imdtv.iptvtv.ui
+
+import android.app.Activity
+import android.app.Application
+import android.app.LocaleManager
+import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
+import androidx.test.core.app.ApplicationProvider
+import java.io.File
+import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
+import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.data.repo.ConfigurationError
+import org.imdtv.iptvtv.data.repo.ConfigurationErrorReason
+import org.imdtv.iptvtv.data.settings.SUBTITLE_LANGUAGES
+import org.imdtv.iptvtv.data.remote.*
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.w3c.dom.Element
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], application = Application::class)
+class BosnianLocalizationTest {
+    private val context get() = ApplicationProvider.getApplicationContext<Context>()
+    private val locale = Locale.forLanguageTag("bs")
+    private fun localized(tag: String): Context = context.createConfigurationContext(
+        Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag(tag)) })
+    private val resDir get() = File("src/main/res").takeIf { it.isDirectory } ?: File("app/src/main/res")
+    private fun elements(folder: String): Map<String, Element> {
+        val result = linkedMapOf<String, Element>()
+        File(resDir, folder).listFiles()!!.filter { it.extension == "xml" }.forEach { file ->
+            val children = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file).documentElement.childNodes
+            for (i in 0 until children.length) {
+                val item = children.item(i) as? Element ?: continue
+                if (item.tagName !in setOf("string", "plurals")) continue
+                val key = "${item.tagName}:${item.getAttribute("name")}"
+                assertNull("Duplicate resource $key", result.put(key, item))
+            }
+        }
+        return result
+    }
+    private fun variants(element: Element): List<Element> = (0 until element.childNodes.length)
+        .mapNotNull { element.childNodes.item(it) as? Element }
+    private fun placeholders(value: String) = Regex("%(?:[0-9]+\\$)?[0-9.]*[sdf%]")
+        .findAll(value).map { it.value }.toList().sorted()
+
+    @Test fun bosnianHasEveryBaseKeyAndPreservesFormatsAndEscapes() {
+        val base = elements("values")
+        val bs = elements("values-bs")
+        assertEquals(base.keys, bs.keys)
+        assertEquals(setOf("strings_live.xml", "strings_remote.xml", "strings_set_a.xml",
+            "strings_set_b.xml", "strings_sports.xml", "strings_vod.xml"),
+            File(resDir, "values-bs").listFiles()!!.map { it.name }.toSet())
+        base.forEach { (key, source) ->
+            val translated = bs.getValue(key)
+            val sourceText = if (source.tagName == "plurals") variants(source).first().textContent else source.textContent
+            val translations = if (source.tagName == "plurals") variants(translated).map { it.textContent } else listOf(translated.textContent)
+            translations.forEach { text ->
+                assertTrue("Empty $key", text.isNotBlank())
+                assertEquals("Format $key", placeholders(sourceText), placeholders(text))
+                for (escape in listOf("\\n", "\\\\")) {
+                    assertEquals("Escape $escape in $key", Regex(Regex.escape(escape)).findAll(sourceText).count(),
+                        Regex(Regex.escape(escape)).findAll(text).count())
+                }
+                assertFalse("Unescaped apostrophe in $key", Regex("(?<!\\\\)'").containsMatchIn(text))
+            }
+        }
+        assertEquals(13, bs.values.count { it.tagName == "plurals" })
+    }
+
+    @Test fun allBosnianPluralsResolveTheCorrectForms() {
+        val resources = localized("bs").resources
+        val samples = listOf(0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 20, 21, 22, 24, 25, 101, 111, 112)
+        elements("values-bs").values.filter { it.tagName == "plurals" }.forEach { plural ->
+            val forms = variants(plural).associate { it.getAttribute("quantity") to it.textContent }
+            assertEquals(setOf("one", "few", "other"), forms.keys)
+            val id = resources.getIdentifier(plural.getAttribute("name"), "plurals", context.packageName)
+            assertNotEquals(0, id)
+            samples.forEach { count ->
+                val category = when {
+                    count % 10 == 1 && count % 100 != 11 -> "one"
+                    count % 10 in 2..4 && count % 100 !in 12..14 -> "few"
+                    else -> "other"
+                }
+                assertEquals("${plural.getAttribute("name")}($count)",
+                    String.format(locale, forms.getValue(category), count), resources.getQuantityString(id, count, count))
+            }
+        }
+    }
+
+    @Test fun languageSelectionPersistsAndWrapsContextsOnOlderAndroid() {
+        assertTrue("bs" in AppLanguage.TAGS)
+        assertTrue("bs" in SUBTITLE_LANGUAGES)
+        assertEquals("Bosanski", AppLanguage.nativeName("bs"))
+        val controller = Robolectric.buildActivity(Activity::class.java).create()
+        try {
+            val activity = controller.get()
+            AppLanguage.set(activity, "bs")
+            assertEquals("bs", AppLanguage.get(context))
+            val wrapped = AppLanguage.wrap(context)
+            assertEquals("bs", wrapped.resources.configuration.locales[0].language)
+            assertEquals("Postavke", wrapped.getString(R.string.set_b_settings))
+            AppLanguage.set(activity, "")
+            assertEquals("", AppLanguage.get(context))
+        } finally {
+            context.getSharedPreferences("app_language", Context.MODE_PRIVATE).edit().clear().commit()
+            controller.destroy()
+        }
+    }
+
+    @Test @Config(sdk = [33]) fun languageSelectionUsesAndroidApplicationLocales() {
+        val controller = Robolectric.buildActivity(Activity::class.java).create()
+        val manager = context.getSystemService(LocaleManager::class.java)
+        try {
+            AppLanguage.set(controller.get(), "bs")
+            assertEquals("bs", manager.applicationLocales.toLanguageTags())
+            assertEquals("bs", AppLanguage.get(context))
+            assertEquals("Postavke", localized(AppLanguage.get(context)).getString(R.string.set_b_settings))
+            AppLanguage.set(controller.get(), "")
+            assertTrue(manager.applicationLocales.isEmpty)
+        } finally {
+            manager.applicationLocales = LocaleList.getEmptyLocaleList()
+            controller.destroy()
+        }
+    }
+
+    @Test fun bosnianIsDeclaredInAndroidLanguageConfiguration() {
+        val document = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+            .newDocumentBuilder().parse(File(resDir, "xml/locales_config.xml"))
+        val locales = document.getElementsByTagName("locale")
+        val tags = (0 until locales.length).map {
+            (locales.item(it) as Element).getAttributeNS("http://schemas.android.com/apk/res/android", "name")
+        }
+        assertEquals(AppLanguage.TAGS.toSet(), tags.toSet())
+    }
+
+    @Test fun remoteErrorsAreLocalizedFromCodesWithoutRawExceptionMessages() {
+        val states = ConfigurationErrorReason.entries.map { reason ->
+            RemoteState(RemoteStatus.ERROR, failure = RemoteFailure.INVALID_RESPONSE,
+                validationError = ConfigurationError("playlist.url", reason))
+        }
+        for (tag in listOf("en", "de", "bs")) {
+            val ctx = localized(tag)
+            states.forEach { state ->
+                val text = remoteFailureText(ctx, state)!!
+                assertTrue(text.contains("playlist.url"))
+                assertFalse(text.contains(state.validationError!!.reason.name))
+            }
+            val host = remoteFailureText(ctx, states.last())!!
+            assertTrue(host.contains(when (tag) {
+                "de" -> "Host fehlt"
+                "bs" -> "Nedostaje naziv servera"
+                else -> "Host is missing"
+            }))
+            val http = remoteFailureText(ctx, RemoteState(RemoteStatus.ERROR, httpStatus = 400, errorCode = "invalid_request"))!!
+            assertTrue(http.contains("HTTP 400, invalid_request"))
+            assertTrue(http.contains(ctx.getString(R.string.remote_invalid_request)))
+        }
+        val bs = localized("bs")
+        assertEquals("ID uređaja", bs.getString(R.string.remote_device_id))
+        assertEquals("Ključ uređaja", bs.getString(R.string.remote_device_key))
+        RemoteFailure.entries.forEach { failure ->
+            assertFalse(remoteFailureText(bs, RemoteState(RemoteStatus.ERROR, failure = failure)).isNullOrBlank())
+        }
+    }
+}

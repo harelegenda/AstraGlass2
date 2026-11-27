@@ -41,7 +41,24 @@ class AppContainer(context: Context) {
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
     }
+    val deviceIdentity by lazy {
+        org.imdtv.iptvtv.data.remote.DeviceIdentityRepository(
+            PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("device_identity") })
+    }
+    val remotePlaylists by lazy {
+        val client = http.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
+        val api = org.imdtv.iptvtv.data.remote.RemoteConfigApi(client, BuildConfig.SUPABASE_BASE_URL)
+        org.imdtv.iptvtv.data.remote.RemotePlaylistRepository(deviceIdentity, api::fetch, db, providerRepository,
+            ::sourceFor, java.io.File(appContext.cacheDir, "remote-playlists"), sync::withRemoteImportAllowed,
+            afterImport = { id ->
+                epgMatcher.rematch(id)
+                if (settings.settings.first().epgUpdateOnPlaylistChange)
+                    org.imdtv.iptvtv.work.EpgRefreshWorker.runNow(appContext)
+            })
+    }
     val json: Json = xtreamJson()
+    val metadata by lazy { org.imdtv.iptvtv.data.metadata.MetadataRepository(java.io.File(appContext.filesDir, "tvmaze"), http) }
     val prefs: DataStore<Preferences> by lazy {
         PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("settings") }
     }
@@ -68,7 +85,7 @@ class AppContainer(context: Context) {
     val plexClientId: String by lazy {
         android.provider.Settings.Secure.getString(appContext.contentResolver, android.provider.Settings.Secure.ANDROID_ID) ?: "imd-tv"
     }
-    val plexAuth by lazy { org.imdtv.iptvtv.data.source.PlexAuth(http, json, plexClientId, "IMD TV") }
+    val plexAuth by lazy { org.imdtv.iptvtv.data.source.PlexAuth(http, json, plexClientId, "AstraGlass2 IPTV") }
     /** Jellyfin's Authorization header without the token; the same device id as Plex. */
     val jellyfinHeader by lazy { org.imdtv.iptvtv.data.source.jellyfinAuthHeader(android.os.Build.MODEL ?: "Android TV", plexClientId, org.imdtv.iptvtv.BuildConfig.VERSION_NAME) }
     val stremioAuth by lazy { org.imdtv.iptvtv.data.source.StremioAuth(http, json) }
