@@ -49,10 +49,11 @@ private val titleTags = Regex(
     "(?:\\s+[-|:]\\s*)?(?:\\[\\s*(?:$providerTag|SUB)\\s*]|\\(\\s*(?:$providerTag|SUB)\\s*\\)|\\(\\s*-?\\s*\\)|\\[\\s*-?\\s*]|(?<![\\p{L}\\p{N}])$providerTag(?![\\p{L}\\p{N}]))(?:\\s*[-|:]\\s+)?",
     RegexOption.IGNORE_CASE
 )
-private fun withoutTitleTags(title: String): String = titleTags.replace(title, " ")
-    .replace(Regex("\\s+"), " ")
+private fun trimTitleSeparators(title: String): String = title
     .trim { it.isWhitespace() || it in "-|:" }
     .trimEnd { it.isWhitespace() || it in "-|:/" }
+private fun withoutTitleTags(title: String): String = trimTitleSeparators(
+    titleTags.replace(title, " ").replace(Regex("\\s+"), " "))
 
 internal data class MetadataSearchTitle(val title: String, val year: Int?)
 private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)\\d{2})\\s*]|(?:-\\s*|(?<!\\S))((?:19|20)\\d{2})$")
@@ -61,7 +62,7 @@ private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)
 internal fun metadataSearchTitle(title: String, year: Int?): MetadataSearchTitle {
     val name = withoutTitleTags(seriesPrefix(withoutTitleTags(title)).first)
     val match = titleYear.findAll(name).lastOrNull()
-    val stripped = match?.let { name.removeRange(it.range).trim().trim('-', '|', ':').trim() }
+    val stripped = match?.let { trimTitleSeparators(name.removeRange(it.range)) }
     if (match == null || stripped.isNullOrBlank()) return MetadataSearchTitle(name, year)
     val detectedYear = match.groupValues.drop(1).first { it.isNotEmpty() }.toInt()
     return MetadataSearchTitle(stripped, year ?: detectedYear)
@@ -78,3 +79,59 @@ fun metadataLanguage(title: String, setting: String, appLanguage: String, catego
 @Suppress("UNUSED_PARAMETER")
 internal fun languageFallbacks(language: String, croatian: Boolean = true): List<String> =
     (listOf(language) + (if (language == "bs-BA") listOf("hr-HR", "sr-RS") else emptyList()) + "en-US").distinct()
+
+
+// TMDB-only variants: retain the original and never erase sequel numbers.
+private val tmdbEdition = Regex(
+    """(?i)(?:unrated|director['\u2019]?s cut|extended(?: cut)?|theatrical cut|ultimate edition|DE|EN|OV|OmU|German|Dubbed)""")
+internal fun tmdbWithoutEditions(value: String): String {
+    var result = value.trim()
+    val bracket = Regex("(?i)\\s*[\\[(]\\s*(?:" + tmdbEdition.pattern + ")\\s*[\\])]")
+    result = bracket.replace(result, " ").trim()
+    val suffix = Regex("(?i)(?:\\s+[-:|]\\s*|\\s+)(?:" + tmdbEdition.pattern + ")$")
+    while (true) {
+        val next = suffix.replace(result, "").trim()
+        if (next == result) return result.replace(Regex("\\s+"), " ")
+        result = next
+    }
+}
+private fun tmdbFold(value: String, german: Boolean): String {
+    var text = value.lowercase(Locale.ROOT).replace("\u00df", "ss").replace("\u0111", "dj")
+    if (german) text = text.replace("\u00e4", "ae").replace("\u00f6", "oe").replace("\u00fc", "ue")
+    return java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+}
+internal fun tmdbNumbers(value: String): String {
+    val romans = listOf("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x",
+        "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx")
+    // Standalone I is commonly a pronoun; only convert it in sequel position/context.
+    val tokens = value.split(' ').mapIndexed { index, token ->
+        val roman = romans.indexOf(token)
+        if (roman >= 0 && index > 0) (roman + 1).toString() else token
+    }.joinToString(" ")
+    return tokens.replace(Regex("\\b(?:part|teil|vol|volume)\\s+(?=\\d+\\b)"), "")
+}
+internal fun tmdbTitleVariants(value: String): Map<String, Int> = buildMap {
+    fun add(text: String, weight: Int) {
+        if (text.isNotBlank()) put(text, maxOf(get(text) ?: 0, weight))
+    }
+    fun base(text: String) = cleanSeriesTitle(text.replace(Regex("['\u2019\u2018\u02bc]"), "").replace("&", " and "))
+        .replace(Regex("\\b(?:and|und)\\b"), "and").replace(Regex("\\s+"), " ").trim()
+    add(cleanSeriesTitle(value), 100)
+    for ((text, penalty) in listOf(value to 0, tmdbWithoutEditions(value) to 5)) {
+        add(base(text), 95 - penalty)
+        for (german in listOf(false, true)) {
+            val folded = base(tmdbFold(text, german))
+            add(folded, 90 - penalty)
+            val numbered = tmdbNumbers(folded)
+            add(numbered, 85 - penalty)
+            add(numbered.replace(Regex("^(?:the|der|die|das|a|an)\\s+"), ""), 75 - penalty)
+        }
+    }
+}
+internal fun tmdbSearchQueries(value: String): List<String> {
+    val stripped = tmdbWithoutEditions(value)
+    val cleaned = cleanSeriesTitle(stripped)
+    val numbered = tmdbNumbers(cleaned).takeIf { it != cleaned } ?: stripped
+    return listOf(value, stripped, numbered).filter { it.isNotBlank() }.distinct()
+}

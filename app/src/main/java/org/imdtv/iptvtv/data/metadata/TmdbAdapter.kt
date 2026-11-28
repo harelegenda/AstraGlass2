@@ -19,6 +19,10 @@ data class MetadataOptions(val enabled: Boolean, val credential: String, val lan
 
 data class MetadataResult(val plot: String?, val episodes: List<Episode>)
 
+internal const val TMDB_CACHE_VERSION = "v9"
+
+@Serializable internal data class TmdbSearchSignals(val popularity: Double = 0.0, val vote_count: Long = 0)
+
 @Serializable internal data class TmdbCache(val expires: Long, val body: String)
 
 /** Called on the repository's IO dispatcher. Cache contains raw source responses, never merged provider data. */
@@ -75,23 +79,17 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.items(key: String) = (get(key) as? JsonArray)?.map { it.jsonObject }.orEmpty()
 
-    // Keep this broader comparison local to TMDB; TVmaze uses its own exact policy.
-    private fun titleVariant(value: String): String = cleanSeriesTitle(
-        value.replace(Regex("['’‘ʼ]"), "")
-            .replace("&", " and ")
-    ).replace(Regex("\\b(?:and|und)\\b"), "and")
-        .replace(Regex("\\s+"), " ").trim()
-
     private fun titleRank(candidate: String, query: String, exactYear: Boolean): Int {
-        if (cleanSeriesTitle(candidate) == cleanSeriesTitle(query)) return 3
-        if (titleVariant(candidate) == titleVariant(query)) return 2
+        val left = tmdbTitleVariants(candidate)
+        val right = tmdbTitleVariants(query)
+        left.keys.intersect(right.keys).maxOfOrNull { minOf(left.getValue(it), right.getValue(it)) }
+            ?.let { return it }
         if (!exactYear) return 0
-        fun main(value: String) = value.split(Regex(":|\\s+[-–—]\\s+"), limit = 2).first()
-        fun sequel(value: String) = Regex("\\b(?:\\d+|[ivxlcdm]+|part|teil)\\b", RegexOption.IGNORE_CASE)
-            .findAll(titleVariant(value)).map { it.value }.toList()
-        val left = titleVariant(main(candidate))
-        val right = titleVariant(main(query))
-        return if (left.isNotBlank() && left == right && sequel(candidate) == sequel(query)) 1 else 0
+        fun main(value: String) = value.split(Regex(":|\\s+[-\u2013\u2014]\\s+"), limit = 2).first()
+        fun sequel(value: String) = Regex("\\b\\d+\\b").findAll(
+            tmdbNumbers(cleanSeriesTitle(tmdbWithoutEditions(value)))).map { it.value }.toList()
+        val common = tmdbTitleVariants(main(candidate)).keys.intersect(tmdbTitleVariants(main(query)).keys)
+        return if (common.isNotEmpty() && sequel(candidate) == sequel(query)) 1 else 0
     }
 
     private fun resolve(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions, detailYear: Int? = null, genre: String? = null): String? {
@@ -103,7 +101,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         val effectiveYear = search.year
         if (imdbId?.matches(Regex("tt\\d+")) == true) {
             try {
-                val mapping = cached("v3|tmdb|$type|find|$imdbId", {
+                val mapping = cached("$TMDB_CACHE_VERSION|tmdb|$type|find|$imdbId", {
                     request("find/$imdbId", mapOf("external_source" to "imdb_id"), options.credential)
                 }, { it.items("${type}_results").isNotEmpty() })
                 mapping.items("${type}_results").singleOrNull()?.text("id")?.let { return it }
@@ -134,24 +132,30 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             }.filter { it.second.first() > 0 }
             val comparator = Comparator<Pair<JsonObject, List<Int>>> { left, right ->
                 left.second.zip(right.second).firstOrNull { it.first != it.second }
-                    ?.let { it.first.compareTo(it.second) } ?: 0
+                    ?.let { it.first.compareTo(it.second) } ?: run {
+                    fun signals(hit: JsonObject) = json.decodeFromJsonElement<TmdbSearchSignals>(
+                        JsonObject(hit.filterKeys { it == "popularity" || it == "vote_count" }))
+                    val l = signals(left.first)
+                    val r = signals(right.first)
+                    compareValuesBy(l, r, { it.popularity.takeIf { n -> n.isFinite() } ?: 0.0 }, { it.vote_count })
+                        .takeIf { it != 0 } ?: compareValues(right.first.text("id"), left.first.text("id"))
+                }
             }
             // A later language may expose a stronger title for the same ID.
             val candidates = ranked.groupBy { it.first.text("id") }.values.mapNotNull { it.maxWithOrNull(comparator) }
             val best = candidates.maxWithOrNull(comparator) ?: return null
-            if (best.second.first() == 1 && candidates.size != 1) return null
-            return best.first.text("id").takeIf { candidates.count { comparator.compare(it, best) == 0 } == 1 }
+            return best.first.text("id")
         }
-        fun searchHits(filterYear: Int?, language: String): List<JsonObject> = cached(
-            "v7|tmdb|$type|search|$name|$filterYear|$language", {
+        fun searchHits(filterYear: Int?, language: String, query: String = name): List<JsonObject> = cached(
+            "$TMDB_CACHE_VERSION|tmdb|$type|search|$query|$filterYear|$language", {
                 request("search/$type", buildMap {
-                    put("query", name)
+                    put("query", query)
                     put("language", language)
                     if (filterYear != null) put(if (type == "movie") "primary_release_year" else "first_air_date_year", filterYear.toString())
                 }, options.credential)
             }, { it.items("results").isNotEmpty() }).items("results")
-        fun safeSearch(filterYear: Int?, language: String): List<JsonObject> = try {
-            searchHits(filterYear, language)
+        fun safeSearch(filterYear: Int?, language: String, query: String = name): List<JsonObject> = try {
+            searchHits(filterYear, language, query)
         } catch (e: CancellationException) { throw e }
         catch (_: IOException) { emptyList() }
         val initial = safeSearch(effectiveYear, options.language)
@@ -168,7 +172,15 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             } catch (e: CancellationException) { throw e }
             catch (_: IOException) { /* Continue with the remaining search languages. */ }
         }
-        return choose(all, effectiveYear != null) ?: choose(all, false)
+        (choose(all, effectiveYear != null) ?: choose(all, false))?.let { return it }
+        for (query in tmdbSearchQueries(name).drop(1)) {
+            for (language in languageFallbacks(options.language)) {
+                all += safeSearch(effectiveYear, language, query)
+                if (effectiveYear != null) all += safeSearch(null, language, query)
+            }
+            (choose(all, effectiveYear != null) ?: choose(all, false))?.let { return it }
+        }
+        return null
     }
 
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
@@ -178,7 +190,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         var translatedPlot: String? = null
         for (language in languageFallbacks(options.language)) {
             try {
-                val data = cached("v3|tmdb|$type|$id|detail|$language", {
+                val data = cached("$TMDB_CACHE_VERSION|tmdb|$type|$id|detail|$language", {
                     request("$type/$id", mapOf("language" to language), options.credential)
                 }, { !it.text("overview").isNullOrBlank() })
                 translatedPlot = data.text("overview")?.takeIf { it.isNotBlank() }
@@ -208,7 +220,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                     ((it.season to it.number) !in translated ||
                         (language == options.language && it.thumb.isNullOrBlank())) }) continue
                 try {
-                    val data = cached("v3|tmdb|tv|$id|season|$season|$language", {
+                    val data = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|season|$season|$language", {
                         request("tv/$id/season/$season", mapOf("language" to language), options.credential)
                     }, { it.items("episodes").isNotEmpty() && it.items("episodes").all { ep -> !ep.text("overview").isNullOrBlank() } })
                     val byNumber = data.items("episodes").groupBy { it.text("episode_number")?.toIntOrNull() }

@@ -1,6 +1,7 @@
 # Library consumer rules cover Room, Media3, kotlinx-serialization, OkHttp and WorkManager.
 
 # Keep metadata DTOs, companions and generated serializers stable in minified builds.
+# Includes TmdbSearchSignals.popularity/vote_count and its generated serializer.
 # This also covers future serialization models added to the metadata package.
 -keep class org.imdtv.iptvtv.data.metadata.** { *; }
 

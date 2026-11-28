@@ -52,7 +52,7 @@ class TmdbDetailTest {
     }
 
     @Test fun subtitlesNeverDropSequelNumbersOrGuessBetweenRemakes() = runTest {
-        for (candidate in listOf("Show 2: Return", "Show II: Return", "Show: Part 2", "Show: Return")) withServer { server, repo ->
+        for (candidate in listOf("Show 2: Return", "Show II: Return", "Show: Part 2")) withServer { server, repo ->
             server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
                 override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = MockResponse().setBody(
                     """{"results":[{"id":7,"title":"$candidate","release_date":"2026-01-01"},{"id":8,"title":"$candidate","release_date":"2026-01-01"}]}""")
@@ -81,6 +81,122 @@ class TmdbDetailTest {
             assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
         }
     }
+
+    @Test fun weightedVariantsForMoviesAndTv() = runTest {
+        val pairs = listOf(
+            "\u010cuvar \u0107uti \u0161uma \u017eivot \u0111ak" to "Cuvar cuti suma zivot djak",
+            "Am\u00e9lie" to "Amelie", "M\u00e4dchen" to "Maedchen",
+            "Sch\u00f6n Gr\u00fc\u00dfe" to "Schoen Gruesse", "Movie II" to "Movie 2",
+            "Movie IV" to "Movie 4", "Movie Part 1" to "Movie Vol. I",
+            "The Movie" to "Movie", "Spider-Man" to "Spider Man",
+            "Name - 2026 [MULTI-SUB]" to "Name",
+            "Movie Unrated" to "Movie", "Movie Extended" to "Movie",
+            "Movie (DE)" to "Movie", "Movie (Director's Cut)" to "Movie")
+        for (kind in listOf(Kind.MOVIE, Kind.SERIES)) for ((query, candidate) in pairs) withServer { server, repo ->
+            val key = if (kind == Kind.MOVIE) "title" else "name"
+            val date = if (kind == Kind.MOVIE) "release_date" else "first_air_date"
+            server.respond("""{"results":[{"id":7,"$key":"$candidate","$date":"2026-01-01"}]}""")
+            server.respond("""{"overview":"Translated"}""")
+            assertEquals(query, "Translated", repo.enrichDetail(kind, query, 2026, null, "Provider",
+                emptyList(), options = options()).plot)
+        }
+    }
+
+    @Test fun popularityThenVotesResolveTiesWithoutOverridingTitleOrYear() = runTest {
+        for ((first, second, expected) in listOf(
+            Triple("\"popularity\":1,\"vote_count\":900", "\"popularity\":20,\"vote_count\":2", "8"),
+            Triple("\"popularity\":20,\"vote_count\":900", "\"popularity\":20,\"vote_count\":2", "7")
+        )) withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Movie",$first},{"id":8,"title":"Movie",$second},{"id":9,"title":"Movie 2","popularity":99999}]}""")
+            server.respond("""{"overview":"Winner"}""")
+            assertEquals("Winner", repo.enrichDetail(Kind.MOVIE, "Movie", null, null, "Provider", emptyList(), options = options()).plot)
+            server.takeRequest()
+            assertEquals("/3/movie/$expected", server.takeRequest().requestUrl!!.encodedPath)
+        }
+    }
+
+    @Test fun alternateQueryKeepsDesiredDetailLanguage() = runTest {
+        withServer { server, repo ->
+            val queries = mutableListOf<String?>()
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                    val url = request.requestUrl!!
+                    if (url.encodedPath.endsWith("/movie/7")) {
+                        assertEquals("de-DE", url.queryParameter("language"))
+                        return MockResponse().setBody("""{"overview":"Deutsch"}""")
+                    }
+                    synchronized(queries) { queries += url.queryParameter("query") }
+                    return MockResponse().setBody(if (url.queryParameter("query") == "Movie")
+                        """{"results":[{"id":7,"title":"Movie"},{"id":7,"title":"Movie"}]}""" else """{"results":[]}""")
+                }
+            }
+            assertEquals("Deutsch", repo.enrichDetail(Kind.MOVIE, "Movie Extended", null, null,
+                "English provider", emptyList(), options = options()).plot)
+            assertTrue(queries.contains("Movie Extended"))
+            assertTrue(queries.contains("Movie"))
+        }
+    }
+
+
+    @Test fun sequelAndExactTitleCannotBeOverriddenByPopularity() = runTest {
+        for (query in listOf("Movie 1", "Movie Part I", "Movie Vol. 1")) withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Movie 1"},{"id":8,"title":"Movie II","popularity":999999,"vote_count":999999},{"id":9,"title":"Other 1","popularity":999999}]}""")
+            server.respond("""{"overview":"Correct part"}""")
+            assertEquals("Correct part", repo.enrichDetail(Kind.MOVIE, query, null, null, "Provider", emptyList(), options = options()).plot)
+            server.takeRequest()
+            assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
+        }
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"The Movie"},{"id":8,"title":"Movie","popularity":999999}]}""")
+            server.respond("""{"overview":"Exact"}""")
+            assertEquals("Exact", repo.enrichDetail(Kind.MOVIE, "The Movie", null, null, "Provider", emptyList(), options = options()).plot)
+            server.takeRequest()
+            assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
+        }
+    }
+
+    @Test fun editionsAreVariantsAndPreserveNumbersAndRealTitleWords() {
+        for (marker in listOf("Unrated", "Director's Cut", "Extended", "Extended Cut", "Theatrical Cut",
+            "Ultimate Edition", "(DE)", "(EN)", "(OV)", "(OmU)", "OV", "OmU", "German", "Dubbed")) {
+            assertEquals(marker, "Movie 2", tmdbWithoutEditions("Movie 2 $marker"))
+            assertTrue(tmdbSearchQueries("Movie 2 $marker").contains("Movie 2"))
+            assertEquals("Movie 2 $marker", tmdbSearchQueries("Movie 2 $marker").first())
+        }
+        assertEquals("Extended Family", tmdbWithoutEditions("Extended Family"))
+        assertEquals("German Lessons", tmdbWithoutEditions("German Lessons"))
+        assertEquals("Movie 2", tmdbSearchQueries("Movie 2").single())
+        assertTrue(tmdbSearchQueries("Movie II").contains("movie 2"))
+    }
+
+
+    @Test fun allFourCacheAreasUseCentralVersionAndReuseResponses() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"tv_results":[{"id":7}]}""")
+            server.respond("""{"overview":"Deutsch"}""")
+            server.respond("""{"episodes":[{"episode_number":1,"overview":"Folge"}]}""")
+            repeat(2) {
+                val result = repo.enrichDetail(Kind.SERIES, "Show", null, "tt123", "Provider",
+                    listOf(episode(1)), options = options())
+                assertEquals("Deutsch", result.plot)
+                assertEquals("Folge", result.episodes.single().plot)
+            }
+            server.respond("""{"results":[{"id":7,"title":"Show"}]}""")
+            server.respond("""{"overview":"Film"}""")
+            repeat(2) { assertEquals("Film", repo.enrichDetail(Kind.MOVIE, "Show", null, null,
+                "Provider", emptyList(), options = options()).plot) }
+            assertEquals("v9", TMDB_CACHE_VERSION)
+            val keys = listOf("tv|find|tt123", "tv|7|detail|de-DE", "tv|7|season|1|de-DE",
+                "movie|search|Show|null|de-DE", "movie|7|detail|de-DE")
+            val files = folder.root.walkTopDown().filter { it.extension == "json" }.map { it.name }.toSet()
+            for (key in keys) {
+                val hash = MessageDigest.getInstance("SHA-256").digest("$TMDB_CACHE_VERSION|tmdb|$key".toByteArray())
+                    .joinToString("") { "%02x".format(it) }
+                assertTrue(key, "$hash.json" in files)
+            }
+            assertEquals(5, server.requestCount)
+        }
+    }
+
     @get:Rule val folder = TemporaryFolder()
     private fun options(language: String = "de-DE") = MetadataOptions(true, "a".repeat(32), language, false, false)
     private fun episode(number: Int) = Episode("$number", 1, number, "Provider episode", "English provider", "individual-$number", 100, "stream-$number")
@@ -263,14 +379,14 @@ class TmdbDetailTest {
         }
     }
 
-    @Test fun disabledTmdbDoesNotMakeRequestsAndAmbiguousSearchDoesNotGuess() = runTest {
+    @Test fun disabledTmdbSkipsRequestsAndEnabledTmdbResolvesTies() = runTest {
         withServer { server, repo ->
             assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider", emptyList(),
                 options = options().copy(enabled = false)).plot)
             assertEquals(0, server.requestCount)
             server.respond("""{"results":[{"id":7,"title":"Show"},{"id":8,"title":"Show"}]}""")
-            server.respond("""{"results":[]}""")
-            assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider", emptyList(), options = options()).plot)
+            server.respond("""{"overview":"Selected"}""")
+            assertEquals("Selected", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider", emptyList(), options = options()).plot)
             assertEquals(2, server.requestCount)
         }
     }
@@ -327,12 +443,14 @@ class TmdbDetailTest {
         }
     }
 
-    @Test fun missingUnknownAndNonmatchingGenresAreNeutralAndTiesRemainUnresolved() = runTest {
+    @Test fun missingUnknownAndNonmatchingGenresUseStableTieBreak() = runTest {
         for (genre in listOf(null, "Unknown", "Drama")) withServer { server, repo ->
             server.respond("""{"results":[{"id":7,"title":"Show","genre_ids":[16]},{"id":8,"title":"Show","genre_ids":[27]}]}""")
-            server.respond("""{"results":[]}""")
-            assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider",
+            server.respond("""{"overview":"Stable winner"}""")
+            assertEquals("Stable winner", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider",
                 emptyList(), options = options(), genre = genre).plot)
+            server.takeRequest()
+            assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
             assertEquals(2, server.requestCount)
         }
         withServer { server, repo ->
