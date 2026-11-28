@@ -1,0 +1,9 @@
+<resources>
+    <string name="tmdb_enable">TMDB metadata</string>
+    <string name="tmdb_key">Own TMDB API key / token</string>
+    <string name="tmdb_key_help">Leave empty to use the build configuration.</string>
+    <string name="tmdb_language">Metadata language</string>
+    <string name="tmdb_auto">Automatic (title prefix / app language)</string>
+    <string name="tmdb_app">App language</string>
+    <string name="tmdb_croatian">Use Croatian when Bosnian is missing</string>
+</resources>

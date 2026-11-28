@@ -51,6 +51,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val mergeAcross = booleanPreferencesKey("merge_across")
     private val mergeBy = stringPreferencesKey("merge_by")
     private val vodTwoRows = booleanPreferencesKey("vod_two_rows")
+    private val tmdbEnabled = booleanPreferencesKey("tmdb_enabled")
+    private val tmdbCredential = stringPreferencesKey("tmdb_credential")
+    private val metadataLanguage = stringPreferencesKey("metadata_language")
+    private val metadataCroatian = booleanPreferencesKey("metadata_croatian")
     private val tvmazeImages = booleanPreferencesKey("tvmaze_images")
     private val titleSize = stringPreferencesKey("title_size")
     private val vodTitleSize = stringPreferencesKey("vod_title_size")
@@ -152,6 +156,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             mergeBy = MergeBy.entries.find { it.name == this[mergeBy] } ?: d.mergeBy,
             vodTwoRows = this[vodTwoRows] ?: d.vodTwoRows,
             tvmazeImages = this[tvmazeImages] ?: d.tvmazeImages,
+            tmdbEnabled = this[tmdbEnabled] ?: true,
+            tmdbCredential = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbCredential]).orEmpty(),
+            metadataLanguage = this[metadataLanguage] ?: "auto",
+            metadataCroatian = this[metadataCroatian] ?: false,
             titleSize = TitleSize.entries.find { it.name == this[titleSize] } ?: d.titleSize,
             vodTitleSize = TitleSize.entries.find { it.name == this[vodTitleSize] } ?: d.vodTitleSize,
             epgTextSize = EpgTextSize.entries.find { it.name == this[epgTextSize] } ?: d.epgTextSize,
@@ -238,6 +246,11 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[mergeBy] = s.mergeBy.name
         this[vodTwoRows] = s.vodTwoRows
         this[tvmazeImages] = s.tvmazeImages
+        this[tmdbEnabled] = s.tmdbEnabled
+        this[metadataLanguage] = s.metadataLanguage
+        this[metadataCroatian] = s.metadataCroatian
+        if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbCredential]).orEmpty() != s.tmdbCredential)
+            this[tmdbCredential] = org.imdtv.iptvtv.data.security.Secrets.encrypt(s.tmdbCredential).orEmpty()
         this[titleSize] = s.titleSize.name
         this[vodTitleSize] = s.vodTitleSize.name
         this[epgTextSize] = s.epgTextSize.name

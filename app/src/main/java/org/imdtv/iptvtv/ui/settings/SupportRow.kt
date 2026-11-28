@@ -64,6 +64,7 @@ fun AboutRows(first: Modifier) {
     QrRow(stringResource(R.string.set_b_website), stringResource(R.string.set_b_website_expl), WEBSITE_LABEL, WEBSITE_URL, WEBSITE_LABEL)
     SettingRow(stringResource(R.string.set_b_licence), stringResource(R.string.set_b_licence_expl), "GPL-3.0") {}
     SettingRow(stringResource(R.string.set_b_contact), stringResource(R.string.set_b_contact_expl), CONTACT_EMAIL) {}
+    SettingRow("TMDB", "This product uses the TMDB API but is not endorsed or certified by TMDB.", "themoviedb.org") {}
     SendLogsRow()
 }
 
@@ -165,7 +166,7 @@ fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) 
                 val header = "AstraGlass2 IPTV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
                     "Theme: ${c.settings.settings.first().theme}\nPlaylists: ${providers.size} ${providers.map { it.type }}\n\n"
                 // Stalker passwords hold "serial\ndeviceId": each line is a secret.
-                val secrets = (providers.flatMap { listOfNotNull(it.username, it.password) } + extraSecrets).flatMap { it.lines() }
+                val secrets = (providers.flatMap { listOfNotNull(it.username, it.password) } + extraSecrets + listOf(c.settings.settings.first().tmdbCredential, BuildConfig.TMDB_API_TOKEN)).flatMap { it.lines() }
                 LogServer(addr, (header + scrubLog(prev + cur, secrets)).toByteArray()).also {
                     server = it // set at once so closing the page mid-build still stops it
                     qr = qrImage(it.url)

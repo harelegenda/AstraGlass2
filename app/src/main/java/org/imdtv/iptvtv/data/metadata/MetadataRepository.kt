@@ -25,7 +25,7 @@ import java.util.concurrent.TimeUnit
 @Serializable internal data class MazeShow(val id: Int, val name: String, val premiered: String? = null)
 @Serializable internal data class MetadataEntry(val expires: Long, val showId: Int? = null, val episodes: List<MazeEpisode> = emptyList())
 
-internal fun cleanSeriesTitle(title: String): String = title
+internal fun cleanSeriesTitle(title: String): String = seriesPrefix(title).first
     .replace(Regex("\\b(HD|FHD|UHD|4K|1080p|720p)\\b", RegexOption.IGNORE_CASE), " ")
     .replace(Regex("[\\[(](?:19|20)\\d{2}[\\])]"), " ")
     .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().lowercase(Locale.ROOT)
@@ -61,11 +61,13 @@ class MetadataRepository(
     http: OkHttpClient,
     private val now: () -> Long = System::currentTimeMillis,
     private val endpoint: String = "https://api.tvmaze.com/",
+    private val tmdbEndpoint: String = "https://api.themoviedb.org/3/",
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val client = http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(7, TimeUnit.SECONDS).build()
     private val lock = Mutex()
+    private val tmdbLock = Mutex()
     private var lastRequestNanos = 0L
 
     private suspend fun get(path: String): String? {
@@ -83,7 +85,23 @@ class MetadataRepository(
     }
 
     suspend fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
-                       seriesImageUrls: Collection<String?> = emptyList()): List<Episode> = withContext(Dispatchers.IO) {
+                       seriesImageUrls: Collection<String?> = emptyList(),
+                       options: MetadataOptions? = null): List<Episode> = withContext(Dispatchers.IO) {
+        if (options != null) {
+            var result = episodes
+            if (options.enabled && options.credential.isNotBlank()) {
+                try {
+                    result = tmdbLock.withLock { TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint).enrich(title, year, imdbId, episodes, seriesImageUrls, options) }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: IOException) { /* Continue with TVMaze. Never log credentials. */ }
+            }
+            if (options.tvmaze) {
+                try { result = enrich(title, year, imdbId, result, seriesImageUrls) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: IOException) { }
+            }
+            return@withContext result.map { ep -> ep.copy(thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: seriesImageUrls.firstOrNull { !it.isNullOrBlank() }) }
+        }
         val placeholders = placeholderImageUrls(episodes, seriesImageUrls)
         if (episodes.none { it.thumb.isNullOrBlank() || it.thumb.trim() in placeholders || it.plot.isNullOrBlank() }) return@withContext episodes
         lock.withLock {
@@ -105,7 +123,7 @@ class MetadataRepository(
                 show = (if (year != null) hits.filter { it.premiered?.take(4)?.toIntOrNull() == year } else hits).singleOrNull()
             }
             val found = show?.let { get("shows/${it.id}/episodes")?.let { json.decodeFromString<List<MazeEpisode>>(it) } }.orEmpty()
-            val entry = MetadataEntry(now() + TimeUnit.DAYS.toMillis(7), show?.id, found)
+            val entry = MetadataEntry(now() + TimeUnit.DAYS.toMillis(if (found.isEmpty()) 1 else 7), show?.id, found)
             // Atomic replacement; a cache write failure must not suppress fetched metadata.
             runCatching {
                 directory.mkdirs()

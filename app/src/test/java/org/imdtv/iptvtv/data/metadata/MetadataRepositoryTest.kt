@@ -21,6 +21,66 @@ class MetadataRepositoryTest {
         Episode("provider-id", season, number, "Provider title", plot, thumb, 100, "http://provider/stream")
     private val payload = """[{"season":1,"number":1,"image":{"medium":"https://img/medium","original":"https://img/original"},"summary":"<p>Hello <b>world</b> &amp; friends.</p>"}]"""
 
+    @Test fun prefixesAndLanguageFallbacks() {
+        assertEquals("The Big Bang Theory" to "de-DE", seriesPrefix("DE| The Big Bang Theory"))
+        assertEquals("Show" to "bs-BA", seriesPrefix("BS| Show"))
+        listOf("DE - Show", "[DE] Show", "DE|Show").forEach { assertEquals("show", cleanSeriesTitle(it)) }
+        assertEquals("show", cleanSeriesTitle("BS| Show (2020) HD"))
+        assertEquals("fr-FR", metadataLanguage("Show", "auto", "fr"))
+        assertEquals("de-DE", metadataLanguage("DE| Show", "auto", "bs"))
+        assertEquals("bs-BA", metadataLanguage("DE| Show", "app", "bs"))
+        assertEquals(listOf("bs-BA", "hr-HR", "en-US"), languageFallbacks("bs-BA", true))
+        assertEquals(listOf("bs-BA", "en-US"), languageFallbacks("bs-BA", false))
+        assertEquals(listOf("en-US"), languageFallbacks("en-US", true))
+    }
+
+    @Test fun tmdbFallbackAndLanguageCache() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            var time = 1000L
+            val dir = folder.newFolder()
+            fun repo() = MetadataRepository(dir, OkHttpClient(), { time }, server.url("maze/").toString(), server.url("3/").toString())
+            val options = MetadataOptions(true, "a".repeat(32), "bs-BA", true, false)
+            server.enqueue(MockResponse().setBody("""{"results":[{"id":42,"name":"Show"}]}"""))
+            server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"","still_path":"/image.jpg"}]}"""))
+            server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"Hrvatski"}]}"""))
+            val result = repo().enrich("BS| Show", null, null, listOf(episode()), options = options).single()
+            assertEquals("Hrvatski", result.plot)
+            assertEquals("https://image.tmdb.org/t/p/w500/image.jpg", result.thumb)
+            repo().enrich("BS| Show", null, null, listOf(episode()), options = options)
+            assertEquals(3, server.requestCount)
+            time += TimeUnit.HOURS.toMillis(25)
+            server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"Bosanski"}]}"""))
+            assertEquals("Bosanski", repo().enrich("BS| Show", null, null, listOf(episode()), options = options).single().plot)
+            assertEquals(4, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun tmdbEnglishFallbackRetriesFailuresAndPreservesProvider() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val dir = folder.newFolder()
+            fun repo() = MetadataRepository(dir, OkHttpClient(), endpoint = server.url("maze/").toString(), tmdbEndpoint = server.url("3/").toString())
+            val options = MetadataOptions(true, "test.bearer.token", "de-DE", tvmaze = false)
+            server.enqueue(MockResponse().setBody("""{"tv_results":[{"id":9}]}"""))
+            server.enqueue(MockResponse().setResponseCode(500))
+            server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"English","still_path":"/still.jpg"}]}"""))
+            val first = repo().enrich("DE| Show", null, "tt12345", listOf(episode()), options = options).single()
+            assertEquals("English", first.plot)
+            assertEquals("Bearer test.bearer.token", server.takeRequest().getHeader("Authorization"))
+            assertTrue(server.takeRequest().path!!.contains("language=de-DE"))
+            assertTrue(server.takeRequest().path!!.contains("language=en-US"))
+            server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"Deutsch"}]}"""))
+            assertEquals("Deutsch", repo().enrich("DE| Show", null, "tt12345", listOf(episode()), options = options).single().plot)
+            assertEquals(4, server.requestCount)
+            val provider = episode(thumb = "individual", plot = "Provider")
+            assertEquals(provider, repo().enrich("DE| Show", null, "tt12345", listOf(provider), options = options).single())
+            assertEquals(4, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
     @Test fun parsesImagesAndRemovesHtml() {
         val parsed = Json.decodeFromString<List<MazeEpisode>>(payload)
         val merged = mergeMetadata(listOf(episode()), parsed).single()

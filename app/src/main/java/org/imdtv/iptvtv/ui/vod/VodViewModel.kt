@@ -222,7 +222,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     /** Loads plot/backdrop/episodes once per item; failures are logged and leave the hero without them. */
+    private var lastDetailItem: VodItem? = null
+    init {
+        viewModelScope.launch {
+            c.settings.settings.map { listOf(it.tmdbEnabled, it.tmdbCredential, it.metadataLanguage, it.metadataCroatian, it.tvmazeImages) }
+                .distinctUntilChanged().collect { lastDetailItem?.let(::loadDetail) }
+        }
+    }
+
     fun loadDetail(item: VodItem) {
+        lastDetailItem = item
         if (!detailLoads.add(item.id)) return
         viewModelScope.launch {
             try {
@@ -238,14 +247,19 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             }.onSuccess { d ->
                 providerDetails[item.id] = d
                 details.value = details.value + (item.id to d)
-                if (item.kind == Kind.SERIES && c.settings.settings.first().tvmazeImages) {
+                if (item.kind == Kind.SERIES) {
                     try {
                         val imdb = item.remoteId.takeIf { Regex("tt\\d+").matches(it) }
+                        val settings = c.settings.settings.first()
+                        val options = org.imdtv.iptvtv.data.metadata.MetadataOptions(
+                            settings.tmdbEnabled, settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
+                            org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, settings.metadataLanguage,
+                                org.imdtv.iptvtv.ui.AppLanguage.get(getApplication())), settings.metadataCroatian, settings.tvmazeImages)
                         val enriched = c.metadata.enrich(item.name, item.year, imdb, d.episodes,
-                            seriesImageUrls = listOf(item.poster, d.poster, d.backdrop))
-                        if (c.settings.settings.first().tvmazeImages) details.value = details.value + (item.id to d.copy(episodes = enriched))
+                            seriesImageUrls = listOf(item.poster, d.poster, d.backdrop), options = options)
+                        if (c.settings.settings.first() == settings) details.value = details.value + (item.id to d.copy(episodes = enriched))
                     } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (e: Exception) { Log.w("IptvVod", "TVmaze enrichment unavailable", e) }
+                    catch (e: Exception) { Log.w("IptvVod", "Episode metadata enrichment unavailable") }
                 }
             }
                 .onFailure { Log.w("IptvVod", "Detail failed for ${item.name}", it) }

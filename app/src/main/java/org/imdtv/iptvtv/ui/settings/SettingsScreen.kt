@@ -249,7 +249,13 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.EPG -> EpgGroupRows(vm, first, Modifier.focusRequester(sourcesOpener)) { park(); sourcesOpen = true }
                     SettingsGroup.CHANNELS -> ChannelGroupRows(vm, first, openers) { park(); page = it }
                     SettingsGroup.VOD -> {
-                        SwitchRow(stringResource(R.string.set_b_tvmaze), stringResource(R.string.set_b_tvmaze_expl), s.tvmazeImages, first) { on -> vm.update { it.copy(tvmazeImages = on) } }
+                        SwitchRow(stringResource(R.string.tmdb_enable), "", s.tmdbEnabled, first) { on -> vm.update { it.copy(tmdbEnabled = on) } }
+                        EditRow(stringResource(R.string.tmdb_key), stringResource(R.string.tmdb_key_help), if (s.tmdbCredential.isBlank()) "BuildConfig" else "??????", "", secret = true) { key -> vm.update { it.copy(tmdbCredential = key.trim()) } }
+                        ChoiceRow(stringResource(R.string.tmdb_language), "", listOf("auto", "app") + org.imdtv.iptvtv.data.metadata.METADATA_LANGUAGES.values, s.metadataLanguage,
+                            { when (it) { "auto" -> stringResource(R.string.tmdb_auto); "app" -> stringResource(R.string.tmdb_app); else -> java.util.Locale.forLanguageTag(it).getDisplayName(java.util.Locale.forLanguageTag(it)) } }) { v -> vm.update { it.copy(metadataLanguage = v) } }
+                        SwitchRow(stringResource(R.string.tmdb_croatian), "", s.metadataCroatian) { on -> vm.update { it.copy(metadataCroatian = on) } }
+
+                        SwitchRow(stringResource(R.string.set_b_tvmaze), stringResource(R.string.set_b_tvmaze_expl), s.tvmazeImages) { on -> vm.update { it.copy(tvmazeImages = on) } }
                         ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), org.imdtv.iptvtv.data.settings.VodSort.entries, s.vodSort,
                         { stringResource(it.labelRes) }, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }
                     }

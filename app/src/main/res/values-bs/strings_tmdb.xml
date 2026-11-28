@@ -1,0 +1,9 @@
+<resources>
+    <string name="tmdb_enable">TMDB metapodaci</string>
+    <string name="tmdb_key">Vlastiti TMDB API klju? / token</string>
+    <string name="tmdb_key_help">Ostavite prazno za konfiguraciju aplikacije.</string>
+    <string name="tmdb_language">Jezik metapodataka</string>
+    <string name="tmdb_auto">Automatski (prefiks naslova / jezik aplikacije)</string>
+    <string name="tmdb_app">Jezik aplikacije</string>
+    <string name="tmdb_croatian">Koristi hrvatski ako bosanski nedostaje</string>
+</resources>
