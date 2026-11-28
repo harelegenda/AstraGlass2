@@ -55,15 +55,31 @@ class EpgImporterTest {
         append("</tv>")
     }
 
-    @Test fun importerUsesConfiguredAgentAndFallback() = runTest {
+    @Test fun importerUsesConfiguredAgentOrOkHttpDefault() = runTest {
         for (agent in listOf("PanelPlayer/1", null, "")) {
             val src = source("/guide.xml")
             val provider = db.providerDao().get(src.providerId)!!
             db.providerDao().update(provider.copy(url = server.url("/").toString(), userAgent = agent))
             server.enqueue(MockResponse().setBody(Buffer().write(fixture())))
             importer().import(src, daysToKeep = 7, pastDays = 1)
-            assertEquals(agent?.takeIf { it.isNotBlank() } ?: EPG_USER_AGENT,
+            assertEquals(agent?.takeIf { it.isNotBlank() } ?: "okhttp/4.12.0",
                 server.takeRequest().getHeader("User-Agent"))
+        }
+    }
+
+    @Test fun importerResolvesLoginOnProviderAndExternalHosts() = runTest {
+        for (providerUrl in listOf(server.url("/").toString(), "https://panel.test/")) {
+            val src = source("/guide.xml?username=~iptvu~&password=~iptvp~")
+            val provider = db.providerDao().get(src.providerId)!!
+            db.providerDao().update(provider.copy(type = org.imdtv.iptvtv.data.db.ProviderType.XTREAM,
+                url = providerUrl, username = "alice", password = "secret",
+                userAgent = "CustomPlayer/1"))
+            server.enqueue(MockResponse().setBody(Buffer().write(fixture())))
+            importer().import(src, daysToKeep = 7, pastDays = 1)
+            val request = server.takeRequest()
+            assertEquals("alice", request.requestUrl!!.queryParameter("username"))
+            assertEquals("secret", request.requestUrl!!.queryParameter("password"))
+            assertEquals("CustomPlayer/1", request.getHeader("User-Agent"))
         }
     }
 

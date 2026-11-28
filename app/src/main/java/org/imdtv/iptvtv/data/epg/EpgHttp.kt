@@ -5,19 +5,16 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
 import okhttp3.Response
 import org.imdtv.iptvtv.data.db.ProviderEntity
-import org.imdtv.iptvtv.data.db.login
-import org.imdtv.iptvtv.data.security.withLogin
 
 internal const val EPG_USER_AGENT = "VLC/3.0.21 LibVLC/3.0.21"
 
 internal fun epgRequest(url: String, provider: ProviderEntity? = null): Request {
     val target = url.toHttpUrlOrNull()
-    val origin = provider?.url?.toHttpUrlOrNull()
-    val providerHost = target != null && origin != null && target.host == origin.host
-    val resolved = if (providerHost) withLogin(url, provider?.login()) else url
-    return Request.Builder().url(resolved)
-        .header("User-Agent", if (providerHost) provider?.userAgent?.takeIf { it.isNotBlank() } ?: EPG_USER_AGENT else EPG_USER_AGENT)
-        .build()
+    val agent = if (target?.host == "epgshare01.online") EPG_USER_AGENT
+        else provider?.userAgent?.takeIf { it.isNotBlank() }
+    return Request.Builder().url(url).apply {
+        if (agent != null) header("User-Agent", agent)
+    }.build()
 }
 
 internal fun logEpgForbidden(response: Response) {

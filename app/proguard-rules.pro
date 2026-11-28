@@ -1,4 +1,8 @@
-# Library consumer rules (Room, Media3, kotlinx-serialization, OkHttp, WorkManager) cover what this app needs.
+# Library consumer rules cover Room, Media3, kotlinx-serialization, OkHttp and WorkManager.
+
+# Keep metadata DTOs, companions and generated serializers stable in minified builds.
+# This also covers future serialization models added to the metadata package.
+-keep class org.imdtv.iptvtv.data.metadata.** { *; }
 
 # smbj (recordings on a network share): Kerberos (org.ietf.jgss) and mbassador's EL filters are never used on Android.
 -dontwarn javax.el.**

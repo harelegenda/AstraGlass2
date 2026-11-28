@@ -7,12 +7,39 @@ val METADATA_LANGUAGES = mapOf("de" to "de-DE", "tr" to "tr-TR", "fr" to "fr-FR"
     "pl" to "pl-PL", "pt" to "pt-PT", "ro" to "ro-RO", "sq" to "sq-AL", "sv" to "sv-SE",
     "el" to "el-GR", "en" to "en-US")
 
+// Provider country codes differ from ISO language codes (GE means German here).
+private val providerLanguages = buildMap {
+    fun aliases(language: String, vararg codes: String) = codes.forEach { put(it, language) }
+    aliases("de-DE", "GE", "GER", "DE", "DEUTSCH")
+    aliases("bs-BA", "EXYU", "YU", "BIH", "BS", "BOS", "HR", "CRO", "SRB", "SR", "BALKAN")
+    aliases("tr-TR", "TR", "TUR")
+    aliases("fr-FR", "FR", "FRA")
+    aliases("es-ES", "ES", "ESP")
+    aliases("it-IT", "IT", "ITA")
+    aliases("nl-NL", "NL", "NLD")
+    aliases("pl-PL", "PL", "POL")
+    aliases("pt-PT", "PT", "POR")
+    aliases("ro-RO", "RO", "ROM")
+    aliases("sq-AL", "AL", "ALB", "SQ")
+    aliases("sv-SE", "SE", "SV", "SWE")
+    aliases("el-GR", "GR", "GRE", "EL")
+    aliases("en-US", "EN", "ENG", "UK", "US", "USA")
+}
+private val providerPrefix = Regex(
+    "^\\s*(?:\\[\\s*([A-Za-z]+)\\s*\\]\\s*[|:-]?|\\(\\s*([A-Za-z]+)\\s*\\)\\s*[|:-]?|([A-Za-z]+)\\s*[|:-])\\s*"
+)
+
 internal fun seriesPrefix(title: String): Pair<String, String?> {
-    val match = Regex("^\\s*(?:\\[([A-Za-z]{2})\\]|([A-Za-z]{2})\\s*(?:\\||-))\\s*").find(title)
-        ?: return title.trim() to null
-    val code = match.groupValues[1].ifEmpty { match.groupValues[2] }.lowercase(Locale.ROOT)
-    return if (code in METADATA_LANGUAGES) title.substring(match.range.last + 1).trim() to METADATA_LANGUAGES[code]
-        else title.trim() to null
+    var name = title.trim()
+    var language: String? = null
+    while (true) {
+        val match = providerPrefix.find(name) ?: break
+        val code = match.groupValues.drop(1).first { it.isNotEmpty() }.uppercase(Locale.ROOT)
+        val detected = providerLanguages[code] ?: break
+        if (language == null) language = detected
+        name = name.substring(match.range.last + 1).trim()
+    }
+    return name to language
 }
 
 fun metadataLanguage(title: String, setting: String, appLanguage: String): String {
@@ -22,4 +49,4 @@ fun metadataLanguage(title: String, setting: String, appLanguage: String): Strin
 }
 
 internal fun languageFallbacks(language: String, croatian: Boolean): List<String> =
-    (listOf(language) + (if (language == "bs-BA" && croatian) listOf("hr-HR") else emptyList()) + "en-US").distinct()
+    (listOf(language) + (if (language == "bs-BA" && croatian) listOf("hr-HR", "sr-RS") else emptyList()) + "en-US").distinct()

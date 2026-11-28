@@ -29,9 +29,70 @@ class MetadataRepositoryTest {
         assertEquals("fr-FR", metadataLanguage("Show", "auto", "fr"))
         assertEquals("de-DE", metadataLanguage("DE| Show", "auto", "bs"))
         assertEquals("bs-BA", metadataLanguage("DE| Show", "app", "bs"))
-        assertEquals(listOf("bs-BA", "hr-HR", "en-US"), languageFallbacks("bs-BA", true))
+        assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), languageFallbacks("bs-BA", true))
         assertEquals(listOf("bs-BA", "en-US"), languageFallbacks("bs-BA", false))
         assertEquals(listOf("en-US"), languageFallbacks("en-US", true))
+    }
+
+    @Test fun playlistAliasesStripAllSupportedDelimiters() {
+        val aliases = mapOf(
+            "de-DE" to "GE GER DE DEUTSCH",
+            "bs-BA" to "EXYU YU BIH BS BOS HR CRO SRB SR BALKAN",
+            "tr-TR" to "TR TUR", "fr-FR" to "FR FRA", "es-ES" to "ES ESP",
+            "it-IT" to "IT ITA", "nl-NL" to "NL NLD", "pl-PL" to "PL POL",
+            "pt-PT" to "PT POR", "ro-RO" to "RO ROM", "sq-AL" to "AL ALB SQ",
+            "sv-SE" to "SE SV SWE", "el-GR" to "GR GRE EL", "en-US" to "EN ENG UK US USA"
+        )
+        val title = "The Big Bang Theory"
+        aliases.forEach { (language, codes) ->
+            codes.split(' ').forEach { code ->
+                listOf("$code| ", "$code - ", "$code: ", "[$code] ", "($code) ",
+                    "[ $code ] | ", "${code.lowercase(java.util.Locale.ROOT)}|").forEach { prefix ->
+                    assertEquals(prefix, title to language, seriesPrefix(prefix + title))
+                    assertEquals(prefix, language, metadataLanguage(prefix + title, "auto", "en"))
+                    assertEquals(prefix, "the big bang theory", cleanSeriesTitle(prefix + title))
+                }
+            }
+        }
+        listOf("General Hospital", "GE Show", "[UNKNOWN] Show", "Unknown: Show", "The GE| Show").forEach {
+            assertEquals(it to null, seriesPrefix(it))
+        }
+        assertEquals(title to "de-DE", seriesPrefix(" [GE] EXYU - $title"))
+        assertEquals("hr-HR", metadataLanguage("Show", "app", "hr"))
+        assertEquals("sr-RS", metadataLanguage("Show", "auto", "sr"))
+    }
+
+    @Test fun playlistPrefixesProduceExactTmdbQueryAndLocalizedRequests() = runTest {
+        val title = "The Big Bang Theory"
+        val cases = listOf(
+            "GE| " to listOf("de-DE"),
+            "EXYU| " to listOf("bs-BA"),
+            "EXYU - " to listOf("bs-BA", "hr-HR"),
+            "(EXYU) " to listOf("bs-BA", "hr-HR", "sr-RS")
+        )
+        for ((prefix, languages) in cases) {
+            val server = MockWebServer()
+            server.start()
+            try {
+                server.enqueue(MockResponse().setBody("""{"results":[{"id":42,"name":"$title"}]}"""))
+                languages.forEachIndexed { index, language ->
+                    val overview = if (index == languages.lastIndex) language else ""
+                    server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"$overview","still_path":"/still.jpg"}]}"""))
+                }
+                val repo = MetadataRepository(folder.newFolder(), OkHttpClient(), tmdbEndpoint = server.url("3/").toString())
+                val options = MetadataOptions(true, "a".repeat(32), metadataLanguage(prefix + title, "auto", "en"), tvmaze = false)
+                assertEquals(languages.last(), repo.enrich(prefix + title, null, null, listOf(episode()), options = options).single().plot)
+                val search = server.takeRequest().requestUrl!!
+                assertEquals("/3/search/tv", search.encodedPath)
+                assertEquals(title, search.queryParameter("query"))
+                languages.forEach { language ->
+                    val request = server.takeRequest().requestUrl!!
+                    assertEquals("/3/tv/42/season/1", request.encodedPath)
+                    assertEquals(language, request.queryParameter("language"))
+                }
+                assertEquals(1 + languages.size, server.requestCount)
+            } finally { server.shutdown() }
+        }
     }
 
     @Test fun tmdbFallbackAndLanguageCache() = runTest {
