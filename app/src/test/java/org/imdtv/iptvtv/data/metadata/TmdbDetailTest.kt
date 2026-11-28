@@ -238,7 +238,7 @@ class TmdbDetailTest {
         try {
             val dir = folder.newFolder()
             val cache = File(dir, "tmdb").apply { mkdirs() }
-            val key = "v2|tmdb|lookup|Show|null|null"
+            val key = "v6|tmdb|tv|search|Show|null|de-DE"
             val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
             File(cache, "$hash.json").writeText(Json.encodeToString(TmdbCache.serializer(), TmdbCache(Long.MAX_VALUE, "{}")))
             server.respond("""{"results":[{"id":7,"name":"Show"}]}""")

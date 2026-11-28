@@ -143,7 +143,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             return best.first.text("id").takeIf { candidates.count { comparator.compare(it, best) == 0 } == 1 }
         }
         fun searchHits(filterYear: Int?, language: String): List<JsonObject> = cached(
-            "v6|tmdb|$type|search|$name|$filterYear|$language", {
+            "v7|tmdb|$type|search|$name|$filterYear|$language", {
                 request("search/$type", buildMap {
                     put("query", name)
                     put("language", language)

@@ -50,7 +50,9 @@ private val titleTags = Regex(
     RegexOption.IGNORE_CASE
 )
 private fun withoutTitleTags(title: String): String = titleTags.replace(title, " ")
-    .replace(Regex("\\s+"), " ").trim().trim('-', '|', ':').trim()
+    .replace(Regex("\\s+"), " ")
+    .trim { it.isWhitespace() || it in "-|:" }
+    .trimEnd { it.isWhitespace() || it in "-|:/" }
 
 internal data class MetadataSearchTitle(val title: String, val year: Int?)
 private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)\\d{2})\\s*]|(?:-\\s*|(?<!\\S))((?:19|20)\\d{2})$")

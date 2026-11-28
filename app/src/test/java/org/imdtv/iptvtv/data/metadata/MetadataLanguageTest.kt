@@ -4,6 +4,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MetadataLanguageTest {
+    @Test fun trailingTagSeparatorsAreRemovedWithoutYear() {
+        for (tag in listOf("[MULTI-SUB]", "[MULTI-LANG]", "(-)", "[HD]", "(4K)", "HEVC")) {
+            for (separator in listOf("-", ":", "/", "|")) {
+                for (spacing in listOf("$separator ", " $separator", " $separator ", separator)) {
+                    assertEquals("$spacing$tag", MetadataSearchTitle("Name", null),
+                        metadataSearchTitle("Name$spacing$tag", null))
+                }
+            }
+        }
+        assertEquals(MetadataSearchTitle("Name", null), metadataSearchTitle("Name - / | : [MULTI-SUB]", null))
+        assertEquals(MetadataSearchTitle("Name / Returns", null), metadataSearchTitle("Name / Returns [HD]", null))
+    }
     @Test fun attachedHyphenYearsAreAnnotations() {
         for (title in listOf("Name-2026[MULTI-SUB]", "Name -2026[MULTI-SUB]", "Name 2026 [MULTI-SUB]", "Name-2026", "Name - 2026")) {
             assertEquals(MetadataSearchTitle("Name", 2026), metadataSearchTitle(title, null))
