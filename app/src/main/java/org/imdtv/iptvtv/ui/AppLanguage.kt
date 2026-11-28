@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * The app's language: the TV's by default, or one picked in Settings. Android 13+ keeps it as the system's per-app
@@ -14,6 +15,9 @@ import java.util.Locale
  * the activity's contexts.
  */
 object AppLanguage {
+    private val revision = kotlinx.coroutines.flow.MutableStateFlow(0L)
+    val changes: kotlinx.coroutines.flow.StateFlow<Long> = revision.asStateFlow()
+
     /** Offered in Settings, after "System default". Each is shown in its own language. */
     val TAGS = listOf("bs", "en", "fr", "es", "pl", "nl", "de", "it", "pt", "tr", "ro", "el", "sv", "sq")
 
@@ -30,12 +34,14 @@ object AppLanguage {
             // The system stores it and recreates the activity.
             activity.getSystemService(LocaleManager::class.java).applicationLocales =
                 if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+            revision.value++
             return
         }
         activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, tag).commit()
         // Strings made outside the screen (notices, errors) come from the app's context: switch it too.
         val app = activity.applicationContext
         @Suppress("DEPRECATION") app.resources.updateConfiguration(localized(app, tag).resources.configuration, app.resources.displayMetrics)
+        revision.value++
         activity.recreate()
     }
 

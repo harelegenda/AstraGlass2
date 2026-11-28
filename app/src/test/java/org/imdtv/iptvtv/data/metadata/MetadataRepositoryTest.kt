@@ -28,9 +28,9 @@ class MetadataRepositoryTest {
         assertEquals("show", cleanSeriesTitle("BS| Show (2020) HD"))
         assertEquals("fr-FR", metadataLanguage("Show", "auto", "fr"))
         assertEquals("de-DE", metadataLanguage("DE| Show", "auto", "bs"))
-        assertEquals("bs-BA", metadataLanguage("DE| Show", "app", "bs"))
+        assertEquals("de-DE", metadataLanguage("DE| Show", "app", "bs"))
         assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), languageFallbacks("bs-BA", true))
-        assertEquals(listOf("bs-BA", "en-US"), languageFallbacks("bs-BA", false))
+        assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), languageFallbacks("bs-BA", false))
         assertEquals(listOf("en-US"), languageFallbacks("en-US", true))
     }
 
@@ -159,17 +159,18 @@ class MetadataRepositoryTest {
         }
     }
 
-    @Test fun providerTextPrecedesEnglishFallback() = runTest {
+    @Test fun englishTmdbTextPrecedesProviderFallback() = runTest {
         val server = MockWebServer()
         server.start()
         try {
             server.enqueue(MockResponse().setBody("""{"results":[{"id":42,"name":"Show"}]}"""))
             server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":""}]}"""))
+            server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"English TMDB"}]}"""))
             val original = episode(thumb = "individual", plot = "Provider")
             val repo = MetadataRepository(folder.newFolder(), OkHttpClient(), tmdbEndpoint = server.url("3/").toString())
-            assertEquals(original, repo.enrich("DE| Show", null, null, listOf(original),
+            assertEquals(original.copy(plot = "English TMDB"), repo.enrich("DE| Show", null, null, listOf(original),
                 options = MetadataOptions(true, "a".repeat(32), "de-DE", tvmaze = false)).single())
-            assertEquals(2, server.requestCount)
+            assertEquals(3, server.requestCount)
         } finally { server.shutdown() }
     }
 

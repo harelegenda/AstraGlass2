@@ -35,18 +35,22 @@ internal fun seriesPrefix(title: String): Pair<String, String?> {
     while (true) {
         val match = providerPrefix.find(name) ?: break
         val code = match.groupValues.drop(1).first { it.isNotEmpty() }.uppercase(Locale.ROOT)
-        val detected = providerLanguages[code] ?: break
+        val detected = providerLanguages[code]
+        if (detected == null && code != "MULTI") break
         if (language == null) language = detected
         name = name.substring(match.range.last + 1).trim()
     }
     return name to language
 }
 
-fun metadataLanguage(title: String, setting: String, appLanguage: String): String {
+/** Provider prefixes always win; legacy metadata settings no longer override this policy. */
+@Suppress("UNUSED_PARAMETER")
+fun metadataLanguage(title: String, setting: String, appLanguage: String, categoryName: String? = null): String {
     val app = appLanguage.substringBefore(',').ifBlank { Locale.getDefault().toLanguageTag() }
     val effective = METADATA_LANGUAGES[app.substringBefore('-').lowercase(Locale.ROOT)] ?: app
-    return when (setting) { "auto" -> seriesPrefix(title).second ?: effective; "app" -> effective; else -> setting }
+    return seriesPrefix(title).second ?: categoryName?.let { seriesPrefix(it).second } ?: effective
 }
 
-internal fun languageFallbacks(language: String, croatian: Boolean): List<String> =
-    (listOf(language) + (if (language == "bs-BA" && croatian) listOf("hr-HR", "sr-RS") else emptyList()) + "en-US").distinct()
+@Suppress("UNUSED_PARAMETER")
+internal fun languageFallbacks(language: String, croatian: Boolean = true): List<String> =
+    (listOf(language) + (if (language == "bs-BA") listOf("hr-HR", "sr-RS") else emptyList()) + "en-US").distinct()

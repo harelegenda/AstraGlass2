@@ -1,0 +1,213 @@
+package org.imdtv.iptvtv.data.metadata
+
+import java.io.File
+import java.security.MessageDigest
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.imdtv.iptvtv.data.model.Episode
+import org.imdtv.iptvtv.data.model.Kind
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class TmdbDetailTest {
+    @get:Rule val folder = TemporaryFolder()
+    private fun options(language: String = "de-DE") = MetadataOptions(true, "a".repeat(32), language, false, false)
+    private fun episode(number: Int) = Episode("$number", 1, number, "Provider episode", "English provider", "individual-$number", 100, "stream-$number")
+    private fun MockWebServer.respond(body: String) { enqueue(MockResponse().setBody(body)) }
+    private suspend fun withServer(block: suspend (MockWebServer, MetadataRepository) -> Unit) {
+        val server = MockWebServer()
+        server.start()
+        try {
+            block(server, MetadataRepository(folder.newFolder(), OkHttpClient(),
+                endpoint = server.url("maze/").toString(), tmdbEndpoint = server.url("3/").toString()))
+        } finally { server.shutdown() }
+    }
+
+    @Test fun titleThenOriginalCategoryThenAppRegardlessOfLegacySettings() {
+        for (setting in listOf("auto", "app", "en-US")) {
+            assertEquals("de-DE", metadataLanguage("GE| Show", setting, "bs", "EXYU| SERIJE"))
+            assertEquals("bs-BA", metadataLanguage("Show", setting, "de", "EXYU| SERIJE"))
+            assertEquals("de-DE", metadataLanguage("Show", setting, "bs", "GE| SERIEN"))
+            assertEquals("bs-BA", metadataLanguage("Show", setting, "bs", "[MULTI] TOP 2026 MOVIES"))
+            assertEquals("de-DE", metadataLanguage("Show", setting, "de", "Neutral"))
+            assertEquals("bs-BA", metadataLanguage("Show", setting, "bs", null))
+        }
+        for (code in listOf("EXYU", "BIH", "HR", "SRB")) {
+            assertEquals("bs-BA", metadataLanguage("Show", "auto", "de", "$code| Shows"))
+        }
+        for ((code, language) in mapOf("TR" to "tr-TR", "FR" to "fr-FR", "ES" to "es-ES", "IT" to "it-IT")) {
+            assertEquals(language, metadataLanguage("$code| Show", "auto", "bs", "GE| Shows"))
+            assertEquals(language, metadataLanguage("Show", "auto", "bs", "$code| Shows"))
+        }
+        assertEquals("de-DE", metadataLanguage("Show", "auto", "de-DE,bs-BA"))
+    }
+
+    @Test fun multiIsRemovedAndDoesNotHideFollowingCountryPrefixes() {
+        for (prefix in listOf("[MULTI] ", "MULTI| ", "[multi] MULTI| ")) {
+            assertEquals("Show" to null, seriesPrefix(prefix + "Show"))
+            assertEquals("Show" to "de-DE", seriesPrefix(prefix + "GE| Show"))
+            assertEquals("de-DE", metadataLanguage(prefix + "GE| Show", "auto", "bs", "EXYU| Shows"))
+            assertEquals("bs-BA", metadataLanguage(prefix + "Show", "auto", "de", "[MULTI] EXYU| Shows"))
+        }
+    }
+
+    @Test fun movieWithoutProviderDetailsUsesCleanSearchAndLocalizedDetail() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Show","release_date":"2026-01-01"}]}""")
+            server.respond("""{"overview":"Deutsch"}""")
+            val result = repo.enrichDetail(Kind.MOVIE, "[MULTI] GE| Show", 2026, null, null, emptyList(), options = options())
+            assertEquals("Deutsch", result.plot)
+            assertTrue(result.episodes.isEmpty())
+            val search = server.takeRequest().requestUrl!!
+            assertEquals("/3/search/movie", search.encodedPath)
+            assertEquals("Show", search.queryParameter("query"))
+            assertEquals("2026", search.queryParameter("primary_release_year"))
+            assertEquals("de-DE", search.queryParameter("language"))
+            val detail = server.takeRequest().requestUrl!!
+            assertEquals("/3/movie/7", detail.encodedPath)
+            assertEquals("de-DE", detail.queryParameter("language"))
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun seriesMainTextDoesNotRequireEpisodes() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
+            server.respond("""{"overview":"Deutsch"}""")
+            assertEquals("Deutsch", repo.enrichDetail(Kind.SERIES, "Show", null, null,
+                "English provider", emptyList(), options = options()).plot)
+            assertEquals("/3/search/tv", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals("/3/tv/7", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun emptyImdbLookupFallsBackToTitleForMoviesAndSeries() = runTest {
+        for (kind in listOf(Kind.MOVIE, Kind.SERIES)) withServer { server, repo ->
+            server.respond("""{"movie_results":[],"tv_results":[]}""")
+            val type = if (kind == Kind.MOVIE) "movie" else "tv"
+            val titleKey = if (kind == Kind.MOVIE) "title" else "name"
+            server.respond("""{"results":[{"id":7,"$titleKey":"Show"}]}""")
+            server.respond("""{"overview":"Deutsch"}""")
+            assertEquals("Deutsch", repo.enrichDetail(kind, "Show", null, "tt123", "Provider", emptyList(), options = options()).plot)
+            assertEquals("/3/find/tt123", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals("/3/search/$type", server.takeRequest().requestUrl!!.encodedPath)
+            assertEquals("/3/$type/7", server.takeRequest().requestUrl!!.encodedPath)
+        }
+    }
+
+    @Test fun balkanFallbackIsPerDescriptionAndNeverBlockedByCompleteProviderData() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
+            server.respond("""{"overview":" "}""")
+            server.respond("""{"overview":""}""")
+            server.respond("""{"overview":"Srpski main"}""")
+            server.respond("""{"episodes":[{"episode_number":1,"overview":"Bosanski"},{"episode_number":2,"overview":""},{"episode_number":3,"overview":""},{"episode_number":4,"overview":""}]}""")
+            server.respond("""{"episodes":[{"episode_number":1,"overview":"Do not replace"},{"episode_number":2,"overview":"Hrvatski"}]}""")
+            server.respond("""{"episodes":[{"episode_number":3,"overview":"Srpski"}]}""")
+            server.respond("""{"episodes":[{"episode_number":4,"overview":"English TMDB"}]}""")
+            val original = (1..4).map(::episode)
+            val result = repo.enrichDetail(Kind.SERIES, "Show", null, null, "English provider", original,
+                options = options("bs-BA"))
+            assertEquals("Srpski main", result.plot)
+            assertEquals(listOf("Bosanski", "Hrvatski", "Srpski", "English TMDB"), result.episodes.map { it.plot })
+            original.zip(result.episodes).forEach { (before, after) -> assertEquals(before.copy(plot = after.plot), after) }
+            val requests = (1..8).map { server.takeRequest().requestUrl!! }
+            assertEquals(listOf("bs-BA", "hr-HR", "sr-RS"), requests.subList(1, 4).map { it.queryParameter("language") })
+            assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), requests.drop(4).map { it.queryParameter("language") })
+        }
+    }
+
+    @Test fun englishThenProviderFallbackForBothMainDescriptionTypes() = runTest {
+        for (kind in listOf(Kind.MOVIE, Kind.SERIES)) for (english in listOf("English TMDB", "")) withServer { server, repo ->
+            val titleKey = if (kind == Kind.MOVIE) "title" else "name"
+            server.respond("""{"results":[{"id":7,"$titleKey":"Show"}]}""")
+            server.respond("""{"overview":""}""")
+            server.respond("""{"overview":"$english"}""")
+            assertEquals(english.ifEmpty { "Provider" }, repo.enrichDetail(kind, "Show", null, null,
+                "Provider", emptyList(), options = options()).plot)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test fun failedLanguageRequestsPreserveProviderForMainAndEpisodes() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
+            repeat(4) { server.enqueue(MockResponse().setResponseCode(500)) }
+            val original = listOf(episode(1))
+            assertEquals(MetadataResult("Provider", original), repo.enrichDetail(Kind.SERIES, "Show", null, null,
+                "Provider", original, options = options()))
+            assertEquals(5, server.requestCount)
+        }
+    }
+
+    @Test fun languageSwitchUsesSeparateCacheAndDoesNotKeepPreviousTranslation() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
+            server.respond("""{"overview":"Deutsch"}""")
+            server.respond("""{"episodes":[{"episode_number":1,"overview":"Deutsch episode"}]}""")
+            val original = listOf(episode(1))
+            suspend fun load(language: String) = repo.enrichDetail(Kind.SERIES, "[MULTI] Show", null, null,
+                "Provider", original, options = options(metadataLanguage("[MULTI] Show", "auto", language)))
+            assertEquals("Deutsch", load("de").plot)
+            server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
+            server.respond("""{"overview":"Bosanski"}""")
+            server.respond("""{"episodes":[{"episode_number":1,"overview":"Bosanski episode"}]}""")
+            val bosnian = load("bs")
+            assertEquals("Bosanski", bosnian.plot)
+            assertEquals("Bosanski episode", bosnian.episodes.single().plot)
+            assertEquals("Deutsch", load("de").plot)
+            assertEquals(6, server.requestCount)
+        }
+    }
+
+    @Test fun oldNegativeLookupCacheDoesNotBlockNewVersion() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            val dir = folder.newFolder()
+            val cache = File(dir, "tmdb").apply { mkdirs() }
+            val key = "v2|tmdb|lookup|Show|null|null"
+            val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
+            File(cache, "$hash.json").writeText(Json.encodeToString(TmdbCache.serializer(), TmdbCache(Long.MAX_VALUE, "{}")))
+            server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
+            server.respond("""{"overview":"Deutsch"}""")
+            val repo = MetadataRepository(dir, OkHttpClient(), tmdbEndpoint = server.url("3/").toString())
+            assertEquals("Deutsch", repo.enrichDetail(Kind.SERIES, "Show", null, null, "Provider", emptyList(), options = options()).plot)
+            assertEquals(2, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun movieAndTvCacheEntriesCannotCollide() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Show"}]}""")
+            server.respond("""{"overview":"Movie"}""")
+            server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
+            server.respond("""{"overview":"Series"}""")
+            suspend fun load(kind: Kind) = repo.enrichDetail(kind, "Show", null, null, null, emptyList(), options = options()).plot
+            assertEquals("Movie", load(Kind.MOVIE))
+            assertEquals("Series", load(Kind.SERIES))
+            assertEquals("Movie", load(Kind.MOVIE))
+            assertEquals(4, server.requestCount)
+        }
+    }
+
+    @Test fun disabledTmdbDoesNotMakeRequestsAndAmbiguousSearchDoesNotGuess() = runTest {
+        withServer { server, repo ->
+            assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider", emptyList(),
+                options = options().copy(enabled = false)).plot)
+            assertEquals(0, server.requestCount)
+            server.respond("""{"results":[{"id":7,"title":"Show"},{"id":8,"title":"Show"}]}""")
+            assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider", emptyList(), options = options()).plot)
+            assertEquals(1, server.requestCount)
+        }
+    }
+}

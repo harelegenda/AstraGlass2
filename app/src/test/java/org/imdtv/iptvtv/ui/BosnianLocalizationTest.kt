@@ -100,7 +100,9 @@ class BosnianLocalizationTest {
         val controller = Robolectric.buildActivity(Activity::class.java).create()
         try {
             val activity = controller.get()
+            val revision = AppLanguage.changes.value
             AppLanguage.set(activity, "bs")
+            assertEquals(revision + 1, AppLanguage.changes.value)
             assertEquals("bs", AppLanguage.get(context))
             val wrapped = AppLanguage.wrap(context)
             assertEquals("bs", wrapped.resources.configuration.locales[0].language)
@@ -117,7 +119,9 @@ class BosnianLocalizationTest {
         val controller = Robolectric.buildActivity(Activity::class.java).create()
         val manager = context.getSystemService(LocaleManager::class.java)
         try {
+            val revision = AppLanguage.changes.value
             AppLanguage.set(controller.get(), "bs")
+            assertEquals(revision + 1, AppLanguage.changes.value)
             assertEquals("bs", manager.applicationLocales.toLanguageTags())
             assertEquals("bs", AppLanguage.get(context))
             assertEquals("Postavke", localized(AppLanguage.get(context)).getString(R.string.set_b_settings))

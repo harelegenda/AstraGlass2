@@ -117,6 +117,8 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             else VodViewModel.Reopen(kind, gridCat?.id, null, index, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
     }
 
+    val metadataLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
+    LaunchedEffect(metadataLocale) { vm.refreshMetadataLanguage() }
     LaunchedEffect(focused?.id) { val f = focused ?: return@LaunchedEffect; delay(500); vm.loadDetail(f) }
     LaunchedEffect(refocus, railOpen, gridCat?.id, kind) {
         withFrameNanos { }
@@ -421,7 +423,8 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     val context = androidx.compose.ui.platform.LocalContext.current
     fun episodeTitle(ep: Episode) = context.getString(R.string.vod_episode_title, item.name, ep.season, ep.number)
     val play = remember { FocusRequester() }
-    LaunchedEffect(item.id) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
+    val metadataLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
+    LaunchedEffect(item.id, metadataLocale) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
     // #41 Stremio: Choose source lists every link the add-ons give (Play keeps taking the first); (title, episode, start, links).
     var sources by remember { mutableStateOf<SourcePick?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()

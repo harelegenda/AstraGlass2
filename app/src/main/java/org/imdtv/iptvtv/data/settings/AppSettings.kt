@@ -227,6 +227,7 @@ data class AppSettings(
     val tvmazeImages: Boolean = true,
     val tmdbEnabled: Boolean = true,
     val tmdbCredential: String = "",
+    /** Legacy persisted fields retained for backup compatibility; prefixes/category/app now determine language. */
     val metadataLanguage: String = "auto",
     val metadataCroatian: Boolean = true,
     val titleSize: TitleSize = TitleSize.LARGE,

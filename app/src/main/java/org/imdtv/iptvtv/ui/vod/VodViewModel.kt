@@ -186,7 +186,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     var reopen: Reopen? = null
     val details = MutableStateFlow<Map<Long, VodDetail>>(emptyMap())
     private val providerDetails = mutableMapOf<Long, VodDetail>()
-    private val detailLoads = mutableSetOf<Long>()
+    private val detailRequests = DetailRequests(viewModelScope)
 
     init {
         viewModelScope.launch { clearQueryOnScopeChange(searchScope, query) }
@@ -221,49 +221,71 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         return ids.mapNotNull { byId[it] }
     }
 
-    /** Loads plot/backdrop/episodes once per item; failures are logged and leave the hero without them. */
     private var lastDetailItem: VodItem? = null
+    private fun currentAppLanguage(): String = org.imdtv.iptvtv.ui.AppLanguage.get(getApplication())
+        .ifBlank { java.util.Locale.getDefault().toLanguageTag() }
+    private val metadataAppLanguage = MutableStateFlow(currentAppLanguage())
+
+    /** Also called for system locale changes, which need not change AppLanguage's stored tag. */
+    fun refreshMetadataLanguage() { metadataAppLanguage.value = currentAppLanguage() }
+
     init {
         viewModelScope.launch {
-            c.settings.settings.map { listOf(it.tmdbEnabled, it.tmdbCredential, it.metadataLanguage, it.metadataCroatian, it.tvmazeImages) }
-                .distinctUntilChanged().collect { lastDetailItem?.let(::loadDetail) }
+            org.imdtv.iptvtv.ui.AppLanguage.changes.collect { refreshMetadataLanguage() }
+        }
+        viewModelScope.launch {
+            combine(c.settings.settings.map { listOf(it.tmdbEnabled, it.tmdbCredential, it.tvmazeImages) }
+                .distinctUntilChanged(), metadataAppLanguage) { settings, language -> settings to language }
+                .distinctUntilChanged().collect {
+                    detailRequests.invalidate()
+                    // Cached provider data is the stable base for each language, never an old translation.
+                    details.value = providerDetails.toMap()
+                    lastDetailItem?.let(::loadDetail)
+                }
         }
     }
 
     fun loadDetail(item: VodItem) {
         lastDetailItem = item
-        if (!detailLoads.add(item.id)) return
-        viewModelScope.launch {
-            try {
-            val p = providerOf(item) ?: return@launch
-            // M3U has no movie details, and asking would download and hold the whole playlist; Stalker has no detail call.
-            if (item.kind == Kind.MOVIE && p.type != ProviderType.XTREAM && !p.type.mediaServer) return@launch
-            runCatching {
-                providerDetails[item.id] ?: if (item.kind == Kind.MOVIE) source(p).movieDetail(item.remoteId).let {
-                    VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
+        refreshMetadataLanguage()
+        detailRequests.load(item.id) { isCurrent ->
+            val p = providerOf(item) ?: return@load
+            val settings = c.settings.settings.first()
+            val appLanguage = metadataAppLanguage.value
+            val empty = VodDetail(null, null, null, null, null, null)
+            val d = providerDetails[item.id] ?: try {
+                if (item.kind == Kind.MOVIE) {
+                    // These providers have no movie-detail API; TMDB still supplies the description.
+                    if (p.type != ProviderType.XTREAM && !p.type.mediaServer) empty
+                    else source(p).movieDetail(item.remoteId).let {
+                        VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
+                    }
                 } else source(p).seriesDetail(item.remoteId).let {
                     VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster)
                 }
-            }.onSuccess { d ->
-                providerDetails[item.id] = d
-                details.value = details.value + (item.id to d)
-                if (item.kind == Kind.SERIES) {
-                    try {
-                        val imdb = item.remoteId.takeIf { Regex("tt\\d+").matches(it) }
-                        val settings = c.settings.settings.first()
-                        val options = org.imdtv.iptvtv.data.metadata.MetadataOptions(
-                            settings.tmdbEnabled, settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
-                            org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, settings.metadataLanguage,
-                                org.imdtv.iptvtv.ui.AppLanguage.get(getApplication())), settings.metadataCroatian, settings.tvmazeImages)
-                        val enriched = c.metadata.enrich(item.name, item.year, imdb, d.episodes,
-                            seriesImageUrls = listOf(item.poster, d.poster, d.backdrop), options = options)
-                        if (c.settings.settings.first() == settings) details.value = details.value + (item.id to d.copy(episodes = enriched))
-                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (e: Exception) { Log.w("IptvVod", "Episode metadata enrichment unavailable") }
-                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                Log.w("IptvVod", "Provider details unavailable")
+                empty
             }
-                .onFailure { Log.w("IptvVod", "Detail failed for ${item.name}", it) }
-            } finally { detailLoads.remove(item.id) }
+            if (!isCurrent()) return@load
+            providerDetails[item.id] = d
+            details.value = details.value + (item.id to d)
+            try {
+                val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
+                    ?.takeIf { it.providerId == item.providerId && it.kind == item.kind }?.name
+                val options = org.imdtv.iptvtv.data.metadata.MetadataOptions(
+                    settings.tmdbEnabled, settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
+                    org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", appLanguage, categoryName),
+                    tvmaze = settings.tvmazeImages)
+                val enriched = c.metadata.enrichDetail(item.kind, item.name, item.year,
+                    item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
+                    covers = listOf(item.poster, d.poster, d.backdrop), options = options)
+                if (isCurrent() && currentAppLanguage() == appLanguage) {
+                    details.value = details.value + (item.id to d.copy(plot = enriched.plot, episodes = enriched.episodes))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { Log.w("IptvVod", "Metadata enrichment unavailable") }
         }
     }
 

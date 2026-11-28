@@ -2,6 +2,8 @@ package org.imdtv.iptvtv.data.metadata
 
 import androidx.core.text.HtmlCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -14,6 +16,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.imdtv.iptvtv.data.model.Episode
+import org.imdtv.iptvtv.data.model.Kind
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -84,6 +87,34 @@ class MetadataRepository(
         }
     }
 
+    private suspend fun tmdbAdapter(): TmdbAdapter {
+        val context = currentCoroutineContext()
+        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint) { context.ensureActive() }
+    }
+
+    suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
+        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions): MetadataResult =
+        withContext(Dispatchers.IO) {
+            var result = MetadataResult(plot, episodes)
+            if (options.enabled && options.credential.isNotBlank()) {
+                try {
+                    result = tmdbLock.withLock {
+                        tmdbAdapter()
+                            .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: IOException) { /* Provider content remains available. */ }
+            }
+            if (kind == Kind.SERIES && options.tvmaze) {
+                try { result = result.copy(episodes = enrich(title, year, imdbId, result.episodes, covers)) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: IOException) { }
+            }
+            result.copy(episodes = result.episodes.map { ep ->
+                ep.copy(thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: covers.firstOrNull { !it.isNullOrBlank() })
+            })
+        }
+
     suspend fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
                        seriesImageUrls: Collection<String?> = emptyList(),
                        options: MetadataOptions? = null): List<Episode> = withContext(Dispatchers.IO) {
@@ -91,7 +122,7 @@ class MetadataRepository(
             var result = episodes
             if (options.enabled && options.credential.isNotBlank()) {
                 try {
-                    result = tmdbLock.withLock { TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint).enrich(title, year, imdbId, episodes, seriesImageUrls, options) }
+                    result = tmdbLock.withLock { tmdbAdapter().enrich(title, year, imdbId, episodes, seriesImageUrls, options) }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { /* Continue with TVMaze. Never log credentials. */ }
             }
