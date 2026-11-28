@@ -185,7 +185,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         Row(Modifier.fillMaxSize().padding(48.dp).nestedScroll(scrollWatch), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             // Scrolls: Xcube's short frame clipped the last group (About).
             Column(Modifier.width(260.dp).glass().padding(if (LocalGlassBackdrop.current != null) 12.dp else 0.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.set_b_settings), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(bottom = 16.dp))
+                Text(stringResource(R.string.set_b_settings), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(bottom = 16.dp))
                 SettingsGroup.entries.forEach { g ->
                     FocusBox(
                         onClick = { runCatching { rowsFocus.requestFocus() } },
@@ -193,7 +193,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         onFocused = { if (g != group) { page = null; playlist = null; sourcesOpen = false; recordingOpen = false; syncOpen = false; backupOpen = false; server = null }; group = g },
                     ) { f ->
                         Text(
-                            stringResource(g.labelRes), fontSize = 15.sp, color = if (f && !parked) Color.Black else if (g == group) Color.White else LocalTheme.current.colors.muted,
+                            stringResource(g.labelRes), fontSize = 15.sp, color = if (f && !parked) Color.Black else if (g == group && LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else if (g == group) Color.White else LocalTheme.current.colors.muted,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                 .background(if (f && !parked) Color.White else if (g == group) Color(0x1FFFFFFF) else Color.Transparent)
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -240,7 +240,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                 syncNow.master?.takeIf { syncNow.role == org.imdtv.iptvtv.data.sync.SyncRole.FOLLOWER }?.let {
                     Text(stringResource(R.string.set_b_following, it.name), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
                 }
-                Text(stringResource(group.labelRes), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+                Text(stringResource(group.labelRes), fontSize = 20.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
                 // The first row of a group takes rowsFocus, so OK/Right on a group lands on it.
                 val first = Modifier.focusRequester(rowsFocus)
                 when (group) {
@@ -371,22 +371,22 @@ fun SettingRow(
         androidx.compose.foundation.layout.BoxWithConstraints {
         val valueMax = minOf(320.dp, maxWidth * .45f)
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (moving) MOVING else if (f) Color.White else Color(0x14FFFFFF))
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (moving) MOVING else if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.focus else LocalTheme.current.colors.cell } else if (f) Color.White else Color(0x14FFFFFF))
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, fontSize = 16.sp, color = if (f) Color.Black else Color.White)
-                Text(explanation, fontSize = 12.sp, color = if (f) Color(0xFF555555) else LocalTheme.current.colors.muted)
+                Text(title, fontSize = 16.sp, color = if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White)
+                Text(explanation, fontSize = 12.sp, color = if (f && LocalTheme.current.colors.autumn) LocalTheme.current.colors.onFocus else if (f) Color(0xFF555555) else LocalTheme.current.colors.muted)
             }
             if (value != null) {
                 Spacer(Modifier.width(16.dp))
                 // One line, at most 45% of the row (and 320 dp): a long value (a clean-up list, a URL in narrow Xcube) must not squeeze the title to nothing.
-                Text(value, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (f) Color.Black else Color.White,
+                Text(value, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = valueMax))
             }
             if (toggle != null) { Spacer(Modifier.width(16.dp)); Toggle(toggle, f) }
-            if (busy) { Spacer(Modifier.width(16.dp)); org.imdtv.iptvtv.ui.Spinner(size = 20.dp, color = if (f) Color.Black else Color.White) }
+            if (busy) { Spacer(Modifier.width(16.dp)); org.imdtv.iptvtv.ui.Spinner(size = 20.dp, color = if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White) }
         }
         }
     }

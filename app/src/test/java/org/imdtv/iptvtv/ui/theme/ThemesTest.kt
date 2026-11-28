@@ -3,40 +3,70 @@ package org.imdtv.iptvtv.ui.theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import org.imdtv.iptvtv.data.settings.ThemeId
 import org.imdtv.iptvtv.data.settings.ThemeColour
 import org.imdtv.iptvtv.data.settings.themeIdOf
 
 class ThemesTest {
-    @Test fun cinemaIsTheDefaultAndOnlyTwoThemesAreOffered() {
+    @Test fun cinemaIsTheDefaultAndThreeThemesAreOffered() {
         assertEquals(ThemeId.ASTRA_CINEMA, org.imdtv.iptvtv.data.settings.AppSettings().theme)
         assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf(null))
         assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf("ASTRA_CINEMA"))
         assertEquals(ThemeId.CELESTIAL_GLASS, themeIdOf("CELESTIAL_GLASS"))
-        assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES)
+        assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES)
     }
 
-    @Test fun cinemaPaletteStaysHighContrastWithAnySavedColourOrMode() {
-        val c = colorsOf(ThemeId.ASTRA_CINEMA)
-        val white = androidx.compose.ui.graphics.Color.White
-        assertEquals(listOf(androidx.compose.ui.graphics.Color(0xFF0D0D10), androidx.compose.ui.graphics.Color(0xFF141418)), c.bg)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFFE50914), c.accent)
-        assertEquals(c.accent, c.focusBorder)
-        assertEquals(androidx.compose.ui.graphics.Color(0xFF2D2D37), c.outline)
-        assertEquals(white, c.focus)
-        assertEquals(white, c.text)
-        assertTrue(c.cell.alpha > .8f && c.cell.alpha < 1f)
-        // WCAG relative luminance contrast for the main text and inverse focus text.
-        fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+    @Test fun defaultCinemaPaletteIsUnchanged() {
+        val expected = ThemeColors(
+            bg = listOf(Color(0xFF0D0D10), Color(0xFF141418)),
+            panel = Color(0xF21B1B22), cell = Color(0xE61B1B22), cellDim = Color(0xCC1B1B22),
+            focus = Color.White, onFocus = Color(0xFF0D0D10), accent = Color(0xFFE50914),
+            text = Color.White, muted = Color(0xCCFFFFFF), vodBg = Color(0xFF0D0D10),
+            vodCard = Color(0xE61B1B22), outline = Color(0xFF2D2D37),
+            focusBorder = Color(0xFFE50914), cinema = true,
+        )
+        assertEquals(expected, colorsOf(ThemeId.ASTRA_CINEMA))
+        assertEquals(expected, colorsOf(ThemeId.ASTRA_CINEMA, ThemeColour.DEFAULT, dark = false))
+    }
+
+    @Test fun cinemaColoursAndModeChangeSurfacesAndKeepHighContrast() {
+        val base = colorsOf(ThemeId.ASTRA_CINEMA)
+        fun contrast(a: Color, b: Color): Float {
             val x = a.luminance(); val y = b.luminance()
             return (maxOf(x, y) + .05f) / (minOf(x, y) + .05f)
         }
-        assertTrue(contrast(c.text, c.vodBg) >= 7f)
-        assertTrue(contrast(c.focus, c.onFocus) >= 7f)
+        fun surfaces(c: ThemeColors) = c.bg + listOf(c.panel, c.cell, c.cellDim, c.vodBg, c.vodCard)
         ThemeColour.entries.forEach { colour ->
-            assertEquals(c, colorsOf(ThemeId.ASTRA_CINEMA, colour))
-            assertEquals(c, colorsOf(ThemeId.ASTRA_CINEMA, colour, dark = true))
+            val normal = colorsOf(ThemeId.ASTRA_CINEMA, colour)
+            val dark = colorsOf(ThemeId.ASTRA_CINEMA, colour, dark = true)
+            if (colour != ThemeColour.DEFAULT) {
+                surfaces(normal).zip(surfaces(base)).forEach { (actual, original) ->
+                    assertTrue("$colour changes Cinema surfaces", actual != original)
+                }
+            }
+            surfaces(dark).zip(surfaces(normal)).forEach { (dimmed, original) ->
+                assertTrue("$colour darkens Cinema surfaces", dimmed.luminance() < original.luminance())
+            }
+            listOf(normal, dark).forEach { c ->
+                assertTrue(c.cinema)
+                assertEquals(base.accent, c.accent)
+                assertEquals(base.focusBorder, c.focusBorder)
+                assertEquals(base.focus, c.focus)
+                assertEquals(base.onFocus, c.onFocus)
+                assertEquals(base.text, c.text)
+                assertEquals(base.muted, c.muted)
+                assertEquals(surfaces(base).map { it.alpha }, surfaces(c).map { it.alpha })
+                // Check translucent surfaces over each backdrop, including VOD cards over vodBg.
+                (c.bg + c.vodBg).forEach { backdrop ->
+                    surfaces(c).forEach { surface ->
+                        assertTrue("$colour text contrast", contrast(c.text, surface.compositeOver(backdrop)) >= 7f)
+                    }
+                }
+                assertTrue("$colour inverse focus contrast", contrast(c.onFocus, c.focus) >= 7f)
+            }
         }
     }
 
@@ -84,4 +114,35 @@ class ThemesTest {
 
     @Test fun interOnlyForTheGlassThemes() = assertEquals(
         setOf(ThemeId.ASTRA_CINEMA, ThemeId.CELESTIAL_GLASS, ThemeId.LIQUID_GLASS), ThemeId.entries.filter { usesInter(it) }.toSet())
+
+    @Test fun autumnPalettesAndAllColoursKeepReadableOpaqueSurfaces() {
+        fun contrast(a: Color, b: Color): Float = (maxOf(a.luminance(), b.luminance()) + .05f) / (minOf(a.luminance(), b.luminance()) + .05f)
+        for (dark in listOf(false, true)) for (colour in ThemeColour.entries) {
+            val c = colorsOf(ThemeId.ASTRA_AUTUMN, colour, dark)
+            assertTrue(c.autumn)
+            assertTrue(!c.cinema)
+            val base = colorsOf(ThemeId.ASTRA_AUTUMN, dark = dark)
+            assertEquals(base.text, c.text)
+            assertEquals(base.focus, c.focus)
+            (c.bg + listOf(c.panel, c.cell, c.cellDim, c.vodBg, c.vodCard)).forEach {
+                assertEquals(1f, it.alpha)
+                assertTrue("$colour $dark primary", contrast(c.text, it) >= 7f)
+                assertTrue("$colour $dark secondary", contrast(c.muted, it) >= 4.5f)
+            }
+            assertTrue(contrast(c.onFocus, c.focus) >= 7f)
+            if (colour != ThemeColour.DEFAULT) assertTrue(c.bg != base.bg)
+        }
+        assertEquals(Color(0xFFF6E8CE), colorsOf(ThemeId.ASTRA_AUTUMN).bg.first())
+        assertEquals(Color(0xFF18120F), colorsOf(ThemeId.ASTRA_AUTUMN, dark = true).bg.first())
+    }
+
+    @Test fun autumnLookSurvivesThemeSwitchAndResetRestoresCinema() {
+        val autumn = org.imdtv.iptvtv.data.settings.AppSettings().withTheme(ThemeId.ASTRA_AUTUMN)
+            .copy(themeColour = ThemeColour.RED, themeDark = true)
+        val restored = autumn.withTheme(ThemeId.ASTRA_CINEMA).withTheme(ThemeId.ASTRA_AUTUMN)
+        assertEquals(ThemeColour.RED, restored.themeColour)
+        assertTrue(restored.themeDark)
+        assertEquals(ThemeId.ASTRA_CINEMA, restored.resetAppearance().theme)
+        assertEquals(ThemeId.ASTRA_AUTUMN, themeIdOf("ASTRA_AUTUMN"))
+    }
 }

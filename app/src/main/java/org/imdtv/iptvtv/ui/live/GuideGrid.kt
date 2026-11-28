@@ -1,6 +1,7 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.theme.opaque
 import org.imdtv.iptvtv.ui.onSwipe
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -206,7 +207,7 @@ fun GuideGrid(
         Row(Modifier.height(25.dp).drawBehind { drawRect(Color(0x33FFFFFF), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) },
             verticalAlignment = Alignment.Bottom) {
             Text(if (windowStart - now > 12 * 3600_000) stringResource(R.string.live_later) else if (past && org.imdtv.iptvtv.ui.dayDate(windowStart) != org.imdtv.iptvtv.ui.dayDate(now)) org.imdtv.iptvtv.ui.dayDate(windowStart) else stringResource(R.string.live_today), fontSize = 13.sp * epg, fontWeight = FontWeight.SemiBold,
-                color = style.headerColor ?: Color.White, modifier = Modifier.width(style.channelCol).padding(bottom = 5.dp))
+                color = style.headerColor ?: if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.width(style.channelCol).padding(bottom = 5.dp))
             for (i in 0 until style.windowMin / 30) {
                 Text(clockTime(windowStart + i * LiveViewModel.HALF_HOUR), fontSize = 11.sp * epg, color = style.headerColor ?: LocalTheme.current.colors.muted,
                     fontWeight = if (style.headerColor != null) FontWeight.Bold else null,
@@ -401,13 +402,13 @@ private fun GuideRow(
                 Modifier.fillMaxSize()
                     // A bordered logo row stays its size: grown, its border's left edge was clipped by the column.
                     .graphicsLayer { val s = if (fill && !style.boxed) 1.03f else 1f; scaleX = s; scaleY = s }
-                    .then(if (fill && !style.boxed && !colors.cinema) Modifier.shadow(14.dp, RoundedCornerShape(5.dp), ambientColor = Color(0xFFA0BEFF), spotColor = Color(0xFFA0BEFF)) else Modifier)
+                    .then(if (fill && !style.boxed && !colors.opaque) Modifier.shadow(14.dp, RoundedCornerShape(5.dp), ambientColor = Color(0xFFA0BEFF), spotColor = Color(0xFFA0BEFF)) else Modifier)
                     .background(if (moving) Color(0xFFE5A00D) else if (fill) colors.focus else colors.cell, if (style.boxed) BOX else PILL)
-                    .then(if (f && !fill) Modifier.border(1.5.dp, if (colors.cinema) colors.focusBorder else colors.focus, if (style.boxed) BOX else PILL) else Modifier)
+                    .then(if (f && !fill) Modifier.border(1.5.dp, if (colors.opaque) colors.focusBorder else colors.focus, if (style.boxed) BOX else PILL) else Modifier)
                     .padding(horizontal = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val fg = if (moving) Color.Black else if (fill) colors.onFocus else Color.White
+                val fg = if (moving) Color.Black else if (fill) colors.onFocus else if (colors.autumn) colors.text else Color.White
                 // The focused row scrolls a name too long for its box (issue #5); multi-line names wrap instead.
                 val marquee = f && style.lines == 1
                 val number = (ch.customNumber ?: ch.number)?.takeIf { org.imdtv.iptvtv.ui.LocalShowNumbers.current }
@@ -476,11 +477,11 @@ private fun GuideRow(
                     // Flat cells: rounded with a small gap (Glass, Liquid) or touching (Xcube).
                     focusedNow -> Modifier.width(style.dpPerMin * span.lengthMin - if (style.roundedCells) 2.dp else 0.dp)
                         .background(style.focusedProgramme, if (style.roundedCells) CELL else RectangleShape)
-                        .border(1.dp, if (colors.cinema) colors.focusBorder else FOCUS_BORDER, if (style.roundedCells) CELL else RectangleShape)
+                        .border(1.dp, if (colors.opaque) colors.focusBorder else FOCUS_BORDER, if (style.roundedCells) CELL else RectangleShape)
                     // Glass/Liquid: the theme's cell colour plus a faint edge, so boxes stay distinct on the lighter right of the background.
                     style.roundedCells -> Modifier.width(style.dpPerMin * span.lengthMin - 2.dp)
-                        .background(if (colors.cinema) colors.cellDim else colors.cellDim.copy(alpha = if (past) .19f else .35f), CELL)
-                        .border(1.dp, if (colors.cinema) colors.outline else Color.White.copy(alpha = if (past) .08f else .16f), CELL)
+                        .background(if (colors.opaque) colors.cellDim else colors.cellDim.copy(alpha = if (past) .19f else .35f), CELL)
+                        .border(1.dp, if (colors.opaque) colors.outline else if (colors.autumn) colors.text else Color.White.copy(alpha = if (past) .08f else .16f), CELL)
                     else -> Modifier.width(style.dpPerMin * span.lengthMin)
                         .background(colors.cellDim.copy(alpha = if (past) .19f else .35f), RectangleShape)
                 }
@@ -493,7 +494,7 @@ private fun GuideRow(
                         .drawBehind {
                             if (!style.boxed && !style.roundedCells && p.stop <= end && size.width > 1.dp.toPx()) drawRect(SEPARATOR, Offset(size.width - 1.dp.toPx(), 0f), Size(1.dp.toPx(), size.height))
                             val a = 4.dp.toPx(); val mid = size.height / 2
-                            val mark = if (focusedNow) style.focusedProgrammeText else Color.White
+                            val mark = if (focusedNow) style.focusedProgrammeText else if (colors.autumn) colors.text else Color.White
                             if (runsBefore) drawPath(Path().apply { moveTo(1f, mid); lineTo(1f + a, mid - a); lineTo(1f + a, mid + a); close() }, mark)
                             if (runsAfter) drawPath(Path().apply { val x = size.width - 1f; moveTo(x, mid); lineTo(x - a, mid - a); lineTo(x - a, mid + a); close() }, mark)
                             // Scheduled or recording: a small red dot top-right.
@@ -502,7 +503,7 @@ private fun GuideRow(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(p.title, fontSize = style.sp(12.5f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = if (focusedNow) FontWeight.SemiBold else FontWeight.Normal,
-                        color = (if (focusedNow) style.focusedProgrammeText else Color.White).copy(alpha = if (past && !focusedNow) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                        color = (if (focusedNow) style.focusedProgrammeText else if (colors.autumn) colors.text else Color.White).copy(alpha = if (past && !focusedNow && !colors.autumn) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
                 }
             }
         }

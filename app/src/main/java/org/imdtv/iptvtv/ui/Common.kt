@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui
 
+import org.imdtv.iptvtv.ui.theme.opaque
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.geometry.Offset
@@ -83,7 +84,7 @@ fun FocusBox(
     val self = remember { FocusRequester() }
     Box(
         modifier
-            .then(if (focused && LocalTheme.current.colors.cinema) Modifier.border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(10.dp)) else Modifier)
+            .then(if (focused && LocalTheme.current.colors.opaque) Modifier.border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(10.dp)) else Modifier)
             .focusRequester(self)
             .onFocusChanged { if (it.isFocused != focused) { focused = it.isFocused; if (focused) onFocused() } }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = { runCatching { self.requestFocus() }; if (!focused) onFocused(); onClick() }),
@@ -104,11 +105,11 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
     ) {
         tabs.forEach { t ->
             FocusBox(onClick = { onSelect(t) }, modifier = if (t == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier) { f ->
-                val active = LocalTheme.current.colors.cinema && t == selected
-                val fg = when { f || active -> Color.Black; t == selected -> Color.White; else -> LocalTheme.current.colors.muted }
+                val active = LocalTheme.current.colors.opaque && t == selected
+                val fg = when { LocalTheme.current.colors.autumn && (f || active) -> LocalTheme.current.colors.onFocus; LocalTheme.current.colors.autumn && t == selected -> LocalTheme.current.colors.text; f || active -> Color.Black; t == selected -> Color.White; else -> LocalTheme.current.colors.muted }
                 Row(
                     Modifier.clip(RoundedCornerShape(15.dp))
-                        .background(when { f || active -> Color.White; t == selected -> Color(0x1FFFFFFF); else -> Color.Transparent })
+                        .background(when { LocalTheme.current.colors.autumn && (f || active) -> LocalTheme.current.colors.focus; f || active -> Color.White; t == selected -> Color(0x1FFFFFFF); else -> Color.Transparent })
                         .padding(horizontal = 13.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -129,7 +130,7 @@ private fun NavClock(showClock: Boolean, showDate: Boolean) {
         while (true) { delay(60_000 - System.currentTimeMillis() % 60_000); value = System.currentTimeMillis() }
     }
     Text(listOfNotNull(clockTime(now).takeIf { showClock }, dayDate(now).takeIf { showDate }).joinToString(" "), fontSize = 12.sp, fontWeight = FontWeight.Medium,
-        color = Color.White, modifier = Modifier.padding(start = 14.dp))
+        color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(start = 14.dp))
 }
 
 // shortcut: global, not state; screens pick it up on their next recomposition (clock ticks each minute)
@@ -278,7 +279,7 @@ fun AppLogo(modifier: Modifier = Modifier) =
 
 /** The small bottom information bar ("Press ↩ to exit application", "5 channels hidden"); the caller places and times it. */
 @Composable
-fun InfoBar(text: AnnotatedString, modifier: Modifier = Modifier) = Text(text, fontSize = 14.sp, color = Color.White,
+fun InfoBar(text: AnnotatedString, modifier: Modifier = Modifier) = Text(text, fontSize = 14.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
     modifier = modifier.background(Color(0xCC1A1C24), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 9.dp))
 
 @Composable

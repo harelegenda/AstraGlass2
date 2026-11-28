@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.sports
 
+import org.imdtv.iptvtv.ui.theme.opaque
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.zIndex
@@ -166,16 +167,16 @@ internal fun Modifier.sportsBackground(onScreen: (Size) -> Unit = {}): Modifier 
 internal val PANEL_TINT = Color(0x12FFFFFF)
 
 @Composable
-internal fun Modifier.panel(): Modifier = clip(RoundedCornerShape(20.dp)).background(if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.cell else PANEL_TINT)
-    .border(1.dp, if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color(0x22FFFFFF), RoundedCornerShape(20.dp)).glass(RoundedCornerShape(20.dp), blur = false)
+internal fun Modifier.panel(): Modifier = clip(RoundedCornerShape(20.dp)).background(if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.cell else PANEL_TINT)
+    .border(1.dp, if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color(0x22FFFFFF), RoundedCornerShape(20.dp)).glass(RoundedCornerShape(20.dp), blur = false)
 
 @Composable
 internal fun Pill(text: String, modifier: Modifier = Modifier, selected: Boolean = false, small: Boolean = false, onClick: () -> Unit) =
     FocusBox(onClick, modifier) { f ->
         Text(text, fontSize = if (small) 11.sp else 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-            color = when { f -> Color.Black; selected -> Color.White; else -> LocalTheme.current.colors.muted },
+            color = when { LocalTheme.current.colors.autumn && f -> LocalTheme.current.colors.onFocus; LocalTheme.current.colors.autumn && selected -> LocalTheme.current.colors.text; f -> Color.Black; selected -> Color.White; else -> LocalTheme.current.colors.muted },
             modifier = Modifier.clip(RoundedCornerShape(15.dp))
-                .background(when { f -> Color.White; selected -> Color(0x33FFFFFF); else -> Color(0x14FFFFFF) })
+                .background(when { LocalTheme.current.colors.autumn && f -> LocalTheme.current.colors.focus; f -> Color.White; selected -> Color(0x33FFFFFF); else -> Color(0x14FFFFFF) })
                 .padding(horizontal = if (small) 10.dp else 14.dp, vertical = if (small) 4.dp else 6.dp))
     }
 
@@ -213,8 +214,8 @@ internal fun liveFirst(games: List<Game>) = games.sortedWith(compareBy({ when (i
 internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modifier, day: java.time.LocalDate? = null, width: androidx.compose.ui.unit.Dp = 206.dp, onFocused: () -> Unit = {}, onClick: () -> Unit) =
     FocusBox(onClick, modifier, onFocused) { f ->
         val colors = LocalTheme.current.colors
-        val fg = if (f) colors.onFocus else Color.White
-        Row(Modifier.size(width, 56.dp).clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 9.dp),
+        val fg = if (f) colors.onFocus else if (colors.autumn) colors.text else Color.White
+        Row(Modifier.size(width, 56.dp).clip(RoundedCornerShape(10.dp)).background(if (f) { if (colors.autumn) colors.focus else Color.White } else colors.cell).padding(horizontal = 9.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (g.race != null) RaceCardLines(g, fg)
@@ -227,7 +228,7 @@ internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modif
                 }
             }
             Text(status(g, day), fontSize = 10.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                color = when { g.state == GameState.IN -> if (f && !colors.cinema) Color(0xFFC62828) else colors.accent; f -> colors.onFocus; else -> colors.muted },
+                color = when { g.state == GameState.IN -> if (f && !colors.opaque) Color(0xFFC62828) else colors.accent; f -> colors.onFocus; else -> colors.muted },
                 fontWeight = if (g.state == GameState.IN) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).width(44.dp))
         }
     }
@@ -430,7 +431,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 }
             }
             // More games below: only while the favourite team's card has focus.
-            if (heroFocused && heroes.size > 1) Text("▾", fontSize = 16.sp, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).offset(y = 9.dp)
+            if (heroFocused && heroes.size > 1) Text("▾", fontSize = 16.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.align(Alignment.BottomCenter).offset(y = 9.dp)
                 .clip(RoundedCornerShape(8.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 14.dp))
         }
         // Preview pane: the channel showing the game, else its score card. OK = full screen.
@@ -455,7 +456,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                     else -> null
                 }
                 if (line != null) Text(line, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (f) Color.Black else Color.White,
+                    color = if (f) Color.Black else if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
                     modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else Color(0x59000000))
                         .padding(horizontal = 10.dp, vertical = 5.dp))
                 else if (f) Box(Modifier.fillMaxSize().border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(16.dp)))
@@ -476,14 +477,14 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(16.dp).padding(start = 2.dp)) {
                         Badge(games.first().leagueLogo, 14.dp)
-                        Text((if (games.first().league.id in s.sportsLeagues) "★ " else "") + name, fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+                        Text((if (games.first().league.id in s.sportsLeagues) "★ " else "") + name, fontSize = 11.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
                     }
                     Spacer(Modifier.height(4.dp))
                     Box {
                         val row = leagueRows.getValue(name)
                         LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(games, key = { it.id }) { Card(it, cardW) } }
                         // More games off to the right.
-                        if (row.canScrollForward) Text("▸", fontSize = 16.sp, color = Color.White, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 9.dp)
+                        if (row.canScrollForward) Text("▸", fontSize = 16.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 9.dp)
                             .clip(RoundedCornerShape(8.dp)).background(Color(0x59000000)).padding(horizontal = 4.dp, vertical = 10.dp))
                     }
                 }
@@ -520,7 +521,7 @@ private fun PanelFade(screen: Size) {
         fun edge(brush: androidx.compose.ui.graphics.Brush): androidx.compose.ui.graphics.ImageBitmap {
             val img = androidx.compose.ui.graphics.ImageBitmap(w, h)
             androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(img), size) {
-                drawImage(bg); drawRect(if (colors.cinema) colors.cell else PANEL_TINT)
+                drawImage(bg); drawRect(if (colors.opaque) colors.cell else PANEL_TINT)
                 drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }
             return img
@@ -562,31 +563,31 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
             Box(Modifier.align(align).padding(horizontal = 8.dp).size(if (big) 190.dp else 140.dp).graphicsLayer { alpha = if (big) .28f else .18f }) { Badge(side.logo, if (big) 190.dp else 140.dp) }
         }
         Behind(g.home, Alignment.CenterStart); Behind(g.away, Alignment.CenterEnd)
-        Column(Modifier.align(Alignment.CenterStart).padding(start = 28.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).background(if (colors.autumn) colors.cell else Color.Transparent).padding(start = 28.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Badge(g.leagueLogo, 16.dp)
                 Text(g.leagueName, fontSize = 11.sp, color = colors.muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
             if (g.race != null) {
                 // F1: the Grand Prix and session, the followed teams' drivers (with places once it has run).
-                Text(raceTitle(g), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (drivers.isNotEmpty()) Text(drivers.joinToString(" · "), fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(raceTitle(g), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (drivers.isNotEmpty()) Text(drivers.joinToString(" · "), fontSize = 13.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 // Home team first (as listed everywhere); the favourite larger and bold.
                 // Neither followed (a game browsed with no favourites): both plain.
                 @Composable fun Name(side: org.imdtv.iptvtv.data.sports.Side) = (side == fav && teamKey(g.league.sport, side.id) in favTeams).let { big ->
                     Text(side.name, fontSize = if (big) 22.sp else 18.sp,
-                        fontWeight = if (big) FontWeight.Bold else FontWeight.Normal, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        fontWeight = if (big) FontWeight.Bold else FontWeight.Normal, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Name(g.home)
                 Text(if (g.state == GameState.PRE) "  v  " else "  ${g.home.score.orEmpty()} – ${g.away.score.orEmpty()}  ", fontSize = 22.sp,
-                    fontWeight = if (g.state == GameState.PRE) FontWeight.Normal else FontWeight.Bold, color = Color.White)
+                    fontWeight = if (g.state == GameState.PRE) FontWeight.Normal else FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
                 Name(g.away)
             }
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
             when (g.state) {
-                GameState.PRE -> if (g.race != null) Countdown(g.start, R.string.sports_starts_in, big, Color.White) else {
-                    Countdown(g.start, R.string.sports_kickoff_in, big, Color.White)
+                GameState.PRE -> if (g.race != null) Countdown(g.start, R.string.sports_starts_in, big, if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White) else {
+                    Countdown(g.start, R.string.sports_kickoff_in, big, if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
                     if (!org.imdtv.iptvtv.data.sports.usesOpenLiga(g.league)) when {
                         lineupsOut -> Text(stringResource(R.string.sports_lineups_out), style = small, color = colors.accent)
                         System.currentTimeMillis() < lineupsAt(g) -> Countdown(lineupsAt(g), R.string.sports_lineups_in, small, colors.muted)
@@ -620,10 +621,10 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
             for ((i, side) in listOf(g.home, g.away).withIndex()) {
                 Column(Modifier.width(110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Badge(side.logo, 46.dp)
-                    Text(side.short, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    Text(side.short, fontSize = 12.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
                 if (i == 0) Text(if (g.state == GameState.PRE) clockTime(g.start) else "${g.home.score.orEmpty()} – ${g.away.score.orEmpty()}",
-                    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp),
+                    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.width(80.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
@@ -647,7 +648,7 @@ private fun TeamsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
             items(leagues, key = { it.id }) { l -> Pill(competitionName(l), Modifier.fillMaxWidth(), selected = l == league) { league = l } }
         }
         Column(Modifier.padding(start = 12.dp).fillMaxSize().panel().padding(12.dp)) {
-            Text(stringResource(R.string.sports_your_teams), fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.sports_your_teams), fontSize = 13.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium)
             if (mine.isEmpty()) Text(stringResource(R.string.sports_no_teams), fontSize = 12.sp, color = colors.muted, modifier = Modifier.padding(vertical = 6.dp))
             else LazyRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(mine, key = { it }) { fav -> Pill("★ " + favouriteName(fav), selected = true) { vm.update { it.copy(sportsTeams = it.sportsTeams - fav) } } }
@@ -660,11 +661,11 @@ private fun TeamsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
                         val key = favouriteKey(sport, t.id, t.name)
                         val on = s.sportsTeams.any { favouriteTeamKey(it) == teamKey(sport, t.id) }
                         FocusBox({ vm.update { st -> st.copy(sportsTeams = if (on) st.sportsTeams.filterNot { favouriteTeamKey(it) == teamKey(sport, t.id) }.toSet() else st.sportsTeams + key) } }) { f ->
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 8.dp, vertical = 6.dp),
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) { if (colors.autumn) colors.focus else Color.White } else colors.cell).padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Badge(t.logo, 20.dp)
                                 Column(Modifier.padding(start = 6.dp).weight(1f)) {
-                                    Text(t.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (f) colors.onFocus else Color.White)
+                                    Text(t.name, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (f) colors.onFocus else if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
                                     if (sport == Sport.F1) driverTeams.filter { org.imdtv.iptvtv.data.sports.sameTeam(it.team, t.name) }.takeIf { it.isNotEmpty() }?.let { ds ->
                                         Text(ds.joinToString(" · ") { d -> listOfNotNull(d.number?.let { "#$it" }, d.name).joinToString(" ") }, fontSize = 10.sp, maxLines = 1,
                                             overflow = TextOverflow.Ellipsis, color = if (f) Color(0xFF555555) else colors.muted)
@@ -695,16 +696,16 @@ private fun LeaguesPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
             // Focus on a region's first row brings its heading into view too.
             val block = remember { BringIntoViewRequester() }
             Column(Modifier.bringIntoViewRequester(block), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (region != org.imdtv.iptvtv.data.sports.Region.NONE) Text(regionName(region), fontSize = 14.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                if (region != org.imdtv.iptvtv.data.sports.Region.NONE) Text(regionName(region), fontSize = 14.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Bold)
                 list.chunked(2).forEachIndexed { row, line ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         line.forEach { l ->
                             val on = l.id in s.sportsLeagues
                             FocusBox({ vm.update { it.copy(sportsLeagues = if (on) it.sportsLeagues - l.id else it.sportsLeagues + l.id) } }, Modifier.weight(1f),
                                 onFocused = { if (row == 0) scope.launch { block.bringIntoView() } }) { f ->
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 12.dp, vertical = 8.dp),
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) { if (colors.autumn) colors.focus else Color.White } else colors.cell).padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically) {
-                                    Text(competitionName(l), fontSize = 13.sp, color = if (f) colors.onFocus else Color.White, maxLines = 1, modifier = Modifier.weight(1f))
+                                    Text(competitionName(l), fontSize = 13.sp, color = if (f) colors.onFocus else if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, modifier = Modifier.weight(1f))
                                     org.imdtv.iptvtv.ui.settings.Toggle(on, f)
                                 }
                             }
@@ -789,7 +790,7 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
                     for (table in t.value) {
                         item(key = "h" + table.name) {
                             Column {
-                                if (t.value.size > 1) Text(table.name, fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                                if (t.value.size > 1) Text(table.name, fontSize = 13.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
                                 TableLine("#", null, "", heads, header = true, form = if (football) stringResource(R.string.sports_last5) else null, bold = bold)
                             }
                         }
@@ -814,8 +815,8 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
 private fun TableLine(rank: String, logo: String?, name: String, cols: List<String>, header: Boolean = false, focused: Boolean = false, fav: Boolean = false,
                       zone: Color? = null, form: String? = null, bold: Int = cols.lastIndex) {
     val colors = LocalTheme.current.colors
-    val fg = when { focused -> colors.onFocus; header -> colors.muted; fav -> colors.accent; else -> Color.White }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (focused) Color.White else if (header) Color.Transparent else Color(0x0DFFFFFF))
+    val fg = when { focused -> colors.onFocus; header -> colors.muted; fav -> colors.accent; colors.autumn -> colors.text; else -> Color.White }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (focused && colors.autumn) colors.focus else if (focused) Color.White else if (header) Color.Transparent else Color(0x0DFFFFFF))
         .padding(end = 10.dp, top = if (header) 2.dp else 4.dp, bottom = if (header) 2.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(4.dp).height(20.dp).background(zone ?: Color.Transparent))
         Text(rank, fontSize = 12.sp, color = fg, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(end = 10.dp).width(28.dp))
@@ -830,7 +831,7 @@ private fun TableLine(rank: String, logo: String?, name: String, cols: List<Stri
             if (header) Text(form, fontSize = 12.sp, color = fg)
             else form.forEach { r ->
                 val (mark, bg) = when (r) { 'W' -> "✓" to Color(0xFF2E7D32); 'L' -> "✕" to Color(0xFFC62828); else -> "–" to Color(0xFF757575) }
-                Text(mark, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                Text(mark, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(bg))
             }
         }

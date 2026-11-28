@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.theme.opaque
 import org.imdtv.iptvtv.ui.onTouchTap
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
@@ -88,12 +89,12 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
 
         if (rail?.isEmpty() == true) {
             Text(stringResource(R.string.live_all_hidden), fontSize = 16.sp,
-                color = Color.White, modifier = Modifier.padding(start = 24.dp, top = 380.dp))
+                color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(start = 24.dp, top = 380.dp))
         }
         // Touch: a tap on the "◀ category" line opens the rail (a remote presses Left).
         Row(Modifier.padding(start = 24.dp, top = gridTop - 18.dp).onTouchTap { state.railOpen = true }, verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "◀ ${entry?.titleText().orEmpty()}", fontSize = 11.sp, color = Color.White, maxLines = 1,
+                "◀ ${entry?.titleText().orEmpty()}", fontSize = 11.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(colors.cellDim).padding(horizontal = 7.dp, vertical = 2.dp),
             )
             Text(stringResource(R.string.live_press_left), fontSize = 11.sp, color = colors.muted)
@@ -106,8 +107,8 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         // Glass and Liquid: the grid runs off the right edge and stops 12dp above the bottom, so the last row's border shows; GuideGrid splits it into 5–9 whole rows.
         val grid = (if (backdrop != null) LIQUID_GRID else GLASS_GRID).copy(
             gap = if (rows > 5) 2.dp else 4.dp,
-            focusedProgramme = if (colors.cinema) colors.focus else if (backdrop != null) LIQUID_GRID.focusedProgramme else GLASS_GRID.focusedProgramme,
-            focusedProgrammeText = if (colors.cinema) colors.onFocus else GLASS_GRID.focusedProgrammeText)
+            focusedProgramme = if (colors.opaque) colors.focus else if (backdrop != null) LIQUID_GRID.focusedProgramme else GLASS_GRID.focusedProgramme,
+            focusedProgrammeText = if (colors.opaque) colors.onFocus else GLASS_GRID.focusedProgrammeText)
         GuideGrid(vm, state, grid, onFullScreen, onLeftAtStart = { state.railOpen = true }, rows = rows,
             modifier = Modifier.backOpensRail(vm, state).padding(start = 24.dp, top = gridTop, bottom = 12.dp).fillMaxSize().glass(blur = false).padding(inset)) // no backdrop patch on the grid: the performance gate (ledger)
         if (state.railOpen) CategoryRail(vm, state, menuFocus)

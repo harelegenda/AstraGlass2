@@ -320,4 +320,7 @@
     <string name="set_a_update_playlists_every">Playlists aktualisieren alle</string>
     <string name="set_a_update_playlists_every_expl">Wie oft jede Playlist, auch Plex- und Jellyfin-Server, im Hintergrund neu heruntergeladen wird</string>
     <string name="set_a_deleting">Wird gelöscht…</string>
+
+    <string name="set_a_theme_astra_autumn">Astra Autumn</string>
+    <string name="set_a_autumn_mode_expl">Hell verwendet warmes Pergament, Dunkel tiefes Espresso.</string>
 </resources>

@@ -8,11 +8,12 @@ enum class ThemeId(val label: String, @StringRes val labelRes: Int) {
     ASTRA_CINEMA("Astra Cinema", R.string.set_a_theme_astra_cinema),
     CELESTIAL_GLASS("Celestial Glass", R.string.set_a_theme_celestial_glass), CELESTIAL_PLUS("Celestial +", R.string.set_a_theme_celestial_plus),
     CELESTIAL_RETRO("Celestial Retro", R.string.set_a_theme_celestial_retro), LIQUID_GLASS("Liquid Glass", R.string.set_a_theme_liquid_glass),
-    XCUBE_180("Xcube 360", R.string.set_a_theme_xcube), GAMESTATION("Gamestation", R.string.set_a_theme_gamestation)
+    XCUBE_180("Xcube 360", R.string.set_a_theme_xcube), GAMESTATION("Gamestation", R.string.set_a_theme_gamestation),
+    ASTRA_AUTUMN("Astra Autumn", R.string.set_a_theme_astra_autumn)
 }
 
 /** A stored theme name this build doesn't know (old SKY_GLASS/MIDNIGHT…, or a newer build's theme) reads as the default. */
-val APPEARANCE_THEMES = listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA)
+val APPEARANCE_THEMES = listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN)
 
 fun themeIdOf(stored: String?): ThemeId =
     if (stored == null) ThemeId.ASTRA_CINEMA else ThemeId.entries.find { it.name == stored } ?: ThemeId.CELESTIAL_GLASS

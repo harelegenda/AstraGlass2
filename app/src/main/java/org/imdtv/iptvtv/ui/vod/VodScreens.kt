@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.vod
 
+import org.imdtv.iptvtv.ui.theme.opaque
 import org.imdtv.iptvtv.ui.onTouchTap
 import org.imdtv.iptvtv.ui.live.railFocusTrap
 import org.imdtv.iptvtv.ui.theme.LocalTheme
@@ -142,11 +143,11 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         Row(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 50.dp), verticalAlignment = Alignment.CenterVertically) {
             if (vm.updating.collectAsState().value) {
                 org.imdtv.iptvtv.ui.Spinner(size = 14.dp)
-                Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_updating_movies else R.string.vod_updating_series), fontSize = 11.sp, color = Color.White,
+                Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_updating_movies else R.string.vod_updating_series), fontSize = 11.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
                     modifier = Modifier.padding(start = 6.dp, end = 16.dp))
             }
             Text(stringResource(R.string.vod_category), fontSize = 11.sp, color = LocalTheme.current.colors.muted)
-            Text(stringResource(R.string.vod_category_pill, gridCat?.name ?: stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series)), fontSize = 11.sp, color = Color.White,
+            Text(stringResource(R.string.vod_category_pill, gridCat?.name ?: stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series)), fontSize = 11.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
                 fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp).onTouchTap { railOpen = true }.clip(RoundedCornerShape(10.dp))
                     .background(Color(0x1AFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp))
         }
@@ -261,7 +262,7 @@ private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequeste
     if (back != null) LaunchedEffect(items != null) { if (items != null) rowState.scrollToItem(target) }
     Column(Modifier.padding(bottom = gap)) {
         // Fixed line height: the column's scroll-to-top offset counts on it ([ROW_TITLE]).
-        Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.height(ROW_TITLE))
+        Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.height(ROW_TITLE))
         Spacer(Modifier.height(6.dp))
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides sideways) {
         // Padding leaves room for the focused poster's 1.06× scale and outline, which a LazyRow would clip.
@@ -292,19 +293,19 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
         if (f && item != null) LaunchedEffect(item.id) { onFocused() }
         Box(
             Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
-                .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
+                .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
                 .size(width, height).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard),
             contentAlignment = Alignment.BottomStart,
         ) {
             if (item != null) {
-                Text(item.name, fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 3, modifier = Modifier.padding(7.dp))
+                Text(item.name, fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 3, modifier = Modifier.background(if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.vodCard else Color.Transparent).padding(7.dp))
                 if (item.poster != null) AsyncImage(item.poster, item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Color(0x66FFFFFF))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(LocalTheme.current.colors.accent))
                 }
             }
         }
-        if (caption && item != null) Text(item.name, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 15.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        if (caption && item != null) Text(item.name, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 15.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 3.dp, top = 6.dp))
     } }
 }
@@ -315,8 +316,8 @@ fun Backdrop(url: String?) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
         Box(Modifier.size(700.dp, 410.dp)) {
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to colors.vodBg, .22f to colors.vodBg.copy(alpha = if (colors.cinema) .96f else .85f), .6f to colors.vodBg.copy(alpha = if (colors.cinema) .7f else .2f), 1f to colors.vodBg.copy(alpha = if (colors.cinema) .3f else 0f))))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to colors.vodBg.copy(alpha = if (colors.cinema) .2f else 0f), .75f to colors.vodBg.copy(alpha = if (colors.cinema) .85f else .6f), 1f to colors.vodBg)))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to colors.vodBg, .22f to colors.vodBg.copy(alpha = if (colors.autumn) 1f else if (colors.opaque) .96f else .85f), .6f to colors.vodBg.copy(alpha = if (colors.autumn) 1f else if (colors.opaque) .7f else .2f), 1f to colors.vodBg.copy(alpha = if (colors.opaque) .3f else 0f))))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to colors.vodBg.copy(alpha = if (colors.opaque) .2f else 0f), .75f to colors.vodBg.copy(alpha = if (colors.opaque) .85f else .6f), 1f to colors.vodBg)))
         }
     }
 }
@@ -326,7 +327,7 @@ private fun Meta(item: VodItem, d: VodDetail?, extra: String? = null, resolution
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 11.dp)) {
         item.year?.let { Text(it.toString(), fontSize = 12.sp, color = Color(0xFFDDDDDD)) }
         extra?.let { Text(it, fontSize = 12.sp, color = Color(0xFFDDDDDD)) }
-        resolution?.let { Text(it, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+        resolution?.let { Text(it, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
             modifier = Modifier.border(1.dp, Color(0xB3FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp)) }
         d?.durationSecs?.takeIf { it > 0 }?.let { Text(duration(it * 1000L), fontSize = 12.sp, color = Color(0xFFDDDDDD)) }
         item.rating?.takeIf { it > 0 }?.let { Text("★ ${"%.1f".format(it)}", fontSize = 12.sp, color = LocalTheme.current.colors.accent) }
@@ -337,7 +338,7 @@ private fun Meta(item: VodItem, d: VodDetail?, extra: String? = null, resolution
 @Composable
 private fun Hero(item: VodItem, d: VodDetail?, modifier: Modifier, extra: String? = null, titleLines: Int = 2, resolution: String? = null) {
     Column(modifier) {
-        Text(item.name, fontSize = 40.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 42.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.ExtraBold, color = Color.White, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
+        Text(item.name, fontSize = 40.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 42.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.ExtraBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
         Meta(item, d, extra, resolution)
         d?.plot?.let {
             Text(it, fontSize = 12.5.sp, lineHeight = 18.sp, color = Color(0xFFD6D6D6), maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -378,9 +379,9 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
             FocusBox(onClick = { onPick(rc?.category) }, modifier = (if (key(rc) == selectedKey) Modifier.focusRequester(focus) else Modifier).then(railKeys.track(key(rc)))
                 .then(rc?.category?.takeIf { it.id != VodViewModel.CONTINUE_ID }?.let { c -> Modifier.onLongOk { onLongPress(c) } } ?: Modifier)
                 .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onPick(rc?.category); true } else false }) { f ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.cell else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent)
                     .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp)) {
-                    val fg = if (f) Color.Black else Color.White
+                    val fg = if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White
                     Text(rc?.category?.name?.ifEmpty { stringResource(R.string.vod_uncategorised) } ?: stringResource(R.string.vod_all), fontSize = 14.sp, color = fg, maxLines = 1,
                         overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).then(if (f) Modifier.basicMarquee(3) else Modifier)) // bounded, as the Live rail (#36)
@@ -405,9 +406,9 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
 private fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FocusBox(onClick = onClick, modifier = modifier) { f ->
         Text(
-            text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (f) Color.Black else Color.White,
+            text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White,
             modifier = Modifier.graphicsLayer { val s = if (f) 1.05f else 1f; scaleX = s; scaleY = s }
-                .clip(RoundedCornerShape(6.dp)).background(if (f) Color.White else Color(0x1FFFFFFF))
+                .clip(RoundedCornerShape(6.dp)).background(if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.focus else LocalTheme.current.colors.cell } else if (f) Color.White else Color(0x1FFFFFFF))
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
@@ -462,7 +463,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                 val more by produceState(emptyList<VodItem>(), catId) { value = vm.inCategory(catId).filter { it.id != item.id } }
                 // Bottom-anchored inside the TV-safe area; padding leaves room for the focused poster's scale and outline.
                 Column(Modifier.align(Alignment.BottomStart).padding(start = 50.dp, bottom = 20.dp)) {
-                    Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(bottom = 2.dp))
+                    Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(bottom = 2.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 50.dp, top = 6.dp, bottom = 6.dp),
                         modifier = Modifier.offset(x = (-8).dp)) {
                         items(more, key = { it.id }) { m -> Poster(m, onFocused = {}, onClick = { onOpen(m) }) }
@@ -517,7 +518,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                             Text(stringResource(R.string.vod_season_tab, s), fontSize = 11.5.sp, fontWeight = FontWeight.Medium,
                                 maxLines = 1, softWrap = false,
                                 color = if (s == sel) Color.Black else LocalTheme.current.colors.muted,
-                                modifier = Modifier.border(1.5.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(17.dp)).padding(2.dp)
+                                modifier = Modifier.border(1.5.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(17.dp)).padding(2.dp)
                                     .clip(RoundedCornerShape(15.dp)).background(if (s == sel) Color.White else Color(0x14FFFFFF))
                                     .padding(horizontal = 13.dp, vertical = 5.dp))
                         }
@@ -537,7 +538,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                             Column {
                                 Box(
                                     Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
-                                        .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
+                                        .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
                                         .size(210.dp, 118.dp).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard),
                                 ) {
                                     androidx.compose.runtime.key(item.id, ep.remoteId) {
@@ -550,7 +551,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                                     }
                                     if (r?.completed == true) Chip("✓", Modifier.align(Alignment.TopEnd))
                                 }
-                                Text(ep.title, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
+                                Text(ep.title, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, bottom = 3.dp))
                                 ep.plot?.let { Text(it, fontSize = 9.5.sp, lineHeight = 13.sp, color = LocalTheme.current.colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                             }
@@ -579,6 +580,6 @@ private class SourcePick(val title: String, val episode: String, val startMs: Lo
 
 @Composable
 private fun Chip(text: String, modifier: Modifier) {
-    Text(text, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White,
+    Text(text, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
         modifier = modifier.padding(7.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.5.dp))
 }

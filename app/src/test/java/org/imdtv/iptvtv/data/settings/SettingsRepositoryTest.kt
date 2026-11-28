@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
@@ -84,6 +85,21 @@ class SettingsRepositoryTest {
         assertEquals(5, back.guideRows)
         assertEquals(8, back.withTheme(ThemeId.LIQUID_GLASS).guideRows)
         assertEquals(AppSettings().copy(confirmExit = false), back.copy(confirmExit = false, wideGuideNames = true).resetAppearance())
+    }
+
+    @Test fun cinemaAndGlassKeepIndependentColoursAndModesAcrossReloadAndReset() = runTest {
+        val cinema = AppSettings(themeColour = ThemeColour.PURPLE, themeDark = true)
+        repo.update { cinema.withTheme(ThemeId.CELESTIAL_GLASS).copy(themeColour = ThemeColour.TEAL) }
+        val glass = SettingsRepository(prefs).settings.first()
+        assertEquals(ThemeColour.TEAL, glass.themeColour)
+        assertFalse(glass.themeDark)
+        repo.update { glass.withTheme(ThemeId.ASTRA_CINEMA) }
+        val restored = SettingsRepository(prefs).settings.first()
+        assertEquals(ThemeColour.PURPLE, restored.themeColour)
+        assertEquals(true, restored.themeDark)
+        assertEquals(ThemeColour.TEAL, restored.withTheme(ThemeId.CELESTIAL_GLASS).themeColour)
+        repo.update { it.resetAppearance() }
+        assertEquals(AppSettings(), SettingsRepository(prefs).settings.first())
     }
 
     @Test fun channelsInGuideFollowsHeaderSize() {
@@ -221,5 +237,20 @@ class SettingsRepositoryTest {
         assertEquals(s, repo.settings.first())
         repo.update { it.copy(startEarlyMin = 7, endLateMin = 99) }
         repo.settings.first().let { assertEquals(2, it.startEarlyMin); assertEquals(5, it.endLateMin) }
+    }
+
+    @Test fun autumnAppearanceSurvivesPersistenceAndSwitching() = runTest {
+        val saved = AppSettings().withTheme(ThemeId.ASTRA_AUTUMN)
+            .copy(themeColour = ThemeColour.PURPLE, themeDark = true, previewFade = false)
+        repo.update { saved }
+        assertEquals(saved, SettingsRepository(prefs).settings.first())
+        repo.update { it.withTheme(ThemeId.ASTRA_CINEMA) }
+        repo.update { it.withTheme(ThemeId.ASTRA_AUTUMN) }
+        val restored = repo.settings.first()
+        assertEquals(ThemeColour.PURPLE, restored.themeColour)
+        assertTrue(restored.themeDark)
+        repo.update { it.resetAppearance() }
+        assertEquals(ThemeId.ASTRA_CINEMA, repo.settings.first().theme)
+        assertTrue(repo.settings.first().themeLooks.isEmpty())
     }
 }

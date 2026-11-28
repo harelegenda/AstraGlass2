@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.theme.opaque
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
@@ -116,22 +117,22 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             val left = ImageBitmap(size.width.toInt(), size.height.toInt())
             CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(left), size) {
                 drawImage(bg)
-                drawRect(Brush.horizontalGradient(0f to Color.Black, (if (colors.cinema) .25f else 0f) to Color.Black, (if (colors.cinema) .85f else .45f) to Color.Transparent), blendMode = BlendMode.DstIn)
+                drawRect(Brush.horizontalGradient(0f to Color.Black, (if (colors.opaque) .25f else 0f) to Color.Black, (if (colors.opaque) .85f else .45f) to Color.Transparent), blendMode = BlendMode.DstIn)
             }
             val bottom = ImageBitmap(size.width.toInt(), size.height.toInt())
             CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bottom), size) {
                 drawImage(bg)
-                drawRect(Brush.verticalGradient((if (colors.cinema) .3f else .6f) to Color.Transparent, 1f to Color.Black), blendMode = BlendMode.DstIn)
+                drawRect(Brush.verticalGradient((if (colors.opaque) .3f else .6f) to Color.Transparent, 1f to Color.Black), blendMode = BlendMode.DstIn)
             }
             onDrawBehind { drawImage(left); drawImage(bottom) }
         })
         Row(
             Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 45.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (colors.cinema) colors.accent else Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
+                .background(if (colors.autumn) colors.cell else if (colors.opaque) colors.accent else Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(if (colors.cinema) Color.White else Color(0xFFFF3B3B)))
-            Text(stringResource(R.string.live_badge_live), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Box(Modifier.size(5.dp).clip(CircleShape).background(if (colors.opaque) Color.White else Color(0xFFFF3B3B)))
+            Text(stringResource(R.string.live_badge_live), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
         }
     }
 }
@@ -140,7 +141,7 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
  *  Keyed on the text: each new title gets its own scrolls. */
 @Composable
 private fun HeaderTitle(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, fontWeight: FontWeight? = null) = androidx.compose.runtime.key(text) {
-    Text(text, fontSize = fontSize, fontWeight = fontWeight, color = Color.White, maxLines = 1,
+    Text(text, fontSize = fontSize, fontWeight = fontWeight, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1,
         modifier = modifier.basicMarquee(MARQUEE_TIMES))
 }
 
@@ -184,32 +185,32 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
                     if (later) stringResource(R.string.live_hero_starts_at, dur, at) else if (aired) stringResource(R.string.live_hero_aired_at, dur, at) else stringResource(R.string.live_hero_started_at, dur, at)
                 } +
                     (if (aired && org.imdtv.iptvtv.ui.dayDate(cur.start) != org.imdtv.iptvtv.ui.dayDate(now)) " · ${org.imdtv.iptvtv.ui.dayDate(cur.start)}" else "") + if (badges.isNotEmpty()) " ·" else "",
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
             } else {
                 // One line: a long name must not wrap "No guide information" down over the timeline.
-                Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 Text(stringResource(R.string.live_no_guide_info), fontSize = 13.sp, color = LocalTheme.current.colors.muted, maxLines = 1, softWrap = false)
             }
             badges.forEach { b ->
-                Text(b, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
+                Text(b, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
                     modifier = Modifier.border(1.dp, Color(0xB3FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
             }
         }
         if (size == HeaderSize.LARGE || sky) cur?.desc?.let {
-            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = Color(0xFFEAF0FF),
+            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.muted else Color(0xFFEAF0FF),
                 maxLines = if (!sky) 3 else if (size == HeaderSize.SMALL) 1 else 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = if (sky && size != HeaderSize.LARGE) 2.dp else 7.dp))
         }
         if (cur != null && !later && !aired && size != HeaderSize.SMALL) {
             val f = ((now - cur.start).toFloat() / (cur.stop - cur.start)).coerceIn(0f, 1f)
             Box(Modifier.padding(top = 9.dp).size(210.dp, 2.5.dp).clip(RoundedCornerShape(2.dp)).background(Color(0x24FFFFFF))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(if (LocalTheme.current.colors.cinema) LocalTheme.current.colors.accent else Color.White))
+                Box(Modifier.fillMaxHeight().fillMaxWidth(f).background(if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.accent else Color.White))
             }
         }
     }
         if (beside) cur?.desc?.let {
-            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = Color(0xFFEAF0FF), maxLines = if (size == HeaderSize.SMALL) 3 else 6,
+            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.muted else Color(0xFFEAF0FF), maxLines = if (size == HeaderSize.SMALL) 3 else 6,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 4.dp))
         }
     }

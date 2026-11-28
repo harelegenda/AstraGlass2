@@ -332,4 +332,7 @@
     <string name="set_a_update_playlists_every">Ažuriraj liste svakih</string>
     <string name="set_a_update_playlists_every_expl">Učestalost ponovnog preuzimanja svih lista u pozadini, uključujući Plex i Jellyfin servere</string>
     <string name="set_a_deleting">Brisanje…</string>
+
+    <string name="set_a_theme_astra_autumn">Astra Autumn</string>
+    <string name="set_a_autumn_mode_expl">Svijetli način koristi tople tonove pergamenta, a tamni duboke tonove espressa.</string>
 </resources>

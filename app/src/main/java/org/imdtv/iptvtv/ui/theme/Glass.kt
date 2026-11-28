@@ -112,7 +112,7 @@ private val EDGE = Brush.linearGradient(listOf(Color(0xB3FFFFFF), Color(0x26FFFF
 fun Modifier.glass(shape: Shape = RoundedCornerShape(16.dp), smoked: Boolean = false, blur: Boolean = true): Modifier = composed {
     val backdrop = LocalGlassBackdrop.current
     val colors = LocalTheme.current.colors
-    if (colors.cinema) return@composed drawWithCache {
+    if (colors.opaque) return@composed drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val stroke = Stroke(1.dp.toPx())
         onDrawBehind {

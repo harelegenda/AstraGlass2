@@ -321,4 +321,7 @@
     <string name="set_a_update_playlists_every">Update playlists every</string>
     <string name="set_a_update_playlists_every_expl">How often every playlist, Plex and Jellyfin server included, downloads again in the background</string>
     <string name="set_a_deleting">Deleting…</string>
+
+    <string name="set_a_theme_astra_autumn">Astra Autumn</string>
+    <string name="set_a_autumn_mode_expl">Light uses warm parchment; Dark uses deep espresso.</string>
 </resources>
