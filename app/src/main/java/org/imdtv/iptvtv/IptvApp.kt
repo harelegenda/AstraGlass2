@@ -45,8 +45,8 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
         super.onTerminate()
     }
 
-    /** Coil's loader with one change: Plex image links get their server's token back (saved with PASS_TOKEN, see PlexSource). */
-    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this).okHttpClient {
+    /** SVG badges (OpenLigaDB), plus Plex image links with their saved server token. */
+    override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this).components { add(coil.decode.SvgDecoder.Factory()) }.okHttpClient {
         okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
             val r = chain.request()
             if (r.url.queryParameter("X-Plex-Token") != org.imdtv.iptvtv.data.security.PASS_TOKEN) return@addInterceptor chain.proceed(r)

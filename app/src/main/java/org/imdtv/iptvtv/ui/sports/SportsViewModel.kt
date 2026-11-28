@@ -1,6 +1,5 @@
 package org.imdtv.iptvtv.ui.sports
 
-import kotlinx.coroutines.awaitAll
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,7 +15,6 @@ import org.imdtv.iptvtv.IptvApp
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.settings.AppSettings
-import org.imdtv.iptvtv.data.sports.EspnClient
 import org.imdtv.iptvtv.data.sports.Fetched
 import org.imdtv.iptvtv.data.sports.Game
 import org.imdtv.iptvtv.data.sports.GameState
@@ -44,7 +42,7 @@ data class Pane(val game: Game, val tv: OnTv?, val looked: Boolean)
 
 class SportsViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
-    private val espn by lazy { EspnClient(c.http, c.json, java.io.File(app.cacheDir, "espn")) }
+    private val sports get() = c.sports
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     // Kept here, so Back from a match page returns to the same page, day and card.
@@ -85,12 +83,12 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         shownKey = sport to offset
         // Nothing shown yet: the last saved games at once ("Updated hh:mm"), and the preview's channel lookup starts from them
         // (teams and kick-off don't change) while ESPN answers.
-        if (games.value == null) espn.day(dayLeagues(sport), LocalDate.now().plusDays(offset.toLong()), cacheOnly = true)?.let {
+        if (games.value == null) sports.day(dayLeagues(sport), LocalDate.now().plusDays(offset.toLong()), cacheOnly = true)?.let {
             games.value = it
             viewModelScope.launch { autoPane(strip) }
         }
         while (true) {
-            val got = espn.day(dayLeagues(sport), LocalDate.now().plusDays(offset.toLong()))
+            val got = sports.day(dayLeagues(sport), LocalDate.now().plusDays(offset.toLong()))
             if (got != null) games.value = got
             failed.value = got == null && games.value == null
             autoPane(strip)
@@ -102,7 +100,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
             delay(when {
                 got == null -> 60_000L // offline: try again soon
                 list.any { it.state == GameState.IN } -> 60_000L
-                heroes.any { it.state == GameState.PRE && now >= it.start - 90 * 60_000 && lineupsOut.value[it.id] != true } -> minOf(5 * 60_000L, nextKickOff?.let { (it - now + 30_000).coerceAtLeast(60_000L) } ?: 5 * 60_000L)
+                heroes.any { sports.supportsLineups(it.league) && it.state == GameState.PRE && now >= it.start - 90 * 60_000 && lineupsOut.value[it.id] != true } -> minOf(5 * 60_000L, nextKickOff?.let { (it - now + 30_000).coerceAtLeast(60_000L) } ?: 5 * 60_000L)
                 nextKickOff != null -> (nextKickOff - now + 30_000).coerceIn(60_000L, 15 * 60_000L)
                 else -> 15 * 60_000L
             })
@@ -253,8 +251,8 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
 
     private suspend fun checkLineups(heroes: List<Game>) {
         val now = System.currentTimeMillis()
-        for (g in heroes.filter { it.race == null && it.state == GameState.PRE && now >= it.start - 90 * 60_000 && lineupsOut.value[it.id] != true }) {
-            val out = runCatching { espn.match(g).value.teams.any { it.starters.isNotEmpty() } }.getOrNull() ?: continue
+        for (g in heroes.filter { sports.supportsLineups(it.league) && it.race == null && it.state == GameState.PRE && now >= it.start - 90 * 60_000 && lineupsOut.value[it.id] != true }) {
+            val out = runCatching { sports.lineups(g) }.getOrNull() ?: continue
             lineupsOut.value = lineupsOut.value + (g.id to out)
         }
     }
@@ -268,8 +266,8 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         while (true) {
             // F1 has no summary: the session comes back with its weekend.
             val m = runCatching {
-                if (g.race == null) espn.match(g)
-                else espn.day(listOf(g.league), java.time.Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
+                if (g.race == null) sports.match(g)
+                else sports.day(listOf(g.league), java.time.Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
                     ?.let { f -> f.value.find { it.id == g.id }?.let { Fetched(org.imdtv.iptvtv.data.sports.Match(it, emptyList(), emptyList(), null), f.updatedAt, f.stale) } }
             }.getOrNull()
             if (m != null) match.value = m
@@ -284,24 +282,15 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // --- Standings and team picker: fetched when their page opens. ---
-    suspend fun standings(l: League): Fetched<List<Table>>? = runCatching { espn.standings(l) }.getOrNull()
+    suspend fun standings(l: League): Fetched<List<Table>>? = runCatching { sports.standings(l) }.getOrNull()
 
     /**
      * Each team's last five (oldest first) from its latest result; the standings feed has no form. A week at a time, up to
      * four, until every team in [teams] has one (European cups play every other week).
      */
-    suspend fun form(l: League, teams: Set<String>): Map<String, String> = kotlinx.coroutines.coroutineScope {
-        val found = LinkedHashMap<String, String>()
-        for (week in 0 until 4) {
-            (week * 7 until week * 7 + 7).map { d -> async { runCatching { espn.day(listOf(l), LocalDate.now().minusDays(d.toLong()))?.value }.getOrNull().orEmpty() } }.awaitAll()
-                .flatten().filter { it.state == GameState.POST }.sortedByDescending { it.start }
-                .flatMap { listOf(it.home, it.away) }.filter { !it.form.isNullOrEmpty() && it.id !in found }
-                .forEach { found.putIfAbsent(it.id, it.form!!.take(5).reversed()) }
-            if (found.keys.containsAll(teams)) break
-        }
-        found
-    }
-    suspend fun teams(l: League): List<Side>? = runCatching { espn.teams(l) }.getOrNull()
+    suspend fun form(l: League, teams: Set<String>): Map<String, String> =
+        runCatching { sports.form(l, teams) }.getOrDefault(emptyMap())
+    suspend fun teams(l: League): List<Side>? = runCatching { sports.teams(l) }.getOrNull()
 
     /** F1 drivers' teams: fetched once, when an F1 page first needs them. */
     val driverTeams = MutableStateFlow<List<org.imdtv.iptvtv.data.sports.DriverTeam>>(emptyList())
@@ -309,6 +298,6 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     fun loadDriverTeams() {
         if (driverTeamsAsked) return
         driverTeamsAsked = true
-        viewModelScope.launch { runCatching { espn.driverTeams() }.onSuccess { driverTeams.value = it }.onFailure { driverTeamsAsked = false } }
+        viewModelScope.launch { runCatching { sports.driverTeams() }.onSuccess { driverTeams.value = it }.onFailure { driverTeamsAsked = false } }
     }
 }

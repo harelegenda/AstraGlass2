@@ -41,6 +41,13 @@ class AppContainer(context: Context) {
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
     }
+    val sports by lazy {
+        org.imdtv.iptvtv.data.sports.SportsRepository(
+            org.imdtv.iptvtv.data.sports.EspnClient(http, json, java.io.File(appContext.cacheDir, "espn")),
+            org.imdtv.iptvtv.data.sports.OpenLigaDbClient(
+                java.io.File(appContext.filesDir, "openligadb"),
+                java.io.File(appContext.noBackupFilesDir, "openligadb/rate.json")))
+    }
     val deviceIdentity by lazy {
         org.imdtv.iptvtv.data.remote.DeviceIdentityRepository(
             PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("device_identity") })

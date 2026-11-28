@@ -115,6 +115,7 @@ dependencies {
     implementation(libs.media3.ffmpeg)
     implementation(libs.work.runtime)
     implementation(libs.coil.compose)
+    implementation(libs.coil.svg) // OpenLigaDB includes SVG team badges
     implementation(libs.smbj) // recordings on a network share
     implementation(libs.zxing.core) // QR code for the log page
 
