@@ -54,6 +54,19 @@ fun parseOpenLigaGames(root: JsonElement, league: League, now: Long): List<Game>
         when (state) { GameState.POST -> "FT"; GameState.IN -> "LIVE"; else -> "" }, home, away, emptyList())
 }
 
+internal fun openLigaEvents(raw: JsonElement?, game: Game): List<KeyEvent> {
+    var home = 0; var away = 0
+    return raw.field("goals").items().distinctBy { it.text("goalID") ?: it.toString() }
+        .sortedWith(compareBy({ it.text("scoreTeam1")?.toIntOrNull()?.let { h -> it.text("scoreTeam2")?.toIntOrNull()?.plus(h) } ?: Int.MAX_VALUE }, { it.text("matchMinute")?.toIntOrNull() ?: 0 }))
+        .map { goal ->
+            val h = goal.text("scoreTeam1")?.toIntOrNull(); val a = goal.text("scoreTeam2")?.toIntOrNull()
+            val inferred = when { h == home + 1 && a == away -> game.home.id; a == away + 1 && h == home -> game.away.id; else -> null }
+            val team = goal.text("scoringTeamId")?.let { "oldb-$it" }?.takeIf { it == game.home.id || it == game.away.id } ?: inferred
+            if(h != null && a != null) { home=h; away=a }
+            KeyEvent(EventKind.GOAL, goal.text("matchMinute")?.let { "$it'" }.orEmpty(), team, listOf(goal.text("goalGetterName").orEmpty()))
+        }.sortedByDescending { it.minute.removeSuffix("'").toIntOrNull() ?: -1 }
+}
+
 fun parseOpenLigaTable(root: JsonElement): List<Table> {
     val rows = root.items().mapIndexedNotNull { index, row ->
         val side = openLigaSide(row) ?: return@mapIndexedNotNull null
@@ -228,6 +241,6 @@ class OpenLigaDbClient(
         val (_, data) = load(Instant.ofEpochMilli(g.start).atZone(zone()).toLocalDate(), true)
         val game = parseOpenLigaGames(data.value.field("matches")!!, league, now()).find { it.id == g.id } ?: g
         val raw = data.value.field("matches").items().find { "oldb-" + it.text("matchID") == g.id }
-        Fetched(Match(game, emptyList(), emptyList(), raw.field("location").text("locationStadium")), data.updatedAt, data.stale)
+        Fetched(Match(game, emptyList(), emptyList(), raw.field("location").text("locationStadium"), openLigaEvents(raw, game)), data.updatedAt, data.stale)
     } }
 }

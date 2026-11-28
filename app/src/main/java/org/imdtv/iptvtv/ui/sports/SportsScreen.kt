@@ -27,6 +27,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -290,6 +295,36 @@ fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) ->
     }
 }
 
+/** Waits for the actual target node, including cards initially outside both lazy viewports. */
+internal class SportsReturnFocus(val id: String?) {
+    val back = FocusRequester()
+    private var placed by mutableStateOf(false)
+    private var focused by mutableStateOf(false)
+
+    @Composable
+    fun modifier(gameId: String): Modifier {
+        if (gameId != id) return Modifier
+        DisposableEffect(this) { onDispose { placed = false; focused = false } }
+        return Modifier.focusRequester(back)
+            .onGloballyPositioned { placed = it.isAttached }
+            .onFocusChanged { focused = it.hasFocus }
+    }
+
+    suspend fun restore(column: LazyListState? = null, section: Int = 0,
+                        row: LazyListState? = null, game: Int = 0) {
+        if (column != null) {
+            column.scrollToItem(section)
+            snapshotFlow { column.layoutInfo.visibleItemsInfo.any { it.index == section } }.first { it }
+            row!!.scrollToItem(game)
+            snapshotFlow { row.layoutInfo.visibleItemsInfo.any { it.index == game } }.first { it }
+        }
+        snapshotFlow { placed }.first { it }
+        androidx.compose.runtime.withFrameNanos { }
+        back.requestFocus()
+        snapshotFlow { focused }.first { it }
+    }
+}
+
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sport: Sport, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
     val offset by vm.dayOffset.collectAsState()
@@ -322,7 +357,11 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     val heroes = remember(all, s.sportsTeams, s.sportsTeamResults) { vm.heroes(all, s) }
     val rest = remember(all, heroes) { all.filter { it !in heroes } }
     val favTeams = remember(s.sportsTeams) { s.sportsTeams.map(::favouriteTeamKey).toSet() }
-    val back = remember { FocusRequester() }
+    val returnFocus = remember { SportsReturnFocus(vm.lastFocusedGame) }
+    val leagueScroll = rememberLazyListState()
+    val sections = remember(rest, s.sportsLeagues) { rest.groupBy { it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
+        .sortedBy { it.second.first().league.id !in s.sportsLeagues } }
+    val leagueRows = remember(sections.map { it.first }) { sections.associate { it.first to LazyListState() } }
     val paneFocus = remember { FocusRequester() }
     var toPane by remember { mutableStateOf<String?>(null) }
     // The card OK was pressed on (no followed games): Down from Watch full screen returns to it.
@@ -352,7 +391,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
         }, onDismiss = close)
     }
     @Composable fun Card(g: Game, width: androidx.compose.ui.unit.Dp = 206.dp, onFocused: () -> Unit = { dwell = g }) =
-        GameCard(g, favTeams, (if (g.id == vm.lastFocusedGame) Modifier.focusRequester(back) else Modifier)
+        GameCard(g, favTeams, returnFocus.modifier(g.id)
             .then(if (g.id == cameFrom) Modifier.focusRequester(fromCard) else Modifier).onLongOk { menuGame = g }, vm.day(), width,
             onFocused = { vm.lastFocusedGame = g.id; onFocused() }) {
             // No followed games: OK puts the game in the top card and moves to Watch full screen (Stats beside it; Down comes back).
@@ -381,7 +420,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                         androidx.compose.runtime.key("h" + g.id) {
                             Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(previewH).fillMaxWidth(),
                                 if (g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
-                                if (g.id == vm.lastFocusedGame) Modifier.focusRequester(back) else Modifier,
+                                returnFocus.modifier(g.id),
                                 onFocused = { on ->
                                     heroFocused = on
                                     if (on) { vm.lastFocusedGame = g.id; dwell = null; if (s.sportsFocusPreview) vm.focusHero(g, strip) }
@@ -428,13 +467,11 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     Box(Modifier.padding(start = 24.dp, top = 356.dp, end = 24.dp, bottom = 12.dp).fillMaxSize().panel().padding(horizontal = 12.dp, vertical = 6.dp)) {
         if (fetched != null && rest.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.sports_no_games else R.string.sports_no_other_games), fontSize = 12.sp,
             color = colors.muted, modifier = Modifier.align(Alignment.Center))
-        val sections = remember(rest, s.sportsLeagues) { rest.groupBy { it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
-            .sortedBy { it.second.first().league.id !in s.sportsLeagues } }
         // Each league is exactly 76 dp (16 heading + 4 + 56 cards) and two plus their gap fill the panel, so no row is cut off at the bottom.
         // Exactly four cards across: with scroll-only-if-needed, moving along shifts by whole cards, none half off the edge.
         androidx.compose.foundation.layout.BoxWithConstraints {
         val cardW = (maxWidth - 6.dp * 3) / 4
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(state = leagueScroll, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(sections, key = { it.first }) { (name, games) ->
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(16.dp).padding(start = 2.dp)) {
@@ -443,7 +480,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                     }
                     Spacer(Modifier.height(4.dp))
                     Box {
-                        val row = androidx.compose.foundation.lazy.rememberLazyListState()
+                        val row = leagueRows.getValue(name)
                         LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(games, key = { it.id }) { Card(it, cardW) } }
                         // More games off to the right.
                         if (row.canScrollForward) Text("▸", fontSize = 16.sp, color = Color.White, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 9.dp)
@@ -455,7 +492,21 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
         }
     }
     // Back from a match page or full screen: the card it was opened from (only then: opening the tab leaves focus on the pills).
-    LaunchedEffect(fetched != null) { if (fetched != null && vm.returning) { vm.returning = false; kotlinx.coroutines.delay(50); runCatching { back.requestFocus() } } }
+    LaunchedEffect(fetched != null, sections, heroes) {
+        if (fetched == null || !vm.returning) return@LaunchedEffect
+        val id = returnFocus.id
+        val section = sections.indexOfFirst { (_, games) -> games.any { it.id == id } }
+        when {
+            id == null -> vm.returning = false
+            heroes.any { it.id == id } -> { returnFocus.restore(); vm.returning = false }
+            section >= 0 -> {
+                val (name, games) = sections[section]
+                returnFocus.restore(leagueScroll, section, leagueRows.getValue(name), games.indexOfFirst { it.id == id })
+                vm.returning = false
+            }
+            else -> vm.returning = false
+        }
+    }
 }
 
 /** Fades the video's edges into the favourites box: the box's own look (background + its tint) drawn over them, soft towards the middle. */

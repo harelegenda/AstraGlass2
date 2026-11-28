@@ -100,7 +100,7 @@ class GoalApiTest {
             assertFalse(repo.supportsLineups(league))
             val game=games(fixture()).single().copy(league=league)
             assertNull(repo.lineups(game))
-            assertTrue(runCatching { repo.match(game) }.isFailure)
+            assertTrue(repo.match(game).stale)
             assertTrue(runCatching { repo.standings(league) }.isFailure)
             assertTrue(runCatching { repo.teams(league) }.isFailure)
             assertTrue(runCatching { repo.form(league,setOf("ga-h")) }.isFailure)
@@ -135,6 +135,63 @@ class GoalApiTest {
         c.day(l,date); c.day(leagueById("soccer/bih.1")!!,date); assertEquals(1,liveCalls)
         clock+=599999; c.day(l,date); assertEquals(1,liveCalls)
         clock+=1; c.day(l,date); assertEquals(2,liveCalls)
+    }
+    @Test fun detailMappingAndOnDemandCacheFallback() = runBlocking {
+        var clock=time; var calls=0; var fail=false
+        val raw = Json.parseToJsonElement(fixture(status="LIVE")).jsonObject
+        val extra = Json.parseToJsonElement("""{
+          "matchStadium":"  Ground  ",
+          "events":[
+            {"id":"g","type":"goal","minute":9,"teamId":"h","playerName":"Scorer"},
+            {"id":"g","type":"goal","minute":9,"teamId":"h","playerName":"Scorer"},
+            {"id":"y","type":"yellow_card","minute":90,"extra":2,"teamId":"a","playerName":"Booked"},
+            {"id":"r","type":"second-yellow-card","minute":90,"extra":3,"teamId":"a","playerName":"Booked"},
+            {"id":"s","type":"substitution","minute":67,"teamId":"h","playerIn":"Fresh","playerOut":"Keeper"}],
+          "lineups":{"home":{"formation":"4-4-2","starters":[{"name":"Keeper","position":"GK","number":1}],"subs":[{"name":"Fresh","number":12}]},"away":{"starters":[]}},
+          "statistics":{"home":{"possession":"54%","totalShots":12,"fouls":0},"away":{"possession":"46%","totalShots":8}}
+        }""").jsonObject
+        val body=JsonObject(raw+extra)
+        val http=OkHttpClient.Builder().addInterceptor { chain ->
+            calls++; assertEquals("/v1/fixtures/one",chain.request().url.encodedPath)
+            assertEquals("Bearer test",chain.request().header("Authorization"))
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(if(fail) 500 else 200).message("test")
+                .body(buildJsonObject { put("success",true); put("data",body) }.toString().toResponseBody()).build()
+        }.build()
+        val dir=temp(); val rate=GoalApiRateGate(File(temp(),"rate")){clock}
+        val c=GoalApiClient("test",GoalApiCache(dir){clock},rate,{clock},{ZoneOffset.UTC},http)
+        val g=games(fixture(status="LIVE")).single().copy(home=games(fixture()).single().home.copy(form="W",logo="saved"))
+        val m=c.match(g); assertFalse(m.stale); assertEquals(1,calls)
+        assertEquals(listOf(EventKind.RED,EventKind.YELLOW,EventKind.SUB,EventKind.GOAL),m.value.events.map { it.kind })
+        assertEquals("90+3'",m.value.events.first().minute); assertEquals(listOf("Fresh","Keeper"),m.value.events[2].who)
+        assertEquals(2,m.value.teams.size); assertEquals("G",m.value.teams[0].starters.single().position)
+        assertTrue(m.value.teams[0].starters.single().subbedOut); assertTrue(m.value.teams[0].subs.single().subbedIn)
+        assertEquals("54",m.value.stats.first().home); assertEquals(2,m.value.stats.size)
+        assertEquals("Ground",m.value.venue); assertEquals("saved",m.value.game!!.home.logo); assertEquals("W",m.value.game!!.home.form)
+        c.match(g); clock+=179999; c.match(g); assertEquals(1,calls)
+        clock++; fail=true; assertTrue(c.match(g).stale); assertEquals(2,calls)
+        assertEquals(4,c.match(g).value.events.size); assertEquals(2,calls)
+        val disk=GoalApiClient("test",GoalApiCache(dir){clock},rate,{clock},{ZoneOffset.UTC},http)
+        assertTrue(disk.match(g).stale); assertEquals(4,disk.match(g).value.events.size)
+        val empty=GoalApiClient.disabled().match(g); assertTrue(empty.stale); assertEquals(g,empty.value.game); assertEquals(2,empty.value.teams.size)
+    }
+    @Test fun detailExpiryUsesStatusAndKickoffBoundary() {
+        val g=games(fixture()).single()
+        fun expiry(status:String,start:Long) = goalDetailExpiry(Json.parseToJsonElement(fixture(status=status,iso=Instant.ofEpochMilli(start).toString())),g,time)-time
+        assertEquals(180000L,expiry("LIVE",time))
+        assertEquals(1800000L,expiry("SCHEDULED",time+3600000))
+        assertEquals(1000L,expiry("SCHEDULED",time+1000))
+        assertEquals(3600000L,expiry("FINISHED",time-3600000))
+        assertEquals(30L*86400000,expiry("FINISHED",time-86400001))
+    }
+    @Test fun exhaustedDetailBudgetReturnsBaseWithoutWireRequest() = runBlocking {
+        val file=File(temp(),"rate.json")
+        file.writeText("""{"day":"2030-08-10","count":850,"at":$time,"blocked":0}""")
+        var calls=0
+        val http=OkHttpClient.Builder().addInterceptor { calls++; error("must not send") }.build()
+        val c=GoalApiClient("test",GoalApiCache(temp()){time},GoalApiRateGate(file){time},{time},{ZoneOffset.UTC},http)
+        val g=games(fixture(status="LIVE")).single()
+        val result=c.match(g)
+        assertTrue(result.stale); assertEquals(g,result.value.game); assertEquals(0,calls)
     }
 }
 

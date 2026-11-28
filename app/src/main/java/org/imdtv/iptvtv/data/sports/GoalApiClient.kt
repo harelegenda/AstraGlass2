@@ -54,7 +54,7 @@ class GoalApiCache(private val dir: File, private val now: () -> Long = System::
     }
     private val failures = mutableMapOf<String, Long>()
     private val failureCounts = mutableMapOf<String, Int>()
-    suspend fun get(key: String, ttl: Long, only: Boolean = false, expiry: (JsonElement, Long) -> Long = { _, t -> t + ttl }, fetch: suspend () -> JsonElement): Fetched<JsonElement> = withContext(Dispatchers.IO) { lock.withLock {
+    suspend fun get(key: String, ttl: Long, only: Boolean = false, expiry: (JsonElement, Long) -> Long = { _, t -> t + ttl }, merge: (JsonElement?, JsonElement) -> JsonElement = { _, fresh -> fresh }, fetch: suspend () -> JsonElement): Fetched<JsonElement> = withContext(Dispatchers.IO) { lock.withLock {
         val name = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = File(dir, "$name.json")
         val saved = ram[key] ?: runCatching {
@@ -66,7 +66,7 @@ class GoalApiCache(private val dir: File, private val now: () -> Long = System::
         if (!only && saved != null && time >= saved.at && time < saved.expires) return@withLock Fetched(saved.body, saved.at, false)
         try {
             if (only || time < (failures[key] ?: 0)) throw IOException("GOAL cache only")
-            val body = fetch(); val at = now(); val e = Entry(body, at, expiry(body, at))
+            val body = merge(saved?.body, fetch()); val at = now(); val e = Entry(body, at, expiry(body, at))
             writeAtomic(file, buildJsonObject { put("schema", 1); put("at", at); put("expires", e.expires); put("body", body) }.toString())
             ram[key] = e; failures.remove(key); failureCounts.remove(key); Fetched(body, at, false)
         } catch (e: CancellationException) { throw e } catch (_: Exception) {
@@ -113,6 +113,96 @@ internal fun parseGoalTable(root: JsonElement, league: League): List<Table> = ro
     if (rows.isEmpty()) null else Table((league.name + " " + stage.trim()).trim(), rows)
 }
 
+private fun mergeGoalDetail(old: JsonElement?, fresh: JsonElement): JsonElement {
+    if (fresh is JsonNull || fresh is JsonPrimitive && fresh.content.isBlank()) return old ?: fresh
+    if (fresh is JsonObject && old is JsonObject) return JsonObject(old + fresh.mapValues { (k,v) -> mergeGoalDetail(old[k],v) })
+    // Explicit empty event/lineup arrays remain authoritative (provider corrections).
+    return fresh
+}
+
+// Detail adapters are deliberately separate from list parsing: opening a match is the only caller.
+private fun JsonElement?.clean(k: String) = text(k)?.trim()?.takeIf { it.isNotEmpty() && it != "null" }
+private fun JsonElement?.firstText(vararg keys: String): String? = keys.firstNotNullOfOrNull { clean(it) }
+private fun JsonElement?.person(): String? = (this as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+    ?: firstText("name", "playerName", "displayName")
+private fun goalMinute(e: JsonElement): Pair<Int, Int> {
+    val parts = Regex("[0-9]+").findAll(e.firstText("minute", "matchMinute", "time") ?: e.field("time").text("elapsed").orEmpty()).map { it.value.toIntOrNull() ?: 0 }.toList()
+    return (parts.firstOrNull() ?: 0) to (e.firstText("extraMinute", "extra", "injuryTime")?.toIntOrNull() ?: e.field("time").text("extra")?.toIntOrNull() ?: parts.getOrNull(1) ?: 0)
+}
+internal fun parseGoalMatch(raw: JsonElement, base: Game): Match {
+    // Supply missing fixture identity fields before using the established game parser.
+    val defaults = buildJsonObject {
+        put("id", base.id.removePrefix("ga-")); put("kickoffUtc", Instant.ofEpochMilli(base.start).toString())
+        put("homeTeamId", base.home.id.removePrefix("ga-")); put("homeTeamName", base.home.name)
+        put("awayTeamId", base.away.id.removePrefix("ga-")); put("awayTeamName", base.away.name)
+        put("matchStatus", when(base.state) { GameState.IN -> "LIVE"; GameState.POST -> "FINISHED"; else -> "SCHEDULED" })
+    }
+    val supplied = (raw as? JsonObject).orEmpty().filterValues { it !is JsonNull && (it !is JsonPrimitive || it.content.isNotBlank()) }
+    val parsed = parseGoalGames(JsonArray(listOf(JsonObject(defaults + supplied))), base.league).singleOrNull()
+    fun merge(old: Side, new: Side) = old.copy(score = new.score ?: old.score, logo = new.logo ?: old.logo)
+    val game = parsed?.let { base.copy(start=it.start, state=it.state, detail=if (raw.clean("matchStatus") == null && raw.clean("matchElapsed") == null && raw.clean("matchPeriod") == null) base.detail else it.detail, home=merge(base.home,it.home), away=merge(base.away,it.away)) } ?: base
+    val ordered = raw.field("events").items().withIndex().sortedWith(compareByDescending<IndexedValue<JsonElement>> { goalMinute(it.value).first }.thenByDescending { goalMinute(it.value).second }.thenBy { it.index })
+    val events = ordered.mapNotNull { (_, e) ->
+        val type = e.firstText("type", "eventType", "event")?.lowercase()?.replace('_','-')?.replace(' ','-').orEmpty()
+        val detail = e.firstText("detail", "cardType").orEmpty().lowercase()
+        val kind = when {
+            "goal" in type -> EventKind.GOAL
+            "red" in type || "second-yellow" in type || "yellow-red" in type || "red" in detail || "second yellow" in detail -> EventKind.RED
+            "yellow" in type || "yellow" in detail -> EventKind.YELLOW
+            "sub" in type -> EventKind.SUB
+            else -> return@mapNotNull null
+        }
+        val (minute, extra) = goalMinute(e)
+        val who = if (kind == EventKind.SUB) listOf(e.field("playerIn").person() ?: e.clean("playerInName").orEmpty(), e.field("playerOut").person() ?: e.clean("playerOutName").orEmpty())
+            else listOf(e.field("player").person() ?: e.firstText("playerName", "goalGetterName").orEmpty())
+        val tid = e.clean("teamId") ?: e.field("team").clean("id")
+        val team = tid?.let { "ga-" + it.removePrefix("ga-") }?.takeIf { it == game.home.id || it == game.away.id }
+        e.clean("id") to KeyEvent(kind, "$minute" + (if(extra > 0) "+$extra" else "") + "'", team, who)
+    }.distinctBy { it.first ?: it.second }.map { it.second }
+    val sheets = listOf(game.home,game.away).map { side ->
+        val prefix = if(side.id == game.home.id) "home" else "away"
+        val all = raw.field("lineups")
+        val sheet = all.items().find { "ga-" + (it.clean("teamId") ?: it.field("team").clean("id")) == side.id }
+            ?: all.field(prefix) ?: all.field(prefix + "Team")
+        fun players(key: String, starter: Boolean) = sheet.field(key).items().mapNotNull { p ->
+            val player = p.field("player") ?: p
+            val name = player.person() ?: return@mapNotNull null
+            val pos = p.firstText("position") ?: player.clean("position").orEmpty()
+            Player(p.firstText("number", "jersey") ?: player.firstText("number", "jersey").orEmpty(), name,
+                if(pos.uppercase() in setOf("GK", "GOALKEEPER", "G")) "G" else pos.uppercase(), starter,
+                p.firstText("formationPlace", "place")?.toIntOrNull() ?: 0,
+                p.text("subbedIn") == "true" || events.any { it.kind == EventKind.SUB && it.teamId == side.id && it.who.firstOrNull() == name },
+                p.text("subbedOut") == "true" || events.any { it.kind == EventKind.SUB && it.teamId == side.id && it.who.getOrNull(1) == name })
+        }
+        TeamSheet(side, sheet.clean("formation"), players(if(sheet.field("starters") != null) "starters" else "startXI",true),
+            players(if(sheet.field("subs") != null) "subs" else "substitutes",false).take(10), emptyList())
+    }
+    val statistics = raw.field("statistics")
+    fun number(v: String?) = v?.trim()?.removeSuffix("%")?.trim()?.takeIf { it.toDoubleOrNull()?.isFinite() == true }
+    val definitions = listOf("Ball possession" to listOf("ballPossession","possession","Ball Possession"), "Shots" to listOf("totalShots","shots","Total Shots"),
+        "Shots on target" to listOf("shotsOnTarget","shotsOnGoal","Shots on Goal"), "Corners" to listOf("corners","cornerKicks","Corner Kicks"),
+        "Fouls" to listOf("fouls","Fouls"), "Offsides" to listOf("offsides","Offsides"), "Saves" to listOf("saves","goalkeeperSaves","Goalkeeper Saves"))
+    fun value(prefix: String, keys: List<String>): String? {
+        val side = if(prefix == "home") game.home else game.away
+        val team = statistics.items().find { "ga-" + (it.clean("teamId") ?: it.field("team").clean("id")) == side.id }
+        val obj = statistics.field(prefix) ?: team
+        return keys.firstNotNullOfOrNull { k -> number(obj.clean(k))
+            ?: number(obj.field("statistics").items().find { it.firstText("type","name") == k }.clean("value"))
+            ?: number(statistics.items().find { it.firstText("type","name") == k }.clean(prefix)) }
+    }
+    val stats = definitions.mapNotNull { (label,keys) -> val h=value("home",keys); val a=value("away",keys); if(h != null && a != null) StatLine(label,h,a) else null }
+    return Match(game,sheets,stats,raw.clean("matchStadium"),events)
+}
+
+internal fun goalDetailExpiry(raw: JsonElement, g: Game, at: Long): Long {
+    val game = parseGoalMatch(raw,g).game ?: g
+    return when(game.state) {
+        GameState.IN -> at + 180_000L
+        GameState.PRE -> if(game.start > at) minOf(at + 1_800_000L,game.start) else at + 180_000L
+        GameState.POST -> at + if(at - game.start > 86_400_000L) 30L * 86_400_000L else 3_600_000L
+    }
+}
+
 class GoalApiClient(private val key: String, private val cache: GoalApiCache, private val gate: GoalApiRateGate,
     private val now: () -> Long = System::currentTimeMillis, private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val http: OkHttpClient = OkHttpClient.Builder().retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false)
@@ -130,14 +220,14 @@ class GoalApiClient(private val key: String, private val cache: GoalApiCache, pr
             gate.observe(r.header("X-RateLimit-Remaining"), r.header("Retry-After"))
             if (!r.isSuccessful) throw IOException("GOAL HTTP ${r.code}")
             val root = Json.parseToJsonElement(r.body?.string() ?: throw IOException("GOAL empty response"))
-            require(root.text("success") == "true" && root.field("data") is JsonArray)
+            require(root.text("success") == "true" && (root.field("data") is JsonArray || root.field("data") is JsonObject))
             root
         }
     }
     private suspend fun pages(path: String): JsonElement {
         val all = mutableListOf<JsonElement>(); var offset = 0
         do {
-            val r = request("$path?limit=100&offset=$offset"); val data = r.field("data").items(); all.addAll(data)
+            val r = request("$path?limit=100&offset=$offset"); require(r.field("data") is JsonArray); val data = r.field("data").items(); all.addAll(data)
             if (r.field("pagination").text("hasMore") != "true") break
             require(data.isNotEmpty()); offset += data.size; require(offset <= 10000)
         } while (true)
@@ -175,9 +265,20 @@ class GoalApiClient(private val key: String, private val cache: GoalApiCache, pr
         }
         teams.mapNotNull { id -> f.value.text(id)?.let { id to it } }.toMap()
     }
-    suspend fun match(g: Game): Fetched<Match> {
-        val f = day(g.league,Instant.ofEpochMilli(g.start).atZone(zone()).toLocalDate())
-        val raw = fixtures(g.league, true).value.items().find { "ga-" + it.text("id") == g.id }
-        return Fetched(Match(f.value.find { it.id == g.id } ?: g,emptyList(),emptyList(),raw.text("matchStadium")),f.updatedAt,f.stale)
+    suspend fun match(g: Game): Fetched<Match> = withContext(Dispatchers.IO) {
+        val prior = try { fixtures(g.league,true).value.items().find { "ga-" + it.text("id") == g.id } }
+            catch(e: CancellationException) { throw e } catch (_: Exception) { null }
+        try {
+            val id = g.id.removePrefix("ga-")
+            require(g.id.startsWith("ga-") && id.matches(Regex("[A-Za-z0-9_-]+")))
+            val f = cache.get("fixture-detail/v1/$id", 180_000L, key.isBlank(), expiry = { b,t -> goalDetailExpiry(b,g,t) }, merge = ::mergeGoalDetail) {
+                request("fixtures/$id").field("data").also { require(it is JsonObject && it.clean("id") == id) }!!
+            }
+            val supplied = f.value.jsonObject.filterValues { it !is JsonNull && (it !is JsonPrimitive || it.content.isNotBlank()) }
+            val raw = JsonObject((prior as? JsonObject).orEmpty() + supplied)
+            Fetched(parseGoalMatch(raw,g),f.updatedAt,f.stale)
+        } catch(e: CancellationException) { throw e } catch (_: Exception) {
+            Fetched(parseGoalMatch(prior ?: JsonObject(emptyMap()),g),now(),true)
+        }
     }
 }

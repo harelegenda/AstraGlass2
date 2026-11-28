@@ -147,4 +147,24 @@ class OpenLigaDbTest {
             assertEquals("12", repo.standings(league).value.single().rows.single().stats["points"])
         } finally { server.shutdown() }
     }
+    @Test fun cachedGoalsMapScorersAndOwnGoalsWithoutRequests() = runBlocking {
+        val raw=json(matches(true)).jsonArray.single().jsonObject
+        val goals=json("""[
+          {"goalID":3,"matchMinute":90,"scoreTeam1":2,"scoreTeam2":1,"scoringTeamId":2,"goalGetterName":"Own","isOwnGoal":true},
+          {"goalID":1,"matchMinute":9,"scoreTeam1":1,"scoreTeam2":0,"goalGetterName":"First"},
+          {"goalID":2,"matchMinute":12,"scoreTeam1":2,"scoreTeam2":0,"scoringTeamId":999,"goalGetterName":"Second"},
+          {"goalID":1,"matchMinute":9,"scoreTeam1":1,"scoreTeam2":0,"goalGetterName":"First"},
+          {"goalID":4,"matchMinute":91,"scoreTeam1":4,"scoreTeam2":2,"goalGetterName":"Unclear"}]
+        """)
+        val payload=JsonArray(listOf(JsonObject(raw+("goals" to goals)))).toString()
+        val server=MockWebServer(); server.start()
+        try {
+            server.enqueue(MockResponse().setBody(metadata)); server.enqueue(MockResponse().setBody(payload))
+            val c=client(server,temp()); val g=c.day(date).value.single(); val m=c.match(g).value
+            assertEquals(2,server.requestCount); assertEquals("Ground",m.venue); assertEquals("2",m.game!!.home.score)
+            assertEquals(listOf("Unclear","Own","Second","First"),m.events.map { it.who.single() })
+            assertEquals(listOf(null,"oldb-2","oldb-1","oldb-1"),m.events.map { it.teamId })
+            assertEquals("90'",m.events[1].minute); assertTrue(m.events.all { it.kind == EventKind.GOAL })
+        } finally { server.shutdown() }
+    }
 }
