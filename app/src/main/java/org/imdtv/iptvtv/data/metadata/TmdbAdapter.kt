@@ -75,9 +75,13 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.items(key: String) = (get(key) as? JsonArray)?.map { it.jsonObject }.orEmpty()
 
-    private fun resolve(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions): String? {
+    private fun resolve(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions, detailYear: Int? = null, genre: String? = null): String? {
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
-        val name = seriesPrefix(title).first
+        val providerYear = validMetadataYear(year) ?: validMetadataYear(detailYear)
+        val titleYear = metadataSearchTitle(title, null).year
+        val search = metadataSearchTitle(title, providerYear)
+        val name = search.title
+        val effectiveYear = search.year
         if (imdbId?.matches(Regex("tt\\d+")) == true) {
             try {
                 val mapping = cached("v3|tmdb|$type|find|$imdbId", {
@@ -88,25 +92,51 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             catch (_: IOException) { /* Fall back to a conservative title search. */ }
         }
         if (name.isBlank()) return null
-        val mapping = cached("v3|tmdb|$type|search|$name|$year|${options.language}", {
-            request("search/$type", buildMap {
-                put("query", name)
-                put("language", options.language)
-                if (year != null) put(if (type == "movie") "primary_release_year" else "first_air_date_year", year.toString())
-            }, options.credential)
-        }, { it.items("results").isNotEmpty() })
         val titleKey = if (type == "movie") "title" else "name"
         val dateKey = if (type == "movie") "release_date" else "first_air_date"
-        return mapping.items("results").filter {
-            (cleanSeriesTitle(it.text(titleKey).orEmpty()) == cleanSeriesTitle(name) ||
-                cleanSeriesTitle(it.text("original_$titleKey").orEmpty()) == cleanSeriesTitle(name)) &&
-                (year == null || it.text(dateKey)?.take(4) == year.toString())
-        }.singleOrNull()?.text("id")
+        val genres = metadataGenres(genre, kind)
+        fun yearRank(actual: Int?, expected: Int?): Int = when {
+            actual == null || expected == null -> 0
+            actual == expected -> 2
+            kotlin.math.abs(actual - expected) == 1 -> 1
+            else -> 0
+        }
+        fun choose(hits: List<JsonObject>, requireCloseYear: Boolean): String? {
+            val ranked = hits.distinctBy { it.text("id") }.filter {
+                it.text("id") != null && (cleanSeriesTitle(it.text(titleKey).orEmpty()) == cleanSeriesTitle(name) ||
+                    cleanSeriesTitle(it.text("original_$titleKey").orEmpty()) == cleanSeriesTitle(name))
+            }.filter {
+                !requireCloseYear || yearRank(it.text(dateKey)?.take(4)?.toIntOrNull(), effectiveYear) > 0
+            }.map { hit ->
+                val actual = hit.text(dateKey)?.take(4)?.toIntOrNull()
+                val ids = (hit["genre_ids"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }
+                hit to listOf(yearRank(actual, providerYear),
+                    yearRank(actual, validMetadataYear(detailYear)), yearRank(actual, titleYear),
+                    if (ids.any { it in genres }) 1 else 0)
+            }
+            val comparator = Comparator<Pair<JsonObject, List<Int>>> { left, right ->
+                left.second.zip(right.second).firstOrNull { it.first != it.second }
+                    ?.let { it.first.compareTo(it.second) } ?: 0
+            }
+            val best = ranked.maxWithOrNull(comparator) ?: return null
+            return best.first.text("id").takeIf { ranked.count { comparator.compare(it, best) == 0 } == 1 }
+        }
+        fun searchHits(filterYear: Int?): List<JsonObject> = cached(
+            "v5|tmdb|$type|search|$name|$filterYear|${options.language}", {
+                request("search/$type", buildMap {
+                    put("query", name)
+                    put("language", options.language)
+                    if (filterYear != null) put(if (type == "movie") "primary_release_year" else "first_air_date_year", filterYear.toString())
+                }, options.credential)
+            }, { it.items("results").isNotEmpty() }).items("results")
+        val initial = searchHits(effectiveYear)
+        choose(initial, effectiveYear != null)?.let { return it }
+        return if (effectiveYear != null) choose(initial + searchHits(null), false) else null
     }
 
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions): MetadataResult {
-        val id = resolve(kind, title, year, imdbId, options) ?: return MetadataResult(plot, episodes)
+        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null): MetadataResult {
+        val id = resolve(kind, title, year, imdbId, options, detailYear, genre) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         var translatedPlot: String? = null
         for (language in languageFallbacks(options.language)) {

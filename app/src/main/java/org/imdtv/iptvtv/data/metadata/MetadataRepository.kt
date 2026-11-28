@@ -93,14 +93,14 @@ class MetadataRepository(
     }
 
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions): MetadataResult =
+        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null): MetadataResult =
         withContext(Dispatchers.IO) {
             var result = MetadataResult(plot, episodes)
             if (options.enabled && options.credential.isNotBlank()) {
                 try {
                     result = tmdbLock.withLock {
                         tmdbAdapter()
-                            .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options)
+                            .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options, detailYear, genre)
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { /* Provider content remains available. */ }

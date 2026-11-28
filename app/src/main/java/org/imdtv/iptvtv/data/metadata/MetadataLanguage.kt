@@ -25,9 +25,9 @@ private val providerLanguages = buildMap {
     aliases("el-GR", "GR", "GRE", "EL")
     aliases("en-US", "EN", "ENG", "UK", "US", "USA")
 }
-private val neutralPrefixes = setOf("MULTI", "MULTI-LANG", "MULTILANG")
+private val neutralPrefixes = setOf("MULTI", "MULTI-LANG", "MULTILANG", "MULTI-SUB", "MULTISUB")
 private val providerPrefix = Regex(
-    "^\\s*(?:\\[\\s*((?i:MULTI-LANG)|[A-Za-z]+)\\s*\\]\\s*[|:-]?|\\(\\s*((?i:MULTI-LANG)|[A-Za-z]+)\\s*\\)\\s*[|:-]?|((?i:MULTI-LANG)|[A-Za-z]+)\\s*[|:-])\\s*"
+    "^\\s*(?:\\[\\s*((?i:MULTI-(?:LANG|SUB))|[A-Za-z]+)\\s*\\]\\s*[|:-]?|\\(\\s*((?i:MULTI-(?:LANG|SUB))|[A-Za-z]+)\\s*\\)\\s*[|:-]?|((?i:MULTI-(?:LANG|SUB))|[A-Za-z]+)\\s*[|:-])\\s*"
 )
 
 internal fun seriesPrefix(title: String): Pair<String, String?> {
@@ -44,12 +44,33 @@ internal fun seriesPrefix(title: String): Pair<String, String?> {
     return name to language
 }
 
+private const val providerTag = "(?:MULTI(?:-?LANG|-?SUB)?|4K|UHD|FHD|HD|HEVC|1080P|720P)"
+private val titleTags = Regex(
+    "(?:\\s+[-|:]\\s*)?(?:\\[\\s*$providerTag\\s*]|\\(\\s*$providerTag\\s*\\)|(?<![\\p{L}\\p{N}])$providerTag(?![\\p{L}\\p{N}]))(?:\\s*[-|:]\\s+)?",
+    RegexOption.IGNORE_CASE
+)
+private fun withoutTitleTags(title: String): String = titleTags.replace(title, " ")
+    .replace(Regex("\\s+"), " ").trim().trim('-', '|', ':').trim()
+
+internal data class MetadataSearchTitle(val title: String, val year: Int?)
+private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)\\d{2})\\s*]|(?<!\\S)((?:19|20)\\d{2})$")
+
+/** Extract release annotations, preserving numeric titles such as 1917 and 2001: A Space Odyssey. */
+internal fun metadataSearchTitle(title: String, year: Int?): MetadataSearchTitle {
+    val name = withoutTitleTags(seriesPrefix(withoutTitleTags(title)).first)
+    val match = titleYear.findAll(name).lastOrNull()
+    val stripped = match?.let { name.removeRange(it.range).trim().trim('-', '|', ':').trim() }
+    if (match == null || stripped.isNullOrBlank()) return MetadataSearchTitle(name, year)
+    val detectedYear = match.groupValues.drop(1).first { it.isNotEmpty() }.toInt()
+    return MetadataSearchTitle(stripped, year ?: detectedYear)
+}
+
 /** Provider prefixes always win; legacy metadata settings no longer override this policy. */
 @Suppress("UNUSED_PARAMETER")
 fun metadataLanguage(title: String, setting: String, appLanguage: String, categoryName: String? = null): String {
     val app = appLanguage.substringBefore(',').ifBlank { Locale.getDefault().toLanguageTag() }
     val effective = METADATA_LANGUAGES[app.substringBefore('-').lowercase(Locale.ROOT)] ?: app
-    return seriesPrefix(title).second ?: categoryName?.let { seriesPrefix(it).second } ?: effective
+    return seriesPrefix(withoutTitleTags(title)).second ?: categoryName?.let { seriesPrefix(it).second } ?: effective
 }
 
 @Suppress("UNUSED_PARAMETER")

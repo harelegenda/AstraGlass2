@@ -53,6 +53,7 @@ data class VodDetail(
     val backdrop: String?, val plot: String?, val genre: String?, val director: String?, val cast: String?,
     val durationSecs: Int?, val episodes: List<Episode> = emptyList(), val height: Int? = null,
     val poster: String? = null,
+    val year: Int? = null,
 )
 
 fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, year, rating, categoryId, streamUrl, providerId)
@@ -258,10 +259,10 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     // These providers have no movie-detail API; TMDB still supplies the description.
                     if (p.type != ProviderType.XTREAM && !p.type.mediaServer) empty
                     else source(p).movieDetail(item.remoteId).let {
-                        VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height)
+                        VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height, year = it.movie.year)
                     }
                 } else source(p).seriesDetail(item.remoteId).let {
-                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster)
+                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster, year = it.series.year)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (_: Exception) {
@@ -280,7 +281,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     tvmaze = settings.tvmazeImages)
                 val enriched = c.metadata.enrichDetail(item.kind, item.name, item.year,
                     item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
-                    covers = listOf(item.poster, d.poster, d.backdrop), options = options)
+                    covers = listOf(item.poster, d.poster, d.backdrop), options = options, detailYear = d.year, genre = d.genre)
                 if (isCurrent() && currentAppLanguage() == appLanguage) {
                     details.value = details.value + (item.id to d.copy(plot = enriched.plot, episodes = enriched.episodes))
                 }

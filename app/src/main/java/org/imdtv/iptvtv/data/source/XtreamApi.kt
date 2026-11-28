@@ -181,4 +181,9 @@ internal fun firstUrl(e: JsonElement?): String? = when (e) {
 internal fun JsonElement?.asObjectOrNull(): JsonObject? = this as? JsonObject
 
 /** Leading 4-digit year of "2019-04-01" / "2019". */
-internal fun yearOf(s: String?): Int? = s?.let { Regex("""^\s*(\d{4})""").find(it)?.groupValues?.get(1)?.toInt() }
+internal fun yearOf(s: String?): Int? {
+    val value = s?.trim() ?: return null
+    val year = Regex("""^(\d{4})(?:$|[-/])""").find(value)?.groupValues?.get(1)
+        ?: Regex("""^\d{1,2}\.\d{1,2}\.(\d{4})$""").find(value)?.groupValues?.get(1)
+    return org.imdtv.iptvtv.data.metadata.validMetadataYear(year?.toIntOrNull())
+}

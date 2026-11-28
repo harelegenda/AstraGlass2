@@ -210,4 +210,82 @@ class TmdbDetailTest {
             assertEquals(1, server.requestCount)
         }
     }
+    @Test fun providerSuffixesProduceCleanMovieQueryAndYearInAppLanguage() = runTest {
+        for (marker in listOf("[MULTI]", "[MULTI-LANG]")) for (app in listOf("bs", "de")) withServer { server, repo ->
+            val title = "Gabriella 2026 - $marker"
+            val language = metadataLanguage(title, "auto", app, "[MULTI-LANG] Top 2026 Movies")
+            server.respond("""{"results":[{"id":6,"title":"Gabriella","release_date":"2025-01-01"},{"id":7,"title":"Gabriella","release_date":"2026-01-01"}]}""")
+            server.respond("""{"overview":"Translated"}""")
+            assertEquals("Translated", repo.enrichDetail(Kind.MOVIE, title, null, null, "Provider", emptyList(), options = options(language)).plot)
+            val search = server.takeRequest().requestUrl!!
+            assertEquals("Gabriella", search.queryParameter("query"))
+            assertEquals("2026", search.queryParameter("primary_release_year"))
+            assertEquals(language, search.queryParameter("language"))
+            val detail = server.takeRequest().requestUrl!!
+            assertEquals("/3/movie/7", detail.encodedPath)
+            assertEquals(language, detail.queryParameter("language"))
+            assertEquals(2, server.requestCount)
+        }
+    }
+    @Test fun yearHintsAndGenreBreakTiesWithoutExcludingOtherGenres() = runTest {
+        for (genre in listOf("Animation", "Animationsfilm", "Animacija", "ANIMIRANI")) withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Show","release_date":"2026-01-01","genre_ids":[16]},{"id":8,"title":"Show","release_date":"2026-01-01","genre_ids":[27]}]}""")
+            server.respond("""{"overview":"Animation"}""")
+            assertEquals("Animation", repo.enrichDetail(Kind.MOVIE, "Show 2025 - [MULTI]", null, null, null,
+                emptyList(), options = options(), detailYear = 2026, genre = genre).plot)
+            assertEquals("2026", server.takeRequest().requestUrl!!.queryParameter("primary_release_year"))
+            assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
+        }
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Show","release_date":"2026-01-01","genre_ids":[27]},{"id":8,"title":"Show","release_date":"2025-01-01","genre_ids":[16]}]}""")
+            server.respond("""{"overview":"Catalog wins"}""")
+            assertEquals("Catalog wins", repo.enrichDetail(Kind.MOVIE, "Show 2025", 2026, null, null,
+                emptyList(), options = options(), detailYear = 2025, genre = "Animation").plot)
+            assertEquals("2026", server.takeRequest().requestUrl!!.queryParameter("primary_release_year"))
+            assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
+        }
+    }
+
+    @Test fun fallbackSearchOmitsYearAndAcceptsNearbyRelease() = runTest {
+        for (kind in listOf(Kind.MOVIE, Kind.SERIES)) withServer { server, repo ->
+            val key = if (kind == Kind.MOVIE) "title" else "name"
+            val date = if (kind == Kind.MOVIE) "release_date" else "first_air_date"
+            val param = if (kind == Kind.MOVIE) "primary_release_year" else "first_air_date_year"
+            server.respond("""{"results":[]}""")
+            server.respond("""{"results":[{"id":7,"$key":"Show","$date":"2025-01-01"}]}""")
+            server.respond("""{"overview":"Nearby"}""")
+            assertEquals("Nearby", repo.enrichDetail(kind, "Show 2026 - [MULTI-LANG]", null, null,
+                null, emptyList(), options = options()).plot)
+            assertEquals("2026", server.takeRequest().requestUrl!!.queryParameter(param))
+            assertNull(server.takeRequest().requestUrl!!.queryParameter(param))
+            server.takeRequest()
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test fun missingUnknownAndNonmatchingGenresAreNeutralAndTiesRemainUnresolved() = runTest {
+        for (genre in listOf(null, "Unknown", "Drama")) withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Show","genre_ids":[16]},{"id":8,"title":"Show","genre_ids":[27]}]}""")
+            assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider",
+                emptyList(), options = options(), genre = genre).plot)
+            assertEquals(1, server.requestCount)
+        }
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Show","genre_ids":[27]}]}""")
+            server.respond("""{"overview":"Valid"}""")
+            assertEquals("Valid", repo.enrichDetail(Kind.MOVIE, "Show", null, null, null,
+                emptyList(), options = options(), genre = "Animation").plot)
+        }
+    }
+
+    @Test fun exactTitlesAndYearSignalsAlwaysOutrankGenre() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":7,"title":"Show","release_date":"2026-01-01"},{"id":8,"title":"Show","release_date":"2025-01-01","genre_ids":[16]},{"id":9,"title":"Different","release_date":"2026-01-01","genre_ids":[16]}]}""")
+            server.respond("""{"overview":"Exact"}""")
+            assertEquals("Exact", repo.enrichDetail(Kind.MOVIE, "Show", 2026, null, null,
+                emptyList(), options = options(), genre = "Animation").plot)
+            server.takeRequest()
+            assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
+        }
+    }
 }

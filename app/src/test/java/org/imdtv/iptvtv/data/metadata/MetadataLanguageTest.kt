@@ -15,4 +15,36 @@ class MetadataLanguageTest {
             assertEquals(marker, "de-DE", metadataLanguage("Show", "auto", "bs", "$marker GE| Movies"))
         }
     }
+    @Test fun providerTagsAndReleaseYearAreCleanedWithoutChangingNumericTitles() {
+        val markers = listOf("[MULTI]", "[MULTI-LANG]", "[MULTILANG]", "(MULTI)", "(MULTI-LANG)",
+            "[MULTI-SUB]", "[MULTISUB]", "[4K]", "[UHD]", "[FHD]", "[HD]", "(4K)", "4K", "FHD", "HEVC")
+        for (marker in markers) {
+            for (separator in listOf(" - ", " | ", " : ", " ")) {
+                assertEquals("$marker$separator", MetadataSearchTitle("Gabriella", 2026),
+                    metadataSearchTitle("Gabriella 2026$separator$marker", null))
+            }
+            assertEquals(MetadataSearchTitle("Gabriella Returns", 2026),
+                metadataSearchTitle("Gabriella $marker Returns (2026)", null))
+        }
+        assertEquals(MetadataSearchTitle("Gabriella", 2025), metadataSearchTitle("Gabriella 2026 - [MULTI]", 2025))
+        for (title in listOf("1917", "2001: A Space Odyssey", "Multiverse", "HDMI", "The 4Kings")) {
+            assertEquals(MetadataSearchTitle(title, null), metadataSearchTitle(title, null))
+        }
+        for (marker in listOf("[MULTI]", "[MULTI-LANG]")) {
+            val title = "Gabriella 2026 - $marker"
+            val category = "[MULTI-LANG] Top 2026 Movies"
+            assertEquals("bs-BA", metadataLanguage(title, "auto", "bs", category))
+            assertEquals("de-DE", metadataLanguage(title, "auto", "de", category))
+            assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), languageFallbacks(metadataLanguage(title, "auto", "bs", category)))
+            assertEquals(listOf("de-DE", "en-US"), languageFallbacks(metadataLanguage(title, "auto", "de", category)))
+        }
+    }
+    @Test fun multilingualGenreMappingAndProviderDates() {
+        assertEquals(setOf(16, 35, 99, 10751), metadataGenres("Animacija / Kom\u00f6die | Dokumentarac; Porodi\u010dni", org.imdtv.iptvtv.data.model.Kind.MOVIE))
+        assertEquals(setOf(10759, 10765, 80), metadataGenres("Action, Adventure / SF | Krimi", org.imdtv.iptvtv.data.model.Kind.SERIES))
+        assertEquals(emptySet<Int>(), metadataGenres("Unknown / Horror / Romance", org.imdtv.iptvtv.data.model.Kind.SERIES))
+        assertEquals(2026, org.imdtv.iptvtv.data.source.yearOf("2026-12-31"))
+        assertEquals(2026, org.imdtv.iptvtv.data.source.yearOf("31.12.2026"))
+        assertEquals(null, org.imdtv.iptvtv.data.source.yearOf("junk"))
+    }
 }
