@@ -25,8 +25,9 @@ private val providerLanguages = buildMap {
     aliases("el-GR", "GR", "GRE", "EL")
     aliases("en-US", "EN", "ENG", "UK", "US", "USA")
 }
+private val neutralPrefixes = setOf("MULTI", "MULTI-LANG", "MULTILANG")
 private val providerPrefix = Regex(
-    "^\\s*(?:\\[\\s*([A-Za-z]+)\\s*\\]\\s*[|:-]?|\\(\\s*([A-Za-z]+)\\s*\\)\\s*[|:-]?|([A-Za-z]+)\\s*[|:-])\\s*"
+    "^\\s*(?:\\[\\s*((?i:MULTI-LANG)|[A-Za-z]+)\\s*\\]\\s*[|:-]?|\\(\\s*((?i:MULTI-LANG)|[A-Za-z]+)\\s*\\)\\s*[|:-]?|((?i:MULTI-LANG)|[A-Za-z]+)\\s*[|:-])\\s*"
 )
 
 internal fun seriesPrefix(title: String): Pair<String, String?> {
@@ -36,7 +37,7 @@ internal fun seriesPrefix(title: String): Pair<String, String?> {
         val match = providerPrefix.find(name) ?: break
         val code = match.groupValues.drop(1).first { it.isNotEmpty() }.uppercase(Locale.ROOT)
         val detected = providerLanguages[code]
-        if (detected == null && code != "MULTI") break
+        if (detected == null && code !in neutralPrefixes) break
         if (language == null) language = detected
         name = name.substring(match.range.last + 1).trim()
     }
