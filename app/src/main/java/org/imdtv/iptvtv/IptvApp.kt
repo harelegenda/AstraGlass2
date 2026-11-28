@@ -21,6 +21,7 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.startMetadataPrefetch()
         // Once per old playlist: encrypt its login and take it out of saved links (no-op afterwards).
         startup.launch {
             org.imdtv.iptvtv.data.support.LogCollector.start(this@IptvApp)
@@ -47,7 +48,7 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
 
     /** SVG badges (OpenLigaDB), plus Plex image links with their saved server token. */
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this).components { add(coil.decode.SvgDecoder.Factory()) }.okHttpClient {
-        okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+        okhttp3.OkHttpClient.Builder().addInterceptor(org.imdtv.iptvtv.data.metadata.WikimediaUserAgent("AstraGlass2/" + BuildConfig.VERSION_NAME)).addInterceptor { chain ->
             val r = chain.request()
             if (r.url.queryParameter("X-Plex-Token") != org.imdtv.iptvtv.data.security.PASS_TOKEN) return@addInterceptor chain.proceed(r)
             val login = plexLogins(r.url.host)

@@ -32,7 +32,7 @@ data class League(val sport: Sport, val slug: String, val name: String, val regi
     val id get() = "${sport.key}/$slug"
 }
 
-enum class Region { NONE, ENGLAND, SCOTLAND, SPAIN, GERMANY, ITALY, FRANCE, CROATIA, EUROPE, INTERNATIONAL }
+enum class Region { NONE, ENGLAND, SCOTLAND, SPAIN, GERMANY, ITALY, FRANCE, CROATIA, BOSNIA_HERZEGOVINA, EUROPE, INTERNATIONAL }
 
 private fun soccer(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table)
 private fun extra(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table, optIn = true)
@@ -50,6 +50,7 @@ val LEAGUES = listOf(
     soccer("ita.1", "Serie A", Region.ITALY), soccer("ita.coppa_italia", "Coppa Italia", Region.ITALY, cup = true), soccer("ita.super_cup", "Supercoppa", Region.ITALY, cup = true),
     soccer("fra.1", "Ligue 1", Region.FRANCE), soccer("fra.coupe_de_france", "Coupe de France", Region.FRANCE, cup = true),
     soccer("fra.super_cup", "Trophée des Champions", Region.FRANCE, cup = true),
+    extra("bih.1", "Premier League of Bosnia and Herzegovina", Region.BOSNIA_HERZEGOVINA, table = true),
     extra("cro.1", "Croatian HNL", Region.CROATIA, table = true),
     soccer("uefa.champions", "Champions League", Region.EUROPE, cup = true, table = true), soccer("uefa.europa", "Europa League", Region.EUROPE, cup = true, table = true),
     soccer("uefa.europa.conf", "Conference League", Region.EUROPE, cup = true, table = true),

@@ -29,6 +29,8 @@ internal const val TMDB_CACHE_VERSION = "v9"
 class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private val now: () -> Long = System::currentTimeMillis,
     private val endpoint: String = "https://api.themoviedb.org/3/",
+    private val context: kotlin.coroutines.CoroutineContext? = null,
+    private val cacheOnly: Boolean = false, private val strict: Boolean = false,
     private val checkActive: () -> Unit = {}) {
     private val json = Json { ignoreUnknownKeys = true }
     private fun request(path: String, params: Map<String, String>, credential: String): String {
@@ -40,7 +42,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         if (isKey) url.addQueryParameter("api_key", bearer)
         val request = Request.Builder().url(url.build())
         if (!isKey) request.header("Authorization", "Bearer $bearer")
-        return client.newCall(request.build()).execute().use {
+        return client.newCall(request.build()).executeCancellable(context).use {
             checkActive()
             if (it.code == 404) "{}" else {
                 if (!it.isSuccessful) throw IOException("TMDB HTTP ${it.code}")
@@ -48,7 +50,20 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             }
         }
     }
-    private fun cached(key: String, load: () -> String, complete: (JsonObject) -> Boolean): JsonObject {
+    companion object {
+        private val gates = java.util.concurrent.ConcurrentHashMap<String, Any>()
+        private val eviction = Any()
+        internal fun trim(directory: File) = synchronized(eviction) {
+            var bytes = 0L
+            directory.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }
+                ?.forEachIndexed { index, file ->
+                    if (index >= 3000 || bytes + file.length() > 64L * 1024 * 1024) file.delete()
+                    else bytes += file.length()
+                }
+        }
+    }
+    private fun cached(key: String, load: () -> String, complete: (JsonObject) -> Boolean): JsonObject =
+        synchronized(gates.getOrPut(directory.absolutePath + key) { Any() }) {
         checkActive()
         val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = File(directory, "$hash.json")
@@ -59,10 +74,11 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         if (old != null && old.expires > now()) {
             runCatching { json.parseToJsonElement(old.body).jsonObject }.getOrNull()?.let { return it }
         }
+        if (cacheOnly) throw CacheMiss()
         val body = load()
         val parsed = try { json.parseToJsonElement(body).jsonObject } catch (_: Exception) { throw IOException("Invalid TMDB response") }
         val entry = TmdbCache(now() + TimeUnit.DAYS.toMillis(if (complete(parsed)) 7 else 1), body)
-        runCatching {
+        runCatching { synchronized(eviction) {
             directory.mkdirs()
             val output = atomic.startWrite()
             try {
@@ -72,8 +88,8 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                 atomic.failWrite(output)
                 throw e
             }
-            directory.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }?.drop(400)?.forEach { it.delete() }
-        }
+            trim(directory)
+        } }
         return parsed
     }
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
@@ -106,7 +122,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                 }, { it.items("${type}_results").isNotEmpty() })
                 mapping.items("${type}_results").singleOrNull()?.text("id")?.let { return it }
             } catch (e: CancellationException) { throw e }
-            catch (_: IOException) { /* Fall back to a conservative title search. */ }
+            catch (failure: IOException) { if (strict) throw failure; /* Fall back to a conservative title search. */ }
         }
         if (name.isBlank()) return null
         val titleKey = if (type == "movie") "title" else "name"
@@ -157,7 +173,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         fun safeSearch(filterYear: Int?, language: String, query: String = name): List<JsonObject> = try {
             searchHits(filterYear, language, query)
         } catch (e: CancellationException) { throw e }
-        catch (_: IOException) { emptyList() }
+        catch (failure: IOException) { if (strict) throw failure; emptyList() }
         val initial = safeSearch(effectiveYear, options.language)
         choose(initial, effectiveYear != null)?.let { return it }
         val all = initial.toMutableList()
@@ -170,7 +186,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                 all += searchHits(effectiveYear, language)
                 if (effectiveYear != null) all += searchHits(null, language)
             } catch (e: CancellationException) { throw e }
-            catch (_: IOException) { /* Continue with the remaining search languages. */ }
+            catch (failure: IOException) { if (strict) throw failure; /* Continue with the remaining search languages. */ }
         }
         (choose(all, effectiveYear != null) ?: choose(all, false))?.let { return it }
         for (query in tmdbSearchQueries(name).drop(1)) {
@@ -184,7 +200,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     }
 
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null): MetadataResult {
+        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false): MetadataResult {
         val id = resolve(kind, title, year, imdbId, options, detailYear, genre) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         var translatedPlot: String? = null
@@ -196,10 +212,11 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                 translatedPlot = data.text("overview")?.takeIf { it.isNotBlank() }
                 if (translatedPlot != null) break
             } catch (e: CancellationException) { throw e }
-            catch (_: IOException) { /* Try the next language. */ }
+            catch (failure: IOException) { if (strict) throw failure; /* Try the next language. */ }
         }
+        onPlot(translatedPlot ?: plot)
         return MetadataResult(translatedPlot ?: plot,
-            if (kind == Kind.SERIES) enrichEpisodes(id, episodes, covers, options) else episodes)
+            if (kind == Kind.SERIES && !descriptionOnly) enrichEpisodes(id, episodes, covers, options) else episodes)
     }
 
     internal fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
@@ -235,7 +252,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                             thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: match.text("still_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" })
                     }
                 } catch (e: CancellationException) { throw e }
-                catch (_: IOException) { /* Another language or source may still work. */ }
+                catch (failure: IOException) { if (strict) throw failure; /* Another language or source may still work. */ }
             }
         }
         return result

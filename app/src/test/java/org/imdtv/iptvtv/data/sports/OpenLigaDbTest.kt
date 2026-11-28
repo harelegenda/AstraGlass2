@@ -138,10 +138,10 @@ class OpenLigaDbTest {
             assertEquals("Ground", match.value.venue)
             assertEquals("W", repo.form(league, setOf("oldb-1"))["oldb-1"])
             assertNull(repo.lineups(games.single())); assertEquals(2, server.requestCount); assertTrue(urls.isEmpty())
-            val others = LEAGUES.filterNot { it.id == league.id }
+            val others = LEAGUES.filterNot { it.id == league.id || usesGoal(it) }
             repo.day(others, date)
             assertEquals(others.size, urls.size); assertTrue(urls.none { "/ger.3/" in it })
-            assertTrue(urls.any { "/ger.2/" in it }); assertTrue(urls.any { "/cro.1/" in it })
+            assertTrue(urls.any { "/ger.2/" in it }); assertTrue(urls.none { "/cro.1/" in it || "/bih.1/" in it })
             assertEquals(11, others.count { it.sport == Sport.FOOTBALL && it.region == Region.INTERNATIONAL })
             server.enqueue(MockResponse().setBody(table))
             assertEquals("12", repo.standings(league).value.single().rows.single().stats["points"])

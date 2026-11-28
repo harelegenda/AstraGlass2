@@ -1,5 +1,8 @@
 package org.imdtv.iptvtv
 
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 import android.content.Context
 import kotlinx.coroutines.launch
 import androidx.datastore.core.DataStore
@@ -46,7 +49,10 @@ class AppContainer(context: Context) {
             org.imdtv.iptvtv.data.sports.EspnClient(http, json, java.io.File(appContext.cacheDir, "espn")),
             org.imdtv.iptvtv.data.sports.OpenLigaDbClient(
                 java.io.File(appContext.filesDir, "openligadb"),
-                java.io.File(appContext.noBackupFilesDir, "openligadb/rate.json")))
+                java.io.File(appContext.noBackupFilesDir, "openligadb/rate.json")),
+            org.imdtv.iptvtv.data.sports.GoalApiClient(BuildConfig.GOAL_API_KEY,
+                org.imdtv.iptvtv.data.sports.GoalApiCache(java.io.File(appContext.filesDir, "goal-api")),
+                org.imdtv.iptvtv.data.sports.GoalApiRateGate(java.io.File(appContext.noBackupFilesDir, "goal-api/rate.json"))))
     }
     val deviceIdentity by lazy {
         org.imdtv.iptvtv.data.remote.DeviceIdentityRepository(
@@ -109,6 +115,7 @@ class AppContainer(context: Context) {
     val providerRepository: ProviderRepository by lazy {
         // Logo matching runs after the sync result is shown, and one step failing doesn't skip the others.
         ProviderRepository(db, catalogueSync, ::sourceFor, prefs, afterSync = { id ->
+            metadataPrefetch.restart()
             background.launch {
                 fun failed(what: String, e: Exception) = android.util.Log.w("AppContainer", "$what after sync failed: $e")
                 try { logoPack.rematch(id) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; failed("pack rematch", e) }
@@ -121,6 +128,41 @@ class AppContainer(context: Context) {
     }
     /** App-lifetime work that must not hold up the caller (logo matching after a sync). */
     val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    data class PrefetchTitle(val kind: org.imdtv.iptvtv.data.model.Kind, val name: String,
+        val year: Int?, val remoteId: String, val category: String)
+    val metadataPrefetch by lazy {
+        org.imdtv.iptvtv.data.metadata.MetadataPrefetch(background, select = {
+            val id = providerRepository.activeProviderId.first()
+            val result = mutableListOf<PrefetchTitle>()
+            if (id != null && id !in providerRepository.syncing.value) for (kind in listOf(org.imdtv.iptvtv.data.model.Kind.MOVIE, org.imdtv.iptvtv.data.model.Kind.SERIES)) {
+                for (cat in db.categoryDao().observeVisible(id, kind).first()) {
+                    if (result.size >= 250) break
+                    val remaining = 250
+                    if (kind == org.imdtv.iptvtv.data.model.Kind.MOVIE)
+                        result += db.movieDao().inCategory(cat.id, remaining, "PLAYLIST").map { PrefetchTitle(kind, it.name, it.year, it.remoteId, cat.name) }
+                    else result += db.seriesDao().inCategory(cat.id, remaining, "PLAYLIST").map { PrefetchTitle(kind, it.name, it.year, it.remoteId, cat.name) }
+                    val unique = result.distinctBy { it.kind to it.remoteId }.take(250)
+                    result.clear(); result.addAll(unique)
+                }
+            }
+            result.distinctBy { Triple(it.kind, it.remoteId, it.name) }.take(250)
+        }, fetch = { item ->
+            val s = settings.settings.first()
+            metadata.prefetch(item.kind, item.name, item.year, item.remoteId.takeIf { Regex("tt\\d+").matches(it) },
+                org.imdtv.iptvtv.data.metadata.MetadataOptions(s.tmdbEnabled,
+                    s.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
+                    org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", org.imdtv.iptvtv.ui.AppLanguage.get(appContext), item.category),
+                    tvmaze = false))
+        })
+    }
+    fun startMetadataPrefetch() {
+        background.launch {
+            kotlinx.coroutines.flow.combine(providerRepository.activeProviderId,
+                settings.settings, org.imdtv.iptvtv.ui.AppLanguage.changes, providerRepository.syncing) { id, s, language, syncing ->
+                listOf(id, s.tmdbEnabled, s.tmdbCredential, language, syncing)
+            }.distinctUntilChanged().collect { metadataPrefetch.restart() }
+        }
+    }
     /** tv-logos list, packs in `<providerId>/` and hand-picked logos in `custom/` share this folder. */
     private val logoDir by lazy { java.io.File(appContext.filesDir, "logos") }
     val logos: LogoRepository by lazy { LogoRepository(db, http, logoDir) }

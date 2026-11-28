@@ -166,7 +166,7 @@ fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) 
                 val header = "AstraGlass2 IPTV ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n" +
                     "Theme: ${c.settings.settings.first().theme}\nPlaylists: ${providers.size} ${providers.map { it.type }}\n\n"
                 // Stalker passwords hold "serial\ndeviceId": each line is a secret.
-                val secrets = (providers.flatMap { listOfNotNull(it.username, it.password) } + extraSecrets + listOf(c.settings.settings.first().tmdbCredential, BuildConfig.TMDB_API_TOKEN)).flatMap { it.lines() }
+                val secrets = (providers.flatMap { listOfNotNull(it.username, it.password) } + extraSecrets + listOf(c.settings.settings.first().tmdbCredential, BuildConfig.TMDB_API_TOKEN, BuildConfig.GOAL_API_KEY)).flatMap { it.lines() }
                 LogServer(addr, (header + scrubLog(prev + cur, secrets)).toByteArray()).also {
                     server = it // set at once so closing the page mid-build still stops it
                     qr = qrImage(it.url)

@@ -70,7 +70,6 @@ class MetadataRepository(
     private val client = http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(7, TimeUnit.SECONDS).build()
     private val lock = Mutex()
-    private val tmdbLock = Mutex()
     private var lastRequestNanos = 0L
 
     private suspend fun get(path: String): String? {
@@ -79,7 +78,7 @@ class MetadataRepository(
         if (elapsed < 550) kotlinx.coroutines.delay(550 - elapsed)
         lastRequestNanos = System.nanoTime()
         val url = endpoint.toHttpUrl().resolve(path) ?: throw IOException("Invalid metadata endpoint")
-        return client.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).execute().use {
+        return client.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).executeCancellable(currentCoroutineContext()).use {
             if (it.code == 404) null else {
                 if (!it.isSuccessful) throw IOException("TVmaze HTTP ${it.code}")
                 it.body?.string() ?: throw IOException("Empty TVmaze response")
@@ -87,20 +86,22 @@ class MetadataRepository(
         }
     }
 
-    private suspend fun tmdbAdapter(): TmdbAdapter {
+    private suspend fun tmdbAdapter(cacheOnly: Boolean = false, strict: Boolean = false): TmdbAdapter {
         val context = currentCoroutineContext()
-        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint) { context.ensureActive() }
+        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict) { context.ensureActive() }
     }
 
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null): MetadataResult =
+        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}): MetadataResult =
         withContext(Dispatchers.IO) {
+            val requestContext = currentCoroutineContext()
             var result = MetadataResult(plot, episodes)
             if (options.enabled && options.credential.isNotBlank()) {
                 try {
-                    result = tmdbLock.withLock {
+                    result = run {
                         tmdbAdapter()
-                            .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options, detailYear, genre)
+                            .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options, detailYear, genre,
+                                onPlot = { value -> kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } })
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { /* Provider content remains available. */ }
@@ -115,6 +116,15 @@ class MetadataRepository(
             })
         }
 
+    suspend fun prefetch(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions) = withContext(Dispatchers.IO) {
+        if (!options.enabled || options.credential.isBlank()) return@withContext
+        try {
+            tmdbAdapter(cacheOnly = true).enrichDetail(kind, title, year, imdbId, null, emptyList(), emptyList(), options, descriptionOnly = true)
+        } catch (_: CacheMiss) {
+            tmdbAdapter(strict = true).enrichDetail(kind, title, year, imdbId, null, emptyList(), emptyList(), options, descriptionOnly = true)
+        }
+    }
+
     suspend fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
                        seriesImageUrls: Collection<String?> = emptyList(),
                        options: MetadataOptions? = null): List<Episode> = withContext(Dispatchers.IO) {
@@ -122,7 +132,7 @@ class MetadataRepository(
             var result = episodes
             if (options.enabled && options.credential.isNotBlank()) {
                 try {
-                    result = tmdbLock.withLock { tmdbAdapter().enrich(title, year, imdbId, episodes, seriesImageUrls, options) }
+                    result = run { tmdbAdapter().enrich(title, year, imdbId, episodes, seriesImageUrls, options) }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { /* Continue with TVMaze. Never log credentials. */ }
             }

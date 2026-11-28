@@ -8,26 +8,28 @@ import java.time.LocalDate
 
 internal fun usesOpenLiga(l: League) = l.id == "soccer/ger.3"
 
-class SportsRepository(private val espn: EspnClient, private val openLiga: OpenLigaDbClient) {
+class SportsRepository(private val espn: EspnClient, private val openLiga: OpenLigaDbClient, private val goal: GoalApiClient = GoalApiClient.disabled()) {
     private suspend fun <T> optional(block: suspend () -> T): T? = try { block() }
         catch (e: CancellationException) { throw e } catch (_: Exception) { null }
     suspend fun day(leagues: List<League>, date: LocalDate, cacheOnly: Boolean = false): Fetched<List<Game>>? = coroutineScope {
-        val original = leagues.filterNot(::usesOpenLiga)
+        val original = leagues.filterNot { usesOpenLiga(it) || usesGoal(it) }
         val requested = leagues.any(::usesOpenLiga)
         val a = async { if (original.isEmpty()) null else espn.day(original, date, cacheOnly) }
         val b = async { if (requested) optional { openLiga.day(date, cacheOnly) } else null }
-        val parts = listOfNotNull(a.await(), b.await())
+        val goals = leagues.filter(::usesGoal).map { l -> async { optional { goal.day(l, date, cacheOnly) } } }
+        val parts = listOfNotNull(a.await(), b.await()) + goals.awaitAll().filterNotNull()
         if (parts.isEmpty()) null else Fetched(parts.flatMap { it.value }, parts.minOf { it.updatedAt },
-            parts.any { it.stale } || parts.size < (if (original.isEmpty()) 0 else 1) + (if (requested) 1 else 0))
+            parts.any { it.stale } || parts.size < (if (original.isEmpty()) 0 else 1) + (if (requested) 1 else 0) + goals.size)
     }
-    suspend fun match(g: Game) = if (usesOpenLiga(g.league)) openLiga.match(g) else espn.match(g)
-    suspend fun standings(l: League) = if (usesOpenLiga(l)) openLiga.standings() else espn.standings(l)
-    suspend fun teams(l: League) = if (usesOpenLiga(l)) openLiga.teams() else espn.teams(l)
-    fun supportsLineups(l: League) = !usesOpenLiga(l)
+    suspend fun match(g: Game) = if (usesOpenLiga(g.league)) openLiga.match(g) else if (usesGoal(g.league)) goal.match(g) else espn.match(g)
+    suspend fun standings(l: League) = if (usesOpenLiga(l)) openLiga.standings() else if (usesGoal(l)) goal.standings(l) else espn.standings(l)
+    suspend fun teams(l: League) = if (usesOpenLiga(l)) openLiga.teams() else if (usesGoal(l)) goal.teams(l) else espn.teams(l)
+    fun supportsLineups(l: League) = !usesOpenLiga(l) && !usesGoal(l)
     suspend fun lineups(g: Game): Boolean? = if (!supportsLineups(g.league)) null else
         optional { espn.match(g).value.teams.any { it.starters.isNotEmpty() } }
     suspend fun form(l: League, teams: Set<String>): Map<String, String> = coroutineScope {
         if (usesOpenLiga(l)) return@coroutineScope openLiga.form(teams)
+        if (usesGoal(l)) return@coroutineScope goal.form(l, teams)
         val found = LinkedHashMap<String, String>()
         for (week in 0 until 4) {
             (week * 7 until week * 7 + 7).map { d -> async {

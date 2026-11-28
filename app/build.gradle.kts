@@ -22,6 +22,9 @@ android {
         versionName = "0.8.2"
         val tmdbToken = providers.gradleProperty("TMDB_API_TOKEN").orElse("").get()
         buildConfigField("String", "TMDB_API_TOKEN", "\"${tmdbToken.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        val goalApiKey = providers.gradleProperty("GOAL_API_KEY").orElse("").get()
+        require(goalApiKey.none { it == '\r' || it == '\n' }) { "Invalid GOAL_API_KEY" }
+        buildConfigField("String", "GOAL_API_KEY", "\"${goalApiKey.trim().replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         val supabaseUrl = providers.gradleProperty("SUPABASE_BASE_URL")
             .orElse("https://rgbkxreqwyqgfrhuvlps.supabase.co").get()
         require(supabaseUrl.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) { "SUPABASE_BASE_URL must be an HTTPS origin" }

@@ -110,6 +110,7 @@ fun sportName(s: Sport) = stringResource(when (s) {
 private fun competitionName(l: League): String = when (l.id) {
     "soccer/ger.2" -> stringResource(R.string.sports_competition_bundesliga_2)
     "soccer/ger.3" -> stringResource(R.string.sports_competition_liga_3)
+    "soccer/bih.1" -> stringResource(R.string.sports_competition_bih)
     "soccer/cro.1" -> stringResource(R.string.sports_competition_croatian_hnl)
     "soccer/fifa.world" -> stringResource(R.string.sports_competition_world_cup)
     "soccer/fifa.worldq.uefa" -> stringResource(R.string.sports_competition_world_cup_qualifying)
@@ -130,6 +131,7 @@ private fun regionName(r: org.imdtv.iptvtv.data.sports.Region) = when (r) {
     org.imdtv.iptvtv.data.sports.Region.NONE -> ""
     org.imdtv.iptvtv.data.sports.Region.ENGLAND -> stringResource(R.string.sports_region_england)
     org.imdtv.iptvtv.data.sports.Region.SCOTLAND -> stringResource(R.string.sports_region_scotland)
+    org.imdtv.iptvtv.data.sports.Region.BOSNIA_HERZEGOVINA -> stringResource(R.string.sports_region_bih)
     org.imdtv.iptvtv.data.sports.Region.CROATIA -> stringResource(R.string.sports_region_croatia)
     org.imdtv.iptvtv.data.sports.Region.EUROPE -> stringResource(R.string.sports_region_europe)
     org.imdtv.iptvtv.data.sports.Region.INTERNATIONAL -> stringResource(R.string.sports_region_international)
