@@ -47,4 +47,21 @@ class MetadataLanguageTest {
         assertEquals(2026, org.imdtv.iptvtv.data.source.yearOf("31.12.2026"))
         assertEquals(null, org.imdtv.iptvtv.data.source.yearOf("junk"))
     }
+    @Test fun emptyPlaceholdersAndSubtitleVariantsAreRemovedAroundTags() {
+        val markers = listOf("[MULTI-SUB]", "[MULTISUB]", "(MULTI-SUB)", "(MULTISUB)",
+            "MULTI-SUB", "MULTISUB", "[SUB]", "[MULTI SUB]", "(MULTI SUB)", "[MULTI-LANG]")
+        for (marker in markers) for (empty in listOf("(-)", "()", "( )", "[-]", "[]")) {
+            for (suffix in listOf("$empty $marker", "$marker $empty", "[HD] $empty $marker", "$empty - $marker | []")) {
+                assertEquals(suffix, MetadataSearchTitle("Name des Films", null),
+                    metadataSearchTitle("Name des Films : $suffix", null))
+                assertEquals(suffix, MetadataSearchTitle("Name des Films", 2025),
+                    metadataSearchTitle("Name des Films (2025) $suffix", null))
+                assertEquals(suffix, MetadataSearchTitle("Name des Films Returns", null),
+                    metadataSearchTitle("Name des Films $suffix Returns", null))
+            }
+            assertEquals("de-DE", metadataLanguage("$empty $marker GE| Name des Films", "auto", "bs"))
+        }
+        assertEquals(MetadataSearchTitle("Name des Films (Director's Cut)", null),
+            metadataSearchTitle("Name des Films (Director's Cut) (-) [MULTI-SUB]", null))
+    }
 }

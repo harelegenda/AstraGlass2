@@ -44,9 +44,9 @@ internal fun seriesPrefix(title: String): Pair<String, String?> {
     return name to language
 }
 
-private const val providerTag = "(?:MULTI(?:-?LANG|-?SUB)?|4K|UHD|FHD|HD|HEVC|1080P|720P)"
+private const val providerTag = "(?:MULTI(?:-?LANG|[- ]?SUB)?|4K|UHD|FHD|HD|HEVC|1080P|720P)"
 private val titleTags = Regex(
-    "(?:\\s+[-|:]\\s*)?(?:\\[\\s*$providerTag\\s*]|\\(\\s*$providerTag\\s*\\)|(?<![\\p{L}\\p{N}])$providerTag(?![\\p{L}\\p{N}]))(?:\\s*[-|:]\\s+)?",
+    "(?:\\s+[-|:]\\s*)?(?:\\[\\s*(?:$providerTag|SUB)\\s*]|\\(\\s*(?:$providerTag|SUB)\\s*\\)|\\(\\s*-?\\s*\\)|\\[\\s*-?\\s*]|(?<![\\p{L}\\p{N}])$providerTag(?![\\p{L}\\p{N}]))(?:\\s*[-|:]\\s+)?",
     RegexOption.IGNORE_CASE
 )
 private fun withoutTitleTags(title: String): String = titleTags.replace(title, " ")
