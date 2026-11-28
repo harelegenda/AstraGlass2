@@ -18,6 +18,69 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class TmdbDetailTest {
+    @Test fun controlledTitlesAndAttachedYearsForMoviesAndTv() = runTest {
+        for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
+            val key = if (kind == Kind.MOVIE) "title" else "name"
+            val date = if (kind == Kind.MOVIE) "release_date" else "first_air_date"
+            for ((query, candidate) in listOf(
+                "Name-2026[MULTI-SUB]" to "Name", "Name -2026[MULTI-SUB]" to "Name",
+                "Name 2026 [MULTI-SUB]" to "Name", "Mission - Impossible" to "Mission: Impossible",
+                "Schindlers List" to "Schindler's List", "A & B" to "A and B",
+                "A und B" to "A & B", "Show" to "Show: A Beginning"
+            )) withServer { server, repo ->
+                server.respond("""{"results":[{"id":7,"$key":"Localized","original_$key":"$candidate","$date":"2026-01-01"}]}""")
+                server.respond("""{"overview":"English returned in localized response"}""")
+                assertEquals(query, "English returned in localized response", repo.enrichDetail(kind, query, 2026, null,
+                    "Provider", emptyList(), options = options()).plot)
+                assertEquals(if (query.startsWith("Name")) "Name" else query,
+                    server.takeRequest().requestUrl!!.queryParameter("query"))
+            }
+        }
+    }
+
+    @Test fun searchFallbackMergesIdsAndRestartsDesiredDetailLanguage() = runTest {
+        for (kind in listOf(Kind.MOVIE, Kind.SERIES)) for (language in listOf("de-DE", "bs-BA")) withServer { server, repo ->
+            val key = if (kind == Kind.MOVIE) "title" else "name"
+            val chain = languageFallbacks(language)
+            for (searchLanguage in chain) server.respond(if (searchLanguage == "en-US")
+                """{"results":[{"id":7,"$key":"Show"},{"id":7,"$key":"Show"}]}""" else """{"results":[]}""")
+            server.respond("""{"overview":"Target language"}""")
+            assertEquals("Target language", repo.enrichDetail(kind, "Show", null, null, "Provider", emptyList(), options = options(language)).plot)
+            assertEquals(chain, chain.map { server.takeRequest().requestUrl!!.queryParameter("language") })
+            assertEquals(language, server.takeRequest().requestUrl!!.queryParameter("language"))
+        }
+    }
+
+    @Test fun subtitlesNeverDropSequelNumbersOrGuessBetweenRemakes() = runTest {
+        for (candidate in listOf("Show 2: Return", "Show II: Return", "Show: Part 2", "Show: Return")) withServer { server, repo ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = MockResponse().setBody(
+                    """{"results":[{"id":7,"title":"$candidate","release_date":"2026-01-01"},{"id":8,"title":"$candidate","release_date":"2026-01-01"}]}""")
+            }
+            assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", 2026, null, "Provider", emptyList(), options = options()).plot)
+        }
+    }
+
+    @Test fun singleSubtitleNeedsExactYearAndCannotHideSequelMarkers() = runTest {
+        for ((candidate, year) in listOf("Show 2: Return" to 2026, "Show II: Return" to 2026,
+            "Show: Part 2" to 2026, "Show: Return" to 2025, "Show: Return" to null)) withServer { server, repo ->
+            server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest) = MockResponse().setBody(
+                    """{"results":[{"id":7,"title":"$candidate","release_date":"2026-01-01"}]}""")
+            }
+            assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", year, null, "Provider", emptyList(), options = options()).plot)
+        }
+    }
+
+    @Test fun exactTitleBeatsVariantAndYearSelectsRemake() = runTest {
+        withServer { server, repo ->
+            server.respond("""{"results":[{"id":8,"title":"A and B","release_date":"2026-01-01"},{"id":7,"title":"A & B","release_date":"2026-01-01"},{"id":9,"title":"A & B","release_date":"2025-01-01"}]}""")
+            server.respond("""{"overview":"Exact remake"}""")
+            assertEquals("Exact remake", repo.enrichDetail(Kind.MOVIE, "A & B", 2026, null, "Provider", emptyList(), options = options()).plot)
+            server.takeRequest()
+            assertEquals("/3/movie/7", server.takeRequest().requestUrl!!.encodedPath)
+        }
+    }
     @get:Rule val folder = TemporaryFolder()
     private fun options(language: String = "de-DE") = MetadataOptions(true, "a".repeat(32), language, false, false)
     private fun episode(number: Int) = Episode("$number", 1, number, "Provider episode", "English provider", "individual-$number", 100, "stream-$number")
@@ -206,8 +269,9 @@ class TmdbDetailTest {
                 options = options().copy(enabled = false)).plot)
             assertEquals(0, server.requestCount)
             server.respond("""{"results":[{"id":7,"title":"Show"},{"id":8,"title":"Show"}]}""")
+            server.respond("""{"results":[]}""")
             assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider", emptyList(), options = options()).plot)
-            assertEquals(1, server.requestCount)
+            assertEquals(2, server.requestCount)
         }
     }
     @Test fun providerSuffixesProduceCleanMovieQueryAndYearInAppLanguage() = runTest {
@@ -266,9 +330,10 @@ class TmdbDetailTest {
     @Test fun missingUnknownAndNonmatchingGenresAreNeutralAndTiesRemainUnresolved() = runTest {
         for (genre in listOf(null, "Unknown", "Drama")) withServer { server, repo ->
             server.respond("""{"results":[{"id":7,"title":"Show","genre_ids":[16]},{"id":8,"title":"Show","genre_ids":[27]}]}""")
+            server.respond("""{"results":[]}""")
             assertEquals("Provider", repo.enrichDetail(Kind.MOVIE, "Show", null, null, "Provider",
                 emptyList(), options = options(), genre = genre).plot)
-            assertEquals(1, server.requestCount)
+            assertEquals(2, server.requestCount)
         }
         withServer { server, repo ->
             server.respond("""{"results":[{"id":7,"title":"Show","genre_ids":[27]}]}""")

@@ -4,6 +4,14 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MetadataLanguageTest {
+    @Test fun attachedHyphenYearsAreAnnotations() {
+        for (title in listOf("Name-2026[MULTI-SUB]", "Name -2026[MULTI-SUB]", "Name 2026 [MULTI-SUB]", "Name-2026", "Name - 2026")) {
+            assertEquals(MetadataSearchTitle("Name", 2026), metadataSearchTitle(title, null))
+            assertEquals(MetadataSearchTitle("Name", 2025), metadataSearchTitle(title, 2025))
+        }
+        for (title in listOf("1917", "2001: A Space Odyssey"))
+            assertEquals(MetadataSearchTitle(title, null), metadataSearchTitle(title, null))
+    }
     @Test fun multiLanguageMarkersAreNeutralAndAllowFollowingCountryPrefixes() {
         for (marker in listOf("[MULTI-LANG]", "MULTI-LANG|", "[MULTILANG]", "MULTILANG|", "[multi-lang]", "multilang|")) {
             assertEquals(marker, "Show" to null, seriesPrefix("$marker Show"))

@@ -75,6 +75,25 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
     private fun JsonObject.items(key: String) = (get(key) as? JsonArray)?.map { it.jsonObject }.orEmpty()
 
+    // Keep this broader comparison local to TMDB; TVmaze uses its own exact policy.
+    private fun titleVariant(value: String): String = cleanSeriesTitle(
+        value.replace(Regex("['’‘ʼ]"), "")
+            .replace("&", " and ")
+    ).replace(Regex("\\b(?:and|und)\\b"), "and")
+        .replace(Regex("\\s+"), " ").trim()
+
+    private fun titleRank(candidate: String, query: String, exactYear: Boolean): Int {
+        if (cleanSeriesTitle(candidate) == cleanSeriesTitle(query)) return 3
+        if (titleVariant(candidate) == titleVariant(query)) return 2
+        if (!exactYear) return 0
+        fun main(value: String) = value.split(Regex(":|\\s+[-–—]\\s+"), limit = 2).first()
+        fun sequel(value: String) = Regex("\\b(?:\\d+|[ivxlcdm]+|part|teil)\\b", RegexOption.IGNORE_CASE)
+            .findAll(titleVariant(value)).map { it.value }.toList()
+        val left = titleVariant(main(candidate))
+        val right = titleVariant(main(query))
+        return if (left.isNotBlank() && left == right && sequel(candidate) == sequel(query)) 1 else 0
+    }
+
     private fun resolve(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions, detailYear: Int? = null, genre: String? = null): String? {
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         val providerYear = validMetadataYear(year) ?: validMetadataYear(detailYear)
@@ -102,36 +121,54 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             else -> 0
         }
         fun choose(hits: List<JsonObject>, requireCloseYear: Boolean): String? {
-            val ranked = hits.distinctBy { it.text("id") }.filter {
-                it.text("id") != null && (cleanSeriesTitle(it.text(titleKey).orEmpty()) == cleanSeriesTitle(name) ||
-                    cleanSeriesTitle(it.text("original_$titleKey").orEmpty()) == cleanSeriesTitle(name))
-            }.filter {
+            val ranked = hits.filter { it.text("id") != null }.filter {
                 !requireCloseYear || yearRank(it.text(dateKey)?.take(4)?.toIntOrNull(), effectiveYear) > 0
             }.map { hit ->
                 val actual = hit.text(dateKey)?.take(4)?.toIntOrNull()
+                val matchRank = listOfNotNull(hit.text(titleKey), hit.text("original_$titleKey"))
+                    .maxOfOrNull { titleRank(it, name, effectiveYear != null && actual == effectiveYear) } ?: 0
                 val ids = (hit["genre_ids"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }
-                hit to listOf(yearRank(actual, providerYear),
+                hit to listOf(matchRank, yearRank(actual, providerYear),
                     yearRank(actual, validMetadataYear(detailYear)), yearRank(actual, titleYear),
                     if (ids.any { it in genres }) 1 else 0)
-            }
+            }.filter { it.second.first() > 0 }
             val comparator = Comparator<Pair<JsonObject, List<Int>>> { left, right ->
                 left.second.zip(right.second).firstOrNull { it.first != it.second }
                     ?.let { it.first.compareTo(it.second) } ?: 0
             }
-            val best = ranked.maxWithOrNull(comparator) ?: return null
-            return best.first.text("id").takeIf { ranked.count { comparator.compare(it, best) == 0 } == 1 }
+            // A later language may expose a stronger title for the same ID.
+            val candidates = ranked.groupBy { it.first.text("id") }.values.mapNotNull { it.maxWithOrNull(comparator) }
+            val best = candidates.maxWithOrNull(comparator) ?: return null
+            if (best.second.first() == 1 && candidates.size != 1) return null
+            return best.first.text("id").takeIf { candidates.count { comparator.compare(it, best) == 0 } == 1 }
         }
-        fun searchHits(filterYear: Int?): List<JsonObject> = cached(
-            "v5|tmdb|$type|search|$name|$filterYear|${options.language}", {
+        fun searchHits(filterYear: Int?, language: String): List<JsonObject> = cached(
+            "v6|tmdb|$type|search|$name|$filterYear|$language", {
                 request("search/$type", buildMap {
                     put("query", name)
-                    put("language", options.language)
+                    put("language", language)
                     if (filterYear != null) put(if (type == "movie") "primary_release_year" else "first_air_date_year", filterYear.toString())
                 }, options.credential)
             }, { it.items("results").isNotEmpty() }).items("results")
-        val initial = searchHits(effectiveYear)
+        fun safeSearch(filterYear: Int?, language: String): List<JsonObject> = try {
+            searchHits(filterYear, language)
+        } catch (e: CancellationException) { throw e }
+        catch (_: IOException) { emptyList() }
+        val initial = safeSearch(effectiveYear, options.language)
         choose(initial, effectiveYear != null)?.let { return it }
-        return if (effectiveYear != null) choose(initial + searchHits(null), false) else null
+        val all = initial.toMutableList()
+        if (effectiveYear != null) {
+            all += safeSearch(null, options.language)
+            choose(all, false)?.let { return it }
+        }
+        for (language in languageFallbacks(options.language).drop(1)) {
+            try {
+                all += searchHits(effectiveYear, language)
+                if (effectiveYear != null) all += searchHits(null, language)
+            } catch (e: CancellationException) { throw e }
+            catch (_: IOException) { /* Continue with the remaining search languages. */ }
+        }
+        return choose(all, effectiveYear != null) ?: choose(all, false)
     }
 
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,

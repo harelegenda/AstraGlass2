@@ -53,7 +53,7 @@ private fun withoutTitleTags(title: String): String = titleTags.replace(title, "
     .replace(Regex("\\s+"), " ").trim().trim('-', '|', ':').trim()
 
 internal data class MetadataSearchTitle(val title: String, val year: Int?)
-private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)\\d{2})\\s*]|(?<!\\S)((?:19|20)\\d{2})$")
+private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)\\d{2})\\s*]|(?:-\\s*|(?<!\\S))((?:19|20)\\d{2})$")
 
 /** Extract release annotations, preserving numeric titles such as 1917 and 2001: A Space Odyssey. */
 internal fun metadataSearchTitle(title: String, year: Int?): MetadataSearchTitle {
