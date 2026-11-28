@@ -55,6 +55,18 @@ class EpgImporterTest {
         append("</tv>")
     }
 
+    @Test fun importerUsesConfiguredAgentAndFallback() = runTest {
+        for (agent in listOf("PanelPlayer/1", null, "")) {
+            val src = source("/guide.xml")
+            val provider = db.providerDao().get(src.providerId)!!
+            db.providerDao().update(provider.copy(url = server.url("/").toString(), userAgent = agent))
+            server.enqueue(MockResponse().setBody(Buffer().write(fixture())))
+            importer().import(src, daysToKeep = 7, pastDays = 1)
+            assertEquals(agent?.takeIf { it.isNotBlank() } ?: EPG_USER_AGENT,
+                server.takeRequest().getHeader("User-Agent"))
+        }
+    }
+
     @Test
     fun importsPlainFixture() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(fixture())))

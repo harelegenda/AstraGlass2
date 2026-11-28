@@ -228,7 +228,7 @@ data class AppSettings(
     val tmdbEnabled: Boolean = true,
     val tmdbCredential: String = "",
     val metadataLanguage: String = "auto",
-    val metadataCroatian: Boolean = false,
+    val metadataCroatian: Boolean = true,
     val titleSize: TitleSize = TitleSize.LARGE,
     val vodTitleSize: TitleSize = TitleSize.LARGE,
     val epgTextSize: EpgTextSize = EpgTextSize.MEDIUM,

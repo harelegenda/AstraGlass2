@@ -54,7 +54,7 @@ class BosnianLocalizationTest {
         val bs = elements("values-bs")
         assertEquals(base.keys, bs.keys)
         assertEquals(setOf("strings_live.xml", "strings_remote.xml", "strings_set_a.xml",
-            "strings_set_b.xml", "strings_sports.xml", "strings_vod.xml"),
+            "strings_set_b.xml", "strings_sports.xml", "strings_tmdb.xml", "strings_vod.xml"),
             File(resDir, "values-bs").listFiles()!!.map { it.name }.toSet())
         base.forEach { (key, source) ->
             val translated = bs.getValue(key)

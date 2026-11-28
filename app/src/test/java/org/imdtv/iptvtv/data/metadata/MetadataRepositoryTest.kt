@@ -76,8 +76,39 @@ class MetadataRepositoryTest {
             assertEquals("Deutsch", repo().enrich("DE| Show", null, "tt12345", listOf(episode()), options = options).single().plot)
             assertEquals(4, server.requestCount)
             val provider = episode(thumb = "individual", plot = "Provider")
-            assertEquals(provider, repo().enrich("DE| Show", null, "tt12345", listOf(provider), options = options).single())
+            assertEquals(provider.copy(plot = "Deutsch"), repo().enrich("DE| Show", null, "tt12345", listOf(provider), options = options).single())
             assertEquals(4, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun localizedTextOverridesCompleteProviderEpisodes() = runTest {
+        for ((prefix, texts) in listOf("DE|" to listOf("Deutsch"), "BS|" to listOf("Bosanski"), "BS|" to listOf("", "Hrvatski"))) {
+            val server = MockWebServer()
+            server.start()
+            try {
+                server.enqueue(MockResponse().setBody("""{"results":[{"id":42,"name":"Show"}]}"""))
+                texts.forEach { server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":"$it"}]}""")) }
+                val repo = MetadataRepository(folder.newFolder(), OkHttpClient(), tmdbEndpoint = server.url("3/").toString())
+                val original = episode(thumb = "individual", plot = "English provider text")
+                val result = repo.enrich("$prefix Show", null, null, listOf(original),
+                    options = MetadataOptions(true, "a".repeat(32), metadataLanguage("$prefix Show", "auto", "en"), tvmaze = false)).single()
+                assertEquals(original.copy(plot = texts.last()), result)
+                assertEquals(1 + texts.size, server.requestCount)
+            } finally { server.shutdown() }
+        }
+    }
+
+    @Test fun providerTextPrecedesEnglishFallback() = runTest {
+        val server = MockWebServer()
+        server.start()
+        try {
+            server.enqueue(MockResponse().setBody("""{"results":[{"id":42,"name":"Show"}]}"""))
+            server.enqueue(MockResponse().setBody("""{"episodes":[{"episode_number":1,"overview":""}]}"""))
+            val original = episode(thumb = "individual", plot = "Provider")
+            val repo = MetadataRepository(folder.newFolder(), OkHttpClient(), tmdbEndpoint = server.url("3/").toString())
+            assertEquals(original, repo.enrich("DE| Show", null, null, listOf(original),
+                options = MetadataOptions(true, "a".repeat(32), "de-DE", tvmaze = false)).single())
+            assertEquals(2, server.requestCount)
         } finally { server.shutdown() }
     }
 

@@ -126,7 +126,8 @@ class AppContainer(context: Context) {
         // The TV language's countries (user, 2026-11-11): English → UK, US, CA, AU, IE, NZ (~22 MB), not every shown country (~32 MB).
         EpgShareSources(db, countries = { countriesOfLanguage(tvLanguage()) }) { url ->
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
+                http.newCall(org.imdtv.iptvtv.data.epg.epgRequest(url)).execute().use { r ->
+                    org.imdtv.iptvtv.data.epg.logEpgForbidden(r)
                     if (!r.isSuccessful) throw java.io.IOException("epgshare01: HTTP ${r.code}")
                     r.body!!.string()
                 }

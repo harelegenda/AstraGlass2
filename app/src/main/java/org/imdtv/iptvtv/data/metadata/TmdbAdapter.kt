@@ -13,7 +13,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.imdtv.iptvtv.data.model.Episode
 
 data class MetadataOptions(val enabled: Boolean, val credential: String, val language: String,
-    val croatian: Boolean = false, val tvmaze: Boolean = true)
+    val croatian: Boolean = true, val tvmaze: Boolean = true)
 
 @Serializable internal data class TmdbCache(val expires: Long, val body: String)
 
@@ -59,8 +59,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
 
     internal fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
         covers: Collection<String?>, options: MetadataOptions): List<Episode> {
-        val providerPlaceholders = placeholderImageUrls(episodes, covers)
-        if (episodes.none { it.plot.isNullOrBlank() || it.thumb.isNullOrBlank() || it.thumb.trim() in providerPlaceholders }) return episodes
+        if (episodes.isEmpty()) return episodes
         val name = seriesPrefix(title).first
         val mapping = cached("v2|tmdb|lookup|$name|$year|$imdbId", {
             if (imdbId?.matches(Regex("tt\\d+")) == true)
@@ -74,9 +73,13 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         val id = hits.singleOrNull()?.text("id") ?: return episodes
         val placeholders = placeholderImageUrls(episodes, covers)
         var result = episodes.map { if (it.thumb?.trim() in placeholders) it.copy(thumb = null) else it }
+        val translated = mutableSetOf<Pair<Int, Int>>()
         for (season in episodes.map { it.season }.filter { it > 0 }.distinct()) {
             for (language in languageFallbacks(options.language, options.croatian)) {
-                if (result.none { it.season == season && (it.plot.isNullOrBlank() || (language == options.language && it.thumb.isNullOrBlank())) }) continue
+                val localized = language != "en-US" || options.language == "en-US"
+                if (result.none { it.season == season &&
+                    ((localized && (it.season to it.number) !in translated) || it.plot.isNullOrBlank() ||
+                        (language == options.language && it.thumb.isNullOrBlank())) }) continue
                 try {
                     val data = cached("v2|tmdb|$id|$season|$language", {
                         request("tv/$id/season/$season", mapOf("language" to language), options.credential)
@@ -84,8 +87,12 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                     val byNumber = data.items("episodes").groupBy { it.text("episode_number")?.toIntOrNull() }
                     result = result.map { ep ->
                         val match = if (ep.season == season) byNumber[ep.number]?.singleOrNull() else null
+                        val overview = match?.text("overview")?.takeIf { it.isNotBlank() }
+                        val key = ep.season to ep.number
+                        val preferTranslation = localized && key !in translated && overview != null
+                        if (preferTranslation) translated += key
                         if (match == null) ep else ep.copy(
-                            plot = ep.plot?.takeIf { it.isNotBlank() } ?: match.text("overview")?.takeIf { it.isNotBlank() },
+                            plot = if (preferTranslation) overview else ep.plot?.takeIf { it.isNotBlank() } ?: overview,
                             thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: match.text("still_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" })
                     }
                 } catch (e: CancellationException) { throw e }

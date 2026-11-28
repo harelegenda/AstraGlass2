@@ -1,12 +1,8 @@
 package org.imdtv.iptvtv.data.epg
 
-import org.imdtv.iptvtv.data.security.withLogin
-import org.imdtv.iptvtv.data.db.login
-
 import android.util.Log
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.EpgChannelEntity
 import org.imdtv.iptvtv.data.db.EpgSourceEntity
@@ -42,11 +38,12 @@ class EpgImporter(
             // Spool to a temp file first so the DB write lock is never held during network I/O.
             val file = File.createTempFile("epg-${source.id}-", ".xml")
             try {
-                val url = withLogin(source.url, db.providerDao().get(source.providerId)?.login())
+                val request = epgRequest(source.url, db.providerDao().get(source.providerId))
                 // A DNS miss is often momentary ("Unable to resolve host epgshare01.online", fine seconds later): try twice more.
                 for (wait in listOf(2_000L, 5_000L, -1L)) {
                     try {
-                        http.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                        http.newCall(request).execute().use { resp ->
+                            logEpgForbidden(resp)
                             if (!resp.isSuccessful) throw IOException("EPG request failed: HTTP ${resp.code} ${resp.message}")
                             file.sink().buffer().use { it.writeAll(resp.body!!.source()) }
                         }

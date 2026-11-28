@@ -159,7 +159,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             tmdbEnabled = this[tmdbEnabled] ?: true,
             tmdbCredential = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbCredential]).orEmpty(),
             metadataLanguage = this[metadataLanguage] ?: "auto",
-            metadataCroatian = this[metadataCroatian] ?: false,
+            metadataCroatian = this[metadataCroatian] ?: true,
             titleSize = TitleSize.entries.find { it.name == this[titleSize] } ?: d.titleSize,
             vodTitleSize = TitleSize.entries.find { it.name == this[vodTitleSize] } ?: d.vodTitleSize,
             epgTextSize = EpgTextSize.entries.find { it.name == this[epgTextSize] } ?: d.epgTextSize,

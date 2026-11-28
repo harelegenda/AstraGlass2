@@ -37,6 +37,12 @@ class SettingsRepositoryTest {
         assertNull(SettingsRepository(prefs).settings.first().lastLiveEntryKey)
     }
 
+    @Test fun croatianFallbackDefaultsOnButRespectsSavedChoice() = runTest {
+        assertEquals(true, repo.settings.first().metadataCroatian)
+        repo.update { it.copy(metadataCroatian = false) }
+        assertFalse(SettingsRepository(prefs).settings.first().metadataCroatian)
+    }
+
     @Test fun defaultsMatchSpec() = runTest { assertEquals(AppSettings(), repo.settings.first()) }
 
     @Test fun tvmazeDefaultsOnAndCanBePersistentlyDisabled() = runTest {
