@@ -189,20 +189,18 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { block(providerId.filterNotNull().first()) }
     }
 
-    val categoryKind = MutableStateFlow(Kind.LIVE)
-
-    val categoryRows: StateFlow<List<CategoryRow>> = perProvider(emptyList()) { p ->
-        categoryKind.flatMapLatest { k ->
-            val counts: Flow<List<CategoryCount>> = when (k) {
-                Kind.LIVE -> c.db.channelDao().observeCounts(p)
-                Kind.MOVIE -> c.db.movieDao().observeCounts(p)
-                Kind.SERIES -> c.db.seriesDao().observeCounts(p)
-            }
-            val strip = c.db.providerDao().observe(p).map { parseStripList(it?.categoryStrip.orEmpty()) }
-            combine(c.db.categoryDao().observeAll(p, k), counts, strip) { cats, n, s ->
-                val byId = n.associate { it.categoryId to it.n }
-                cats.map { CategoryRow(it.cleaned(s), byId[it.id] ?: 0) }
-            }
+    /** Cold, scoped query: collectors distinguish loading (null) from an emitted empty catalogue.
+     * A new provider/kind's visit must never inherit another query's cached StateFlow value. */
+    fun categoriesFor(p: Long, k: Kind): Flow<List<CategoryRow>> {
+        val counts: Flow<List<CategoryCount>> = when (k) {
+            Kind.LIVE -> c.db.channelDao().observeCounts(p)
+            Kind.MOVIE -> c.db.movieDao().observeCounts(p)
+            Kind.SERIES -> c.db.seriesDao().observeCounts(p)
+        }
+        val strip = c.db.providerDao().observe(p).map { parseStripList(it?.categoryStrip.orEmpty()) }
+        return combine(c.db.categoryDao().observeAll(p, k), counts, strip) { cats, n, s ->
+            val byId = n.associate { it.categoryId to it.n }
+            cats.map { CategoryRow(it.cleaned(s), byId[it.id] ?: 0) }
         }
     }
 
@@ -213,7 +211,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun setMerged(member: org.imdtv.iptvtv.data.db.ChannelEntity, head: org.imdtv.iptvtv.data.db.ChannelEntity, on: Boolean) =
         if (on) org.imdtv.iptvtv.data.repo.ChannelMerge.merge(c.db, member, head) else org.imdtv.iptvtv.data.repo.ChannelMerge.unmergeOne(c.db, member)
     fun setChannelsHidden(ids: List<Long>, hidden: Boolean) { viewModelScope.launch { c.db.channelDao().setHiddenForIds(ids, hidden) } }
-    fun setAllHidden(hidden: Boolean) = launchFor { c.db.categoryDao().setHiddenForKind(it, categoryKind.value, hidden) }
+    fun setAllHidden(p: Long, kind: Kind, hidden: Boolean) {
+        viewModelScope.launch { c.db.categoryDao().setHiddenForKind(p, kind, hidden) }
+    }
     // One move at a time: quick presses each read the order the last one wrote.
     private val moveLock = kotlinx.coroutines.sync.Mutex()
     fun move(cat: CategoryEntity, delta: Int) = launchFor { p -> moveLock.withLock { categoryRepo.move(p, cat.kind, cat.id, delta) } }
@@ -225,12 +225,40 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun sorted(list: List<org.imdtv.iptvtv.data.db.ChannelEntity>, by: org.imdtv.iptvtv.data.db.SortBy) = org.imdtv.iptvtv.data.repo.ChannelSort.sorted(list, by, strip())
     fun setSort(e: org.imdtv.iptvtv.data.repo.RailEntry, by: org.imdtv.iptvtv.data.db.SortBy) =
         launchFor { p -> moveLock.withLock { org.imdtv.iptvtv.data.repo.ChannelSort.set(c.db, c.settings, p, e, by, strip()) } }
-    fun sortOnce(e: org.imdtv.iptvtv.data.repo.RailEntry) =
-        launchFor { p -> moveLock.withLock { org.imdtv.iptvtv.data.repo.ChannelSort.sortOnce(c.db, c.settings, p, e, strip()) } }
+    fun sortOnce(e: org.imdtv.iptvtv.data.repo.RailEntry) = viewModelScope.launch {
+        val p = providerId.filterNotNull().first()
+        moveLock.withLock { org.imdtv.iptvtv.data.repo.ChannelSort.sortOnce(c.db, c.settings, p, e, strip()) }
+    }
 
     fun moveChannel(ch: org.imdtv.iptvtv.data.db.ChannelEntity, delta: Int) {
         val cat = ch.categoryId ?: return
         viewModelScope.launch { moveLock.withLock { categoryRepo.moveChannel(cat, ch.id, delta) } }
+    }
+
+    /** Wait behind queued moves; Back restores an absolute position using the current DB order,
+     * never a grouped display index (or an index from before the last queued key press). */
+    suspend fun finishCategoryMove(cat: CategoryEntity, restore: Int?): List<Long> = moveLock.withLock {
+        val dao = c.db.categoryDao()
+        if (restore != null) {
+            val index = dao.all(cat.providerId, cat.kind).indexOfFirst { it.id == cat.id }
+            if (index >= 0) categoryRepo.move(cat.providerId, cat.kind, cat.id, restore - index)
+        }
+        dao.all(cat.providerId, cat.kind).map { it.id }
+    }
+
+    suspend fun prepareChannelMove(p: Long, entry: org.imdtv.iptvtv.data.repo.RailEntry, categoryId: Long): List<Long> = moveLock.withLock {
+        org.imdtv.iptvtv.data.repo.ChannelSort.set(c.db, c.settings, p, entry, org.imdtv.iptvtv.data.db.SortBy.MANUAL, strip())
+        c.db.channelDao().allByCategory(categoryId).map { it.id }
+    }
+
+    suspend fun finishChannelMove(ch: org.imdtv.iptvtv.data.db.ChannelEntity, restore: Int?): List<Long> = moveLock.withLock {
+        val cat = ch.categoryId ?: return@withLock emptyList()
+        val dao = c.db.channelDao()
+        if (restore != null) {
+            val index = dao.allByCategory(cat).indexOfFirst { it.id == ch.id }
+            if (index >= 0) categoryRepo.moveChannel(cat, ch.id, restore - index)
+        }
+        dao.allByCategory(cat).map { it.id }
     }
 
     /** Languages A–Z ("Other" last), each with its countries; a country is shown when any of its categories is. */

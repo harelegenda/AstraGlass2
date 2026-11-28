@@ -39,6 +39,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.border
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +62,8 @@ import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.data.catalogue.parseStripList
 import org.imdtv.iptvtv.ui.FocusBox
 import org.imdtv.iptvtv.ui.onLongOk
+import org.imdtv.iptvtv.ui.LongOkPress
+import org.imdtv.iptvtv.ui.consumeLongOk
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.focusable
 import org.imdtv.iptvtv.data.db.GroupPlacement
@@ -210,29 +215,59 @@ internal fun PageRows(pages: List<ChannelPage>, vm: SettingsViewModel, first: Fo
 
 /** One kind's provider categories: Show all / Hide all, then each category with move (OK) and Shown/Hidden. */
 @Composable
-private fun CategoryListPage(vm: SettingsViewModel, kind: Kind, first: FocusRequester, onClose: () -> Unit) {
-    LaunchedEffect(kind) { vm.categoryKind.value = kind }
-    val rows = vm.categoryRows.collectAsState().value.filter { it.category.kind == kind } // not the previous kind's list
+internal fun CategoryListPage(vm: SettingsViewModel, kind: Kind, first: FocusRequester, onClose: () -> Unit) {
+    val provider by vm.providerId.collectAsState()
+    key(provider, kind) {
+        val press = remember { LongOkPress() }
+        Column(Modifier.consumeLongOk(press)) {
+            provider?.let { CategoryListContent(vm, it, kind, first, onClose, press) }
+        }
+    }
+}
+
+@Composable
+private fun CategoryListContent(vm: SettingsViewModel, provider: Long, kind: Kind, first: FocusRequester, onClose: () -> Unit, press: LongOkPress) {
+    val base by remember(provider, kind) { vm.categoriesFor(provider, kind) }.collectAsState(initial = null)
+    LaunchedEffect(Unit) { withFrameNanos { }; first.requestFocus() }
+    val latestBase by rememberUpdatedState(base)
+    val visit = remember { VisibilityOrder() }
     /** Toggles pressed but not yet written back by the database: category id → hidden. */
     val pending = remember { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
     var moving by remember { mutableStateOf<Long?>(null) }
+    var finishing by remember { mutableStateOf(false) }
     var movedFrom by remember { mutableStateOf(0) }
+    val grouped = visit.rows(base, { it.category.id }, { pending[it.category.id] ?: it.category.hidden })
+    val rows = if (moving != null) base.orEmpty() else grouped
     BackHandler(enabled = moving == null, onBack = onClose)
     val list = rememberLazyListState()
+    val focus = remember { ReorderFocus() }
+    ReorderFocusHost(focus, rows.map { it.category.id }, list, 2, first)
     val movingIndex = rows.indexOfFirst { it.category.id == moving }
     // Keep the row being moved on screen (+2 for the Show all / Hide all rows above it).
     LaunchedEffect(movingIndex) {
-        if (movingIndex < 0) return@LaunchedEffect
+        if (movingIndex < 0 || focus.parking) return@LaunchedEffect
         val visible = list.layoutInfo.visibleItemsInfo.map { it.index }
         if (movingIndex + 2 !in visible.drop(1).dropLast(1)) list.scrollToItem((movingIndex + 2 - 3).coerceAtLeast(0))
     }
     val countHint = when (kind) { Kind.LIVE -> R.plurals.set_a_cat_hint_channels; Kind.MOVIE -> R.plurals.set_a_cat_hint_movies; Kind.SERIES -> R.plurals.set_a_cat_hint_series }
     val scope = rememberCoroutineScope()
+    fun finish(cancel: Boolean) {
+        val cat = base.orEmpty().find { it.category.id == moving }?.category ?: run { moving = null; return }
+        if (finishing) return
+        finishing = true
+        scope.launch {
+            val saved = vm.finishCategoryMove(cat, movedFrom.takeIf { cancel })
+            // Wait for the live entities to reflect queued moves before taking the next snapshot.
+            snapshotFlow { latestBase?.map { it.category.id } }.first { sameSurvivingOrder(it, saved) }
+            focus.preserve(cat.id) { visit.reset(); moving = null; finishing = false }
+        }
+    }
+    BackHandler(enabled = moving != null) { finish(true) }
     // Leaving the list (to the tabs or the group list) resets it, so coming back starts at the top.
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.onFocusChanged { if (!it.hasFocus && moving == null) scope.launch { list.scrollToItem(0) } }) {
-        item { SettingRow(stringResource(R.string.set_a_show_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_show_all_live; Kind.MOVIE -> R.string.set_a_show_all_movies; Kind.SERIES -> R.string.set_a_show_all_series }), null, Modifier.focusRequester(first)) { pending.clear(); vm.setAllHidden(false) } }
-        item { SettingRow(stringResource(R.string.set_a_hide_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_hide_all_live; Kind.MOVIE -> R.string.set_a_hide_all_movies; Kind.SERIES -> R.string.set_a_hide_all_series }), null) { pending.clear(); vm.setAllHidden(true) } }
+        modifier = Modifier.onFocusChanged { if (!it.hasFocus && moving == null && !focus.parking) scope.launch { list.scrollToItem(0) } }) {
+        item { SettingRow(stringResource(R.string.set_a_show_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_show_all_live; Kind.MOVIE -> R.string.set_a_show_all_movies; Kind.SERIES -> R.string.set_a_show_all_series }), null, Modifier.focusRequester(first).focusProperties { canFocus = moving == null }) { pending.clear(); vm.setAllHidden(provider, kind, false) } }
+        item { SettingRow(stringResource(R.string.set_a_hide_all), stringResource(when (kind) { Kind.LIVE -> R.string.set_a_hide_all_live; Kind.MOVIE -> R.string.set_a_hide_all_movies; Kind.SERIES -> R.string.set_a_hide_all_series }), null, Modifier.focusProperties { canFocus = moving == null }) { pending.clear(); vm.setAllHidden(provider, kind, true) } }
         items(rows, key = { it.category.id }) { r ->
             val cat = r.category
             val isMoving = moving == cat.id
@@ -242,20 +277,21 @@ private fun CategoryListPage(vm: SettingsViewModel, kind: Kind, first: FocusRequ
             // OK toggles shown/hidden, a long OK picks the category up to move (user, 2026-11-13).
             // canFocus reads `moving` itself: the captured isMoving is stale when the lambda re-runs, which dropped focus.
             FocusBox(
-                onClick = { if (moving != null) moving = null else { pending[cat.id] = !hidden; vm.setHidden(cat, !hidden) } }, // touch: any tap drops
+                onClick = { if (moving != null) finish(false) else { pending[cat.id] = !hidden; vm.setHidden(cat, !hidden) } }, // touch: any tap drops
                 // Hold OK picks it up at once, as Manage channels (no Move up / Move down box).
-                modifier = Modifier.focusProperties { canFocus = moving == null || moving == cat.id }
-                    .onLongOk { if (moving == null) { moving = cat.id; movedFrom = rows.indexOfFirst { it.category.id == cat.id } } }
+                modifier = Modifier.focusRequester(focus.row(cat.id)).focusProperties { canFocus = moving == null || moving == cat.id }
+                    .onLongOk(press) { if (moving == null) { focus.preserve(cat.id) { movedFrom = base.orEmpty().indexOfFirst { it.category.id == cat.id }; moving = cat.id } } }
                     .then(if (isMoving) Modifier.onSwipe(horizontal = false) { _, dy -> vm.move(cat, dy) } else Modifier) // touch: drag it
                     .onPreviewKeyEvent { e ->
                         if (!isMoving) return@onPreviewKeyEvent false
+                        if (finishing || focus.parking) return@onPreviewKeyEvent true
                         val down = e.type == KeyEventType.KeyDown
                         when (e.key) {
                             Key.DirectionUp -> { if (down) vm.move(cat, -1); true }
                             Key.DirectionDown -> { if (down) vm.move(cat, 1); true }
                             Key.DirectionLeft, Key.DirectionRight -> true
                             Key.Back -> { // cancel: put it back where it started
-                                if (!down) { vm.move(cat, movedFrom - rows.indexOfFirst { it.category.id == cat.id }); moving = null }
+                                if (!down) finish(true)
                                 true
                             }
                             else -> false
@@ -280,10 +316,20 @@ private fun CategoryListPage(vm: SettingsViewModel, kind: Kind, first: FocusRequ
 
 /** Manage channels: live categories; OK opens one's channels to show/hide, move, or tick many (Reddit R1, 2026-11-15; Batch 2). */
 @Composable
-private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onClose: () -> Unit) {
-    LaunchedEffect(Unit) { vm.categoryKind.value = Kind.LIVE }
+internal fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onClose: () -> Unit) {
+    val provider by vm.providerId.collectAsState()
+    key(provider) {
+        val press = remember { LongOkPress() }
+        Column(Modifier.consumeLongOk(press)) {
+            provider?.let { ManageChannelsContent(vm, it, first, onClose, press) }
+        }
+    }
+}
+
+@Composable
+private fun ManageChannelsContent(vm: SettingsViewModel, provider: Long, first: FocusRequester, onClose: () -> Unit, press: LongOkPress) {
     val resources = androidx.compose.ui.platform.LocalContext.current.resources
-    val cats = vm.categoryRows.collectAsState().value.filter { it.category.kind == Kind.LIVE }
+    val loadedCats by remember(provider) { vm.categoriesFor(provider, Kind.LIVE) }.collectAsState(initial = null)
     var open by remember { mutableStateOf<CategoryEntity?>(null) }
     var cameFrom by remember { mutableStateOf<Long?>(null) }
     val back = remember { FocusRequester() }
@@ -292,7 +338,8 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
     var parking by remember { mutableStateOf(false) }
     fun go(to: CategoryEntity?) { parking = true; runCatching { parkSpot.requestFocus() }; if (to == null) cameFrom = open?.id; open = to }
     BackHandler { if (open == null) onClose() else go(null) }
-    LaunchedEffect(open) {
+    LaunchedEffect(open, loadedCats != null) {
+        if (open == null && loadedCats == null) return@LaunchedEffect
         withFrameNanos { }
         runCatching { if (open == null && cameFrom != null) back.requestFocus() else first.requestFocus() }
         parking = false
@@ -300,8 +347,10 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
     Box(Modifier.focusRequester(parkSpot).focusProperties { canFocus = parking }.focusable())
     val cat = open
     if (cat == null) {
+        val visit = remember { VisibilityOrder() }
+        val cats = visit.rows(loadedCats, { it.category.id }, { it.category.hidden })
         val list = rememberLazyListState(cats.indexOfFirst { it.category.id == cameFrom }.coerceAtLeast(0))
-        if (cats.isEmpty()) Text(stringResource(R.string.set_a_no_categories), fontSize = 15.sp, color = LocalTheme.current.colors.muted)
+        if (loadedCats != null && cats.isEmpty()) Text(stringResource(R.string.set_a_no_categories), fontSize = 15.sp, color = LocalTheme.current.colors.muted)
         LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // `first` (where Right from the section list lands) goes on the first row on screen: a row scrolled out of a
             // lazy list isn't composed, and focusing it crashed (back from a category, which scrolls to it, then Right).
@@ -314,10 +363,11 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
         return
     }
     val entry = remember(cat.id) { RailEntry.Provider(cat) }
-    val stored by remember(cat.id) { vm.channelsIn(cat.id) }.collectAsState(emptyList())
+    val stored by remember(cat.id) { vm.channelsIn(cat.id) }.collectAsState(initial = null)
     // Sort by (issue #9): listed as the guide shows them; the first move in a list that isn't Manual asks first.
     val by by remember(cat.id) { vm.sortOf(entry) }.collectAsState(null)
-    val channels = by?.let { vm.sorted(stored, it) } ?: stored
+    val base = stored?.let { all -> by?.let { vm.sorted(all, it) } }
+    val latestStored by rememberUpdatedState(stored)
     var sortOpen by remember(cat.id) { mutableStateOf(false) }
     var toManual by remember(cat.id) { mutableStateOf<org.imdtv.iptvtv.data.db.ChannelEntity?>(null) }
     val strip = org.imdtv.iptvtv.data.catalogue.channelStrip(vm.nameStrip.collectAsState().value, vm.settings.collectAsState().value.removeNameSymbols)
@@ -326,6 +376,12 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
     val selected = remember(cat.id) { androidx.compose.runtime.mutableStateListOf<Long>() }
     /** Toggles pressed but not yet written back by the database: channel id → hidden (as the categories page). */
     val pending = remember(cat.id) { androidx.compose.runtime.mutableStateMapOf<Long, Boolean>() }
+    var sortRevision by remember(cat.id) { mutableStateOf(0) }
+    val visit = remember(cat.id, by, sortRevision) { VisibilityOrder() }
+    var moving by remember(cat.id) { mutableStateOf<Long?>(null) }
+    var finishing by remember(cat.id) { mutableStateOf(false) }
+    val grouped = visit.rows(base, { it.id }, { pending[it.id] ?: it.hidden })
+    val channels = if (moving != null) stored.orEmpty() else grouped
     // Back leaves select mode (dropping the ticks) before it leaves the category.
     val selectRow = remember { FocusRequester() }
     var inAllRows by remember { mutableStateOf(false) }
@@ -353,19 +409,51 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
         selected.clear(); selecting = false; choose = false
     }
     // Hold OK picks a channel up (as Manage provider categories' move): Up/Down carry it, OK drops it, Back puts it back.
-    var moving by remember(cat.id) { mutableStateOf<Long?>(null) }
     var movedFrom by remember(cat.id) { mutableStateOf(0) }
     val list = rememberLazyListState()
+    val focus = remember(cat.id) { ReorderFocus() }
+    ReorderFocusHost(focus, channels.map { it.id }, list, 3, first)
+    fun start(ch: org.imdtv.iptvtv.data.db.ChannelEntity) {
+        focus.preserve(ch.id) { movedFrom = stored.orEmpty().indexOfFirst { it.id == ch.id }; moving = ch.id }
+    }
+    fun finish(cancel: Boolean) {
+        val ch = stored.orEmpty().find { it.id == moving } ?: run { moving = null; return }
+        if (finishing) return
+        finishing = true
+        scope.launch {
+            val saved = vm.finishChannelMove(ch, movedFrom.takeIf { cancel })
+            snapshotFlow { latestStored?.map { it.id } }.first { sameSurvivingOrder(it, saved) }
+            focus.preserve(ch.id) { visit.reset(); moving = null; finishing = false }
+        }
+    }
+    BackHandler(enabled = moving != null) { finish(true) }
     val movingIndex = channels.indexOfFirst { it.id == moving }
     // Keep the row being moved on screen (+3 for the title, Sort by and Select rows above it).
     LaunchedEffect(movingIndex) {
-        if (movingIndex < 0) return@LaunchedEffect
+        if (movingIndex < 0 || focus.parking) return@LaunchedEffect
         if (movingIndex + 3 !in list.layoutInfo.visibleItemsInfo.map { it.index }.drop(1).dropLast(1)) list.scrollToItem((movingIndex + 3 - 3).coerceAtLeast(0))
     }
-    if (sortOpen) org.imdtv.iptvtv.ui.live.SortMenu(by, { vm.setSort(entry, it) }, { vm.sortOnce(entry) }) { sortOpen = false }
+    if (sortOpen) org.imdtv.iptvtv.ui.live.SortMenu(by, { vm.setSort(entry, it) }, {
+        scope.launch {
+            vm.sortOnce(entry).join()
+            val saved = vm.channelsIn(cat.id).first().map { it.id }
+            snapshotFlow { by to latestStored?.map { it.id } }.first {
+                it.first == org.imdtv.iptvtv.data.db.SortBy.MANUAL && sameSurvivingOrder(it.second, saved)
+            }
+            // Explicit A–Z once also changes an already Manual list: refresh only after its write.
+            sortRevision++
+        }
+    }) { sortOpen = false }
     toManual?.let { ch -> org.imdtv.iptvtv.ui.live.ToManualConfirm({
-        vm.setSort(entry, org.imdtv.iptvtv.data.db.SortBy.MANUAL)
-        moving = ch.id; movedFrom = channels.indexOfFirst { it.id == ch.id }; toManual = null
+        // Manual is materialised asynchronously. Start only once its live order has arrived.
+        toManual = null
+        scope.launch {
+            val saved = vm.prepareChannelMove(provider, entry, cat.id)
+            snapshotFlow { by to latestStored?.map { it.id } }.first {
+                it.first == org.imdtv.iptvtv.data.db.SortBy.MANUAL && sameSurvivingOrder(it.second, saved)
+            }
+            start(ch)
+        }
     }) { toManual = null } }
     // Closing the dialog gives focus back to the row that opened it.
     if (noneTicked) ContextMenu(stringResource(R.string.set_a_no_channels_selected), listOf(stringResource(R.string.set_a_ok) to { noneTicked = false })) { noneTicked = false }
@@ -400,7 +488,7 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
             FocusBox(
                 onClick = {
                     when {
-                        moving != null -> moving = null // touch: any tap drops
+                        moving != null -> finish(false) // touch: any tap drops
                         selecting -> if (ticked) selected.remove(ch.id) else selected.add(ch.id)
                         (counts[ch.id] ?: 0) == 0 -> toggle(ch)
                         tap[0]?.isActive == true && tapId[0] == ch.id -> { tap[0]?.cancel(); viewing = ch }
@@ -410,18 +498,20 @@ private fun ManageChannelsPage(vm: SettingsViewModel, first: FocusRequester, onC
                 // canFocus reads `moving` itself: a captured value is stale when the lambda re-runs.
                 // Scrolled past the Select row: `first` moves to the first channel on screen (items 0–2 are the title, Sort by and Select).
                 modifier = (if (list.firstVisibleItemIndex > 2 && i == list.firstVisibleItemIndex - 3) Modifier.focusRequester(first) else Modifier)
+                    .focusRequester(focus.row(ch.id))
                     .focusProperties { canFocus = moving == null || moving == ch.id }
-                    .onLongOk { if (!selecting && moving == null) { if (by != org.imdtv.iptvtv.data.db.SortBy.MANUAL) toManual = ch else { moving = ch.id; movedFrom = channels.indexOfFirst { it.id == ch.id } } } }
+                    .onLongOk(press) { if (!selecting && moving == null) { if (by != org.imdtv.iptvtv.data.db.SortBy.MANUAL) toManual = ch else start(ch) } }
                     .then(if (isMoving) Modifier.onSwipe(horizontal = false) { _, dy -> vm.moveChannel(ch, dy) } else Modifier) // touch: drag it
                     .onPreviewKeyEvent { e ->
                         if (!isMoving) return@onPreviewKeyEvent false
+                        if (finishing || focus.parking) return@onPreviewKeyEvent true
                         val down = e.type == KeyEventType.KeyDown
                         when (e.key) {
                             Key.DirectionUp -> { if (down) vm.moveChannel(ch, -1); true }
                             Key.DirectionDown -> { if (down) vm.moveChannel(ch, 1); true }
                             Key.DirectionLeft, Key.DirectionRight -> true
                             Key.Back -> { // cancel: put it back where it started
-                                if (!down) { vm.moveChannel(ch, movedFrom - channels.indexOfFirst { it.id == ch.id }); moving = null }
+                                if (!down) finish(true)
                                 true
                             }
                             else -> false

@@ -163,7 +163,7 @@ fun isLongOk(e: android.view.KeyEvent): Boolean =
     e.keyCode in OK_KEYS && e.action == android.view.KeyEvent.ACTION_DOWN && (e.repeatCount == 1 || e.isLongPress)
 
 /** Long OK runs [action] and swallows the rest of that press (repeats and key-up), so the normal click doesn't fire too. */
-fun Modifier.onLongOk(action: () -> Unit): Modifier = composed {
+fun Modifier.onLongOk(press: LongOkPress? = null, action: () -> Unit): Modifier = composed {
     var swallowing by remember { mutableStateOf(false) }
     val latest by androidx.compose.runtime.rememberUpdatedState(action)
     // Touch (#29): a long press is hold OK. Initial pass, so its lift is consumed before the click inside sees it.
@@ -188,12 +188,30 @@ fun Modifier.onLongOk(action: () -> Unit): Modifier = composed {
     }.onPreviewKeyEvent { k ->
         val e = k.nativeKeyEvent
         when {
-            isLongOk(e) -> { swallowing = true; action(); true }
+            isLongOk(e) -> { if (press == null) swallowing = true else press.begin(); action(); true }
             swallowing && e.keyCode in OK_KEYS -> { if (e.action == android.view.KeyEvent.ACTION_UP) swallowing = false; true }
             else -> false
         }
     }
 }
+
+/** Owned by a persistent container, so lazy row disposal cannot lose the held OK press. */
+class LongOkPress {
+    private var swallowing = false
+    fun begin() { swallowing = true }
+    fun consume(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode !in OK_KEYS || !swallowing) return false
+        // A fresh down starts a different press (also recovers if a device lost the previous up).
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !event.isLongPress) {
+            swallowing = false
+            return false
+        }
+        if (event.action == android.view.KeyEvent.ACTION_UP) swallowing = false
+        return true
+    }
+}
+
+fun Modifier.consumeLongOk(press: LongOkPress): Modifier = onPreviewKeyEvent { press.consume(it.nativeKeyEvent) }
 
 /** A touch tap (a still finger lifted), for what a remote reaches by a key with no click of its own. Not consumed. */
 fun Modifier.onTouchTap(action: (Offset) -> Unit): Modifier = composed {

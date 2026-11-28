@@ -79,6 +79,20 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// The JVM suites use schema assets and Compose's test Activity, both intentionally debug-only.
+// Reuse that resource/manifest fixture when testing release classes too; release APK packaging
+// and its dependencies remain unchanged. Put this config before AGP's release test config.
+afterEvaluate {
+    tasks.named<Test>("testReleaseUnitTest") {
+        dependsOn("generateDebugUnitTestConfig", "packageDebugUnitTestForUnitTest")
+        classpath = files(layout.buildDirectory.dir(
+            "intermediates/unit_test_config_directory/debugUnitTest/generateDebugUnitTestConfig/out"
+        )) + classpath.filter {
+            !it.invariantSeparatorsPath.contains("/unit_test_config_directory/releaseUnitTest/")
+        }
+    }
+}
+
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.3")
     implementation(platform(libs.compose.bom))
