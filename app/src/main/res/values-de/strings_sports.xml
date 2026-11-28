@@ -93,4 +93,8 @@
     <string name="sports_competition_copa_america">Copa América</string>
     <string name="sports_competition_asian_cup">Asienmeisterschaft</string>
     <string name="sports_competition_africa_cup">Afrika-Cup</string>
+    <string name="sports_region_croatia">Kroatien</string>
+    <string name="sports_competition_bundesliga_2">2. Bundesliga</string>
+    <string name="sports_competition_liga_3">3. Liga</string>
+    <string name="sports_competition_croatian_hnl">Kroatische Liga (HNL)</string>
 </resources>

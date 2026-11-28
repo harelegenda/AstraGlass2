@@ -86,6 +86,10 @@
     <string name="sports_col_gf">GF</string>
     <string name="sports_col_ga">GA</string>
     <string name="sports_last5">Last 5</string>
+    <string name="sports_region_croatia">Croatia</string>
+    <string name="sports_competition_bundesliga_2">2. Bundesliga</string>
+    <string name="sports_competition_liga_3">3. Liga</string>
+    <string name="sports_competition_croatian_hnl">Croatian HNL</string>
     <!-- International football competitions. -->
     <string name="sports_competition_world_cup">World Cup</string>
     <string name="sports_competition_world_cup_qualifying">World Cup Qualifying (Europe)</string>
