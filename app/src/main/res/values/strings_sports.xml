@@ -40,8 +40,6 @@
     <string name="sports_sport_american_football">American football</string>
     <string name="sports_sport_basketball">Basketball</string>
     <string name="sports_sport_hockey">Ice hockey</string>
-    <string name="sports_sport_rugby">Rugby union</string>
-    <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">Show SportsHub</string>
     <string name="sports_show_tab_expl">The SportsHub tab in the top menu. Scores are only fetched while it is open.</string>
     <string name="sports_preview_fade">Preview fade</string>
@@ -68,9 +66,7 @@
     <string name="sports_focus_preview">Preview on focus</string>
     <string name="sports_focus_preview_expl">Resting on a game switches the preview to it. Off: hold OK on a game and choose Preview.</string>
     <string name="sports_watch_full">Watch full screen</string>
-    <!-- Favourite competitions: rugby union and rugby league together. -->
     <string name="sports_region_england">England</string>
-    <string name="sports_region_scotland">Scotland</string>
     <string name="sports_region_europe">Europe</string>
     <string name="sports_region_international">International</string>
     <string name="sports_sport_f1">Formula 1</string>
@@ -102,4 +98,11 @@
     <string name="sports_competition_copa_america">Copa América</string>
     <string name="sports_competition_asian_cup">AFC Asian Cup</string>
     <string name="sports_competition_africa_cup">Africa Cup of Nations</string>
+    <string name="sports_sport_tennis">Tennis</string>
+    <string name="sports_region_austria">Austria</string>
+    <string name="sports_competition_austrian_bundesliga">Austrian Bundesliga</string>
+    <string name="sports_tennis_set">Set %1$d</string>
+    <string name="sports_fav_players">Favourite players</string>
+    <string name="sports_your_players">Your players (OK removes one)</string>
+    <string name="sports_no_players">Choose ATP or WTA to favourite players from the main tournaments on the selected day.</string>
 </resources>

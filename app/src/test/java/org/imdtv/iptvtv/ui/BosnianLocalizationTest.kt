@@ -49,6 +49,16 @@ class BosnianLocalizationTest {
     private fun placeholders(value: String) = Regex("%(?:[0-9]+\\$)?[0-9.]*[sdf%]")
         .findAll(value).map { it.value }.toList().sorted()
 
+
+    @Test fun scottishSportsResourcesAreAbsentInEveryLocale() {
+        resDir.listFiles()!!.filter { it.isDirectory && (it.name == "values" || it.name.startsWith("values-")) }.forEach { dir ->
+            dir.listFiles()!!.filter { it.extension == "xml" }.forEach { file ->
+                assertFalse(file.path, Regex("sports_[^\\s\"<]*(scotland|scottish)|sco\\.(tennents|cis)", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(file.readText()))
+            }
+        }
+    }
+
     @Test fun bosnianHasEveryBaseKeyAndPreservesFormatsAndEscapes() {
         val base = elements("values")
         val bs = elements("values-bs")
@@ -170,6 +180,18 @@ class BosnianLocalizationTest {
         assertEquals("Ključ uređaja", bs.getString(R.string.remote_device_key))
         RemoteFailure.entries.forEach { failure ->
             assertFalse(remoteFailureText(bs, RemoteState(RemoteStatus.ERROR, failure = failure)).isNullOrBlank())
+        }
+    }
+
+    @Test fun tennisAndAustriaResolveInEnglishGermanAndBosnian() {
+        for ((tag, expected) in mapOf(
+            "en" to listOf("Tennis", "Austria", "Austrian Bundesliga"),
+            "de" to listOf("Tennis", "\u00d6sterreich", "\u00d6sterreichische Bundesliga"),
+            "bs" to listOf("Tenis", "Austrija", "Austrijska Bundesliga"))) {
+            val ctx = localized(tag)
+            assertEquals(expected, listOf(ctx.getString(R.string.sports_sport_tennis),
+                ctx.getString(R.string.sports_region_austria), ctx.getString(R.string.sports_competition_austrian_bundesliga)))
+            assertTrue(ctx.getString(R.string.sports_tennis_set, 1).contains("1"))
         }
     }
 }

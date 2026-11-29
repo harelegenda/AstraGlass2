@@ -6,6 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchMatchTest {
+
+    @Test fun sportsFoldingPreservesGeneralSearchAndHandlesTransliterations() {
+        listOf("\u017deljezni\u010dar" to "Zeljeznicar", "M\u00fcnchen" to "Muenchen",
+            "\u0110akovo" to "Djakovo", "Preu\u00dfen" to "Preussen",
+            "\u010c\u0107\u0161\u017e" to "ccsz", "\u00c4\u00d6\u00dc" to "aeoeue").forEach { (raw, ascii) ->
+            assertEquals(foldForSports(raw), foldForSports(ascii))
+            assertTrue(matchesAll(foldForSports("Live: $raw"), queryWords(foldForSports(ascii))))
+        }
+        assertFalse(matchesAll(foldForSearch("\u017deljezni\u010dar"), queryWords("zeljeznicar")))
+    }
+
     @Test fun foldMatchesSmallLetters() {
         assertTrue(matchesAll(foldForSearch("UK: SKY ᴴᴰ ³⁸⁴⁰ᴾ"), queryWords("hd 3840p")))
         assertFalse(matchesAll(foldForSearch("Télé"), queryWords("tele")))

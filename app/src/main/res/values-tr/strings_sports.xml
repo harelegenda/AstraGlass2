@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Amerikan futbolu</string>
     <string name="sports_sport_basketball">Basketbol</string>
     <string name="sports_sport_hockey">Buz hokeyi</string>
-    <string name="sports_sport_rugby">Ragbi</string>
-    <string name="sports_sport_cricket">Kriket</string>
     <string name="sports_show_tab">SportsHub\'ı göster</string>
     <string name="sports_show_tab_expl">Üst menüdeki SportsHub sekmesi. Skorlar yalnızca sekme açıkken alınır.</string>
     <string name="sports_preview_fade">Ön izleme geçişi</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Bir maçta durunca önizleme o maça geçer. Kapalı: bir maçta OK tuşunu basılı tutup Ön izleme seçin.</string>
     <string name="sports_watch_full">Tam ekran izle</string>
     <string name="sports_region_england">İngiltere</string>
-    <string name="sports_region_scotland">İskoçya</string>
     <string name="sports_region_europe">Avrupa</string>
     <string name="sports_region_international">Uluslararası</string>
     <string name="sports_sport_f1">Formula 1</string>

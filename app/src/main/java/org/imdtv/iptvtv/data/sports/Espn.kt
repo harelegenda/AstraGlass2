@@ -20,7 +20,7 @@ import java.time.format.DateTimeFormatter
 import java.text.Normalizer
 
 /** SportsHub (#26): ESPN's public site API (undocumented, no key). Every parser drops what it can't read instead of throwing. */
-enum class Sport(val key: String) { FOOTBALL("soccer"), AMERICAN_FOOTBALL("football"), BASKETBALL("basketball"), HOCKEY("hockey"), RUGBY("rugby"), CRICKET("cricket"), F1("racing") }
+enum class Sport(val key: String) { FOOTBALL("soccer"), AMERICAN_FOOTBALL("football"), BASKETBALL("basketball"), HOCKEY("hockey"), TENNIS("tennis"), F1("racing") }
 
 /**
  * [slug] is ESPN's league path, e.g. "eng.1"; [id] = "soccer/eng.1", the form settings keep.
@@ -32,7 +32,7 @@ data class League(val sport: Sport, val slug: String, val name: String, val regi
     val id get() = "${sport.key}/$slug"
 }
 
-enum class Region { NONE, ENGLAND, SCOTLAND, SPAIN, GERMANY, ITALY, FRANCE, CROATIA, BOSNIA_HERZEGOVINA, EUROPE, INTERNATIONAL }
+enum class Region { NONE, ENGLAND, AUSTRIA, SPAIN, GERMANY, ITALY, FRANCE, CROATIA, BOSNIA_HERZEGOVINA, EUROPE, INTERNATIONAL }
 
 private fun soccer(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table)
 private fun extra(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table, optIn = true)
@@ -41,8 +41,7 @@ val LEAGUES = listOf(
     soccer("eng.1", "Premier League", Region.ENGLAND), soccer("eng.2", "Championship", Region.ENGLAND),
     soccer("eng.fa", "FA Cup", Region.ENGLAND, cup = true), soccer("eng.league_cup", "League Cup", Region.ENGLAND, cup = true),
     soccer("eng.trophy", "EFL Trophy", Region.ENGLAND, cup = true), soccer("eng.charity", "Community Shield", Region.ENGLAND, cup = true),
-    soccer("sco.1", "Scottish Premiership", Region.SCOTLAND),
-    soccer("sco.tennents", "Scottish Cup", Region.SCOTLAND, cup = true), soccer("sco.cis", "Scottish League Cup", Region.SCOTLAND, cup = true),
+    extra("aut.1", "Austrian Bundesliga", Region.AUSTRIA, table = true),
     soccer("esp.1", "LaLiga", Region.SPAIN), soccer("esp.copa_del_rey", "Copa del Rey", Region.SPAIN, cup = true), soccer("esp.super_cup", "Supercopa", Region.SPAIN, cup = true),
     soccer("ger.1", "Bundesliga", Region.GERMANY), soccer("ger.dfb_pokal", "DFB-Pokal", Region.GERMANY, cup = true), soccer("ger.super_cup", "Supercup", Region.GERMANY, cup = true),
     extra("ger.2", "2. Bundesliga", Region.GERMANY, table = true),
@@ -67,15 +66,11 @@ val LEAGUES = listOf(
     extra("afc.asian.cup", "AFC Asian Cup", Region.INTERNATIONAL, cup = true, table = true),
     extra("caf.nations", "Africa Cup of Nations", Region.INTERNATIONAL, cup = true, table = true),
     League(Sport.AMERICAN_FOOTBALL, "nfl", "NFL"), League(Sport.BASKETBALL, "nba", "NBA"), League(Sport.HOCKEY, "nhl", "NHL"),
-    League(Sport.RUGBY, "267979", "Premiership Rugby", Region.ENGLAND), League(Sport.RUGBY, "270559", "Top 14", Region.FRANCE),
-    League(Sport.RUGBY, "270557", "United Rugby Championship", Region.EUROPE),
-    League(Sport.RUGBY, "271937", "Champions Cup", Region.EUROPE, cup = true), League(Sport.RUGBY, "272073", "Challenge Cup", Region.EUROPE, cup = true),
-    League(Sport.RUGBY, "180659", "Six Nations", Region.INTERNATIONAL, cup = true, table = true), League(Sport.RUGBY, "244293", "The Rugby Championship", Region.INTERNATIONAL, cup = true, table = true),
-    League(Sport.RUGBY, "164205", "Rugby World Cup", Region.INTERNATIONAL, cup = true, table = true),
+    League(Sport.TENNIS, "atp", "ATP", table = false), League(Sport.TENNIS, "wta", "WTA", table = false),
     League(Sport.F1, "f1", "Formula 1", table = true),
-    // Cricket has no league list: one header feed of the current series.
-    League(Sport.CRICKET, "header", "Cricket"),
 )
+
+fun activeSports(keys: Set<String>) = Sport.entries.filter { it.key in keys }.ifEmpty { listOf(Sport.FOOTBALL) }
 
 fun leagueById(id: String) = LEAGUES.find { it.id == id }
 
@@ -92,9 +87,73 @@ data class Game(
     val detail: String, val home: Side, val away: Side, val broadcasts: List<String>,
     /** F1: the session; [home] and [away] are then both the Grand Prix. */
     val race: Race? = null,
+    val tennis: TennisResult? = null,
 ) {
     // Every F1 team is in every session.
     fun has(teamKey: String) = if (race != null) teamKey.startsWith(league.sport.key + ":") else teamKey == teamKey(league.sport, home.id) || teamKey == teamKey(league.sport, away.id)
+}
+
+/** Scores retain each set and both tie-break point totals; no invented team score. */
+data class TennisSet(val games: Int, val tiebreak: Int? = null)
+data class TennisResult(val tournamentId: String, val matchId: String, val homeSets: List<TennisSet>,
+                        val awaySets: List<TennisSet>, val round: String, val court: String?) {
+    fun score(home: Boolean): String = (if (home) homeSets else awaySets).joinToString("  ") {
+        it.games.toString() + (it.tiebreak?.let { n -> "($n)" } ?: "")
+    }
+}
+
+// ESPN tournament IDs (independent of sponsor names). Separate tours deliberately exclude
+// ATP Beijing (500) while allowing WTA Beijing (1000). Unknown tournaments fail closed.
+private val SLAMS = setOf("154", "172", "188", "189")
+private val ATP_MAIN = SLAMS + setOf("411", "713", "42", "413", "414", "421", "718", "315", "13", "339")
+private val WTA_MAIN = SLAMS + setOf("256", "25", "411", "713", "413", "414", "421", "718", "959", "381", "382")
+
+internal fun tennisTournamentAllowed(id: String, tour: String) =
+    id.substringBefore('-') in (if (tour == "atp") ATP_MAIN else if (tour == "wta") WTA_MAIN else emptySet())
+
+fun deduplicateTennis(games: List<Game>): List<Game> {
+    val seen = HashSet<Pair<String, String>>()
+    return games.filter { g -> g.tennis?.let { seen.add(it.tournamentId to it.matchId) } ?: true }
+}
+
+/** Tournament -> singles group -> main-draw matches. ESPN may return the entire fortnight. */
+fun parseTennis(root: JsonElement, league: League, day: LocalDate? = null,
+                zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): List<Game> {
+    if (league.sport != Sport.TENNIS) return emptyList()
+    val category = if (league.slug == "atp") "mens-singles" else "womens-singles"
+    return deduplicateTennis(root.a("events").flatMap { event ->
+        val tournament = event.s("id") ?: return@flatMap emptyList()
+        if (!tennisTournamentAllowed(tournament, league.slug)) return@flatMap emptyList()
+        event.a("groupings").filter { it.o("grouping").s("slug") == category }.flatMap { group ->
+            group.a("competitions").mapNotNull { comp -> runCatching {
+                val round = comp.o("round")
+                val roundName = round.s("displayName").orEmpty()
+                // Qualifying rounds are 11/12/14 in this feed; also reject labelled qualifying.
+                if (roundName.isBlank() || roundName.contains("qual", ignoreCase = true) ||
+                    (round.s("id")?.toIntOrNull() ?: 0) in 11..14) return@runCatching null
+                val type = comp.o("type").s("slug")
+                if (type != null && type != category) return@runCatching null
+                val start = time(comp.s("date") ?: comp.s("startDate")) ?: return@runCatching null
+                if (day != null && Instant.ofEpochMilli(start).atZone(zone).toLocalDate() != day) return@runCatching null
+                val competitors = comp.a("competitors")
+                if (competitors.size != 2 || competitors.any { it.s("type") != "athlete" }) return@runCatching null
+                val hc = competitors.find { it.s("homeAway") == "home" } ?: competitors[0]
+                val ac = competitors.first { it !== hc }
+                fun sets(c: JsonElement) = c.a("linescores").mapNotNull { line ->
+                    line.s("value")?.toDoubleOrNull()?.toInt()?.let { TennisSet(it, line.s("tiebreak")?.toIntOrNull()) }
+                }
+                val home = side(hc) ?: return@runCatching null
+                val away = side(ac) ?: return@runCatching null
+                val id = comp.s("id") ?: return@runCatching null
+                val result = TennisResult(tournament, id, sets(hc), sets(ac), roundName, comp.o("venue").s("court"))
+                val status = comp.o("status").o("type")
+                Game("tennis:$tournament:$id", league, event.s("name") ?: league.name, null, start,
+                    state(status.s("state")), status.s("shortDetail").orEmpty(),
+                    home.copy(score = result.score(true)), away.copy(score = result.score(false)),
+                    comp.a("broadcasts").flatMap { b -> b.a("names").mapNotNull { (it as? JsonPrimitive)?.contentOrNull } }, tennis = result)
+            }.getOrNull() }
+        }
+    })
 }
 
 enum class RaceSession { FP1, FP2, FP3, SPRINT_QUALIFYING, SPRINT, QUALIFYING, RACE }
@@ -148,9 +207,8 @@ fun tableColumns(s: Sport): List<String> = when (s) {
     Sport.AMERICAN_FOOTBALL -> listOf("wins", "losses", "ties", "winPercent", "pointsFor", "pointsAgainst", "differential")
     Sport.BASKETBALL -> listOf("wins", "losses", "winPercent", "gamesBehind", "streak")
     Sport.HOCKEY -> listOf("gamesPlayed", "wins", "losses", "otLosses", "pointsFor", "pointsAgainst", "points")
-    Sport.RUGBY -> listOf("gamesPlayed", "gamesWon", "gamesDrawn", "gamesLost", "pointsFor", "pointsAgainst", "pointsDifference", "bonusPoints", "points")
     Sport.F1 -> listOf("championshipPts")
-    Sport.CRICKET -> emptyList()
+    Sport.TENNIS -> emptyList()
 }
 /** [abbr]: ESPN's short heading for each stat name ("winPercent" → "PCT"). */
 data class Table(val name: String, val rows: List<TableRow>, val abbr: Map<String, String> = emptyMap())
@@ -183,11 +241,11 @@ fun kitColours(home: Side, away: Side): Pair<String?, String?> =
 private fun state(s: String?) = when (s) { "in" -> GameState.IN; "post" -> GameState.POST; else -> GameState.PRE }
 
 private fun side(c: JsonElement): Side? {
-    val t = c.o("team") ?: c.o("athlete") ?: c // cricket's header puts the team fields on the competitor; F1 standings have drivers
+    val t = c.o("team") ?: c.o("athlete") ?: c // F1 standings and tennis matches have athletes
     val id = t.s("id") ?: c.s("id") ?: return null
     val name = t.s("displayName") ?: t.s("name") ?: return null
-    return Side(id, name, t.s("shortDisplayName") ?: name, t.s("abbreviation") ?: name.take(3).uppercase(),
-        t.s("logo") ?: t.first("logos").s("href") ?: c.s("logo"), c.s("score") ?: (c.o("score") as? JsonObject).s("displayValue"),
+    return Side(id, name, t.s("shortDisplayName") ?: t.s("shortName") ?: name, t.s("abbreviation") ?: name.take(3).uppercase(),
+        t.s("logo") ?: t.first("logos").s("href") ?: c.s("logo") ?: t.o("flag").s("href"), c.s("score") ?: (c.o("score") as? JsonObject).s("displayValue"),
         hex(t.s("color")), hex(t.s("alternateColor")), c.s("form"))
 }
 
@@ -207,7 +265,7 @@ private fun game(e: JsonElement, comp: JsonElement?, league: League, leagueName:
     val away = sides.find { it.second !== home }?.second ?: return null
     val st = e.o("status") ?: comp.o("status")
     val type = st.o("type")
-    val stateStr = type.s("state") ?: (st as? JsonPrimitive)?.contentOrNull // cricket header: "status": "post"
+    val stateStr = type.s("state") ?: (st as? JsonPrimitive)?.contentOrNull
     return Game(e.s("id") ?: return null, league, leagueName, leagueLogo, time(e.s("date") ?: comp.s("date")) ?: return null, state(stateStr),
         type.s("shortDetail") ?: e.s("summary") ?: "", home, away,
         comp.a("broadcasts").flatMap { b -> b.a("names").mapNotNull { (it as? JsonPrimitive)?.contentOrNull } })
@@ -291,12 +349,6 @@ fun raceMatch(text: String, r: Race): Int? {
     return when (named) { null -> 1; r.session -> 0; else -> null }
 }
 
-/** Cricket's header feed: every current series at once. */
-fun parseCricket(root: JsonElement, league: League): List<Game> = root.first("sports").a("leagues").flatMap { l ->
-    val name = l.s("name") ?: return@flatMap emptyList()
-    l.a("events").mapNotNull { e -> runCatching { game(e, e, league, name, null) }.getOrNull() }
-}
-
 /** ESPN marks a level game settled on penalties W or L ("1-1 L"); football counts it as a draw (#68). */
 internal fun formResult(result: String, score: String): String =
     score.split('-').map { it.trim() }.let { if (it.size == 2 && it[0].isNotEmpty() && it[0] == it[1]) "D" else result }
@@ -353,8 +405,8 @@ fun parseTeams(root: JsonElement): List<Side> = root.first("sports").first("leag
  */
 fun usualEnd(g: Game): Long = g.start + 60_000L * when (g.race?.session) {
     RaceSession.RACE -> 120; RaceSession.SPRINT -> 45; null -> when (g.league.sport) {
-        Sport.FOOTBALL -> 115; Sport.RUGBY -> 100; Sport.AMERICAN_FOOTBALL -> 195; Sport.BASKETBALL, Sport.HOCKEY -> 150
-        Sport.CRICKET -> 480; Sport.F1 -> 120
+        Sport.FOOTBALL -> 115; Sport.AMERICAN_FOOTBALL -> 195; Sport.BASKETBALL, Sport.HOCKEY -> 150
+        Sport.TENNIS -> 180; Sport.F1 -> 120
     }
     else -> 60 // practice and qualifying
 }
@@ -432,10 +484,42 @@ private val ALIASES = mapOf(
 fun normTeam(s: String): String = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
     .replace("&", " and ").replace(Regex("[^a-z0-9' ]"), " ").split(' ').filter { it.isNotEmpty() && it != "fc" && it != "afc" && it != "cf" }.joinToString(" ")
 
+/** Extra naming rules are opt-in so other competitions retain their matching behaviour. */
+fun regionalTvNames(l: League) = l.id in setOf("soccer/ger.3", "soccer/cro.1", "soccer/bih.1")
+private fun regionalNorm(s: String) = normTeam(org.imdtv.iptvtv.data.search.foldForSports(s))
+private val CLUB_PREFIXES = setOf("nk", "fk", "hnk", "gnk", "tsv", "sv", "fc", "sc", "vfl", "vfb", "1", "cf", "afc")
+private fun clubName(s: String) = regionalNorm(s).split(' ').dropWhile { it in CLUB_PREFIXES }.joinToString(" ")
+private val REGIONAL_ALIASES = listOf(
+    "1860 M\u00fcnchen|TSV 1860|1860 Munich|1860 Munchen", "Dynamo Dresden|SG Dynamo Dresden", "Hansa Rostock|FC Hansa Rostock",
+    "Energie Cottbus|FC Energie Cottbus", "Rot-Weiss Essen|Rot Weiss Essen|Rot-Wei\u00df Essen|RW Essen|RWE",
+    "Arminia Bielefeld|DSC Arminia Bielefeld", "Preu\u00dfen M\u00fcnster|Preussen Muenster|Preussen Munster|SC Preu\u00dfen M\u00fcnster",
+    "Erzgebirge Aue|FC Erzgebirge Aue", "Waldhof Mannheim|SV Waldhof Mannheim", "Saarbr\u00fccken|1. FC Saarbr\u00fccken|Saarbrucken",
+    "Ingolstadt|FC Ingolstadt 04", "Osnabr\u00fcck|VfL Osnabr\u00fcck|Osnabruck", "Unterhaching|SpVgg Unterhaching",
+    "Viktoria K\u00f6ln|FC Viktoria K\u00f6ln|Viktoria Koeln|Viktoria Koln", "Sandhausen|SV Sandhausen", "Verl|SC Verl",
+    "Wehen Wiesbaden|SV Wehen Wiesbaden", "Dinamo Zagreb|GNK Dinamo Zagreb|Dinamo", "Hajduk Split|HNK Hajduk Split|Hajduk",
+    "Rijeka|HNK Rijeka", "Osijek|NK Osijek", "Lokomotiva|NK Lokomotiva Zagreb|Lokomotiva Zagreb",
+    "Slaven Belupo|NK Slaven Belupo", "Istra 1961|NK Istra 1961", "Vara\u017edin|NK Vara\u017edin", "Gorica|HNK Gorica", "\u0160ibenik|HNK \u0160ibenik",
+    "\u017deljezni\u010dar|FK \u017deljezni\u010dar|Zeljeznicar Sarajevo", "Sarajevo|FK Sarajevo", "Zrinjski Mostar|H\u0160K Zrinjski Mostar|Zrinjski",
+    "Borac Banja Luka|FK Borac Banja Luka", "Vele\u017e Mostar|FK Vele\u017e Mostar|Velez", "\u0160iroki Brijeg|NK \u0160iroki Brijeg|Siroki",
+    "Posu\u0161je|H\u0160K Posu\u0161je", "Sloga Doboj|FK Sloga Doboj", "Igman Konjic|FK Igman Konjic", "GO\u0160K Gabela|NK GO\u0160K Gabela",
+    "Radnik Bijeljina|FK Radnik Bijeljina", "Sloboda Tuzla|FK Sloboda Tuzla"
+).map { row -> row.split('|') }
+
 /** The names a team may go by in a programme title, normalised. */
-fun teamNames(side: Side): Set<String> = (listOf(side.name, side.short) + ALIASES[side.name.lowercase()].orEmpty()).map(::normTeam)
+private fun legacyTeamNames(side: Side): Set<String> = (listOf(side.name, side.short) + ALIASES[side.name.lowercase()].orEmpty()).map(::normTeam)
     .let { n -> n + n.mapNotNull { it.substringAfterLast(' ', "").takeIf { w -> w.length >= 4 && w !in GENERIC_TEAM_WORDS } } } // "CSU Craiova" → "craiova"
     .filter { it.length >= 3 }.toSet()
+
+fun teamNames(side: Side, regional: Boolean = false): Set<String> {
+    if (!regional) return legacyTeamNames(side)
+    val source = listOf(side.name, side.short)
+    val aliases = REGIONAL_ALIASES.filter { group -> group.any { alias -> source.any { clubName(it) == clubName(alias) } } }.flatten()
+    val names = (source + aliases).flatMap { listOf(regionalNorm(it), normTeam(it)) }
+    val cores = names.map { it.split(' ').dropWhile { word -> word in CLUB_PREFIXES }.joinToString(" ") }
+    return (names + cores + cores.mapNotNull { it.split(' ').firstOrNull()?.takeIf { w -> w.length >= 4 && w !in CLUB_PREFIXES && (w !in GENERIC_TEAM_WORDS || w == "dinamo") } } +
+        cores.mapNotNull { it.substringAfterLast(' ', "").takeIf { w -> w.length >= 4 && w !in GENERIC_TEAM_WORDS && w !in CLUB_PREFIXES } })
+        .filter { it.length >= 3 && it !in CLUB_PREFIXES }.toSet()
+}
 
 /** Last words many clubs share: on their own they'd name the wrong team ("Leeds United" isn't any "... United"). */
 private val GENERIC_TEAM_WORDS = setOf("united", "city", "town", "county", "albion", "rovers", "wanderers", "athletic", "rangers",
@@ -451,10 +535,10 @@ private val VERSUS = setOf("", "v", "vs", "versus", "x", "at", "gegen", "contra"
  * How well [text] names the game: null = not both teams; 0 = as a fixture ("Arsenal v Dortmund", either order) and the
  * only fixture named; 1 = both teams loosely, or among several fixtures (a goals show listing the night's games).
  */
-fun gameMatch(text: String, home: Side, away: Side): Int? {
-    val t = " ${normTeam(text)} "
-    val h = teamNames(home).filter { t.contains(" $it ") }
-    val a = teamNames(away).filter { t.contains(" $it ") }
+fun gameMatch(text: String, home: Side, away: Side, regional: Boolean = false): Int? {
+    val t = " ${if (regional) regionalNorm(text) else normTeam(text)} "
+    val h = teamNames(home, regional).filter { t.contains(" $it ") }
+    val a = teamNames(away, regional).filter { t.contains(" $it ") }
     if (h.isEmpty() || a.isEmpty()) return null
     // Up to two words between "v" and [y]: [y] may be the club's last word only ("Brighton vs Universitatea Craiova").
     fun pair(x: String, y: String) = Regex(" ${Regex.escape(x)} (\\S* )?((\\S+ ){0,2})${Regex.escape(y)} ").findAll(t)
@@ -502,24 +586,30 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
         val parts = leagues.map { l ->
             async {
                 runCatching {
-                    if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge).let { f ->
-                        Fetched(parseCricket(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
-                    } else if (l.sport == Sport.F1) get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { f ->
+                    if (l.sport == Sport.F1) get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
                         Fetched(parseRacing(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
-                    } else get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { Fetched(parseScoreboard(it.value, l), it.updatedAt, it.stale) }
+                    } else get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { Fetched(if (l.sport == Sport.TENNIS) parseTennis(it.value, l, day) else parseScoreboard(it.value, l), it.updatedAt, it.stale) }
                 }.getOrNull()
             }
         }.awaitAll().filterNotNull()
-        if (parts.isEmpty()) null else Fetched(parts.flatMap { it.value }, parts.minOf { it.updatedAt }, parts.any { it.stale })
+        if (parts.isEmpty()) null else Fetched(deduplicateTennis(parts.flatMap { it.value }), parts.minOf { it.updatedAt }, parts.any { it.stale })
     }
 
-    suspend fun match(g: Game): Fetched<Match> = get("$site/${g.league.sport.key}/${g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
+    suspend fun match(g: Game): Fetched<Match> {
+        if (g.tennis != null) {
+            val date = Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            val fresh = day(listOf(g.league), date) ?: throw java.io.IOException("No tennis scoreboard")
+            val updated = fresh.value.find { it.id == g.id } ?: throw java.io.IOException("Tennis match missing")
+            return Fetched(Match(updated, emptyList(), emptyList(), updated.tennis?.court), fresh.updatedAt, fresh.stale)
+        }
+        return get("$site/${g.league.sport.key}/${g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
+    }
 
     suspend fun standings(l: League): Fetched<List<Table>> =
         get("https://site.api.espn.com/apis/v2/sports/${l.sport.key}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
 
-    suspend fun teams(l: League): List<Side> = parseTeams(get("$site/${l.sport.key}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
+    suspend fun teams(l: League): List<Side> = if (l.sport == Sport.TENNIS) emptyList() else parseTeams(get("$site/${l.sport.key}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
 
     /** F1 drivers' teams (Jolpica, the open Ergast successor), cached like the rest. */
     suspend fun driverTeams(): List<DriverTeam> = parseDriverTeams(get("https://api.jolpi.ca/ergast/f1/current/driverStandings.json", maxAgeMs = 12 * 3_600_000L).value)

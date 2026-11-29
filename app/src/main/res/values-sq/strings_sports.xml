@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Futboll amerikan</string>
     <string name="sports_sport_basketball">Basketboll</string>
     <string name="sports_sport_hockey">Hokej mbi akull</string>
-    <string name="sports_sport_rugby">Regbi union</string>
-    <string name="sports_sport_cricket">Kriket</string>
     <string name="sports_show_tab">Shfaq SportsHub</string>
     <string name="sports_show_tab_expl">Skeda SportsHub në menynë e sipërme. Rezultatet merren vetëm kur është e hapur.</string>
     <string name="sports_preview_fade">Zbehja e parapamjes</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Kur ndalesh te një ndeshje, pamja paraprake kalon te ajo. Joaktiv: mbaj OK te një ndeshje dhe zgjidh Parapamje.</string>
     <string name="sports_watch_full">Shiko në ekran të plotë</string>
     <string name="sports_region_england">Anglia</string>
-    <string name="sports_region_scotland">Skocia</string>
     <string name="sports_region_europe">Evropa</string>
     <string name="sports_region_international">Ndërkombëtare</string>
     <string name="sports_sport_f1">Formula 1</string>

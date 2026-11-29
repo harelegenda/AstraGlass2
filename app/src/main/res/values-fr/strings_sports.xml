@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Football américain</string>
     <string name="sports_sport_basketball">Basketball</string>
     <string name="sports_sport_hockey">Hockey sur glace</string>
-    <string name="sports_sport_rugby">Rugby à XV</string>
-    <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">Afficher SportsHub</string>
     <string name="sports_show_tab_expl">L\'onglet SportsHub du menu du haut. Les scores ne sont récupérés que lorsqu\'il est ouvert.</string>
     <string name="sports_preview_fade">Fondu de l\'aperçu</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">S\'arrêter sur un match bascule l\'aperçu sur celui-ci. Désactivé : maintenez OK sur un match et choisissez Aperçu.</string>
     <string name="sports_watch_full">Regarder en plein écran</string>
     <string name="sports_region_england">Angleterre</string>
-    <string name="sports_region_scotland">Écosse</string>
     <string name="sports_region_europe">Europe</string>
     <string name="sports_region_international">International</string>
     <string name="sports_sport_f1">Formule 1</string>

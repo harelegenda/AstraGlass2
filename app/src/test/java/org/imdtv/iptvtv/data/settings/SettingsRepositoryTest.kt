@@ -70,6 +70,7 @@ class SettingsRepositoryTest {
         prefs.edit { it[androidx.datastore.preferences.core.stringSetPreferencesKey("sports")] = setOf("soccer", "football", "basketball", "hockey", "rugby") }
         val s = repo.settings.first().sports
         assertEquals(true, "racing" in s)
+        assertEquals(true, "tennis" in s)
         assertFalse("cricket" in s)
         repo.update { it.copy(sports = it.sports - "racing") }
         assertFalse("racing" in repo.settings.first().sports)
@@ -252,5 +253,11 @@ class SettingsRepositoryTest {
         repo.update { it.resetAppearance() }
         assertEquals(ThemeId.ASTRA_CINEMA, repo.settings.first().theme)
         assertTrue(repo.settings.first().themeLooks.isEmpty())
+    }
+
+    @Test fun removedSportsDoNotCountAsActiveAndFallbackIsKnown() {
+        val old = setOf("rugby", "cricket")
+        assertEquals(listOf(org.imdtv.iptvtv.data.sports.Sport.FOOTBALL), org.imdtv.iptvtv.data.sports.activeSports(old))
+        assertEquals(listOf(org.imdtv.iptvtv.data.sports.Sport.TENNIS), org.imdtv.iptvtv.data.sports.activeSports(old + "tennis"))
     }
 }

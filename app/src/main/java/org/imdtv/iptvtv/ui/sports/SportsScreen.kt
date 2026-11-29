@@ -108,12 +108,13 @@ import org.imdtv.iptvtv.ui.theme.glass
 fun sportName(s: Sport) = stringResource(when (s) {
     Sport.FOOTBALL -> R.string.sports_sport_football; Sport.AMERICAN_FOOTBALL -> R.string.sports_sport_american_football
     Sport.BASKETBALL -> R.string.sports_sport_basketball; Sport.HOCKEY -> R.string.sports_sport_hockey
-    Sport.RUGBY -> R.string.sports_sport_rugby; Sport.CRICKET -> R.string.sports_sport_cricket
+    Sport.TENNIS -> R.string.sports_sport_tennis
     Sport.F1 -> R.string.sports_sport_f1
 })
 
 @Composable
-private fun competitionName(l: League): String = when (l.id) {
+internal fun competitionName(l: League): String = when (l.id) {
+    "soccer/aut.1" -> stringResource(R.string.sports_competition_austrian_bundesliga)
     "soccer/ger.2" -> stringResource(R.string.sports_competition_bundesliga_2)
     "soccer/ger.3" -> stringResource(R.string.sports_competition_liga_3)
     "soccer/bih.1" -> stringResource(R.string.sports_competition_bih)
@@ -133,10 +134,13 @@ private fun competitionName(l: League): String = when (l.id) {
 }
 
 @Composable
+internal fun gameCompetitionName(g: Game): String = if (g.league.id == "soccer/aut.1") competitionName(g.league) else g.leagueName
+
+@Composable
 private fun regionName(r: org.imdtv.iptvtv.data.sports.Region) = when (r) {
     org.imdtv.iptvtv.data.sports.Region.NONE -> ""
     org.imdtv.iptvtv.data.sports.Region.ENGLAND -> stringResource(R.string.sports_region_england)
-    org.imdtv.iptvtv.data.sports.Region.SCOTLAND -> stringResource(R.string.sports_region_scotland)
+    org.imdtv.iptvtv.data.sports.Region.AUSTRIA -> stringResource(R.string.sports_region_austria)
     org.imdtv.iptvtv.data.sports.Region.BOSNIA_HERZEGOVINA -> stringResource(R.string.sports_region_bih)
     org.imdtv.iptvtv.data.sports.Region.CROATIA -> stringResource(R.string.sports_region_croatia)
     org.imdtv.iptvtv.data.sports.Region.EUROPE -> stringResource(R.string.sports_region_europe)
@@ -253,12 +257,12 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
         // Above the pages: the sport drop-down opens over them.
         Row(Modifier.zIndex(1f).padding(start = 24.dp, top = 62.dp).focusProperties { enter = { pageFocus } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The sport first: every page below is for it (the open page stays, now for the sport picked).
-            val sports = Sport.entries.filter { it.key in s.sports }
+            val sports = org.imdtv.iptvtv.data.sports.activeSports(s.sports)
             DropDown(stringResource(R.string.sports_change_sport, sportName(sport)), sports.map { sportName(it) }, sports.indexOf(sport)) { i ->
                 vm.update { it.copy(sportsSport = sports[i].key) }
             }
             PagePill(R.string.sports_games, SportsPage.GAMES)
-            PagePill(R.string.sports_fav_teams, SportsPage.TEAMS)
+            PagePill(if (sport == Sport.TENNIS) R.string.sports_fav_players else R.string.sports_fav_teams, SportsPage.TEAMS)
             PagePill(R.string.sports_followed_leagues, SportsPage.LEAGUES)
             PagePill(R.string.sports_standings, SportsPage.STANDINGS)
             PagePill(R.string.sports_settings, SportsPage.SETTINGS)
@@ -290,7 +294,7 @@ fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) ->
     for (sp in Sport.entries) {
         val on = sp.key in s.sports
         // The last sport can't be switched off: Change sport needs one.
-        SwitchRow(sportName(sp), stringResource(R.string.sports_sport_shown_expl), on, enabled = !on || s.sports.size > 1) { v ->
+        SwitchRow(sportName(sp), stringResource(R.string.sports_sport_shown_expl), on, enabled = !on || Sport.entries.count { it.key in s.sports } > 1) { v ->
             update { it.copy(sports = if (v) it.sports + sp.key else it.sports - sp.key) }
         }
     }
@@ -360,7 +364,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     val favTeams = remember(s.sportsTeams) { s.sportsTeams.map(::favouriteTeamKey).toSet() }
     val returnFocus = remember { SportsReturnFocus(vm.lastFocusedGame) }
     val leagueScroll = rememberLazyListState()
-    val sections = remember(rest, s.sportsLeagues) { rest.groupBy { it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
+    val sections = remember(rest, s.sportsLeagues) { rest.groupBy { if (it.league.id == "soccer/aut.1") it.league.id else it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
         .sortedBy { it.second.first().league.id !in s.sportsLeagues } }
     val leagueRows = remember(sections.map { it.first }) { sections.associate { it.first to LazyListState() } }
     val paneFocus = remember { FocusRequester() }
@@ -477,7 +481,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(16.dp).padding(start = 2.dp)) {
                         Badge(games.first().leagueLogo, 14.dp)
-                        Text((if (games.first().league.id in s.sportsLeagues) "★ " else "") + name, fontSize = 11.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
+                        Text((if (games.first().league.id in s.sportsLeagues) "★ " else "") + gameCompetitionName(games.first()), fontSize = 11.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
                     }
                     Spacer(Modifier.height(4.dp))
                     Box {
@@ -566,13 +570,13 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
         Column(Modifier.align(Alignment.CenterStart).background(if (colors.autumn) colors.cell else Color.Transparent).padding(start = 28.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Badge(g.leagueLogo, 16.dp)
-                Text(g.leagueName, fontSize = 11.sp, color = colors.muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                Text(gameCompetitionName(g), fontSize = 11.sp, color = colors.muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
             if (g.race != null) {
                 // F1: the Grand Prix and session, the followed teams' drivers (with places once it has run).
                 Text(raceTitle(g), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (drivers.isNotEmpty()) Text(drivers.joinToString(" · "), fontSize = 13.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
+            } else if (g.tennis != null) TennisSummary(g) else Row(verticalAlignment = Alignment.CenterVertically) {
                 // Home team first (as listed everywhere); the favourite larger and bold.
                 // Neither followed (a game browsed with no favourites): both plain.
                 @Composable fun Name(side: org.imdtv.iptvtv.data.sports.Side) = (side == fav && teamKey(g.league.sport, side.id) in favTeams).let { big ->
@@ -586,9 +590,9 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
             when (g.state) {
-                GameState.PRE -> if (g.race != null) Countdown(g.start, R.string.sports_starts_in, big, if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White) else {
+                GameState.PRE -> if (g.race != null || g.tennis != null) Countdown(g.start, R.string.sports_starts_in, big, if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White) else {
                     Countdown(g.start, R.string.sports_kickoff_in, big, if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
-                    if (!org.imdtv.iptvtv.data.sports.usesOpenLiga(g.league)) when {
+                    if (g.league.sport != Sport.TENNIS && !org.imdtv.iptvtv.data.sports.usesOpenLiga(g.league)) when {
                         lineupsOut -> Text(stringResource(R.string.sports_lineups_out), style = small, color = colors.accent)
                         System.currentTimeMillis() < lineupsAt(g) -> Countdown(lineupsAt(g), R.string.sports_lineups_in, small, colors.muted)
                         else -> Text(stringResource(R.string.sports_lineups_due), style = small, color = colors.muted)
@@ -611,11 +615,19 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
 @Composable
 internal fun ScoreCard(g: Game, modifier: Modifier) {
     if (g.race != null) return RaceScoreCard(g, modifier)
+    if (g.tennis != null) {
+        Column(modifier.panel().padding(14.dp), verticalArrangement = Arrangement.Center) {
+            Text(gameCompetitionName(g), color = LocalTheme.current.colors.muted, fontSize = 12.sp, maxLines = 1)
+            TennisSummary(g)
+            Text(status(g), color = LocalTheme.current.colors.muted, fontSize = 12.sp)
+        }
+        return
+    }
     val colors = LocalTheme.current.colors
     Column(modifier.panel().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Badge(g.leagueLogo, 16.dp)
-            Text(g.leagueName, fontSize = 11.sp, color = colors.muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+            Text(gameCompetitionName(g), fontSize = 11.sp, color = colors.muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
         }
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             for ((i, side) in listOf(g.home, g.away).withIndex()) {
@@ -636,7 +648,7 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
 private fun TeamsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     val colors = LocalTheme.current.colors
     // A cup's teams are its leagues' teams (and a long list of lower-league ones).
-    val leagues = vm.leagues(sport).filter { it.sport != Sport.CRICKET && !it.cup }.ifEmpty { vm.leagues(sport).filter { it.sport != Sport.CRICKET } }
+    val leagues = vm.leagues(sport).filter { !it.cup }.ifEmpty { vm.leagues(sport) }
     var league by remember(sport) { mutableStateOf(leagues.firstOrNull()) }
     val teams by produceState<List<Side>?>(null, league) { value = null; value = league?.let { vm.teams(it) } ?: emptyList() }
     val mine = s.sportsTeams.filter { it.startsWith(sport.key + ":") }
@@ -648,8 +660,8 @@ private fun TeamsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
             items(leagues, key = { it.id }) { l -> Pill(competitionName(l), Modifier.fillMaxWidth(), selected = l == league) { league = l } }
         }
         Column(Modifier.padding(start = 12.dp).fillMaxSize().panel().padding(12.dp)) {
-            Text(stringResource(R.string.sports_your_teams), fontSize = 13.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium)
-            if (mine.isEmpty()) Text(stringResource(R.string.sports_no_teams), fontSize = 12.sp, color = colors.muted, modifier = Modifier.padding(vertical = 6.dp))
+            Text(stringResource(if (sport == Sport.TENNIS) R.string.sports_your_players else R.string.sports_your_teams), fontSize = 13.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium)
+            if (mine.isEmpty()) Text(stringResource(if (sport == Sport.TENNIS) R.string.sports_no_players else R.string.sports_no_teams), fontSize = 12.sp, color = colors.muted, modifier = Modifier.padding(vertical = 6.dp))
             else LazyRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(mine, key = { it }) { fav -> Pill("★ " + favouriteName(fav), selected = true) { vm.update { it.copy(sportsTeams = it.sportsTeams - fav) } } }
             }
@@ -755,7 +767,7 @@ private fun DropDown(label: String, options: List<String>, selected: Int, modifi
 @Composable
 private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     val colors = LocalTheme.current.colors
-    val all = vm.leagues(sport).filter { it.sport != Sport.CRICKET && it.table }
+    val all = vm.leagues(sport).filter { it.table }
     val leagues = all.filter { it.id in s.sportsLeagues }.ifEmpty { all }
     var league by remember(sport) { mutableStateOf(leagues.firstOrNull()) }
     val tables by produceState<org.imdtv.iptvtv.data.sports.Fetched<List<Table>>?>(null, league) { value = null; value = league?.let { vm.standings(it) } }
@@ -821,7 +833,7 @@ private fun TableLine(rank: String, logo: String?, name: String, cols: List<Stri
         Box(Modifier.width(4.dp).height(20.dp).background(zone ?: Color.Transparent))
         Text(rank, fontSize = 12.sp, color = fg, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(end = 10.dp).width(28.dp))
         if (!header) Badge(logo, 18.dp) else Spacer(Modifier.width(18.dp))
-        Text(name, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (fav) FontWeight.Bold else FontWeight.Normal,
+        Text(if (name == "soccer/aut.1") stringResource(R.string.sports_competition_austrian_bundesliga) else name, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (fav) FontWeight.Bold else FontWeight.Normal,
             modifier = Modifier.padding(start = 8.dp).width(190.dp))
         cols.forEachIndexed { i, c ->
             Text(c, fontSize = 12.sp, color = fg, fontWeight = if (i == bold) FontWeight.Bold else FontWeight.Normal,
@@ -834,6 +846,19 @@ private fun TableLine(rank: String, logo: String?, name: String, cols: List<Stri
                 Text(mark, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.size(16.dp).clip(androidx.compose.foundation.shape.CircleShape).background(bg))
             }
+        }
+    }
+}
+
+@Composable
+private fun TennisSummary(g: Game) {
+    val colors = LocalTheme.current.colors
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (side in listOf(g.home, g.away)) Row(verticalAlignment = Alignment.CenterVertically) {
+            Badge(side.logo, 20.dp)
+            Text(side.short, modifier = Modifier.padding(start = 6.dp).width(140.dp), color = colors.text,
+                fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(side.score.orEmpty(), color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }

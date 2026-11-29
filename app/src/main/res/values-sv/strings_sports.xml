@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Amerikansk fotboll</string>
     <string name="sports_sport_basketball">Basket</string>
     <string name="sports_sport_hockey">Ishockey</string>
-    <string name="sports_sport_rugby">Rugby union</string>
-    <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">Visa SportsHub</string>
     <string name="sports_show_tab_expl">Fliken SportsHub i toppmenyn. Resultat hämtas bara medan den är öppen.</string>
     <string name="sports_preview_fade">Tona ut förhandstitt</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Stannar du på en match byter förhandsvisningen till den. Av: håll in OK på en match och välj Förhandstitt.</string>
     <string name="sports_watch_full">Titta i helskärm</string>
     <string name="sports_region_england">England</string>
-    <string name="sports_region_scotland">Skottland</string>
     <string name="sports_region_europe">Europa</string>
     <string name="sports_region_international">Internationellt</string>
     <string name="sports_sport_f1">Formel 1</string>

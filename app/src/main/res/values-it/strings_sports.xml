@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Football americano</string>
     <string name="sports_sport_basketball">Basket</string>
     <string name="sports_sport_hockey">Hockey su ghiaccio</string>
-    <string name="sports_sport_rugby">Rugby a 15</string>
-    <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">Mostra SportsHub</string>
     <string name="sports_show_tab_expl">La scheda SportsHub nel menu in alto. I risultati vengono scaricati solo quando è aperta.</string>
     <string name="sports_preview_fade">Dissolvenza anteprima</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Fermandoti su una partita, l\'anteprima passa a quella. Off: tieni premuto OK su una partita e scegli Anteprima.</string>
     <string name="sports_watch_full">Guarda a schermo intero</string>
     <string name="sports_region_england">Inghilterra</string>
-    <string name="sports_region_scotland">Scozia</string>
     <string name="sports_region_europe">Europa</string>
     <string name="sports_region_international">Internazionale</string>
     <string name="sports_sport_f1">Formula 1</string>

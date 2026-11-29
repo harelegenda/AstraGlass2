@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.data.sports
 
+import okhttp3.ResponseBody.Companion.toResponseBody
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -7,6 +8,54 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class EspnTest {
+
+    @Test fun regionalEpgNamesAndTransliterations() {
+        fun side(name: String) = Side(name, name, name, "", null, null)
+        val pairs = listOf(
+            Triple("FK \u017deljezni\u010dar", "H\u0160K Zrinjski Mostar", "Zeljeznicar - Zrinjski"),
+            Triple("GNK Dinamo Zagreb", "HNK Hajduk Split", "Dinamo vs Hajduk"),
+            Triple("TSV 1860 M\u00fcnchen", "Preu\u00dfen M\u00fcnster", "TSV 1860 - Preussen Muenster"),
+            Triple("NK \u0160iroki Brijeg", "FK Vele\u017e Mostar", "Siroki - Velez"),
+            Triple("\u0110akovo", "Vara\u017edin", "Djakovo - Varazdin"))
+        pairs.forEach { (h, a, text) ->
+            assertEquals(text, 0, gameMatch(text, side(h), side(a), true))
+            val candidate = org.imdtv.iptvtv.data.search.foldForSports(text)
+            assertTrue(text, teamNames(side(h), true).any { candidate.contains(it) })
+            assertEquals(null, gameMatch(h, side(h), side(a), true))
+        }
+        assertTrue("dinamo" in teamNames(side("Dinamo Zagreb"), true))
+        assertFalse("dinamo" in teamNames(side("Dinamo Zagreb")))
+        assertFalse("scotland" in Region.entries.map { it.name.lowercase() })
+        listOf("NK", "FK", "HNK", "GNK", "TSV", "SV", "FC", "SC", "VfL", "VfB", "1.").forEach {
+            assertFalse(it, normTeam(it) in teamNames(side("$it Hajduk Split"), true))
+        }
+    }
+
+
+    @Test fun regionalAliasesCoverGermanCroatianAndBosnianClubs() {
+        fun side(name: String) = Side(name, name, name, "", null, null)
+        val names = listOf(
+            "Dynamo Dresden|Dresden", "Hansa Rostock|Hansa", "Energie Cottbus|Energie",
+            "Rot-Weiss Essen|RWE", "Arminia Bielefeld|Arminia", "Erzgebirge Aue|Erzgebirge",
+            "Waldhof Mannheim|Waldhof", "1. FC Saarbr\u00fccken|Saarbruecken", "FC Ingolstadt 04|Ingolstadt",
+            "VfL Osnabr\u00fcck|Osnabrueck", "SpVgg Unterhaching|Unterhaching", "Viktoria K\u00f6ln|Viktoria Koeln",
+            "SV Sandhausen|Sandhausen", "SC Verl|Verl", "SV Wehen Wiesbaden|Wehen",
+            "HNK Rijeka|Rijeka", "NK Osijek|Osijek", "NK Lokomotiva Zagreb|Lokomotiva",
+            "NK Slaven Belupo|Slaven", "NK Istra 1961|Istra", "NK Vara\u017edin|Varazdin", "HNK Gorica|Gorica", "HNK \u0160ibenik|Sibenik",
+            "FK Sarajevo|Sarajevo", "FK Borac Banja Luka|Borac", "H\u0160K Posu\u0161je|Posusje",
+            "FK Sloga Doboj|Sloga", "FK Igman Konjic|Igman", "NK GO\u0160K Gabela|Gosk",
+            "FK Radnik Bijeljina|Radnik", "FK Sloboda Tuzla|Sloboda")
+        names.forEach { row ->
+            val (api, epg) = row.split('|')
+            assertTrue(row, gameMatch("$epg - Opponent", side(api), side("Opponent"), true) != null)
+        }
+        assertEquals(0, gameMatch("\u017deljezni\u010dar - Vara\u017edin", side("Zeljeznicar"), side("Varazdin"), true))
+        assertTrue(regionalTvNames(leagueById("soccer/ger.3")!!))
+        assertTrue(regionalTvNames(leagueById("soccer/cro.1")!!))
+        assertTrue(regionalTvNames(leagueById("soccer/bih.1")!!))
+        assertFalse(regionalTvNames(ucl))
+    }
+
     private fun fx(name: String) = Json.parseToJsonElement(javaClass.getResource("/espn/$name")!!.readText())
     private val ucl = leagueById("soccer/uefa.champions")!!
     private val eng2 = leagueById("soccer/eng.2")!!
@@ -20,11 +69,9 @@ class EspnTest {
         assertEquals(GameState.PRE, villa.state)
         assertEquals("UEFA Champions League", villa.leagueName)
         assertEquals(8, parseScoreboard(fx("scoreboard-soccer-eng2-20261124.json"), eng2).size)
-        for ((f, l) in listOf("scoreboard-nfl.json" to "football/nfl", "scoreboard-nba.json" to "basketball/nba", "scoreboard-nhl.json" to "hockey/nhl", "scoreboard-rugby-urc.json" to "rugby/270557"))
+        for ((f, l) in listOf("scoreboard-nfl.json" to "football/nfl", "scoreboard-nba.json" to "basketball/nba", "scoreboard-nhl.json" to "hockey/nhl"))
             assertTrue(f, parseScoreboard(fx(f), leagueById(l)!!).isNotEmpty())
-        val cricket = parseCricket(fx("cricket-header.json"), leagueById("cricket/header")!!)
-        assertTrue(cricket.isNotEmpty())
-        assertTrue(cricket.any { it.state == GameState.POST && it.home.score != null })
+
     }
 
     @Test fun badShapesDropGamesNotTheScreen() {
@@ -213,5 +260,85 @@ class EspnTest {
         assertEquals("D", formResult("W", "2 - 2"))
         assertEquals("L", formResult("L", "0-1"))
         assertEquals("W", formResult("W", ""))
+    }
+
+    private val atp get() = leagueById("tennis/atp")!!
+    private val wta get() = leagueById("tennis/wta")!!
+    private fun tennisFixture(tournament: String = "154-2026", category: String = "mens-singles",
+                              round: String = "Final", roundId: String = "7", date: String = "2026-01-18T23:30Z") =
+        Json.parseToJsonElement("""{"events":[{"id":"$tournament","name":"Tournament","groupings":[
+        {"grouping":{"slug":"$category"},"competitions":[{"id":"123","date":"$date",
+        "round":{"id":"$roundId","displayName":"$round"},"type":{"slug":"$category"},
+        "status":{"type":{"state":"post","shortDetail":"Final"}},"competitors":[
+        {"id":"1","type":"athlete","homeAway":"home","athlete":{"displayName":"Player One","shortName":"P. One"},
+         "linescores":[{"value":7,"tiebreak":8},{"value":6}]},
+        {"id":"2","type":"athlete","homeAway":"away","athlete":{"displayName":"Player Two"},
+         "linescores":[{"value":6,"tiebreak":6},{"value":3}]}]}]}]}]}""")
+
+    @Test fun catalogRemovesOldSportsAndAddsOptInAustria() {
+        assertEquals(null, leagueById("soccer/sco.1"))
+        assertTrue(LEAGUES.none { it.sport.key in setOf("rugby", "cricket", "boxing") })
+        val austria = leagueById("soccer/aut.1")!!
+        assertTrue(austria.optIn && austria.table && !austria.cup)
+        assertEquals(Region.AUSTRIA, austria.region)
+        assertEquals(null, leagueById("soccer/sco.tennents"))
+        assertEquals(null, leagueById("soccer/sco.cis"))
+        assertTrue(LEAGUES.none { it.id.startsWith("soccer/sco.") })
+        assertFalse(atp.table || wta.table)
+    }
+
+    @Test fun tennisSetsTiebreaksAndLocalDay() {
+        val day = java.time.LocalDate.parse("2026-01-19")
+        val zone = java.time.ZoneId.of("Europe/Sarajevo")
+        val game = parseTennis(tennisFixture(), atp, day, zone).single()
+        assertEquals("tennis:154-2026:123", game.id)
+        assertEquals("P. One", game.home.short)
+        assertEquals("7(8)  6", game.home.score)
+        assertEquals("6(6)  3", game.away.score)
+        assertEquals(8, game.tennis!!.homeSets.first().tiebreak)
+        assertTrue(parseTennis(tennisFixture(), atp, day.minusDays(1), zone).isEmpty())
+        assertEquals(GameState.POST, game.state)
+    }
+
+    @Test fun tennisAllowsOnlyMainTourEventsAndSinglesMainDraw() {
+        for (id in listOf("154", "172", "188", "189", "411", "713", "42", "413", "414", "421", "718", "315", "13", "339"))
+            assertEquals(id, 1, parseTennis(tennisFixture("$id-2026"), atp).size)
+        for (id in listOf("256", "25", "411", "713", "413", "414", "421", "718", "959", "381", "382"))
+            assertEquals(id, 1, parseTennis(tennisFixture("$id-2026", "womens-singles"), wta).size)
+        for (id in listOf("959", "199", "99999")) assertTrue(parseTennis(tennisFixture("$id-2026"), atp).isEmpty())
+        for (category in listOf("mens-doubles", "mixed-doubles", "boys-singles", "womens-singles"))
+            assertTrue(parseTennis(tennisFixture(category = category), atp).isEmpty())
+        assertTrue(parseTennis(tennisFixture(round = "Qualifying 1st Round", roundId = "11"), atp).isEmpty())
+        assertTrue(parseTennis(tennisFixture(round = "", roundId = "11"), atp).isEmpty())
+        assertTrue(parseTennis(tennisFixture(round = "Qualifying Final", roundId = "14"), atp).isEmpty())
+        assertTrue(parseTennis(Json.parseToJsonElement("{}"), atp).isEmpty())
+    }
+
+    @Test fun tennisDedupeAndLegacyFavouritesAreSafe() {
+        val game = parseTennis(tennisFixture(), atp).single()
+        val duplicate = game.copy(league = wta)
+        assertEquals(listOf(game), deduplicateTennis(listOf(game, duplicate)))
+        val (fav, rest) = favouritesFirst(listOf(game), setOf("rugby:1:Old", "cricket:2:Old"), setOf("soccer/sco.1", "soccer/sco.tennents", "soccer/sco.cis"))
+        assertTrue(fav.isEmpty())
+        assertEquals(listOf(game), rest)
+        assertEquals(listOf(game), favouritesFirst(listOf(game), setOf("tennis:1:Player One"), emptySet()).first)
+    }
+
+    @Test fun tennisDetailsRefreshScoreboardAndNeverAskTeamsOrSummary() = kotlinx.coroutines.runBlocking {
+        val urls = mutableListOf<String>()
+        val http = okhttp3.OkHttpClient.Builder().addInterceptor { chain ->
+            urls += chain.request().url.toString()
+            okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(200).message("OK").body(tennisFixture().toString().toResponseBody()).build()
+        }.build()
+        val cache = java.nio.file.Files.createTempDirectory("tennis-test").toFile()
+        try {
+            val client = EspnClient(http, Json, cache)
+            val game = parseTennis(tennisFixture(), atp).single()
+            assertEquals(game.tennis, client.match(game).value.game!!.tennis)
+            assertTrue(client.teams(atp).isEmpty())
+            assertEquals(1, urls.size)
+            assertTrue(urls.single().contains("/tennis/atp/scoreboard?dates="))
+        } finally { cache.deleteRecursively() }
     }
 }

@@ -115,6 +115,11 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                     RacePanel(g, driverTeams, favs.sportsTeams, fetched?.takeIf { it.stale }?.updatedAt, Modifier.weight(1f))
                     return@Column
                 }
+                if (g.tennis != null) {
+                    TennisPanel(g, fetched?.takeIf { it.stale }?.updatedAt, Modifier.weight(1f))
+                    return@Column
+                }
+                if (g.league.id == "soccer/aut.1") Text(gameCompetitionName(g), color = colors.text, fontSize = 14.sp)
                 val teams = m.teams.ifEmpty { listOf(TeamSheet(g.home, null, emptyList(), emptyList(), emptyList()), TeamSheet(g.away, null, emptyList(), emptyList(), emptyList())) }
                 val kits = org.imdtv.iptvtv.data.sports.kitColours(g.home, g.away)
                 fun kitOf(teamId: String?) = colour(if (teamId == g.away.id) kits.second else kits.first)
@@ -347,5 +352,38 @@ private fun StatBars(stats: List<StatLine>, home: Boolean) {
                 Text(s.away, fontSize = 11.sp, color = if (home) colors.muted else Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(44.dp))
             }
         }
+    }
+}
+
+/** Singles details share the existing panel and theme colours. */
+@Composable
+private fun TennisPanel(g: Game, staleSince: Long?, modifier: Modifier) {
+    val colors = LocalTheme.current.colors
+    val result = g.tennis ?: return
+    Column(modifier.panel().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(gameCompetitionName(g), color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(result.round, color = colors.muted, fontSize = 14.sp)
+        Text(if (g.state == GameState.PRE) dayDate(g.start) + " " + clockTime(g.start) else g.detail,
+            color = if (g.state == GameState.IN) colors.accent else colors.muted, fontSize = 16.sp)
+        val count = maxOf(result.homeSets.size, result.awaySets.size)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Spacer(Modifier.width(230.dp))
+            repeat(count) { Text(stringResource(R.string.sports_tennis_set, it + 1), modifier = Modifier.width(65.dp), color = colors.muted, fontSize = 14.sp) }
+        }
+        listOf(g.home to result.homeSets, g.away to result.awaySets).forEach { (player, sets) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.width(230.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Badge(player.logo, 28.dp)
+                    Text(player.name, color = colors.text, fontSize = 18.sp, modifier = Modifier.padding(start = 8.dp), maxLines = 2)
+                }
+                repeat(count) { index ->
+                    val set = sets.getOrNull(index)
+                    Text(set?.let { it.games.toString() + (it.tiebreak?.let { n -> "($n)" } ?: "") } ?: "",
+                        color = colors.text, fontSize = 20.sp, modifier = Modifier.width(65.dp))
+                }
+            }
+        }
+        result.court?.let { Text(it, color = colors.muted, fontSize = 14.sp) }
+        staleSince?.let { Text(stringResource(R.string.sports_updated, clockTime(it)), color = colors.muted, fontSize = 12.sp) }
     }
 }

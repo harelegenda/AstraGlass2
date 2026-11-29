@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">American football</string>
     <string name="sports_sport_basketball">Basketbal</string>
     <string name="sports_sport_hockey">IJshockey</string>
-    <string name="sports_sport_rugby">Rugby union</string>
-    <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">SportsHub tonen</string>
     <string name="sports_show_tab_expl">Het SportsHub-tabblad in het bovenmenu. Uitslagen worden alleen opgehaald terwijl het open is.</string>
     <string name="sports_preview_fade">Voorbeeld laten vervagen</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Blijf je op een wedstrijd staan, dan schakelt het voorbeeld ernaar. Uit: houd OK ingedrukt op een wedstrijd en kies Voorbeschouwing.</string>
     <string name="sports_watch_full">Volledig scherm bekijken</string>
     <string name="sports_region_england">Engeland</string>
-    <string name="sports_region_scotland">Schotland</string>
     <string name="sports_region_europe">Europa</string>
     <string name="sports_region_international">Internationaal</string>
     <string name="sports_sport_f1">Formule 1</string>

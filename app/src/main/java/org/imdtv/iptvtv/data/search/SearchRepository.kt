@@ -65,10 +65,10 @@ class SearchRepository(private val db: AppDatabase) {
 
     /** Channels from [providerId]; movies and series from every playlist [vod] gives (that one's matches first). */
     suspend fun universal(providerId: Long, strip: List<String>, query: String, cap: Int = 50,
-                          vod: suspend (Kind) -> List<Long> = { listOf(providerId) }): SearchResults = withContext(Dispatchers.Default) {
-        val words = queryWords(query)
+                          sports: Boolean = false, vod: suspend (Kind) -> List<Long> = { listOf(providerId) }): SearchResults = withContext(Dispatchers.Default) {
+        val words = queryWords(if (sports) foldForSports(query) else query)
         if (words.isEmpty()) return@withContext SearchResults.EMPTY
-        val ch = find(providerId, Kind.LIVE, strip, words, null)
+        val ch = find(providerId, Kind.LIVE, strip, words, null, sports)
         val mv = vod(Kind.MOVIE).flatMap { find(it, Kind.MOVIE, strip, words, null) }
         val se = vod(Kind.SERIES).flatMap { find(it, Kind.SERIES, strip, words, null) }
         SearchResults(
@@ -84,8 +84,8 @@ class SearchRepository(private val db: AppDatabase) {
      */
     suspend fun guide(providerId: Long, strip: List<String>, query: String, now: Long, cap: Int = 300,
                       /** SportsHub: descriptions count too, and only programmes starting by [startsBy] (and at most a day before). */
-                      inDesc: Boolean = false, startsBy: Long = Long.MAX_VALUE / 2): List<GuideHit> = withContext(Dispatchers.Default) {
-        val words = queryWords(query)
+                      inDesc: Boolean = false, startsBy: Long = Long.MAX_VALUE / 2, sports: Boolean = false): List<GuideHit> = withContext(Dispatchers.Default) {
+        val words = queryWords(if (sports) foldForSports(query) else query)
         if (words.isEmpty()) return@withContext emptyList()
         val order = index(providerId, Kind.LIVE, strip).withIndex().associate { (i, e) -> e.id to i }
         val links = order.keys.chunked(SQL_CHUNK).flatMap { db.epgDao().linksFor(it) }
@@ -98,8 +98,9 @@ class SearchRepository(private val db: AppDatabase) {
         val sources = db.epgDao().sources(providerId).associateBy { it.id }
         // Rows are on the guide's clock until shifted below: widen by the largest offset, so none ending "now" is missed.
         val slack = maxOf(db.channelDao().maxEpgOffset(providerId), sources.values.maxOfOrNull { kotlin.math.abs(it.offsetMinutes) } ?: 0) * 60_000L
-        val rows = byKey.keys.chunked(SQL_CHUNK).flatMap { if (inDesc) db.programmeDao().searchWithDesc(it, now - slack, pattern, cap, startsBy - 86_400_000L - slack, startsBy + slack) else db.programmeDao().search(it, now - slack, pattern, cap) }
-            .filter { matchesAll(foldForSearch(if (inDesc) it.title + " " + it.desc.orEmpty() else it.title), words) }
+        // Sports: select the bounded time window before folding; raw SQL LIKE cannot fold diacritics.
+        val rows = byKey.keys.chunked(SQL_CHUNK).flatMap { if (inDesc) db.programmeDao().searchWithDesc(it, now - slack, if (sports) "%" else pattern, if (sports) Int.MAX_VALUE else cap, startsBy - 86_400_000L - slack, startsBy + slack) else db.programmeDao().search(it, now - slack, pattern, cap) }
+            .filter { matchesAll((if (sports) ::foldForSports else ::foldForSearch)(if (inDesc) it.title + " " + it.desc.orEmpty() else it.title), words) }
         val channels = rows.mapNotNull { byKey[it.epgChannelKey]?.channelId }.distinct().chunked(SQL_CHUNK).flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
         rows.mapNotNull { r ->
             val ch = channels[byKey[r.epgChannelKey]?.channelId] ?: return@mapNotNull null
@@ -119,10 +120,10 @@ class SearchRepository(private val db: AppDatabase) {
     }
 
     /** Ranked ids of the matches. */
-    private suspend fun find(providerId: Long, kind: Kind, strip: List<String>, words: List<String>, categoryId: Long?): List<Long> {
+    private suspend fun find(providerId: Long, kind: Kind, strip: List<String>, words: List<String>, categoryId: Long?, sports: Boolean = false): List<Long> {
         val entries = index(providerId, kind, strip)
         return withContext(Dispatchers.Default) {
-            val hits = entries.filter { (categoryId == null || it.categoryId == categoryId) && matchesAll(it.folded, words) }
+            val hits = entries.filter { (categoryId == null || it.categoryId == categoryId) && matchesAll(if (sports) foldForSports(it.folded) else it.folded, words) }
             rank(hits.map { Hit(it.id, it.folded, it.number) }, words)
         }
     }

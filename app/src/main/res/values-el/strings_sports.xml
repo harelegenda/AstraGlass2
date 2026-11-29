@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Αμερικανικό ποδόσφαιρο</string>
     <string name="sports_sport_basketball">Μπάσκετ</string>
     <string name="sports_sport_hockey">Χόκεϊ επί πάγου</string>
-    <string name="sports_sport_rugby">Ράγκμπι</string>
-    <string name="sports_sport_cricket">Κρίκετ</string>
     <string name="sports_show_tab">Εμφάνιση SportsHub</string>
     <string name="sports_show_tab_expl">Η καρτέλα SportsHub στο επάνω μενού. Τα σκορ φορτώνονται μόνο όσο είναι ανοιχτή.</string>
     <string name="sports_preview_fade">Σταδιακή απόκρυψη προεπισκόπησης</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Όταν σταματάτε σε έναν αγώνα, η προεπισκόπηση αλλάζει σε αυτόν. Off: κρατήστε πατημένο το OK σε έναν αγώνα και επιλέξτε Προεπισκόπηση.</string>
     <string name="sports_watch_full">Παρακολούθηση σε πλήρη οθόνη</string>
     <string name="sports_region_england">Αγγλία</string>
-    <string name="sports_region_scotland">Σκωτία</string>
     <string name="sports_region_europe">Ευρώπη</string>
     <string name="sports_region_international">Διεθνή</string>
     <string name="sports_sport_f1">Formula 1</string>

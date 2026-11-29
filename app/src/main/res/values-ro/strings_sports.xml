@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Fotbal american</string>
     <string name="sports_sport_basketball">Baschet</string>
     <string name="sports_sport_hockey">Hochei pe gheață</string>
-    <string name="sports_sport_rugby">Rugby union</string>
-    <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">Afișează SportsHub</string>
     <string name="sports_show_tab_expl">Fila SportsHub din meniul de sus. Scorurile se descarcă doar cât este deschisă.</string>
     <string name="sports_preview_fade">Estompare previzualizare</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Oprirea pe un meci comută previzualizarea pe el. Oprit: ține apăsat OK pe un meci și alege Previzualizare.</string>
     <string name="sports_watch_full">Vizionează pe tot ecranul</string>
     <string name="sports_region_england">Anglia</string>
-    <string name="sports_region_scotland">Scoția</string>
     <string name="sports_region_europe">Europa</string>
     <string name="sports_region_international">Internațional</string>
     <string name="sports_sport_f1">Formula 1</string>

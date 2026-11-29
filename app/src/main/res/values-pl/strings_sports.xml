@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Futbol amerykański</string>
     <string name="sports_sport_basketball">Koszykówka</string>
     <string name="sports_sport_hockey">Hokej na lodzie</string>
-    <string name="sports_sport_rugby">Rugby union</string>
-    <string name="sports_sport_cricket">Krykiet</string>
     <string name="sports_show_tab">Pokaż SportsHub</string>
     <string name="sports_show_tab_expl">Karta SportsHub w górnym menu. Wyniki są pobierane tylko, gdy jest otwarta.</string>
     <string name="sports_preview_fade">Zanikanie podglądu</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Zatrzymanie się na meczu przełącza na niego podgląd. Wyłączone: przytrzymaj OK na meczu i wybierz Zapowiedź.</string>
     <string name="sports_watch_full">Oglądaj na pełnym ekranie</string>
     <string name="sports_region_england">Anglia</string>
-    <string name="sports_region_scotland">Szkocja</string>
     <string name="sports_region_europe">Europa</string>
     <string name="sports_region_international">Międzynarodowe</string>
     <string name="sports_sport_f1">Formuła 1</string>

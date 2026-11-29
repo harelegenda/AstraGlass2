@@ -20,3 +20,8 @@ fun <T> rank(hits: List<Hit<T>>, words: List<String>): List<T> {
     return hits.sortedWith(compareBy<Hit<T>>({ !it.folded.startsWith(first) }, { it.folded }, { it.number ?: Int.MAX_VALUE }))
         .map { it.item }
 }
+
+/** Sports-only folding, shared by candidate search and the final fixture check. */
+fun foldForSports(s: String): String = Normalizer.normalize(s, Normalizer.Form.NFKC).lowercase(Locale.ROOT)
+    .replace("\u00e4", "ae").replace("\u00f6", "oe").replace("\u00fc", "ue").replace("\u00df", "ss").replace("\u0111", "dj")
+    .let { Normalizer.normalize(it, Normalizer.Form.NFD) }.replace(Regex("\\p{M}+"), "")

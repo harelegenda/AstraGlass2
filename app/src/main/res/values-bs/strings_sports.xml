@@ -40,8 +40,6 @@
     <string name="sports_sport_american_football">Američki nogomet</string>
     <string name="sports_sport_basketball">Košarka</string>
     <string name="sports_sport_hockey">Hokej na ledu</string>
-    <string name="sports_sport_rugby">Ragbi unija</string>
-    <string name="sports_sport_cricket">Kriket</string>
     <string name="sports_show_tab">Prikaži SportsHub</string>
     <string name="sports_show_tab_expl">Kartica SportsHub u gornjem meniju. Rezultati se preuzimaju samo dok je otvorena.</string>
     <string name="sports_preview_fade">Stapanje pregleda</string>
@@ -68,9 +66,7 @@
     <string name="sports_focus_preview">Pregled pri odabiru</string>
     <string name="sports_focus_preview_expl">Zadržavanjem na utakmici prikazuje se njen pregled. Isključeno: držite OK na utakmici i odaberite Pregled.</string>
     <string name="sports_watch_full">Gledaj preko cijelog ekrana</string>
-    <!-- Favourite competitions: rugby union and rugby league together. -->
     <string name="sports_region_england">Engleska</string>
-    <string name="sports_region_scotland">Škotska</string>
     <string name="sports_region_europe">Evropa</string>
     <string name="sports_region_international">Međunarodna takmičenja</string>
     <string name="sports_sport_f1">Formula 1</string>
@@ -102,4 +98,11 @@
     <string name="sports_competition_bundesliga_2">2. Bundesliga</string>
     <string name="sports_competition_liga_3">3. liga Njemačke</string>
     <string name="sports_competition_croatian_hnl">Hrvatska liga (HNL)</string>
+    <string name="sports_sport_tennis">Tenis</string>
+    <string name="sports_region_austria">Austrija</string>
+    <string name="sports_competition_austrian_bundesliga">Austrijska Bundesliga</string>
+    <string name="sports_tennis_set">Set %1$d</string>
+    <string name="sports_fav_players">Omiljeni igrači</string>
+    <string name="sports_your_players">Tvoji igrači (OK uklanja igrača)</string>
+    <string name="sports_no_players">Odaberi ATP ili WTA za dodavanje igrača s glavnih turnira odabranog dana u favorite.</string>
 </resources>

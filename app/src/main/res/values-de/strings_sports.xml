@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">American Football</string>
     <string name="sports_sport_basketball">Basketball</string>
     <string name="sports_sport_hockey">Eishockey</string>
-    <string name="sports_sport_rugby">Rugby Union</string>
-    <string name="sports_sport_cricket">Cricket</string>
     <string name="sports_show_tab">SportsHub anzeigen</string>
     <string name="sports_show_tab_expl">Der SportsHub-Tab im oberen Menü. Ergebnisse werden nur abgerufen, solange er geöffnet ist.</string>
     <string name="sports_preview_fade">Vorschau-Überblendung</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Bleibt die Auswahl auf einem Spiel, wechselt die Vorschau dorthin. Aus: OK auf einem Spiel halten und Vorschau wählen.</string>
     <string name="sports_watch_full">Im Vollbild ansehen</string>
     <string name="sports_region_england">England</string>
-    <string name="sports_region_scotland">Schottland</string>
     <string name="sports_region_europe">Europa</string>
     <string name="sports_region_international">International</string>
     <string name="sports_sport_f1">Formel 1</string>
@@ -97,4 +94,11 @@
     <string name="sports_competition_bundesliga_2">2. Bundesliga</string>
     <string name="sports_competition_liga_3">3. Liga</string>
     <string name="sports_competition_croatian_hnl">Kroatische Liga (HNL)</string>
+    <string name="sports_sport_tennis">Tennis</string>
+    <string name="sports_region_austria">Österreich</string>
+    <string name="sports_competition_austrian_bundesliga">Österreichische Bundesliga</string>
+    <string name="sports_tennis_set">Satz %1$d</string>
+    <string name="sports_fav_players">Lieblingsspieler</string>
+    <string name="sports_your_players">Deine Spieler (OK entfernt einen)</string>
+    <string name="sports_no_players">Wähle ATP oder WTA, um Spieler der Hauptturniere am gewählten Tag zu favorisieren.</string>
 </resources>

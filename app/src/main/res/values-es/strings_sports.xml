@@ -38,8 +38,6 @@
     <string name="sports_sport_american_football">Fútbol americano</string>
     <string name="sports_sport_basketball">Baloncesto</string>
     <string name="sports_sport_hockey">Hockey sobre hielo</string>
-    <string name="sports_sport_rugby">Rugby union</string>
-    <string name="sports_sport_cricket">Críquet</string>
     <string name="sports_show_tab">Mostrar SportsHub</string>
     <string name="sports_show_tab_expl">La pestaña SportsHub del menú superior. Los resultados solo se consultan mientras está abierta.</string>
     <string name="sports_preview_fade">Desvanecer vista previa</string>
@@ -67,7 +65,6 @@
     <string name="sports_focus_preview_expl">Al detenerte en un partido, la vista previa cambia a él. Desactivado: mantén OK en un partido y elige Previa.</string>
     <string name="sports_watch_full">Ver a pantalla completa</string>
     <string name="sports_region_england">Inglaterra</string>
-    <string name="sports_region_scotland">Escocia</string>
     <string name="sports_region_europe">Europa</string>
     <string name="sports_region_international">Internacional</string>
     <string name="sports_sport_f1">Fórmula 1</string>
