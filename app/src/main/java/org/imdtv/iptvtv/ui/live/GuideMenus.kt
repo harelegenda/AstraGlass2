@@ -107,7 +107,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             if (vm.settings.value.parentalOn) add(stringResource(if (m.ch.parentalLock) R.string.live_menu_parental_off else R.string.live_menu_parental_on) to {
                 vm.setChannelLock(m.ch, !m.ch.parentalLock); state.menu = null })
             // Picks the channel up in place, as categories move: arrows carry it, OK drops, Back cancels.
-            if (state.hasGrid && entry != null && entry != RailEntry.Recent) add(stringResource(R.string.live_menu_move) to {
+            if (state.hasGrid && entry != null && entry != RailEntry.Recent && entry != RailEntry.CatchUp) add(stringResource(R.string.live_menu_move) to {
                 if (vm.selectedSort.value == SortBy.MANUAL) { state.rowMove = RowMove(m.ch, vm.channels.value); state.menu = null } else entry?.let { state.menu = GuideMenu.ToManual(m.ch, it) }
             })
             add(stringResource(R.string.live_menu_rename) to { state.menu = GuideMenu.Rename(m.ch) })
@@ -188,7 +188,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             val items = listOf(stringResource(R.string.live_menu_use_guide_offset) to { vm.setEpgOffset(m.ch, null); state.menu = null }) +
                 steps.map { s -> formatOffset(s) to { vm.setEpgOffset(m.ch, s); state.menu = null } }
             ContextMenu(stringResource(R.string.live_menu_epg_offset_title, m.ch.displayName(strip)), items,
-                (steps.indexOf(m.ch.epgOffsetMinutes ?: 0) + 1).takeIf { it > 0 } ?: 0) { state.menu = null } // on the current value, else 0:00
+                m.ch.epgOffsetMinutes?.let { steps.indexOf(it) + 1 } ?: 0) { state.menu = null } // on the current value, else Use guide offset: OK on 0:00 pinned the channel to 0, so the guide's offset no longer reached it
         }
         is GuideMenu.AudioSync -> {
             val own = vm.channelAudioDelay(m.ch)

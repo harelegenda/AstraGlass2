@@ -327,4 +327,6 @@
     <string name="set_a_account_expires">Expira em %1$s</string>
     <string name="set_a_account_no_expiry">Sem data de expiração</string>
     <string name="set_a_account_connections">%1$d de %2$d ligações em uso</string>
+    <string name="set_a_time_offset_all">Desvio horário: todos os guias</string>
+    <string name="set_a_time_offset_all_expl">Define o mesmo desvio para todos os guias abaixo. Um canal com desvio próprio mantém-no</string>
 </resources>

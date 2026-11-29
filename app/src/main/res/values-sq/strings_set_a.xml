@@ -328,4 +328,6 @@
     <string name="set_a_account_expires">Skadon më %1$s</string>
     <string name="set_a_account_no_expiry">Pa datë skadimi</string>
     <string name="set_a_account_connections">%1$d nga %2$d lidhje në përdorim</string>
+    <string name="set_a_time_offset_all">Zhvendosja e orës: të gjithë guidat</string>
+    <string name="set_a_time_offset_all_expl">Vendos të njëjtën zhvendosje për të gjitha guidat më poshtë. Një kanal me zhvendosje të vetën e ruan atë</string>
 </resources>

@@ -327,4 +327,6 @@
     <string name="set_a_account_expires">Går ut %1$s</string>
     <string name="set_a_account_no_expiry">Inget utgångsdatum</string>
     <string name="set_a_account_connections">%1$d av %2$d anslutningar används</string>
+    <string name="set_a_time_offset_all">Tidsförskjutning: alla guider</string>
+    <string name="set_a_time_offset_all_expl">Ger alla guider nedan samma förskjutning. En kanal med egen förskjutning behåller den</string>
 </resources>

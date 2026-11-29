@@ -273,6 +273,9 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
     fun learnedHeight(item: VodItem): Int? = learnedHeights.value[heightKey(item)]
     private var learn: kotlinx.coroutines.Job? = null
+    /** #71: the link playing and where its intro is. */
+    val intro = MutableStateFlow<Pair<String, LongRange>?>(null)
+    private var introJob: kotlinx.coroutines.Job? = null
     /** The episode started last: its link, series and remoteId. */
     private var playing: Triple<String, VodItem, String>? = null
 
@@ -337,6 +340,11 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY)
         learn?.cancel()
+        introJob?.cancel()
+        intro.value = null
+        if (p?.type?.mediaServer == true && item?.kind == Kind.SERIES && episode.isNotEmpty()) introJob = viewModelScope.launch {
+            runCatching { source(p).intro(episode) }.onFailure { Log.i("IptvVod", "No intro markers: $it") }.getOrNull()?.let { intro.value = url to it }
+        }
         playing = item?.takeIf { it.kind == Kind.SERIES }?.let { Triple(url, it, episode) }
         if (item == null) return
         p?.let { c.watchProgress.start(it.id, item.kind, item.id, episode, url) }

@@ -327,4 +327,6 @@
     <string name="set_a_account_expires">Läuft ab am %1$s</string>
     <string name="set_a_account_no_expiry">Kein Ablaufdatum</string>
     <string name="set_a_account_connections">%1$d von %2$d Verbindungen in Benutzung</string>
+    <string name="set_a_time_offset_all">Zeitversatz: alle Programmführer</string>
+    <string name="set_a_time_offset_all_expl">Setzt alle Quellen unten auf denselben Versatz. Ein Sender mit eigenem Versatz behält ihn</string>
 </resources>

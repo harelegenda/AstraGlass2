@@ -157,6 +157,9 @@ fun EpgSourcesPage(vm: SettingsViewModel, modifier: Modifier, first: FocusReques
                     form["url"].orEmpty().split(Regex("""[\s,]+""")).filter { Uri.parse(it).host != null }.forEach { vm.addSource(p.id, it) }
                 }, Modifier.fillMaxWidth().padding(top = 6.dp).bringIntoViewRequester(qrSpot),
                 done = stringResource(R.string.set_a_phone_epg_done))
+            // One offset for every source: each has its own, so setting one left the channels matched to the others unchanged.
+            if (sources.size > 1) StepperRow(stringResource(R.string.set_a_time_offset_all), stringResource(R.string.set_a_time_offset_all_expl), OFFSET_STEPS,
+                sources.map { it.offsetMinutes }.distinct().singleOrNull() ?: 0, ::formatOffset, Modifier.padding(top = 12.dp)) { vm.setOffsetAll(p.id, it) }
             sources.forEach { s ->
                 key(s.id) {
                     var confirmRemove by remember { mutableStateOf(false) }

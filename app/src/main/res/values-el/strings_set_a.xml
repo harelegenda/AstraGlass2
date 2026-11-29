@@ -327,4 +327,6 @@
     <string name="set_a_account_expires">Λήγει %1$s</string>
     <string name="set_a_account_no_expiry">Χωρίς ημερομηνία λήξης</string>
     <string name="set_a_account_connections">%1$d από %2$d συνδέσεις σε χρήση</string>
+    <string name="set_a_time_offset_all">Χρονική μετατόπιση: όλοι οι οδηγοί</string>
+    <string name="set_a_time_offset_all_expl">Ορίζει την ίδια μετατόπιση σε όλους τους παρακάτω οδηγούς. Ένα κανάλι με δική του μετατόπιση τη διατηρεί</string>
 </resources>

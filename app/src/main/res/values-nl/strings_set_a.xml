@@ -327,4 +327,6 @@
     <string name="set_a_account_expires">Verloopt op %1$s</string>
     <string name="set_a_account_no_expiry">Geen vervaldatum</string>
     <string name="set_a_account_connections">%1$d van %2$d verbindingen in gebruik</string>
+    <string name="set_a_time_offset_all">Tijdverschuiving: alle gidsen</string>
+    <string name="set_a_time_offset_all_expl">Geeft alle gidsen hieronder dezelfde verschuiving. Een zender met een eigen verschuiving houdt die</string>
 </resources>

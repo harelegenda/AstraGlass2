@@ -50,6 +50,7 @@ import java.util.concurrent.TimeUnit
 @Serializable data class PlexStream(val streamType: Int = 0, val key: String? = null, val codec: String = "", val languageCode: String? = null, val displayTitle: String? = null)
 @Serializable data class PlexPart(val key: String, @SerialName("Stream") val streams: List<PlexStream> = emptyList())
 @Serializable data class PlexMedia(val height: Int? = null, @SerialName("Part") val parts: List<PlexPart> = emptyList())
+@Serializable data class PlexMarker(val type: String = "", @SerialName("startTimeOffset") val start: Long = 0, @SerialName("endTimeOffset") val end: Long = 0)
 @Serializable data class PlexItem(
     val ratingKey: String, val title: String = "", val year: Int? = null, val rating: Double? = null, val audienceRating: Double? = null,
     val addedAt: Long? = null, val thumb: String? = null, val art: String? = null, val summary: String? = null, val duration: Long? = null,
@@ -59,6 +60,7 @@ import java.util.concurrent.TimeUnit
     @SerialName("Genre") val genres: List<PlexTag> = emptyList(),
     @SerialName("Director") val directors: List<PlexTag> = emptyList(),
     @SerialName("Role") val roles: List<PlexTag> = emptyList(),
+    @SerialName("Marker") val markers: List<PlexMarker> = emptyList(),
 )
 
 /** A server the account can use, with the token for it (a shared server has its own) and its addresses, best first. */
@@ -210,6 +212,9 @@ class PlexSource(
                 .use { if (!it.isSuccessful) throw PlexException(it.code, u.encodedPath) }
         }
     }
+
+    override suspend fun intro(id: String) = get(url("/library/metadata/$id", "includeMarkers" to "1")).items.firstOrNull()
+        ?.markers?.firstOrNull { it.type == "intro" && it.end > it.start }?.let { it.start..it.end }
 
     /** #47: Plex lists a sidecar .srt/.ass/.vtt as a subtitle stream (type 3) with its own key; embedded ones have none. */
     override suspend fun subtitles(id: String) = get(url("/library/metadata/$id")).items.firstOrNull()?.media?.firstOrNull()?.parts?.firstOrNull()

@@ -327,4 +327,6 @@
     <string name="set_a_account_expires">Caduca el %1$s</string>
     <string name="set_a_account_no_expiry">Sin fecha de caducidad</string>
     <string name="set_a_account_connections">%1$d de %2$d conexiones en uso</string>
+    <string name="set_a_time_offset_all">Desfase horario: todas las guías</string>
+    <string name="set_a_time_offset_all_expl">Pone el mismo desfase a todas las guías de abajo. Un canal con desfase propio lo conserva</string>
 </resources>

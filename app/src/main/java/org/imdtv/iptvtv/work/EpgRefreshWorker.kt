@@ -19,7 +19,6 @@ import org.imdtv.iptvtv.data.epg.EpgImporter
 import org.imdtv.iptvtv.data.epg.epgErrorStatus
 import org.imdtv.iptvtv.data.epg.epgOkStatus
 import org.imdtv.iptvtv.data.epg.selectSources
-import org.imdtv.iptvtv.data.db.ORIGIN_EPGSHARE
 import org.imdtv.iptvtv.data.settings.GuideKind
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
@@ -61,7 +60,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 runCatching { c.epgShare.sync(p.id) }.onFailure { e ->
                     if (e is CancellationException) throw e // a stopped run must not write "Job was cancelled" as a status
                     Log.w(EpgImporter.TAG, "epgshare01 list failed", e)
-                    c.db.epgDao().sources(p.id).filter { it.origin == ORIGIN_EPGSHARE }.forEach { c.db.epgDao().setStatus(it.id, epgErrorStatus(e)) }
+                    // Not a status: the known files are still imported below, and say themselves how that went.
                 }
             }
             val all = c.db.epgDao().sources(p.id)
@@ -74,7 +73,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 if (importedThisRun(s.lastFetched, started, runAttemptCount) || sameDays && (s.lastFetched ?: 0) >= queued) continue
                 attempted++
                 // One bad source must not block the others; keep its previous guide (importer is atomic).
-                runCatching { c.epgImporter.import(s, settings.epgDaysToKeep, settings.epgPastDays) }
+                runCatching { c.epgImporter.import(s, settings.epgDaysToKeep, settings.epgPastDays, catchUp = settings.catchUpOn) }
                     .onSuccess { c.db.epgDao().setStatus(s.id, epgOkStatus(applicationContext, System.currentTimeMillis(), it, ZoneId.systemDefault())) }
                     .onFailure {
                         if (it is CancellationException) throw it

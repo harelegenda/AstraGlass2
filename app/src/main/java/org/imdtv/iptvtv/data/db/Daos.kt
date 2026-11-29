@@ -111,6 +111,8 @@ abstract class CategoryDao {
     }
 }
 
+/** A guide channel (xmltv id) and the longest archive of the channels it is linked to. */
+data class ArchiveDays(val id: String, val days: Int)
 data class MergeCount(val id: Long, val n: Int)
 
 /** A name to search; [number] is the shown channel number (custom first). */
@@ -123,6 +125,17 @@ abstract class ChannelDao {
            ORDER BY sortOrder IS NULL, sortOrder, coalesce(customNumber, number) IS NULL, coalesce(customNumber, number), coalesce(customName, name)"""
     )
     abstract fun observeByCategory(categoryId: Long): Flow<List<ChannelEntity>>
+
+    /** The channels with catch-up, of the categories shown (#75). */
+    @Query("""SELECT ch.* FROM channel ch LEFT JOIN category c ON c.id = ch.categoryId
+              WHERE ch.providerId = :providerId AND ch.archiveDays IS NOT NULL AND ch.hidden = 0 AND ch.mergedInto IS NULL AND coalesce(c.hidden, 0) = 0
+              ORDER BY ch.sortOrder IS NULL, ch.sortOrder, coalesce(ch.customNumber, ch.number) IS NULL, coalesce(ch.customNumber, ch.number), coalesce(ch.customName, ch.name)""")
+    abstract fun observeCatchUp(providerId: Long): Flow<List<ChannelEntity>>
+    @Query("SELECT * FROM channel WHERE providerId = :providerId AND archiveDays IS NOT NULL AND hidden = 0 AND mergedInto IS NULL")
+    abstract suspend fun withArchive(providerId: Long): List<ChannelEntity>
+    @Query("""SELECT count(*) FROM channel ch LEFT JOIN category c ON c.id = ch.categoryId
+              WHERE ch.providerId = :providerId AND ch.archiveDays IS NOT NULL AND ch.hidden = 0 AND ch.mergedInto IS NULL AND coalesce(c.hidden, 0) = 0""")
+    abstract fun observeCatchUpCount(providerId: Long): Flow<Int>
 
     @Query("SELECT categoryId, count(*) AS n FROM channel WHERE providerId = :providerId AND hidden = 0 AND mergedInto IS NULL GROUP BY categoryId")
     abstract suspend fun counts(providerId: Long): List<CategoryCount>
@@ -353,6 +366,13 @@ abstract class ProgrammeDao {
     )
     abstract suspend fun search(keys: List<String>, now: Long, pattern: String, limit: Int): List<ProgrammeEntity>
 
+    /** Catch-up search (#75): programmes over by [now], newest first. */
+    @Query(
+        """SELECT * FROM programme WHERE epgChannelKey IN (:keys) AND stop > :from AND stop <= :now AND title LIKE :pattern ESCAPE '\'
+           AND gen = (SELECT gen FROM epg_source WHERE id = programme.sourceId) ORDER BY start DESC LIMIT :limit"""
+    )
+    abstract suspend fun searchPast(keys: List<String>, from: Long, now: Long, pattern: String, limit: Int): List<ProgrammeEntity>
+
     /** SportsHub: as [search], but the title or the description may hold [pattern]. */
     @Query(
         """SELECT * FROM programme WHERE epgChannelKey IN (:keys) AND start BETWEEN :from AND :until AND stop > :now
@@ -387,6 +407,10 @@ abstract class ProgrammeDao {
 
 @Dao
 interface EpgDao {
+    @Query("""SELECT l.xmltvId AS id, MAX(ch.archiveDays) AS days FROM epg_link l JOIN channel ch ON ch.id = l.channelId
+              WHERE l.sourceId = :sourceId AND ch.archiveDays IS NOT NULL GROUP BY l.xmltvId""")
+    suspend fun archiveDays(sourceId: Long): List<ArchiveDays>
+
     @Insert suspend fun insertSource(s: EpgSourceEntity): Long
     @Update suspend fun updateSource(s: EpgSourceEntity)
     @Query("SELECT * FROM epg_source WHERE providerId = :providerId ORDER BY priority")
@@ -397,6 +421,7 @@ interface EpgDao {
     @Query("DELETE FROM epg_source WHERE id = :id") suspend fun deleteSource(id: Long)
     @Query("DELETE FROM epg_link WHERE sourceId = :sourceId") suspend fun deleteLinksForSource(sourceId: Long)
     @Query("UPDATE epg_source SET name = :name WHERE id = :id") suspend fun renameSource(id: Long, name: String?)
+    @Query("UPDATE epg_source SET offsetMinutes = :minutes WHERE providerId = :providerId") suspend fun setOffsetAll(providerId: Long, minutes: Int)
     @Query("UPDATE epg_source SET offsetMinutes = :minutes WHERE id = :id") suspend fun setOffset(id: Long, minutes: Int)
     @Query("UPDATE epg_source SET url = :url WHERE id = :id") suspend fun setUrl(id: Long, url: String)
 

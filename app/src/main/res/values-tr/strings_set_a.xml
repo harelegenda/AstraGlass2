@@ -327,4 +327,6 @@
     <string name="set_a_account_expires">Bitiş: %1$s</string>
     <string name="set_a_account_no_expiry">Bitiş tarihi yok</string>
     <string name="set_a_account_connections">%2$d bağlantıdan %1$d kullanımda</string>
+    <string name="set_a_time_offset_all">Saat farkı: tüm rehberler</string>
+    <string name="set_a_time_offset_all_expl">Aşağıdaki tüm rehberlere aynı farkı uygular. Kendi farkı olan kanal onu korur</string>
 </resources>
