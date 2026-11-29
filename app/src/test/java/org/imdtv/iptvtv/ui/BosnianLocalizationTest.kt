@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 import org.w3c.dom.Element
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [28], application = Application::class)
+@Config(sdk = [25], application = Application::class)
 class BosnianLocalizationTest {
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val locale = Locale.forLanguageTag("bs")

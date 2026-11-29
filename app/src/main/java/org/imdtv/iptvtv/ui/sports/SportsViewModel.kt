@@ -283,7 +283,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // --- Standings and team picker: fetched when their page opens. ---
-    suspend fun standings(l: League): Fetched<List<Table>>? = runCatching { sports.standings(l) }.getOrNull()
+    suspend fun standings(l: League): Fetched<List<Table>> = sports.standings(l)
 
     /**
      * Each team's last five (oldest first) from its latest result; the standings feed has no form. A week at a time, up to

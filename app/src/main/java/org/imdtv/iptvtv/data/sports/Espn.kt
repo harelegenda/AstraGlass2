@@ -65,7 +65,8 @@ val LEAGUES = listOf(
     extra("conmebol.america", "Copa América", Region.INTERNATIONAL, cup = true, table = true),
     extra("afc.asian.cup", "AFC Asian Cup", Region.INTERNATIONAL, cup = true, table = true),
     extra("caf.nations", "Africa Cup of Nations", Region.INTERNATIONAL, cup = true, table = true),
-    League(Sport.AMERICAN_FOOTBALL, "nfl", "NFL"), League(Sport.BASKETBALL, "nba", "NBA"), League(Sport.HOCKEY, "nhl", "NHL"),
+    League(Sport.AMERICAN_FOOTBALL, "nfl", "NFL"), League(Sport.BASKETBALL, "nba", "NBA"),
+    League(Sport.BASKETBALL, "euroleague", "EuroLeague", Region.EUROPE, table = true, optIn = true), League(Sport.BASKETBALL, "eurocup", "EuroCup", Region.EUROPE, table = true, optIn = true), League(Sport.HOCKEY, "nhl", "NHL"),
     League(Sport.TENNIS, "atp", "ATP", table = false), League(Sport.TENNIS, "wta", "WTA", table = false),
     League(Sport.F1, "f1", "Formula 1", table = true),
 )
@@ -88,6 +89,7 @@ data class Game(
     /** F1: the session; [home] and [away] are then both the Grand Prix. */
     val race: Race? = null,
     val tennis: TennisResult? = null,
+    val basketball: BasketballResult? = null,
 ) {
     // Every F1 team is in every session.
     fun has(teamKey: String) = if (race != null) teamKey.startsWith(league.sport.key + ":") else teamKey == teamKey(league.sport, home.id) || teamKey == teamKey(league.sport, away.id)
@@ -155,6 +157,12 @@ fun parseTennis(root: JsonElement, league: League, day: LocalDate? = null,
         }
     })
 }
+
+data class BasketballPeriod(val home: Int?, val away: Int?)
+data class BasketballResult(val periods: List<BasketballPeriod>)
+
+fun tableColumns(l: League): List<String> = if (usesEuroLeague(l))
+    listOf("gamesPlayed", "wins", "losses", "pointsFor", "pointsAgainst", "pointDifferential") else tableColumns(l.sport)
 
 enum class RaceSession { FP1, FP2, FP3, SPRINT_QUALIFYING, SPRINT, QUALIFYING, RACE }
 /** One session of a race weekend: [gp] "Qatar Grand Prix", [place] the words a guide may name it by, [order] the drivers in finishing (or running) order. */
@@ -506,7 +514,7 @@ private val REGIONAL_ALIASES = listOf(
 ).map { row -> row.split('|') }
 
 /** The names a team may go by in a programme title, normalised. */
-private fun legacyTeamNames(side: Side): Set<String> = (listOf(side.name, side.short) + ALIASES[side.name.lowercase()].orEmpty()).map(::normTeam)
+private fun legacyTeamNames(side: Side): Set<String> = (listOf(side.name, side.short) + euroLeagueAliases(side) + ALIASES[side.name.lowercase()].orEmpty()).map(::normTeam)
     .let { n -> n + n.mapNotNull { it.substringAfterLast(' ', "").takeIf { w -> w.length >= 4 && w !in GENERIC_TEAM_WORDS } } } // "CSU Craiova" → "craiova"
     .filter { it.length >= 3 }.toSet()
 

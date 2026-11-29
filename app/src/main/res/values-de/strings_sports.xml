@@ -101,4 +101,12 @@
     <string name="sports_fav_players">Lieblingsspieler</string>
     <string name="sports_your_players">Deine Spieler (OK entfernt einen)</string>
     <string name="sports_no_players">Wähle ATP oder WTA, um Spieler der Hauptturniere am gewählten Tag zu favorisieren.</string>
+    <string name="sports_competition_euroleague">EuroLeague</string>
+    <string name="sports_quarter">Viertel</string>
+    <string name="sports_overtime">Verlängerung</string>
+    <string name="sports_basketball_pf">Pkt+</string>
+    <string name="sports_basketball_pa">Pkt−</string>
+    <string name="sports_basketball_diff">Diff</string>
+    <string name="sports_competition_eurocup">EuroCup</string>
+    <string name="sports_table_error">Tabelle konnte nicht geladen werden.</string>
 </resources>

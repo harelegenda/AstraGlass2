@@ -105,4 +105,12 @@
     <string name="sports_fav_players">Favourite players</string>
     <string name="sports_your_players">Your players (OK removes one)</string>
     <string name="sports_no_players">Choose ATP or WTA to favourite players from the main tournaments on the selected day.</string>
+    <string name="sports_competition_euroleague">EuroLeague</string>
+    <string name="sports_quarter">Quarter</string>
+    <string name="sports_overtime">Overtime</string>
+    <string name="sports_basketball_pf">PF</string>
+    <string name="sports_basketball_pa">PA</string>
+    <string name="sports_basketball_diff">Diff</string>
+    <string name="sports_competition_eurocup">EuroCup</string>
+    <string name="sports_table_error">Could not load standings.</string>
 </resources>

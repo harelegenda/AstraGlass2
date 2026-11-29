@@ -14,3 +14,5 @@ private/
 
 # Claude Code personal settings
 .claude/settings.local.json
+# Local metadata build and test logs
+/metadata-*.log

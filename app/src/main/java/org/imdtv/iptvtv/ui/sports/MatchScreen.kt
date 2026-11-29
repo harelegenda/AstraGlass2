@@ -120,6 +120,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                     return@Column
                 }
                 if (g.league.id == "soccer/aut.1") Text(gameCompetitionName(g), color = colors.text, fontSize = 14.sp)
+                EuroLeaguePeriods(g)
                 val teams = m.teams.ifEmpty { listOf(TeamSheet(g.home, null, emptyList(), emptyList(), emptyList()), TeamSheet(g.away, null, emptyList(), emptyList(), emptyList())) }
                 val kits = org.imdtv.iptvtv.data.sports.kitColours(g.home, g.away)
                 fun kitOf(teamId: String?) = colour(if (teamId == g.away.id) kits.second else kits.first)

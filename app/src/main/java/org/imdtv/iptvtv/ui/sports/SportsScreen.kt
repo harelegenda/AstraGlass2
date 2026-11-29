@@ -36,6 +36,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -114,6 +115,8 @@ fun sportName(s: Sport) = stringResource(when (s) {
 
 @Composable
 internal fun competitionName(l: League): String = when (l.id) {
+    "basketball/euroleague" -> stringResource(R.string.sports_competition_euroleague)
+    "basketball/eurocup" -> stringResource(R.string.sports_competition_eurocup)
     "soccer/aut.1" -> stringResource(R.string.sports_competition_austrian_bundesliga)
     "soccer/ger.2" -> stringResource(R.string.sports_competition_bundesliga_2)
     "soccer/ger.3" -> stringResource(R.string.sports_competition_liga_3)
@@ -134,7 +137,7 @@ internal fun competitionName(l: League): String = when (l.id) {
 }
 
 @Composable
-internal fun gameCompetitionName(g: Game): String = if (g.league.id == "soccer/aut.1") competitionName(g.league) else g.leagueName
+internal fun gameCompetitionName(g: Game): String = if (g.league.id == "soccer/aut.1" || org.imdtv.iptvtv.data.sports.usesEuroLeague(g.league)) competitionName(g.league) else g.leagueName
 
 @Composable
 private fun regionName(r: org.imdtv.iptvtv.data.sports.Region) = when (r) {
@@ -640,6 +643,7 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
+        EuroLeaguePeriods(g)
         if (g.state != GameState.PRE) Text(g.detail, fontSize = 11.sp, color = if (g.state == GameState.IN) colors.accent else colors.muted, modifier = Modifier.padding(top = 6.dp))
     }
 }
@@ -768,9 +772,14 @@ private fun DropDown(label: String, options: List<String>, selected: Int, modifi
 private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     val colors = LocalTheme.current.colors
     val all = vm.leagues(sport).filter { it.table }
-    val leagues = all.filter { it.id in s.sportsLeagues }.ifEmpty { all }
+    val leagues = all.sortedBy { it.id !in s.sportsLeagues }
     var league by remember(sport) { mutableStateOf(leagues.firstOrNull()) }
-    val tables by produceState<org.imdtv.iptvtv.data.sports.Fetched<List<Table>>?>(null, league) { value = null; value = league?.let { vm.standings(it) } }
+    var tableFailed by remember { mutableStateOf(false) }
+    val tables by produceState<org.imdtv.iptvtv.data.sports.Fetched<List<Table>>?>(null, league) { value = null; tableFailed = false
+        try { value = league?.let { vm.standings(it) } }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { tableFailed = true }
+    }
     val football = sport == Sport.FOOTBALL
     val form by produceState(emptyMap<String, String>(), league, tables) {
         value = emptyMap()
@@ -789,14 +798,17 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
             .focusProperties { exit = { if (it == androidx.compose.ui.focus.FocusDirection.Up) picker else FocusRequester.Default } }.focusGroup()) {
             val t = tables
             // Each sport's own columns (ESPN stat names); football's headings are translated, the others are ESPN's own.
-            val cols = org.imdtv.iptvtv.data.sports.tableColumns(sport)
+            val cols = org.imdtv.iptvtv.data.sports.tableColumns(league ?: leagues.first())
             val footballHeads = listOf(R.string.sports_col_played, R.string.sports_col_won, R.string.sports_col_drawn, R.string.sports_col_lost,
                 R.string.sports_col_gf, R.string.sports_col_ga, R.string.sports_col_gd, R.string.sports_col_pts).map { stringResource(it) }
-            val heads = if (football) footballHeads else cols.map { c -> t?.value?.firstNotNullOfOrNull { it.abbr[c] } ?: c }
+            val euroHeads = listOf(R.string.sports_col_played, R.string.sports_col_won, R.string.sports_col_lost,
+                R.string.sports_basketball_pf, R.string.sports_basketball_pa, R.string.sports_basketball_diff).map { stringResource(it) }
+            val heads = if (league?.let { org.imdtv.iptvtv.data.sports.usesEuroLeague(it) } == true) euroHeads else if (football) footballHeads else cols.map { c -> t?.value?.firstNotNullOfOrNull { it.abbr[c] } ?: c }
             val bold = cols.indexOfFirst { it == "points" || it == "championshipPts" || it == "winPercent" }
             when {
+                tableFailed -> Text(stringResource(R.string.sports_table_error), color = colors.muted, modifier = Modifier.align(Alignment.Center))
                 t == null -> Spinner(Modifier.align(Alignment.Center), 20.dp, colors.muted)
-                t.value.isEmpty() -> Text(stringResource(R.string.sports_no_tables), fontSize = 13.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center))
+                t.value.all { it.rows.isEmpty() } -> Text(stringResource(R.string.sports_no_tables), fontSize = 13.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (t.stale) item { Text(stringResource(R.string.sports_updated, clockTime(t.updatedAt)), fontSize = 11.sp, color = colors.muted) }
                     for (table in t.value) {
@@ -859,6 +871,22 @@ private fun TennisSummary(g: Game) {
             Text(side.short, modifier = Modifier.padding(start = 6.dp).width(140.dp), color = colors.text,
                 fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(side.score.orEmpty(), color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+internal fun EuroLeaguePeriods(g: Game) {
+    if (!org.imdtv.iptvtv.data.sports.usesEuroLeague(g.league)) return
+    val result = g.basketball ?: return
+    val colors = LocalTheme.current.colors
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        result.periods.forEachIndexed { i, period ->
+            val label = if (i < 4) stringResource(R.string.sports_quarter) + " ${i + 1}" else stringResource(R.string.sports_overtime) + " ${i - 3}"
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(label, color = colors.muted, fontSize = 10.sp)
+                Text("${period.home ?: "–"}:${period.away ?: "–"}", color = colors.text, fontSize = 12.sp)
+            }
         }
     }
 }

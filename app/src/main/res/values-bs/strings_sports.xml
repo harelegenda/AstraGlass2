@@ -105,4 +105,12 @@
     <string name="sports_fav_players">Omiljeni igrači</string>
     <string name="sports_your_players">Tvoji igrači (OK uklanja igrača)</string>
     <string name="sports_no_players">Odaberi ATP ili WTA za dodavanje igrača s glavnih turnira odabranog dana u favorite.</string>
+    <string name="sports_competition_euroleague">EuroLeague</string>
+    <string name="sports_quarter">Četvrtina</string>
+    <string name="sports_overtime">Produžetak</string>
+    <string name="sports_basketball_pf">P+</string>
+    <string name="sports_basketball_pa">P−</string>
+    <string name="sports_basketball_diff">Raz</string>
+    <string name="sports_competition_eurocup">EuroCup</string>
+    <string name="sports_table_error">Tabelu nije moguće učitati.</string>
 </resources>

@@ -7,6 +7,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [25], application = android.app.Application::class)
 class EspnTest {
 
     @Test fun regionalEpgNamesAndTransliterations() {
@@ -331,7 +333,7 @@ class EspnTest {
             okhttp3.Response.Builder().request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
                 .code(200).message("OK").body(tennisFixture().toString().toResponseBody()).build()
         }.build()
-        val cache = java.nio.file.Files.createTempDirectory("tennis-test").toFile()
+        val cache = java.io.File.createTempFile("tennis-test", "cache").apply { check(delete()); check(mkdir()) }
         try {
             val client = EspnClient(http, Json, cache)
             val game = parseTennis(tennisFixture(), atp).single()
