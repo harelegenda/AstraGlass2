@@ -265,9 +265,28 @@ class AppContainer(context: Context) {
     /** Removes a recording's file wherever it is (box, USB drive or network share). */
     suspend fun deleteRecordingFile(r: org.imdtv.iptvtv.recording.RecordingEntity) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val loc = r.location ?: return@withContext
-        if (loc.startsWith("smb://")) org.imdtv.iptvtv.recording.SmbStore(smbSettings(settings.settings.first())).delete(loc) else java.io.File(loc).delete()
+        if (loc.startsWith("smb://")) org.imdtv.iptvtv.recording.SmbStore(smbSettings(settings.settings.first())).delete(loc) else {
+            val file = java.io.File(loc)
+            val roots = if (r.storage == org.imdtv.iptvtv.recording.RecStorage.USB)
+                org.imdtv.iptvtv.recording.usbDirs(appContext).mapNotNull { it.parentFile }
+            else listOf(appContext.filesDir)
+            val root = roots.firstOrNull { file.absolutePath.startsWith(it.absolutePath + java.io.File.separator) }
+                ?: throw java.io.IOException("Recording storage is unavailable")
+            deleteLocalRecordingFile(file, root)
+        }
     }
 
     fun smbSettings(s: org.imdtv.iptvtv.data.settings.AppSettings) =
         org.imdtv.iptvtv.recording.SmbSettings(s.smbServer.trim(), s.smbShare.trim(), s.smbFolder.trim(), s.smbUser.trim(), s.smbPassword)
+}
+
+/** API 25: verify the medium and nearest existing parent before accepting an absent file. */
+internal fun deleteLocalRecordingFile(file: java.io.File, storageRoot: java.io.File) {
+    if (!storageRoot.isDirectory || storageRoot.list() == null)
+        throw java.io.IOException("Recording storage is unavailable")
+    if (file.delete()) return
+    if (file.exists()) throw java.io.IOException("Could not delete recording file")
+    val parent = generateSequence(file.parentFile) { it.parentFile }.firstOrNull { it.exists() }
+    if (parent == null || !parent.isDirectory || parent.list() == null)
+        throw java.io.IOException("Recording folder is unavailable")
 }

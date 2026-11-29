@@ -134,8 +134,11 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
     }
 
     override fun delete(location: String) {
-        val (server, share, path) = parseSmbLocation(location) ?: return
-        connectShare(s, server, share).use { it.share.rm(path.replace('/', '\\')) }
+        val (server, share, path) = parseSmbLocation(location) ?: throw IOException("Invalid SMB recording location")
+        // Connect outside missing-path handling: missing shares and login failures are real errors.
+        connectShare(s, server, share).use { c ->
+            deleteSmbRecordingFile { c.share.rm(path.replace('/', '\\')) }
+        }
     }
 
     override fun freeBytes(): Long? = try { connectShare(s).use { it.share.shareInformation.freeSpace } }
@@ -218,5 +221,13 @@ class SmbDataSource(private val settings: () -> SmbSettings) : BaseDataSource(tr
         runCatching { file?.close() }; file = null
         c?.close(); c = null
         if (uri != null) { uri = null; transferEnded() }
+    }
+}
+
+/** Only a missing file or subpath is an idempotent success, never a connection/share error. */
+internal fun deleteSmbRecordingFile(remove: () -> Unit) {
+    try { remove() }
+    catch (e: com.hierynomus.mssmb2.SMBApiException) {
+        if (e.statusCode !in setOf(0xC000000FL, 0xC0000034L, 0xC000003AL)) throw e
     }
 }

@@ -89,12 +89,22 @@ class RecordingRepository(
     /** A running recording: the service stops it and keeps what was saved. */
     fun stop(id: Long) = stopService(id)
 
+    /** Launch in the application scope so dismissing the menu cannot cancel deletion. */
+    fun requestDelete(id: Long, deleteFile: suspend (RecordingEntity) -> Unit) =
+        scope.launch { delete(id, deleteFile) }
+
     /** A finished one: its file (via [deleteFile]) and row. Running ones are stopped first by the UI (Stop recording). */
     suspend fun delete(id: Long, deleteFile: suspend (RecordingEntity) -> Unit) {
         val r = dao.get(id) ?: return
         if (r.status == RecStatus.SCHEDULED) return cancel(id)
-        if (r.location != null) runCatching { deleteFile(r) }
-        dao.delete(id)
+        try {
+            if (r.location != null) deleteFile(r)
+            dao.delete(id)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            prompt.value = Prompt.Notice("Could not delete ${r.title}: ${e.message ?: "storage error"}")
+        }
     }
 
     suspend fun setPosition(id: Long, ms: Long) = dao.setPosition(id, ms)

@@ -53,4 +53,21 @@ class SmbStoreTest {
         try { storageFailure(cancelled); fail("Cancellation swallowed") }
         catch (actual: kotlinx.coroutines.CancellationException) { assertSame(cancelled, actual) }
     }
+    @Test fun deletionIgnoresOnlyMissingFileAndPathStatuses() {
+        for (status in listOf(0xC000000FL, 0xC0000034L, 0xC000003AL)) {
+            deleteSmbRecordingFile { throw smbError(status) }
+        }
+        for (status in listOf(0xC0000022L, 0xC000006DL, 0xC00000CCL)) {
+            val error = smbError(status)
+            try { deleteSmbRecordingFile { throw error }; fail("Real SMB error swallowed") }
+            catch (actual: com.hierynomus.mssmb2.SMBApiException) { assertSame(error, actual) }
+        }
+        val cancelled = kotlinx.coroutines.CancellationException("cancel")
+        try { deleteSmbRecordingFile { throw cancelled }; fail("Cancellation swallowed") }
+        catch (actual: kotlinx.coroutines.CancellationException) { assertSame(cancelled, actual) }
+    }
+
+    private fun smbError(status: Long) = com.hierynomus.mssmb2.SMBApiException(status,
+        com.hierynomus.mssmb2.SMB2MessageCommandCode.SMB2_CREATE, "delete failed", null)
+
 }

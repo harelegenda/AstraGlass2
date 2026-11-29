@@ -4,432 +4,194 @@
 
 <h1 align="center">AstraGlass2 IPTV</h1>
 
-<p align="center">
-<b>Live TV, films and series on Android TV. One app.</b><br>
-Free and open source, with no ads, accounts or tracking.
-</p>
+**Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-<p align="center">
-<a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="Licence: GPL-3.0"></a>
-<img src="https://img.shields.io/badge/Android%20TV-7.1%2B-2ea44f?style=flat-square" alt="Android TV 7.1 or newer">
-</p>
+[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.0](#new-in-090) · [GPL-3.0](LICENSE)
 
-<p align="center">
-<b><a href="#get-astraglass2-iptv">Download</a></b> · <b><a href="https://astraflow.stream">Website</a></b> · <b><a href="#everything-inside">Everything inside</a></b> · <b><a href="https://astraflow.stream">What's new</a></b>
-</p>
+AstraGlass2 IPTV plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
-<h3 align="center">AstraGlass2 IPTV: installation and support at https://astraflow.stream</h3>
+Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
-<p align="center"><img src="site/img/guide-logos.webp" width="100%" alt="The TV guide in Celestial Glass: Blaze playing in the corner, channel logos beside each name"></p>
+> AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-AstraGlass2 IPTV plays your own IPTV playlist (Xtream login, M3U link or Stalker portal), with your Plex, Jellyfin and Stremio
-libraries alongside. It exists because few free IPTV apps offer a complete feature set without a licence, a
-subscription or a paywall, and most open-source ones sit outside Android TV.
+## New in 0.9.0
 
-**Speed is the primary focus.** Watching TV, browsing the guide, switching channels and searching should be quick on
-any box. Every screen is designed for the remote first, and it's tested on budget streaming sticks, not just high-end
-boxes. Your logins stay encrypted on your box, and nothing about what you watch leaves it.
-
-> [!IMPORTANT]
-> **New in 0.7.1:** bug fixes. Plex no longer takes over Live TV, 4K movies from Plex and Jellyfin stop buffering, the
-> TV guide and logos find more channels, follower sync carries hidden and renamed channels, and it installs on older Fire
-> TV Sticks. [All the changes](https://astraflow.stream).
->
-> **0.7.0** brought Plex, Jellyfin and Stremio next to your playlist, TV guide search, parental controls and more.
-> [0.7.0 changes](https://astraflow.stream).
-
-> [!NOTE]
-> AstraGlass2 IPTV is a media player. It does not provide, sell or link to any channels or content. Use the playlist you
-> already have from your provider.
-
-## Everything, one remote away
-
-<table>
-<tr>
-<td width="50%" valign="top">
-
-### Keep watching while you browse
-
-Leave full screen and the channel carries on in the guide's **preview** while you look for what's next. Opens on the **last channel** you watched, and plays **Dolby and DTS** on any box.
-
-</td>
-<td width="50%" valign="top">
-
-### A guide that fills itself in
-
-**Seven days** of programmes, with **free open-source guides** for the channels your provider leaves blank. Choose the **guide priority**, borrow guides from similar channels, add your own sources.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### Your channels, your way
-
-**Favourites**, categories of your own, **hide** what you never watch, **sort** A–Z or your own order, your own **channel numbers**, and **merge** HD, 4K and RAW duplicates into one.
-
-</td>
-<td width="50%" valign="top">
-
-### Movies, series and media servers
-
-Posters, seasons and episodes, **resume** where you left off. Your **Plex**, **Jellyfin** and **Stremio** libraries sit alongside, with **Continue watching** that syncs both ways.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### Search everything
-
-One search for **channels, films, series and TV guide programmes**. Watch what's on now in one press, or **record** a later programme.
-
-</td>
-<td width="50%" valign="top">
-
-### Record live TV
-
-Record **now** or **schedule** from the guide, to the box, a **USB drive** or a **network share**. Starts early, ends late, and keeps the box awake.
-
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-
-### Parental controls
-
-A **PIN** and backup word. Lock by **rating**, by **category** or by **channel**, and choose how long an unlock lasts.
-
-</td>
-<td width="50%" valign="top">
-
-### Six themes
-
-**Celestial Glass**, **Celestial +**, **Celestial Retro**, **Liquid Glass**, **Xcube 360** and **Gamestation**: each changes the whole app, not just its colours.
-
-</td>
-</tr>
-</table>
-
-## See it
-
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/themes/celestial-glass.webp" alt="Keep watching in the guide's preview"><br><sub>Keep watching in the guide's preview</sub></td>
-<td width="50%" align="center"><img src="site/img/movies-rail.webp" alt="Movies with a Jellyfin section in the rail"><br><sub>Movies with a Jellyfin section in the rail</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/continue-watching.webp" alt="Continue watching across playlists and servers"><br><sub>Continue watching across playlists and servers</sub></td>
-<td width="50%" align="center"><img src="site/img/search.webp" alt="Search the TV guide: on now and later"><br><sub>Search the TV guide: on now and later</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/channel-menu.webp" alt="Hold OK on a channel for its menu"><br><sub>Hold OK on a channel for its menu</sub></td>
-<td width="50%" align="center"><img src="site/img/sort-by.webp" alt="Sort a category: playlist, A–Z or your own order"><br><sub>Sort a category: playlist, A–Z or your own order</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/recordings.webp" alt="Recordings"><br><sub>Recordings</sub></td>
-<td width="50%" align="center"><img src="site/img/parental-locked.webp" alt="A child-locked channel"><br><sub>A child-locked channel</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/movie-detail.webp" alt="Movie details"><br><sub>Movie details</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/phone-form.webp" alt="Add a playlist from your phone"><br><sub>Add a playlist from your phone</sub></td>
-</tr>
-</table>
-
-Six themes, all with the same fast guide:
-
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/themes/celestial-glass.webp" alt="Celestial Glass"><br><sub>Celestial Glass</sub></td>
-<td width="50%" align="center"><img src="site/img/themes/celestial-plus.webp" alt="Celestial +"><br><sub>Celestial +</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/themes/celestial-retro.webp" alt="Celestial Retro"><br><sub>Celestial Retro</sub></td>
-<td width="50%" align="center"><img src="site/img/themes/liquid-glass.webp" alt="Liquid Glass"><br><sub>Liquid Glass</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/themes/xcube-360.webp" alt="Xcube 360"><br><sub>Xcube 360</sub></td>
-<td width="50%" align="center"><img src="site/img/themes/gamestation.webp" alt="Gamestation"><br><sub>Gamestation</sub></td>
-</tr>
-</table>
+- **Bosanski localization:** Bosnian joins the UI language selection, bringing the total to 14 languages.
+- **Themes:** the new Astra Autumn joins Astra Cinema and Celestial Glass. Astra Cinema now supports design colour and light/dark mode controls; Astra Autumn also offers colour and mode settings.
+- **Expanded SportsHub:** 3. Liga, Croatian HNL, WWin liga BiH, Austrian Bundesliga, EuroLeague and EuroCup, plus selected major ATP/WTA tennis tournaments, alongside football, NFL, NBA, NHL and Formula 1 coverage.
+- **VOD category browsing:** a **Show all ›** button (**Alle anzeigen ›** in German) opens the full category from its preview rail.
+- **Faster Bosnian TMDB lookup:** streamlined language fallbacks, on-demand description translation for films, series and episodes, and controls to store or clear metadata and translation caches.
+- **PVR improvements:** an SMB folder browser for FRITZ!NAS and other compatible shares, background recording and recovery of unfinished recordings when the service resumes. Android background restrictions and deep standby still apply.
 
 ## Everything inside
 
-<details open>
-<summary><b>And all of this, free</b></summary>
+### Live TV and EPG
 
-- Your Plex and Jellyfin libraries, and the movie and series catalogs of your Stremio add-ons, next to your playlist's. Sign in with a code, pick the libraries, and later updates fetch only what changed
-- Continue watching that works both ways with Plex, Jellyfin and Stremio: start a film here and finish it in the app on your phone
-- One Favourites list and one Continue watching for every playlist and media server you use
-- Parental controls: a PIN and backup word, locks by rating, by category or by channel, and you choose how long an unlock lasts
-- Add or edit a playlist from your phone: scan the QR code on the TV and type the login there. Your passwords are never sent to the phone
-- Search the TV guide: programmes on now and later, then watch or record in one press
-- Sort channels by the playlist's order, A–Z or your own order, and give channels your own numbers
-- Show channels by name, by logo or both, and pick the text size that suits your TV
-- Sort movies and series by the playlist's order, A–Z or recently added
-- Playlists and media servers update in the background, every 6, 12, 24 or 48 hours
-- Channel and Page Up/Down move a whole screen at a time; hold Back in the guide for the other Back action, or go full screen on its own after a few minutes
-- The ability to add several playlists, not just one. Choose between Xtream logins, M3U links and Stalker portals (beta), give each your own name, and use several at once: their categories sit together in one list
-- Merge duplicate channels: HD, 4K and RAW copies of a channel become one, playing the best version – within each category or across them, and only for the playlists you choose
-- Catch-up TV: watch programmes that have already aired, on channels where your provider keeps them, or restart the one that's on
-- English, French, Spanish, Polish, Dutch, German, Italian, Portuguese, Turkish, Romanian, Greek, Swedish and Albanian
-- Channel logos from open-source sets, your playlist, the TV guide or your own logo pack. You choose which source channels use first, second or third
-- The ability to record shows to local storage, external storage or network storage
-- Backup and restore, with logins never written to the file
-- Sync between the boxes in your home: set one as the master and the others copy its playlists, logins and settings each time AstraGlass2 IPTV opens and every 6 hours. Pair each box once with a code
-- Live TV, Movies and Series switches for each playlist, so you only load what you watch
-- The ability to start the application when your TV box starts
-- DRM channels: M3U channels protected with ClearKey or Widevine play too
-- Recently watched channels, one press away
-- An open-source guide, built in – if you want it. No more creating your own guides
-- The ability to choose the priority of EPGs: the open-source guide, your playlist's guide or EPG sources you add yourself. You decide
-- Keep up to 14 days of guide, past and upcoming
-- Plays HLS, DASH and MPEG-TS streams, with a custom user agent per playlist if your provider needs one
-- Subtitles on live TV, when the channel has them
-- Change channel with Up/Down or Left/Right, and step back through the channels you watched
-- Aspect ratio in the player: Auto, 16:9, 4:3 or Fill
-- An on-screen clock, 12- or 24-hour and also while you watch, and an optional connection ping
-- App updates are installed manually using an AstraGlass2 IPTV APK. Upstream update checks are disabled.
+- Multiple playlists: Xtream logins, M3U links and Stalker portals (beta), with separate Live TV, Movies and Series switches.
+- Live preview while browsing the guide, last-channel startup, recently watched channels and remote channel switching.
+- Provider EPG, optional built-in open-source EPG and your own XMLTV sources, with configurable source priority and guide borrowing between similar channels.
+- Configurable guide retention, programme search, reminders and EPG recording actions.
+- Favourites, custom categories, hidden channels/categories, custom channel numbers and ordering.
+- Merge duplicate HD, 4K and RAW channels; choose logo sources and guide text sizing.
+- Provider-dependent catch-up and restart for supported Xtream/M3U channels.
+- HLS, DASH and MPEG-TS playback; supported M3U DRM configuration with ClearKey or Widevine.
+- Audio/subtitle selection where available, aspect-ratio controls and an optional player clock.
 
-</details>
+### Movies and series
 
-### Set it up your way
+- Posters, film details, seasons, episodes, resume playback and Continue watching.
+- Category preview rails with **Show all › / Alle anzeigen ›** to browse the full category.
+- Sorting by playlist order, alphabetical order or recently added, plus search across playlists and media servers.
+- TMDB metadata lookup with language-aware fallbacks, including the streamlined Bosnian cascade.
+- On-demand translation of eligible English TMDB descriptions into the selected language, including episode descriptions. Translation depends on the external service and available source text.
+- Settings to enable local metadata/translation storage, view cache usage and clear the cache.
 
-<details>
-<summary><b>Playlists</b></summary>
+### SportsHub
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/playlists-1.webp" alt="Settings, Playlists: the list of playlists, with iptv-org.github.io in use"><br><sub>Settings, Playlists: the list of playlists, with iptv-org.github.io in use</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/playlists-2.webp" alt="Settings, Playlists: the Add playlist form"><br><sub>Settings, Playlists: the Add playlist form</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/playlists-3.webp" alt="Settings, a playlist's page: Use this playlist and switches for Live TV, Movies and Series"><br><sub>Settings, a playlist's page: Use this playlist and switches for Live TV, Movies and Series</sub></td>
-<td width="50%"></td>
-</tr>
-</table>
+Follow competitions and favourite teams, browse fixtures and results, and open available match details, standings and form. SportsHub matches events to channels in your own playlist/EPG; a fixture does not guarantee that your provider carries the broadcast.
 
-</details>
+All **six sports** and their configured competitions:
 
-<details>
-<summary><b>Media servers</b></summary>
+| Sport | Competitions |
+|---|---|
+| Football — England | Premier League, Championship, FA Cup, League Cup, EFL Trophy, Community Shield |
+| Football — Austria | Austrian Bundesliga |
+| Football — Spain | LaLiga, Copa del Rey, Supercopa |
+| Football — Germany | Bundesliga, 2. Bundesliga, 3. Liga, DFB-Pokal, Supercup |
+| Football — Italy | Serie A, Coppa Italia, Supercoppa |
+| Football — France | Ligue 1, Coupe de France, Trophée des Champions |
+| Football — Croatia / Bosnia and Herzegovina | Croatian HNL; WWin liga BiH (listed in code as Premier League of Bosnia and Herzegovina) |
+| Football — European clubs | Champions League, Europa League, Conference League |
+| Football — International | World Cup, World Cup Qualifying (Europe), European Championship, Euro Qualifying, Nations League, International Friendlies, Gold Cup, CONCACAF Nations League, Copa América, AFC Asian Cup, Africa Cup of Nations |
+| American football | NFL |
+| Basketball | NBA, EuroLeague, EuroCup |
+| Ice hockey | NHL |
+| Tennis | Selected major ATP/WTA tournaments: main-draw singles, with set scores and tie-break details |
+| Motorsport | Formula 1 sessions and race results |
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/media-servers.webp" alt="Settings, Media servers: Plex, Jellyfin, Stremio and update playlists every"><br><sub>Settings, Media servers: Plex, Jellyfin, Stremio and update playlists every</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/plex-link.webp" alt="Add Plex server: a code to enter at plex.tv/link, and a QR code"><br><sub>Add Plex server: a code to enter at plex.tv/link, and a QR code</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/jellyfin-add.webp" alt="Add Jellyfin server: type the server address, for example http://192.168.1.10:8096"><br><sub>Add Jellyfin server: type the server address, for example http://192.168.1.10:8096</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/jellyfin-quickconnect.webp" alt="Add Jellyfin server: a Quick Connect code, or sign in with username and password"><br><sub>Add Jellyfin server: a Quick Connect code, or sign in with username and password</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/jellyfin-libraries.webp" alt="Jellyfin: choose the libraries to load from the server"><br><sub>Jellyfin: choose the libraries to load from the server</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/stremio-add.webp" alt="Add Stremio account: a code to enter at link.stremio.com, and a QR code"><br><sub>Add Stremio account: a code to enter at link.stremio.com, and a QR code</sub></td>
-</tr>
-</table>
+Data comes from ESPN, OpenLigaDB (3. Liga), GOAL API (HNL/BiH), EuroLeague services and Jolpica for F1 driver/team information. Some competitions are fetched only when followed. Availability of tables, lineups and details varies by source; tennis coverage excludes qualifying and tournaments outside the configured selection. HNL/BiH requests require a configured GOAL API key.
 
-</details>
+### Recording / PVR
 
-<details>
-<summary><b>TV guide</b></summary>
+- Record immediately or schedule from the EPG.
+- Save to internal storage, USB storage or an SMB network share.
+- Browse SMB folders, including compatible FRITZ!NAS shares, from recording settings.
+- Configure early starts, late finishes and keeping the box awake.
+- Recording runs in an Android foreground service while the app UI is in the background, with recovery of unfinished recordings when the service resumes.
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/guide-1.webp" alt="Settings, TV guide: update now, guide sources, three guide priorities and borrow guide from similar channels"><br><sub>Settings, TV guide: update now, guide sources, three guide priorities and borrow guide from similar channels</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/guide-2.webp" alt="Settings, TV guide: clear guide data, update every, update on start, update on playlist change, days to keep and past days to keep"><br><sub>Settings, TV guide: clear guide data, update every, update on start, update on playlist change, days to keep and past days to keep</sub></td>
-</tr>
-</table>
+A provider must allow enough simultaneous connections for playback and recording. Deep standby or Android service restrictions can prevent a start or interrupt recording; recovery does not restore missing footage. DASH and encrypted streams cannot be recorded. Captures are saved as received as .ts files. Live pause and series recording are not available.
 
-</details>
+Local and USB recordings use the app's storage and are removed on uninstall; recordings saved on an SMB share remain there.
 
-<details>
-<summary><b>Channels and categories</b></summary>
+### Media servers
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/channels-1.webp" alt="Settings, Channels: manage channels, merge channels, merge options, channel logos and channel name clean-up"><br><sub>Settings, Channels: manage channels, merge channels, merge options, channel logos and channel name clean-up</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/channels-2.webp" alt="Settings, Channels: remove special characters, hide header channels, channel numbers and channel display"><br><sub>Settings, Channels: remove special characters, hide header channels, channel numbers and channel display</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/channels-3.webp" alt="Settings, Merge options: merge across, merge by and playlists"><br><sub>Settings, Merge options: merge across, merge by and playlists</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/categories-1.webp" alt="Settings, Categories: languages, your categories, manage provider categories, category name clean-up and a Recently watched switch"><br><sub>Settings, Categories: languages, your categories, manage provider categories, category name clean-up and a Recently watched switch</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/manage-categories.webp" alt="Manage provider categories: each Live category with its channel count, a show or hide switch and hold OK to move"><br><sub>Manage provider categories: each Live category with its channel count, a show or hide switch and hold OK to move</sub></td>
-<td width="50%"></td>
-</tr>
-</table>
+- **Plex, Jellyfin, Emby, Stremio and SMB/NAS** libraries alongside your IPTV VOD.
+- Select libraries/catalogs and browse their films and series.
+- Continue watching sync with supported Plex, Jellyfin and Stremio integrations.
+- Background playlist/library refresh and incremental updates where the source supports them.
 
-</details>
+Stremio plays direct HTTP/HTTPS streams only; there is no torrent engine or stream picker. The first direct link in add-on order is used. Each catalog is capped at 500 titles, and Continue watching covers titles in the selected catalogs.
 
-<details>
-<summary><b>Playback, recording, movies and series</b></summary>
+Media-server connections are excluded from backup files and must be added again after restore. Initial imports of large libraries can take time.
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/playback-1.webp" alt="Settings, Playback: autoplay, audio decoder, change channel with and view previous channel"><br><sub>Settings, Playback: autoplay, audio decoder, change channel with and view previous channel</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/playback-2.webp" alt="Settings, Playback: recording, catch-up and subtitles"><br><sub>Settings, Playback: recording, catch-up and subtitles</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/recording.webp" alt="Settings, Recording: recording switch, save to, free space, start early, end late and keep the box awake"><br><sub>Settings, Recording: recording switch, save to, free space, start early, end late and keep the box awake</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/vod-sort.webp" alt="Settings, Movies and Series: Sort by Playlist, Alphabetical or Recently added"><br><sub>Settings, Movies and Series: Sort by Playlist, Alphabetical or Recently added</sub></td>
-</tr>
-</table>
+### Setup, protection and sync
 
-</details>
+- Add or edit a playlist from a phone using the TV's QR form.
+- Remote playlist setup through **[astraflow.stream/upload](https://astraflow.stream/upload)** using the device ID and device key shown on the TV.
+- PIN parental controls with a backup word, rating/category/channel locks and configurable unlock duration.
+- Backup and restore without exporting playlist login credentials.
+- Master-/follower-sync between boxes on your home network, including playlists, credentials and settings after pairing.
+- Optional startup when the TV box starts.
+- Manual APK updates. Upstream update checks and in-app upstream APK installation are disabled.
 
-<details>
-<summary><b>Appearance and app behaviour</b></summary>
+### Themes
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/appearance-1.webp" alt="Settings, Appearance: App, Live TV and Movies and Series"><br><sub>Settings, Appearance: App, Live TV and Movies and Series</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/appearance-2.webp" alt="Settings, Appearance, App: theme, theme colour, theme mode, date and time, and reset"><br><sub>Settings, Appearance, App: theme, theme colour, theme mode, date and time, and reset</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/appearance-3.webp" alt="Settings, Appearance, Live TV: the Text sizing choices Large, Medium and Small"><br><sub>Settings, Appearance, Live TV: the Text sizing choices Large, Medium and Small</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/behaviour-1.webp" alt="Settings, App behaviour: last channel on start, Back in TV guide, hold Back in TV guide, full screen after, language, parental controls and confirm exit"><br><sub>Settings, App behaviour: last channel on start, Back in TV guide, hold Back in TV guide, full screen after, language, parental controls and confirm exit</sub></td>
-</tr>
-</table>
+The three offered themes are **Astra Cinema**, **Celestial Glass** and **Astra Autumn**. Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance.
 
-</details>
+### Languages
 
-<details>
-<summary><b>Parental controls</b></summary>
+All **14 UI languages**, plus the system default:
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/parental.webp" alt="Settings, Parental controls: on, lock content rated 12A and up, ask for the PIN until the app closes, change PIN"><br><sub>Settings, Parental controls: on, lock content rated 12A and up, ask for the PIN until the app closes, change PIN</sub></td>
-<td width="50%"></td>
-</tr>
-</table>
+**Bosanski**, English, French, Spanish, Polish, Dutch, German, Italian, Portuguese, Turkish, Romanian, Greek, Swedish and Albanian.
 
-</details>
+UI language selection does not guarantee translated provider content or metadata; those depend on source availability and translation settings.
 
-<details>
-<summary><b>Backup and sync</b></summary>
+## See it
 
-<table>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/backup-1.webp" alt="Settings, Backup and restore"><br><sub>Settings, Backup and restore</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/backup-2.webp" alt="Settings, Sync: this box is the master and has no followers"><br><sub>Settings, Sync: this box is the master and has no followers</sub></td>
-</tr>
-<tr>
-<td width="50%" align="center"><img src="site/img/settings/backup-3.webp" alt="Settings, Sync: this box is a follower, looking for a master on the network"><br><sub>Settings, Sync: this box is a follower, looking for a master on the network</sub></td>
-<td width="50%"></td>
-</tr>
-</table>
+Existing screenshots illustrate the guide, library browsing and recording; individual controls may differ in 0.9.0.
 
-</details>
+| Live TV guide | Movies |
+|---|---|
+| ![Celestial Glass guide](site/img/themes/celestial-glass.webp) | ![Movies with a media-server category](site/img/movies-rail.webp) |
+| ![Search across content and programmes](site/img/search.webp) | ![Recordings](site/img/recordings.webp) |
 
 ## Get AstraGlass2 IPTV
 
-| Platform | Get it | Notes |
+| Source | Link | Notes |
 |---|---|---|
-| Android TV / Google TV | Downloader URL `https://astraflow.stream` | Install the free Downloader app from the Play Store, visit the URL and choose the AstraGlass2 IPTV APK, allow installs. |
-| Android TV / Google TV | [app-release.apk](https://astraflow.stream) | Obtain the AstraGlass2 IPTV APK here; sideload with adb or a USB drive. |
-| All versions | [AstraFlow](https://astraflow.stream) | Every version with its change notes. |
+| Official website / Downloader | [astraflow.stream](https://astraflow.stream) | Installation information and project downloads. Enter this URL in Downloader on the TV. |
+| GitHub releases | [All releases and release notes](https://github.com/harelegenda/AstraGlass2/releases) | Select a published release and its APK asset. |
+| Latest published APK | [app-release.apk](https://github.com/harelegenda/AstraGlass2/releases/latest/download/app-release.apk) | Requires a published release containing an asset with this name. The latest published version may precede 0.9.0 until its release is uploaded. |
 
-<details>
-<summary><b>Step-by-step install</b></summary>
+Requires Android TV / Google TV **7.1 or newer (API 25)**, or Fire OS 6 or newer.
 
-Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or newer. Tested on Chromecast with Google TV and a Thomson 140 stick.
+1. Download the APK through [AstraFlow](https://astraflow.stream) or [GitHub Releases](https://github.com/harelegenda/AstraGlass2/releases).
+2. Allow installation from the app used to open the APK, then install it. Alternatively, copy it to a USB drive or use ADB:
 
-### Option 1: Downloader (on the TV)
+   ~~~sh
+   adb connect <TV-IP>
+   adb install -r app-release.apk
+   ~~~
 
-1. On your TV, install the free **Downloader** app from the Play Store.
-2. Open Downloader, type the URL `https://astraflow.stream` and press Go. When asked, allow Downloader to install apps, then choose Install.
-3. Open AstraGlass2 IPTV and add your Xtream login, M3U link or Stalker portal.
+3. Open AstraGlass2 IPTV and add your playlist or media server. You can also use the remote upload page linked above.
 
-### Option 2: Sideloading (from a computer)
+## Privacy and external services
 
-1. Download `app-release.apk` from [AstraFlow](https://astraflow.stream) on your computer.
-2. On the TV, turn on Developer options and USB or network debugging, then run `adb connect <your TV's IP>` and
-   `adb install app-release.apk`. Or copy the file to a USB drive and open it with a file manager app on the TV.
-3. Open AstraGlass2 IPTV and add your Xtream login, M3U link or Stalker portal.
+AstraGlass2 IPTV has no ads or analytics. Stored credentials are encrypted on the device. No separate AstraGlass2 account is required for local playlist playback; your provider and connected media services may require their own accounts.
 
-</details>
+Network use depends on the features you use:
 
-## Known limitations
+- Playlist providers, EPG/logo sources, media servers and sports services receive the requests needed to load and play their content.
+- Supported media-server integrations exchange playback progress for Continue watching.
+- TMDB lookups send title or content identifiers and language parameters. On-demand translation sends eligible description text and the target language to Google's translation service. Metadata and translation storage can be controlled in settings.
+- Remote upload sends the playlist configuration through the AstraFlow/Supabase service so the TV can retrieve it. Treat the device key as a secret.
+- Paired master/follower boxes exchange playlist credentials and settings over the home network.
 
-<details>
-<summary><b>Media servers</b></summary>
+These features communicate with external services or paired devices; playback-related information does not always stay solely on the TV.
 
-- Plex, Jellyfin and Stremio aren't in backup files. After restoring a backup, add them again under Settings › Media servers.
-- The first add of a very large server downloads the whole library and can take 10 minutes or more on a busy shared
-  server. Later updates fetch only what changed.
-
-</details>
-
-<details>
-<summary><b>Stremio</b></summary>
-
-- Only direct links (http/https) play. Torrent streams would need a torrent engine, which the app doesn't have, so a title
-  whose add-ons offer only torrents can't be played.
-- No stream picker: the first direct link the add-ons give is played, in your Stremio account's add-on order.
-- Each catalog is capped at 500 titles, and Continue watching shows only titles in the catalogs you picked.
-
-</details>
-
-<details>
-<summary><b>Recording</b></summary>
-
-- A box in deep standby may not wake for a scheduled recording; it is then marked "Missed". If the box wakes while the
-  programme is still on, the rest is recorded.
-- Recording one channel while watching another needs two connections from your provider. Xtream logins report their
-  limit and the app asks before it stops one; with M3U playlists and Stalker portals the app just tries, and the recording fails if the
-  provider refuses a second stream. (Recording the channel you're watching needs two connections too.)
-- Internal storage on small boxes holds only a few hours (a Chromecast with Google TV: about 2 hours of HD). Use a USB
-  drive or a network share.
-- Recordings on the box or a USB drive are removed if you uninstall the app (they live in the app's own folder; on a
-  USB drive that's `Android/data/com.astraglass2.iptv/files/Recordings`). Network-share recordings stay.
-- DASH and encrypted streams can't be recorded. Recordings are saved as received (`.ts`), not converted.
-- No live pause and no series recording.
-
-</details>
-
-## Free forever, private by default
-
-AstraGlass2 IPTV is free and always will be. No accounts, no ads, no analytics, and logins are encrypted on the device. If it's
-useful to you, you can [visit AstraFlow](https://astraflow.stream), entirely optional.
-
-Questions or problems: support@astraflow.stream or [AstraFlow](https://astraflow.stream).
+Official website: **[astraflow.stream](https://astraflow.stream)**. Questions or problems: **[support@astraflow.stream](mailto:support@astraflow.stream)**.
 
 ## For developers
 
-<details>
-<summary><b>Build from source</b></summary>
+Use JDK 17 and Android SDK platform 35, or Android Studio. The project minimum remains **minSdk = 25**.
 
-You need JDK 17 and the Android SDK (platform 35), or Android Studio.
+~~~sh
+git clone https://github.com/harelegenda/AstraGlass2.git
+cd AstraGlass2
+./gradlew assembleRelease
+~~~
 
-```sh
-./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
-./gradlew testDebugUnitTest # unit tests
-```
+On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-AstraGlass2 IPTV uses application ID `com.astraglass2.iptv`; Kotlin namespace `org.imdtv.iptvtv` is retained.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.0 uses versionCode 16.
 
-Release builds are signed with the key described in `~/.config/iptv-tv/keystore.properties` (path overridable with
-`IPTV_KEYSTORE_PROPERTIES`); without it they fall back to the debug key.
+Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
-On this Windows account the default properties file is
-`C:\Users\mutni\.config\iptv-tv\keystore.properties`. Its exact format is:
+Example properties (replace the path and placeholders for your environment):
 
-```properties
-storeFile=C:\\Users\\mutni\\.config\\iptv-tv\\astraglass2-release.jks
+~~~properties
+storeFile=/absolute/path/to/astraglass2-release.jks
 storePassword=YOUR_KEYSTORE_PASSWORD
 keyAlias=astraglass2
 keyPassword=YOUR_KEY_PASSWORD
-```
+~~~
 
-Replace the password placeholders with the actual passwords. Java Properties requires doubled backslashes
-in Windows paths (forward slashes also work). Keep the properties file and keystore outside this repository.
-The `IPTV_KEYSTORE_PROPERTIES` environment variable, if set, overrides this default path.
+Keep the keystore and signing properties outside the repository. In Java Properties files, use forward slashes or escaped backslashes for Windows paths.
 
+Optional Gradle properties include TMDB_API_TOKEN for metadata and GOAL_API_KEY for HNL/BiH sports data. Remote setup uses SUPABASE_BASE_URL, with the project's configured default when no override is supplied.
 
-</details>
+## Licence & Credits
 
-## Licence
-
-[GPL-3.0](LICENSE). You may use, study, change and share AstraGlass2 IPTV; shared changes must stay under the same licence.
+- **AstraGlass2** — Copyright © 2026 Astraflow / harelegenda (modifications, themes, SportsHub extensions, VOD translation, PVR improvements, and localization).
+- Based on **[IMD TV](https://github.com/majorleeevil/imd-tv)**, licensed under the GNU General Public License v3.0.
+- Licensed under **[GPL-3.0](LICENSE)**. You may use, study, change and share this software under the terms of that licence.

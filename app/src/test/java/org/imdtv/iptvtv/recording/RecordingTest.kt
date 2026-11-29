@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.recording
 
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -143,4 +144,94 @@ class RecordingTest {
         assertFalse(retryRecording("Stopped \u2014 storage full"))
         assertFalse(retryRecording("STATUS_ACCESS_DENIED"))
     }
+    private fun deletionRepo(scope: kotlinx.coroutines.CoroutineScope) = RecordingRepository(
+        db, settings = { org.imdtv.iptvtv.data.settings.AppSettings() },
+        arm = {}, disarm = {}, limitOf = { null }, storedLimit = { null },
+        activeProviderId = { null }, startService = {}, stopService = {}, stopPlayer = {},
+        watching = { false }, scope = scope)
+
+    private suspend fun finished(location: String): Long {
+        val id = recording()
+        db.recordingDao().update(db.recordingDao().get(id)!!.copy(status = RecStatus.DONE, location = location))
+        return id
+    }
+
+    @Test fun deletionSurvivesMenuScopeCancellation() = runTest {
+        val file = tmp.newFile("delete.ts")
+        val id = finished(file.path)
+        val repo = deletionRepo(this)
+        val menuJob = kotlinx.coroutines.Job()
+        val menu = kotlinx.coroutines.CoroutineScope(coroutineContext + menuJob)
+        val entered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val release = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var deletion: kotlinx.coroutines.Job? = null
+        val launched = menu.launch {
+            deletion = repo.requestDelete(id) {
+                entered.complete(Unit)
+                release.await()
+                org.imdtv.iptvtv.deleteLocalRecordingFile(File(it.location!!), tmp.root)
+            }
+        }
+        launched.join()
+        entered.await()
+        menuJob.cancel()
+        release.complete(Unit)
+        deletion!!.join()
+        assertFalse(file.exists())
+        assertNull(db.recordingDao().get(id))
+        assertNull(repo.prompt.value)
+    }
+
+    @Test fun absentDiskFileAndSubfolderRemoveDeadRows() = runTest {
+        val repo = deletionRepo(this)
+        for (name in listOf("missing.ts", "missing-folder/missing.ts")) {
+            val id = finished(File(tmp.root, name).path)
+            repo.requestDelete(id) {
+                org.imdtv.iptvtv.deleteLocalRecordingFile(File(it.location!!), tmp.root)
+            }.join()
+            assertNull(db.recordingDao().get(id))
+        }
+        assertNull(repo.prompt.value)
+    }
+
+    @Test fun storageErrorsRetainRowsAndShowNotice() = runTest {
+        val repo = deletionRepo(this)
+        val file = tmp.newFile("retained.ts")
+        val id = finished(file.path)
+        repo.requestDelete(id) {
+            org.imdtv.iptvtv.deleteLocalRecordingFile(file, File(tmp.root, "unmounted"))
+        }.join()
+        assertTrue(file.exists())
+        assertTrue(db.recordingDao().get(id) != null)
+        assertTrue(repo.prompt.value is Prompt.Notice)
+        repo.prompt.value = null
+        repo.requestDelete(id) { deleteSmbRecordingFile { throw java.io.IOException("offline") } }.join()
+        assertTrue(db.recordingDao().get(id) != null)
+        assertTrue(repo.prompt.value is Prompt.Notice)
+    }
+
+    @Test fun absentSmbFileRemovesDeadRow() = runTest {
+        val repo = deletionRepo(this)
+        val id = finished("smb://server/share/missing.ts")
+        repo.requestDelete(id) {
+            deleteSmbRecordingFile {
+                throw com.hierynomus.mssmb2.SMBApiException(0xC0000034L,
+                    com.hierynomus.mssmb2.SMB2MessageCommandCode.SMB2_CREATE, "missing", null)
+            }
+        }.join()
+        assertNull(db.recordingDao().get(id))
+        assertNull(repo.prompt.value)
+    }
+
+    @Test fun cancellationIsPropagatedAndRetainsRow() = runTest {
+        val repo = deletionRepo(this)
+        val id = finished("cancel.ts")
+        try {
+            repo.delete(id) { throw kotlinx.coroutines.CancellationException("cancel") }
+            org.junit.Assert.fail("Cancellation swallowed")
+        } catch (_: kotlinx.coroutines.CancellationException) { }
+        assertTrue(db.recordingDao().get(id) != null)
+        assertNull(repo.prompt.value)
+    }
+
 }

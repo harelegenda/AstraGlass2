@@ -113,7 +113,7 @@ fun RecordingMenu(r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) ->
     var confirm by remember(r.id) { mutableStateOf(false) }
     if (confirm) {
         ContextMenu(stringResource(R.string.vod_rec_delete_q, r.title), listOf(
-            stringResource(R.string.vod_rec_delete) to { scope.launch { c.recordings.delete(r.id, c::deleteRecordingFile) }; onDismiss() },
+            stringResource(R.string.vod_rec_delete) to { c.recordings.requestDelete(r.id, c::deleteRecordingFile); onDismiss() },
             stringResource(R.string.vod_cancel) to onDismiss,
         ), onDismiss)
         return
