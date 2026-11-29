@@ -7,7 +7,7 @@ import org.junit.Test
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 class MetadataLanguageTest {
     @Test fun tmdbPolicyKeepsResolvedTargetAndNeutralMarkers() {
-        assertEquals(listOf("hr-HR", "sr-RS", "en-US"), tmdbLanguageFallbacks("bs-BA"))
+        assertEquals(listOf("hr-HR", "en-US"), tmdbLanguageFallbacks("bs-BA"))
         assertEquals(listOf("de-DE", "en-US"), tmdbLanguageFallbacks("de-DE"))
         assertEquals(listOf("en-US"), tmdbLanguageFallbacks("en-US"))
         assertEquals("bs-BA", metadataLanguage("[MULTI-SUB] Show", "auto", "bs"))
@@ -76,7 +76,7 @@ class MetadataLanguageTest {
             val category = "[MULTI-LANG] Top 2026 Movies"
             assertEquals("bs-BA", metadataLanguage(title, "auto", "bs", category))
             assertEquals("de-DE", metadataLanguage(title, "auto", "de", category))
-            assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), languageFallbacks(metadataLanguage(title, "auto", "bs", category)))
+            assertEquals(listOf("hr-HR", "en-US"), languageFallbacks(metadataLanguage(title, "auto", "bs", category)))
             assertEquals(listOf("de-DE", "en-US"), languageFallbacks(metadataLanguage(title, "auto", "de", category)))
         }
     }

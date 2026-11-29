@@ -27,3 +27,21 @@ internal class DetailRequests(private val scope: CoroutineScope) {
         job.start()
     }
 }
+
+/** A single foreground episode: rapid focus traversal never becomes a request queue. */
+internal class EpisodeRequests(private val scope: CoroutineScope) {
+    private var job: Job? = null
+    private var selected: Any? = null
+    private var generation = 0L
+    fun cancel() { generation++; job?.cancel(); selected = null }
+    fun select(key: Any, block: suspend (() -> Boolean) -> Unit): Job {
+        if (selected == key && job?.isActive == true) return job!!
+        cancel()
+        selected = key
+        val version = generation
+        return scope.launch {
+            kotlinx.coroutines.delay(300)
+            block { version == generation && selected == key }
+        }.also { job = it }
+    }
+}

@@ -222,6 +222,40 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         return ids.mapNotNull { byId[it] }
     }
 
+    private val episodeRequests = EpisodeRequests(viewModelScope)
+    private var episodeJob: kotlinx.coroutines.Job? = null
+    private var episodeGeneration = 0L
+    private var selection: Pair<Long, String>? = null
+    private val episodeOrigins = mutableMapOf<Long, Map<String, org.imdtv.iptvtv.data.metadata.EpisodeDescription>>()
+    private val translatedEpisodes = mutableMapOf<Pair<Long, String>, String>()
+    fun leaveEpisodes() { episodeRequests.cancel(); selection = null; episodeGeneration++; episodeJob?.cancel() }
+    fun selectEpisode(item: VodItem, remoteId: String) {
+        val key = item.id to remoteId
+        if (selection == key && episodeJob?.isActive == true) return
+        episodeRequests.cancel()
+        episodeJob?.cancel()
+        episodeGeneration++
+        selection = key
+        val origin = episodeOrigins[item.id]?.get(remoteId) ?: return
+        if (translatedEpisodes.containsKey(key)) return
+        episodeJob?.cancel()
+        val generation = ++episodeGeneration
+        episodeJob = episodeRequests.select(key) { current ->
+            val settings = c.settings.settings.first()
+            if (!settings.autoTranslateDescriptions) return@select
+            val language = metadataAppLanguage.value
+            val category = item.categoryId?.let { c.db.categoryDao().get(it) }?.name
+            val target = org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", language, category)
+            val text = c.metadata.translateEpisodeDescription(origin, target) ?: return@select
+            if (!current() || generation != episodeGeneration || selection != key || language != currentAppLanguage() ||
+                !c.settings.settings.first().autoTranslateDescriptions) return@select
+            if (translatedEpisodes.size >= 128) translatedEpisodes.remove(translatedEpisodes.keys.first())
+            translatedEpisodes[key] = text
+            details.value[item.id]?.let { d -> details.value = details.value + (item.id to d.copy(
+                episodes = d.episodes.map { if (it.remoteId == remoteId) it.copy(plot = text) else it })) }
+        }
+    }
+
     private var lastDetailItem: VodItem? = null
     private fun currentAppLanguage(): String = org.imdtv.iptvtv.ui.AppLanguage.get(getApplication())
         .ifBlank { java.util.Locale.getDefault().toLanguageTag() }
@@ -235,10 +269,11 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             org.imdtv.iptvtv.ui.AppLanguage.changes.collect { refreshMetadataLanguage() }
         }
         viewModelScope.launch {
-            combine(c.settings.settings.map { listOf(it.tmdbEnabled, it.tmdbCredential, it.tvmazeImages) }
+            combine(c.settings.settings.map { listOf(it.tmdbEnabled, it.tmdbCredential, it.tvmazeImages, it.autoTranslateDescriptions, it.cacheMetadataLocally) }
                 .distinctUntilChanged(), metadataAppLanguage) { settings, language -> settings to language }
                 .distinctUntilChanged().collect {
                     detailRequests.invalidate()
+                    episodeRequests.cancel(); episodeGeneration++; episodeJob?.cancel(); translatedEpisodes.clear(); episodeOrigins.clear()
                     // Cached provider data is the stable base for each language, never an old translation.
                     details.value = providerDetails.toMap()
                     lastDetailItem?.let(::loadDetail)
@@ -283,13 +318,17 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         tvmaze = settings.tvmazeImages)
                     val enriched = c.metadata.enrichDetail(item.kind, item.name, item.year,
                         item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
-                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = true, detailYear = d.year, genre = d.genre,
+                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = settings.autoTranslateDescriptions, detailYear = d.year, genre = d.genre,
                         onPlot = { plot -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             if (isCurrent() && currentAppLanguage() == appLanguage)
-                                details.value = details.value + (item.id to d.copy(plot = plot))
+                                details.value = details.value + (item.id to (details.value[item.id] ?: d).copy(plot = plot))
                         } })
                     if (isCurrent() && currentAppLanguage() == appLanguage) {
-                        details.value = details.value + (item.id to d.copy(plot = enriched.plot, episodes = enriched.episodes))
+                        episodeOrigins[item.id] = enriched.episodeDescriptions
+                        details.value = details.value + (item.id to d.copy(plot = enriched.plot, episodes = enriched.episodes.map {
+                            it.copy(plot = translatedEpisodes[item.id to it.remoteId] ?: it.plot)
+                        }))
+                        selection?.takeIf { it.first == item.id }?.let { selectEpisode(item, it.second) }
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { Log.w("IptvVod", "Metadata enrichment unavailable") }

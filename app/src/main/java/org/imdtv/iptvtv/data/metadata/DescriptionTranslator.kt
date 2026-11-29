@@ -24,7 +24,13 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 /** Only invoked by explicitly authorized detail requests. Unknown provider languages stay untouched. */
 internal class DescriptionTranslator(private val directory: File, private val client: OkHttpClient,
     private val now: () -> Long = System::currentTimeMillis,
-    private val endpoint: String = "https://translate.googleapis.com/translate_a/single") {
+    private val endpoint: String = "https://translate.googleapis.com/translate_a/single",
+    private val cache: MetadataCacheController? = null) {
+    private val memory = object : LinkedHashMap<String, TranslationEntry>(128, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, TranslationEntry>?) = size > 128
+    }
+    private var memoryGeneration: Long? = null
+    private var memoryBackoff = TranslationBackoff()
     private val json = Json { ignoreUnknownKeys = true }
     // A fixed-size lock set also protects different repository instances sharing a directory.
     private val lock get() = locks[(directory.absolutePath.hashCode() and Int.MAX_VALUE) % locks.size]
@@ -46,7 +52,8 @@ internal class DescriptionTranslator(private val directory: File, private val cl
         }
     }
     private inline fun <reified T> read(file: File): T? = try {
-        AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { json.decodeFromString<T>(it.readText()) }
+        val read = { AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { json.decodeFromString<T>(it.readText()) } }
+        if (cache == null) read() else cache.read(read)
     } catch (_: Exception) { null }
     private inline fun <reified T> write(file: File, value: T) {
         directory.mkdirs()
@@ -71,14 +78,16 @@ internal class DescriptionTranslator(private val directory: File, private val cl
         if (target == "en" || result.translated || result.plotSource != PlotSource.TMDB ||
             result.plotLanguage != "en-US") return@withContext result
         lock.withLock {
+            val token = cache?.token()
+            if (token != memoryGeneration) { memory.clear(); memoryGeneration = token }
             val key = MessageDigest.getInstance("SHA-256").digest(
                 "v1|google-gtx|$target|$original".toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
             val file = File(directory, "$key.json")
-            read<TranslationEntry>(file)?.takeIf { it.expires > now() }?.let {
+            (memory[key] ?: read<TranslationEntry>(file))?.takeIf { it.expires > now() }?.let {
                 return@withLock result.copy(plot = it.text, plotLanguage = target, translated = true)
             }
             val backoffFile = File(directory, "backoff.json")
-            val backoff = read<TranslationBackoff>(backoffFile) ?: TranslationBackoff()
+            val backoff = read<TranslationBackoff>(backoffFile) ?: memoryBackoff
             if (backoff.until > now()) return@withLock result
             var retryAfter = 0L
             try {
@@ -104,15 +113,19 @@ internal class DescriptionTranslator(private val directory: File, private val cl
                         parse(source.readUtf8())
                     }
                 currentCoroutineContext().ensureActive()
-                runCatching { write(file, TranslationEntry(now() + TimeUnit.DAYS.toMillis(30), text)); trim() }
-                runCatching { write(backoffFile, TranslationBackoff()) }
+                val entry = TranslationEntry(now() + TimeUnit.DAYS.toMillis(30), text)
+                memory[key] = entry
+                memoryBackoff = TranslationBackoff()
+                val save = { write(file, entry); trim(); write(backoffFile, memoryBackoff) }
+                runCatching { if (cache == null) save() else cache.write(token!!, save) }
                 result.copy(plot = text, plotLanguage = target, translated = true)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
                 currentCoroutineContext().ensureActive()
                 val failures = (backoff.failures + 1).coerceAtMost(7)
                 val delay = maxOf(retryAfter, (60000L * (1L shl (failures - 1))).coerceAtMost(3600000))
-                runCatching { write(backoffFile, TranslationBackoff(now() + delay, failures)) }
+                memoryBackoff = TranslationBackoff(now() + delay, failures)
+                runCatching { if (cache == null) write(backoffFile, memoryBackoff) else cache.write(token!!) { write(backoffFile, memoryBackoff) } }
                 result
             }
         }

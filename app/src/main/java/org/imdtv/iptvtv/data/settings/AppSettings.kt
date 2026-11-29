@@ -226,6 +226,8 @@ data class AppSettings(
     val mergeBy: MergeBy = MergeBy.RESOLUTION,
     val vodTwoRows: Boolean = false,
     val tvmazeImages: Boolean = true,
+    val autoTranslateDescriptions: Boolean = true,
+    val cacheMetadataLocally: Boolean = true,
     val tmdbEnabled: Boolean = true,
     val tmdbCredential: String = "",
     /** Legacy persisted fields retained for backup compatibility; prefixes/category/app now determine language. */

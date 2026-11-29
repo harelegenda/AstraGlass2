@@ -2,6 +2,7 @@ package org.imdtv.iptvtv.ui.vod
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -16,6 +17,29 @@ import org.robolectric.annotation.Config
 @Config(sdk = [25])
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class VodViewModelTest {
+    @Test fun episodeFocusDebouncesDeduplicatesAndRejectsLateResults() = runTest {
+        val requests = EpisodeRequests(this)
+        val started = mutableListOf<String>()
+        val published = mutableListOf<String>()
+        val late = CompletableDeferred<Unit>()
+        requests.select("first") { started += "first" }
+        advanceTimeBy(100)
+        val selected = requests.select("second") { current ->
+            started += "second"
+            withContext(NonCancellable) { late.await(); if (current()) published += "second" }
+        }
+        assertEquals(selected, requests.select("second") { error("duplicate") })
+        advanceTimeBy(300)
+        runCurrent()
+        requests.cancel()
+        requests.select("third") { current -> started += "third"; if (current()) published += "third" }
+        late.complete(Unit)
+        advanceTimeBy(300)
+        runCurrent()
+        assertEquals(listOf("second", "third"), started)
+        assertEquals(listOf("third"), published)
+    }
+
     @Test fun languageChangeRejectsLateTranslation() = runTest {
         val requests = DetailRequests(this)
         val translation = CompletableDeferred<Unit>()

@@ -249,8 +249,15 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.EPG -> EpgGroupRows(vm, first, Modifier.focusRequester(sourcesOpener)) { park(); sourcesOpen = true }
                     SettingsGroup.CHANNELS -> ChannelGroupRows(vm, first, openers) { park(); page = it }
                     SettingsGroup.VOD -> {
+                        val cacheBytes by vm.metadataCacheBytes.collectAsState()
+                        val cacheStatus by vm.metadataCacheStatus.collectAsState()
+                        LaunchedEffect(Unit) { vm.refreshMetadataCache() }
                         SwitchRow(stringResource(R.string.tmdb_enable), "", s.tmdbEnabled, first) { on -> vm.update { it.copy(tmdbEnabled = on) } }
                         EditRow(stringResource(R.string.tmdb_key), stringResource(R.string.tmdb_key_help), if (s.tmdbCredential.isBlank()) "BuildConfig" else "??????", "", secret = true) { key -> vm.update { it.copy(tmdbCredential = key.trim()) } }
+                        SwitchRow(stringResource(R.string.metadata_translate), stringResource(R.string.metadata_translate_help), s.autoTranslateDescriptions) { on -> vm.update { it.copy(autoTranslateDescriptions = on) } }
+                        SwitchRow(stringResource(R.string.metadata_store), stringResource(R.string.metadata_store_help), s.cacheMetadataLocally) { on -> vm.update { it.copy(cacheMetadataLocally = on) } }
+                        SettingRow(stringResource(R.string.metadata_cache_clear), cacheStatus?.let { stringResource(it) } ?: "",
+                            stringResource(R.string.metadata_cache_size, if (cacheBytes < 1024 * 1024) String.format(java.util.Locale.getDefault(), "%.1f KB", cacheBytes / 1024.0) else String.format(java.util.Locale.getDefault(), "%.1f MB", cacheBytes / 1048576.0))) { vm.clearMetadataCache() }
                         SwitchRow(stringResource(R.string.set_b_tvmaze), stringResource(R.string.set_b_tvmaze_expl), s.tvmazeImages) { on -> vm.update { it.copy(tvmazeImages = on) } }
                         ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), org.imdtv.iptvtv.data.settings.VodSort.entries, s.vodSort,
                         { stringResource(it.labelRes) }, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }

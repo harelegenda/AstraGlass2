@@ -66,12 +66,13 @@ class MetadataRepository(
     private val endpoint: String = "https://api.tvmaze.com/",
     private val tmdbEndpoint: String = "https://api.themoviedb.org/3/",
     translationDirectory: File = File(directory.parentFile, "metadata-translations"),
+    private val cache: MetadataCacheController? = null,
     translationEndpoint: String = "https://translate.googleapis.com/translate_a/single",
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val client = http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(7, TimeUnit.SECONDS).build()
-    private val translator = DescriptionTranslator(translationDirectory, client, now, translationEndpoint)
+    private val translator = DescriptionTranslator(translationDirectory, client, now, translationEndpoint, cache)
     private val lock = Mutex()
     private var lastRequestNanos = 0L
 
@@ -91,7 +92,7 @@ class MetadataRepository(
 
     private suspend fun tmdbAdapter(cacheOnly: Boolean = false, strict: Boolean = false): TmdbAdapter {
         val context = currentCoroutineContext()
-        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict) { context.ensureActive() }
+        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache) { context.ensureActive() }
     }
 
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
@@ -125,6 +126,9 @@ class MetadataRepository(
                 ep.copy(thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: covers.firstOrNull { !it.isNullOrBlank() })
             })
         }
+
+    suspend fun translateEpisodeDescription(description: EpisodeDescription, language: String): String? =
+        translator.translate(MetadataResult(description.original, emptyList(), description.source, description.language), language).plot
 
     suspend fun prefetch(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions) = withContext(Dispatchers.IO) {
         if (!options.enabled || options.credential.isBlank()) return@withContext
@@ -160,7 +164,11 @@ class MetadataRepository(
             val key = MessageDigest.getInstance("SHA-256").digest("v1|$name|$year|$imdbId".toByteArray())
                 .joinToString("") { "%02x".format(it) }
             val file = File(directory, "$key.json")
-            val cached = runCatching { json.decodeFromString<MetadataEntry>(file.readText()) }.getOrNull()
+            val token = cache?.token()
+            val cached = runCatching {
+                val read = { json.decodeFromString<MetadataEntry>(file.readText()) }
+                if (cache == null) read() else cache.read(read)
+            }.getOrNull()
             if (cached != null && cached.expires > now()) return@withLock mergeMetadata(episodes, cached.episodes, seriesImageUrls)
             var show = imdbId?.takeIf { Regex("tt\\d+").matches(it) }?.let { id ->
                 get("lookup/shows?imdb=$id")?.let { json.decodeFromString<MazeShow>(it) }
@@ -176,7 +184,7 @@ class MetadataRepository(
             val found = show?.let { get("shows/${it.id}/episodes")?.let { json.decodeFromString<List<MazeEpisode>>(it) } }.orEmpty()
             val entry = MetadataEntry(now() + TimeUnit.DAYS.toMillis(if (found.isEmpty()) 1 else 7), show?.id, found)
             // Atomic replacement; a cache write failure must not suppress fetched metadata.
-            runCatching {
+            val save: () -> Unit = {
                 directory.mkdirs()
                 val temp = File(directory, "$key.tmp")
                 temp.writeText(json.encodeToString(MetadataEntry.serializer(), entry))
@@ -184,6 +192,7 @@ class MetadataRepository(
                 directory.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }
                     ?.drop(200)?.forEach { it.delete() }
             }
+            runCatching { if (cache == null) save() else cache.write(token!!, save) }
             mergeMetadata(episodes, found, seriesImageUrls)
         }
     }

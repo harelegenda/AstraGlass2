@@ -6,4 +6,13 @@
     <string name="tmdb_auto">Automatic (title prefix / app language)</string>
     <string name="tmdb_app">App language</string>
     <string name="tmdb_croatian">Use Croatian when Bosnian is missing</string>
+    <string name="metadata_translate">Automatically translate descriptions</string>
+    <string name="metadata_translate_help">Translate English TMDB descriptions on demand.</string>
+    <string name="metadata_store">Store metadata &amp; translations locally</string>
+    <string name="metadata_store_help">Turning this off removes saved metadata and translations.</string>
+    <string name="metadata_cache_clear">Clear metadata &amp; translation cache</string>
+    <string name="metadata_cache_size">Used: %1$s</string>
+    <string name="metadata_cache_clearing">Clearing cache</string>
+    <string name="metadata_cache_cleared">Cache cleared</string>
+    <string name="metadata_cache_error">Some cache files could not be deleted</string>
 </resources>

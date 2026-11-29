@@ -21,7 +21,10 @@ enum class PlotSource { PROVIDER, TMDB }
 
 data class MetadataResult(val plot: String?, val episodes: List<Episode>,
     val plotSource: PlotSource = PlotSource.PROVIDER, val plotLanguage: String? = null,
-    val translated: Boolean = false)
+    val translated: Boolean = false,
+    val episodeDescriptions: Map<String, EpisodeDescription> = emptyMap())
+
+data class EpisodeDescription(val source: PlotSource, val language: String?, val original: String)
 
 internal const val TMDB_CACHE_VERSION = "v9"
 
@@ -35,6 +38,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private val endpoint: String = "https://api.themoviedb.org/3/",
     private val context: kotlin.coroutines.CoroutineContext? = null,
     private val cacheOnly: Boolean = false, private val strict: Boolean = false,
+    private val cache: MetadataCacheController? = null,
     private val checkActive: () -> Unit = {}) {
     private val json = Json { ignoreUnknownKeys = true }
     private fun request(path: String, params: Map<String, String>, credential: String): String {
@@ -72,8 +76,10 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = File(directory, "$hash.json")
         val atomic = AtomicFile(file)
+        val token = cache?.token()
         val old = runCatching {
-            atomic.openRead().bufferedReader().use { json.decodeFromString<TmdbCache>(it.readText()) }
+            val read = { atomic.openRead().bufferedReader().use { json.decodeFromString<TmdbCache>(it.readText()) } }
+            if (cache == null) read() else cache.read(read)
         }.getOrNull()
         if (old != null && old.expires > now()) {
             runCatching { json.parseToJsonElement(old.body).jsonObject }.getOrNull()?.let { return it }
@@ -82,7 +88,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         val body = load()
         val parsed = try { json.parseToJsonElement(body).jsonObject } catch (_: Exception) { throw IOException("Invalid TMDB response") }
         val entry = TmdbCache(now() + TimeUnit.DAYS.toMillis(if (complete(parsed)) 7 else 1), body)
-        runCatching { synchronized(eviction) {
+        val save: () -> Unit = { synchronized(eviction) {
             directory.mkdirs()
             val output = atomic.startWrite()
             try {
@@ -94,6 +100,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             }
             trim(directory)
         } }
+        runCatching { if (cache == null) save() else cache.write(token!!, save) }
         return parsed
     }
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull
@@ -222,8 +229,9 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         onPlot(translatedPlot ?: plot)
         val selected = transformPlot(MetadataResult(translatedPlot ?: plot, episodes,
             if (translatedPlot != null) PlotSource.TMDB else PlotSource.PROVIDER, plotLanguage))
-        return selected.copy(episodes =
-            if (kind == Kind.SERIES && !descriptionOnly) enrichEpisodes(id, episodes, covers, options) else episodes)
+        val origins = mutableMapOf<String, EpisodeDescription>()
+        return selected.copy(episodeDescriptions = origins, episodes =
+            if (kind == Kind.SERIES && !descriptionOnly) enrichEpisodes(id, episodes, covers, options, origins) else episodes)
     }
 
     internal fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
@@ -234,7 +242,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     }
 
     private fun enrichEpisodes(id: String, episodes: List<Episode>, covers: Collection<String?>,
-        options: MetadataOptions): List<Episode> {
+        options: MetadataOptions, origins: MutableMap<String, EpisodeDescription> = mutableMapOf()): List<Episode> {
         val placeholders = placeholderImageUrls(episodes, covers)
         var result = episodes.map { if (it.thumb?.trim() in placeholders) it.copy(thumb = null) else it }
         val translated = mutableSetOf<Pair<Int, Int>>()
@@ -253,7 +261,10 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                         val overview = match?.text("overview")?.takeIf { it.isNotBlank() }
                         val key = ep.season to ep.number
                         val preferTranslation = key !in translated && overview != null
-                        if (preferTranslation) translated += key
+                        if (preferTranslation) {
+                            translated += key
+                            origins[ep.remoteId] = EpisodeDescription(PlotSource.TMDB, language, overview!!)
+                        }
                         if (match == null) ep else ep.copy(
                             plot = if (preferTranslation) overview else ep.plot?.takeIf { it.isNotBlank() } ?: overview,
                             thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: match.text("still_path")?.takeIf { it.startsWith("/") }?.let { "https://image.tmdb.org/t/p/w500$it" })

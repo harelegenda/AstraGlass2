@@ -51,6 +51,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val mergeAcross = booleanPreferencesKey("merge_across")
     private val mergeBy = stringPreferencesKey("merge_by")
     private val vodTwoRows = booleanPreferencesKey("vod_two_rows")
+    private val autoTranslateDescriptions = booleanPreferencesKey("auto_translate_descriptions")
+    private val cacheMetadataLocally = booleanPreferencesKey("cache_metadata_locally")
     private val tmdbEnabled = booleanPreferencesKey("tmdb_enabled")
     private val tmdbCredential = stringPreferencesKey("tmdb_credential")
     private val metadataLanguage = stringPreferencesKey("metadata_language")
@@ -156,6 +158,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             mergeBy = MergeBy.entries.find { it.name == this[mergeBy] } ?: d.mergeBy,
             vodTwoRows = this[vodTwoRows] ?: d.vodTwoRows,
             tvmazeImages = this[tvmazeImages] ?: d.tvmazeImages,
+            autoTranslateDescriptions = this[autoTranslateDescriptions] ?: true,
+            cacheMetadataLocally = this[cacheMetadataLocally] ?: true,
             tmdbEnabled = this[tmdbEnabled] ?: true,
             tmdbCredential = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbCredential]).orEmpty(),
             metadataLanguage = this[metadataLanguage] ?: "auto",
@@ -246,6 +250,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[mergeBy] = s.mergeBy.name
         this[vodTwoRows] = s.vodTwoRows
         this[tvmazeImages] = s.tvmazeImages
+        this[autoTranslateDescriptions] = s.autoTranslateDescriptions
+        this[cacheMetadataLocally] = s.cacheMetadataLocally
         this[tmdbEnabled] = s.tmdbEnabled
         this[metadataLanguage] = s.metadataLanguage
         this[metadataCroatian] = s.metadataCroatian

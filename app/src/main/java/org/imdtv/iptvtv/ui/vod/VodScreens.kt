@@ -478,6 +478,9 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             val next = nextEpisode(eps, seriesRows)
             val sel = season ?: next?.episode?.season ?: seasons.firstOrNull()
             val selectedEpisodes = eps.filter { it.season == sel }
+            val initialEpisode = next?.episode?.takeIf { it.season == sel } ?: selectedEpisodes.firstOrNull()
+            LaunchedEffect(item.id, sel, initialEpisode?.remoteId) { initialEpisode?.let { vm.selectEpisode(item, it.remoteId) } }
+            androidx.compose.runtime.DisposableEffect(item.id) { onDispose { vm.leaveEpisodes() } }
             val episodeList = rememberLazyListState()
             val firstEpisode = remember(item.id) { FocusRequester() }
             LaunchedEffect(item.id, sel) { episodeList.scrollToItem(0) }
@@ -532,6 +535,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     itemsIndexed(selectedEpisodes, key = { _, ep -> ep.remoteId }) { index, ep ->
                         val r = seriesRows.find { it.episode == ep.remoteId }
                         FocusBox(onClick = { onPlay(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) },
+                            onFocused = { vm.selectEpisode(item, ep.remoteId) },
                             modifier = Modifier.width(216.dp)
                                 .then(if (index == 0) Modifier.focusRequester(firstEpisode) else Modifier)
                                 .onLongOk { menuFor = ep }) { f ->

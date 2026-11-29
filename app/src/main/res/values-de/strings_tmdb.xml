@@ -6,4 +6,13 @@
     <string name="tmdb_auto">Automatisch (Titelpr?fix / App-Sprache)</string>
     <string name="tmdb_app">App-Sprache</string>
     <string name="tmdb_croatian">Kroatisch verwenden, wenn Bosnisch fehlt</string>
+    <string name="metadata_translate">Beschreibungen automatisch übersetzen</string>
+    <string name="metadata_translate_help">Englische TMDB-Beschreibungen bei Bedarf übersetzen.</string>
+    <string name="metadata_store">Metadaten &amp; Übersetzungen lokal speichern</string>
+    <string name="metadata_store_help">Beim Ausschalten werden gespeicherte Metadaten und Übersetzungen gelöscht.</string>
+    <string name="metadata_cache_clear">Metadaten- &amp; Übersetzungs-Cache leeren</string>
+    <string name="metadata_cache_size">Belegt: %1$s</string>
+    <string name="metadata_cache_clearing">Cache wird geleert</string>
+    <string name="metadata_cache_cleared">Cache geleert</string>
+    <string name="metadata_cache_error">Einige Cache-Dateien konnten nicht gelöscht werden</string>
 </resources>

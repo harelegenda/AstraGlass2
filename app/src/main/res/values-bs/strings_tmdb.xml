@@ -6,4 +6,13 @@
     <string name="tmdb_auto">Automatski (prefiks naslova / jezik aplikacije)</string>
     <string name="tmdb_app">Jezik aplikacije</string>
     <string name="tmdb_croatian">Koristi hrvatski ako bosanski nedostaje</string>
+    <string name="metadata_translate">Automatski prevodi opise</string>
+    <string name="metadata_translate_help">Prevedi engleske TMDB opise po potrebi.</string>
+    <string name="metadata_store">Lokalno čuvaj metapodatke i prijevode</string>
+    <string name="metadata_store_help">Isključivanjem se brišu sačuvani metapodaci i prijevodi.</string>
+    <string name="metadata_cache_clear">Obriši predmemoriju metapodataka i prijevoda</string>
+    <string name="metadata_cache_size">Zauzeto: %1$s</string>
+    <string name="metadata_cache_clearing">Brisanje predmemorije</string>
+    <string name="metadata_cache_cleared">Predmemorija je obrisana</string>
+    <string name="metadata_cache_error">Neke datoteke predmemorije nije moguće obrisati</string>
 </resources>

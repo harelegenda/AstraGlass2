@@ -72,7 +72,8 @@ class AppContainer(context: Context) {
             })
     }
     val json: Json = xtreamJson()
-    val metadata by lazy { org.imdtv.iptvtv.data.metadata.MetadataRepository(java.io.File(appContext.filesDir, "tvmaze"), http) }
+    val metadataCache by lazy { org.imdtv.iptvtv.data.metadata.MetadataCacheController(java.io.File(appContext.filesDir, "tvmaze"), java.io.File(appContext.filesDir, "metadata-translations")) }
+    val metadata by lazy { org.imdtv.iptvtv.data.metadata.MetadataRepository(java.io.File(appContext.filesDir, "tvmaze"), http, cache = metadataCache) }
     val prefs: DataStore<Preferences> by lazy {
         PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile("settings") }
     }
@@ -149,6 +150,7 @@ class AppContainer(context: Context) {
             result.distinctBy { Triple(it.kind, it.remoteId, it.name) }.take(250)
         }, fetch = { item ->
             val s = settings.settings.first()
+            if (!s.cacheMetadataLocally) return@MetadataPrefetch
             metadata.prefetch(item.kind, item.name, item.year, item.remoteId.takeIf { Regex("tt\\d+").matches(it) },
                 org.imdtv.iptvtv.data.metadata.MetadataOptions(s.tmdbEnabled,
                     s.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
@@ -160,7 +162,8 @@ class AppContainer(context: Context) {
         background.launch {
             kotlinx.coroutines.flow.combine(providerRepository.activeProviderId,
                 settings.settings, org.imdtv.iptvtv.ui.AppLanguage.changes, providerRepository.syncing) { id, s, language, syncing ->
-                listOf(id, s.tmdbEnabled, s.tmdbCredential, language, syncing)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { metadataCache.configure(s.cacheMetadataLocally) }
+                listOf(id, s.tmdbEnabled, s.tmdbCredential, s.cacheMetadataLocally, language, syncing)
             }.distinctUntilChanged().collect { metadataPrefetch.restart() }
         }
     }

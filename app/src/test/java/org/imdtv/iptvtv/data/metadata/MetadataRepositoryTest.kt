@@ -22,6 +22,26 @@ class MetadataRepositoryTest {
         Episode("provider-id", season, number, "Provider title", plot, thumb, 100, "http://provider/stream")
     private val payload = """[{"season":1,"number":1,"image":{"medium":"https://img/medium","original":"https://img/original"},"summary":"<p>Hello <b>world</b> &amp; friends.</p>"}]"""
 
+    @Test fun selectedEpisodeTranslationUsesOnlyEnglishTmdbAndMemoryWhenDiskDisabled() = runTest {
+        val server = MockWebServer(); server.start()
+        try {
+            val dir = folder.newFolder()
+            val translations = folder.newFolder()
+            val cache = MetadataCacheController(dir, translations)
+            cache.configure(false)
+            val repo = MetadataRepository(dir, OkHttpClient(), translationDirectory = translations,
+                cache = cache, translationEndpoint = server.url("translate").toString())
+            val english = EpisodeDescription(PlotSource.TMDB, "en-US", "Selected episode")
+            server.enqueue(MockResponse().setBody("""[[["Odabrana epizoda","Selected episode"]]]"""))
+            assertEquals("Odabrana epizoda", repo.translateEpisodeDescription(english, "bs-BA"))
+            assertEquals("Odabrana epizoda", repo.translateEpisodeDescription(english, "bs-BA"))
+            assertEquals("Selected episode", repo.translateEpisodeDescription(english.copy(source = PlotSource.PROVIDER), "bs-BA"))
+            assertEquals("Selected episode", repo.translateEpisodeDescription(english.copy(language = "hr-HR"), "bs-BA"))
+            assertEquals(1, server.requestCount)
+            assertTrue(translations.listFiles()!!.isEmpty())
+        } finally { server.shutdown() }
+    }
+
     @Test fun prefixesAndLanguageFallbacks() {
         assertEquals("The Big Bang Theory" to "de-DE", seriesPrefix("DE| The Big Bang Theory"))
         assertEquals("Show" to "bs-BA", seriesPrefix("BS| Show"))
@@ -30,8 +50,8 @@ class MetadataRepositoryTest {
         assertEquals("fr-FR", metadataLanguage("Show", "auto", "fr"))
         assertEquals("de-DE", metadataLanguage("DE| Show", "auto", "bs"))
         assertEquals("de-DE", metadataLanguage("DE| Show", "app", "bs"))
-        assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), languageFallbacks("bs-BA", true))
-        assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), languageFallbacks("bs-BA", false))
+        assertEquals(listOf("hr-HR", "en-US"), languageFallbacks("bs-BA", true))
+        assertEquals(listOf("hr-HR", "en-US"), languageFallbacks("bs-BA", false))
         assertEquals(listOf("en-US"), languageFallbacks("en-US", true))
     }
 
@@ -68,8 +88,8 @@ class MetadataRepositoryTest {
         val cases = listOf(
             "GE| " to listOf("de-DE"),
             "EXYU| " to listOf("hr-HR"),
-            "EXYU - " to listOf("hr-HR", "sr-RS"),
-            "(EXYU) " to listOf("hr-HR", "sr-RS", "en-US")
+            "EXYU - " to listOf("hr-HR", "en-US"),
+            "(EXYU) " to listOf("hr-HR", "en-US")
         )
         for ((prefix, languages) in cases) {
             val server = MockWebServer()

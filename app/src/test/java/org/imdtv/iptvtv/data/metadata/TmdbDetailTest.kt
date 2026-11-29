@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [25])
 class TmdbDetailTest {
     @Test fun controlledTitlesAndAttachedYearsForMoviesAndTv() = runTest {
         for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
@@ -47,7 +48,7 @@ class TmdbDetailTest {
             server.respond("""{"overview":"Target language"}""")
             assertEquals("Target language", repo.enrichDetail(kind, "Show", null, null, "Provider", emptyList(), options = options(language)).plot)
             assertEquals(chain, chain.map { server.takeRequest().requestUrl!!.queryParameter("language") })
-            assertEquals(language, server.takeRequest().requestUrl!!.queryParameter("language"))
+            assertEquals(chain.first(), server.takeRequest().requestUrl!!.queryParameter("language"))
         }
     }
 
@@ -287,21 +288,19 @@ class TmdbDetailTest {
         withServer { server, repo ->
             server.respond("""{"results":[{"id":7,"name":"Show"}]}""")
             server.respond("""{"overview":" "}""")
-            server.respond("""{"overview":""}""")
-            server.respond("""{"overview":"Srpski main"}""")
-            server.respond("""{"episodes":[{"episode_number":1,"overview":"Bosanski"},{"episode_number":2,"overview":""},{"episode_number":3,"overview":""},{"episode_number":4,"overview":""}]}""")
-            server.respond("""{"episodes":[{"episode_number":1,"overview":"Do not replace"},{"episode_number":2,"overview":"Hrvatski"}]}""")
-            server.respond("""{"episodes":[{"episode_number":3,"overview":"Srpski"}]}""")
-            server.respond("""{"episodes":[{"episode_number":4,"overview":"English TMDB"}]}""")
+            server.respond("""{"overview":"English main"}""")
+            server.respond("""{"episodes":[{"episode_number":1,"overview":"Hrvatski"}]}""")
+            server.respond("""{"episodes":[{"episode_number":1,"overview":"Do not replace"},{"episode_number":2,"overview":"English 2"},{"episode_number":3,"overview":"English 3"},{"episode_number":4,"overview":"English 4"}]}""")
             val original = (1..4).map(::episode)
             val result = repo.enrichDetail(Kind.SERIES, "Show", null, null, "English provider", original,
                 options = options("bs-BA"))
-            assertEquals("Srpski main", result.plot)
-            assertEquals(listOf("Bosanski", "Hrvatski", "Srpski", "English TMDB"), result.episodes.map { it.plot })
+            assertEquals("English main", result.plot)
+            assertEquals(listOf("Hrvatski", "English 2", "English 3", "English 4"), result.episodes.map { it.plot })
             original.zip(result.episodes).forEach { (before, after) -> assertEquals(before.copy(plot = after.plot), after) }
-            val requests = (1..8).map { server.takeRequest().requestUrl!! }
-            assertEquals(listOf("bs-BA", "hr-HR", "sr-RS"), requests.subList(1, 4).map { it.queryParameter("language") })
-            assertEquals(listOf("bs-BA", "hr-HR", "sr-RS", "en-US"), requests.drop(4).map { it.queryParameter("language") })
+            assertEquals("hr-HR", result.episodeDescriptions.getValue(original[0].remoteId).language)
+            assertEquals(EpisodeDescription(PlotSource.TMDB, "en-US", "English 2"), result.episodeDescriptions.getValue(original[1].remoteId))
+            val requests = (1..5).map { server.takeRequest().requestUrl!! }
+            assertEquals(listOf("hr-HR", "hr-HR", "en-US", "hr-HR", "en-US"), requests.map { it.queryParameter("language") })
         }
     }
 
@@ -400,10 +399,10 @@ class TmdbDetailTest {
             val search = server.takeRequest().requestUrl!!
             assertEquals("Gabriella", search.queryParameter("query"))
             assertEquals("2026", search.queryParameter("primary_release_year"))
-            assertEquals(language, search.queryParameter("language"))
+            assertEquals(tmdbLanguageFallbacks(language).first(), search.queryParameter("language"))
             val detail = server.takeRequest().requestUrl!!
             assertEquals("/3/movie/7", detail.encodedPath)
-            assertEquals(language, detail.queryParameter("language"))
+            assertEquals(tmdbLanguageFallbacks(language).first(), detail.queryParameter("language"))
             assertEquals(2, server.requestCount)
         }
     }

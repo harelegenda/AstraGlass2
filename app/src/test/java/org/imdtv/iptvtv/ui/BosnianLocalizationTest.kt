@@ -183,6 +183,17 @@ class BosnianLocalizationTest {
         }
     }
 
+    @Test fun metadataSettingsResolveInAllThreeLanguages() {
+        for (tag in listOf("en", "de", "bs")) {
+            val ctx = localized(tag)
+            for (id in listOf(R.string.metadata_translate, R.string.metadata_translate_help,
+                R.string.metadata_store, R.string.metadata_store_help, R.string.metadata_cache_clear,
+                R.string.metadata_cache_clearing, R.string.metadata_cache_cleared, R.string.metadata_cache_error))
+                assertTrue(ctx.getString(id).isNotBlank())
+            assertTrue(ctx.getString(R.string.metadata_cache_size, "2 KB").contains("2 KB"))
+        }
+    }
+
     @Test fun tennisAndAustriaResolveInEnglishGermanAndBosnian() {
         for ((tag, expected) in mapOf(
             "en" to listOf("Tennis", "Austria", "Austrian Bundesliga"),

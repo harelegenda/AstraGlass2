@@ -18,6 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [25])
 class SettingsRepositoryTest {
     @get:Rule val tmp = TemporaryFolder()
     // Own scope, not runTest's: DataStore keeps a coroutine alive that runTest would wait on.
@@ -44,6 +46,14 @@ class SettingsRepositoryTest {
         assertFalse(SettingsRepository(prefs).settings.first().metadataCroatian)
     }
 
+    @Test fun metadataSwitchesPersist() = runTest {
+        assertTrue(repo.settings.first().autoTranslateDescriptions)
+        assertTrue(repo.settings.first().cacheMetadataLocally)
+        repo.update { it.copy(autoTranslateDescriptions = false, cacheMetadataLocally = false) }
+        val loaded = SettingsRepository(prefs).settings.first()
+        assertFalse(loaded.autoTranslateDescriptions)
+        assertFalse(loaded.cacheMetadataLocally)
+    }
     @Test fun defaultsMatchSpec() = runTest { assertEquals(AppSettings(), repo.settings.first()) }
 
     @Test fun tvmazeDefaultsOnAndCanBePersistentlyDisabled() = runTest {

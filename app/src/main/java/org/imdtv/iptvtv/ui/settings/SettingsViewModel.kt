@@ -75,7 +75,22 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
-    fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch { c.settings.update(change) } }
+    val metadataCacheBytes get() = c.metadataCache.bytes
+    val metadataCacheStatus = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    fun refreshMetadataCache() { viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { c.metadataCache.refresh() } }
+    fun clearMetadataCache() { viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        metadataCacheStatus.value = R.string.metadata_cache_clearing
+        metadataCacheStatus.value = if (c.metadataCache.clear()) R.string.metadata_cache_cleared else R.string.metadata_cache_error
+    } }
+
+    fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch {
+        c.settings.update(change)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            c.metadataCache.configure(c.settings.settings.first().cacheMetadataLocally)
+            if (!c.settings.settings.first().cacheMetadataLocally && c.metadataCache.bytes.value > 0)
+                metadataCacheStatus.value = R.string.metadata_cache_error
+        }
+    } }
 
     // --- Recording (Settings › Playback › Recording) ---
     fun recordingOff() { viewModelScope.launch { c.settings.update { it.copy(recordingOn = false) }; c.recordings.turnOff() } }

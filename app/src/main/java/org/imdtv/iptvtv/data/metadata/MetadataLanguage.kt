@@ -78,7 +78,7 @@ fun metadataLanguage(title: String, setting: String, appLanguage: String, catego
 
 @Suppress("UNUSED_PARAMETER")
 internal fun languageFallbacks(language: String, croatian: Boolean = true): List<String> =
-    (listOf(language) + (if (language == "bs-BA") listOf("hr-HR", "sr-RS") else emptyList()) + "en-US").distinct()
+    tmdbLanguageFallbacks(language)
 
 
 // TMDB-only variants: retain the original and never erase sequel numbers.
@@ -138,5 +138,5 @@ internal fun tmdbSearchQueries(value: String): List<String> {
 
 /** TMDB transport policy; never changes the resolved app/metadata target. */
 internal fun tmdbLanguageFallbacks(language: String): List<String> =
-    if (language == "bs-BA") listOf("hr-HR", "sr-RS", "en-US")
+    if (language == "bs-BA") listOf("hr-HR", "en-US")
     else listOf(language, "en-US").distinct()
