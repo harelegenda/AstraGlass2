@@ -15,6 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [25])
 class MetadataRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
     private fun episode(season: Int = 1, number: Int = 1, thumb: String? = null, plot: String? = null) =
@@ -66,9 +67,9 @@ class MetadataRepositoryTest {
         val title = "The Big Bang Theory"
         val cases = listOf(
             "GE| " to listOf("de-DE"),
-            "EXYU| " to listOf("bs-BA"),
-            "EXYU - " to listOf("bs-BA", "hr-HR"),
-            "(EXYU) " to listOf("bs-BA", "hr-HR", "sr-RS")
+            "EXYU| " to listOf("hr-HR"),
+            "EXYU - " to listOf("hr-HR", "sr-RS"),
+            "(EXYU) " to listOf("hr-HR", "sr-RS", "en-US")
         )
         for ((prefix, languages) in cases) {
             val server = MockWebServer()

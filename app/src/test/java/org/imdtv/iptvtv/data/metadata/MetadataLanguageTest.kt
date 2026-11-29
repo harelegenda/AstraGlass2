@@ -3,7 +3,20 @@ package org.imdtv.iptvtv.data.metadata
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+@org.robolectric.annotation.Config(sdk = [25])
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
 class MetadataLanguageTest {
+    @Test fun tmdbPolicyKeepsResolvedTargetAndNeutralMarkers() {
+        assertEquals(listOf("hr-HR", "sr-RS", "en-US"), tmdbLanguageFallbacks("bs-BA"))
+        assertEquals(listOf("de-DE", "en-US"), tmdbLanguageFallbacks("de-DE"))
+        assertEquals(listOf("en-US"), tmdbLanguageFallbacks("en-US"))
+        assertEquals("bs-BA", metadataLanguage("[MULTI-SUB] Show", "auto", "bs"))
+        assertEquals("de-DE", metadataLanguage("GE| Show", "auto", "bs", "EXYU| Movies"))
+        assertEquals("bs", DescriptionTranslator.targetCode("bs-BA"))
+        assertEquals("hr", DescriptionTranslator.targetCode("hr-HR"))
+        assertEquals("de", DescriptionTranslator.targetCode("de-DE"))
+    }
+
     @Test fun separatorsAreTrimmedAfterYearExtraction() {
         for (separator in listOf("-", ":", "/", "|", "- / | :")) {
             assertEquals(MetadataSearchTitle("Name", 2026),

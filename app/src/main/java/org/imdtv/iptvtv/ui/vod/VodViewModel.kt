@@ -283,7 +283,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         tvmaze = settings.tvmazeImages)
                     val enriched = c.metadata.enrichDetail(item.kind, item.name, item.year,
                         item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
-                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, detailYear = d.year, genre = d.genre,
+                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = true, detailYear = d.year, genre = d.genre,
                         onPlot = { plot -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             if (isCurrent() && currentAppLanguage() == appLanguage)
                                 details.value = details.value + (item.id to d.copy(plot = plot))

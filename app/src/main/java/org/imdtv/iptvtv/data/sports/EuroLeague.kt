@@ -23,6 +23,9 @@ private fun JsonElement?.text(k: String) = (field(k) as? JsonPrimitive)?.content
 private fun JsonElement?.number(k: String) = text(k)?.toIntOrNull()
 private fun JsonElement?.items(k: String) = (field(k) as? JsonArray).orEmpty()
 private val euroLeague get() = LEAGUES.first { it.id == "basketball/euroleague" }
+private fun JsonElement?.crest(): String? = sequenceOf(
+    field("images").text("crest"), field("images").text("logo"), text("crest"), text("logo")
+).mapNotNull { it?.trim() }.firstOrNull { it.startsWith("https://") || it.startsWith("http://") }
 
 internal fun parseEuroGame(j: JsonElement, league: League = euroLeague): Game? = runCatching {
     val config = euroCompetition(league)
@@ -34,7 +37,7 @@ internal fun parseEuroGame(j: JsonElement, league: League = euroLeague): Game? =
         val part = j.field(key); val club = part.field("club")
         val id = requireNotNull(club.text("code")); val name = requireNotNull(club.text("name"))
         return Side("${config.prefix}$id", name, club.text("abbreviatedName") ?: name, club.text("tvCode") ?: id,
-            club.field("images").text("crest"), if (played) part.text("score") else null)
+            club.crest(), if (played) part.text("score") else null)
     }
     val home = side("local"); val away = side("road")
     fun partial(key: String, n: Int) = j.field(key).field("partials").number("partials$n")
@@ -114,7 +117,7 @@ internal fun parseEuroCupStandings(root: JsonElement, league: League): List<Tabl
         Table(group, teams.map { t ->
             val club = t.field("club"); val code = requireNotNull(club.text("code")); val name = requireNotNull(club.text("name"))
             TableRow(requireNotNull(t.number("position")), Side("${config.prefix}$code", name, club.text("abbreviatedName") ?: name,
-                club.text("tvCode") ?: code, club.field("images").text("crest"), null),
+                club.text("tvCode") ?: code, club.crest(), null),
                 mapOf("gamesPlayed" to t.text("gamesPlayed").orEmpty(), "wins" to t.text("gamesWon").orEmpty(),
                     "losses" to t.text("gamesLost").orEmpty(), "pointsFor" to t.text("pointsFor").orEmpty(),
                     "pointsAgainst" to t.text("pointsAgainst").orEmpty(), "pointDifferential" to t.text("pointsDifference").orEmpty()))
@@ -161,6 +164,26 @@ class EuroLeagueClient(private val http: OkHttpClient, private val json: Json, p
         }
     }
     private fun season(date: LocalDate, l: League) = "${euroCompetition(l).code}${if (date.monthValue < 7) date.year - 1 else date.year}"
+    // One season-wide response, shared by games, teams and XML standings. get() supplies
+    // per-URL locking, API-25 AtomicFile persistence and stale/offline recovery.
+    private suspend fun logos(season: String, l: League, sides: List<Side>, cacheOnly: Boolean = false): Map<String, String> {
+        if (euroCompetition(l).code != "E" || sides.none { it.logo.isNullOrBlank() }) return emptyMap()
+        return try {
+            val f = get("$api/v2/competitions/E/seasons/$season/clubs", 7 * 24 * 3_600_000L, cacheOnly)
+            json.parseToJsonElement(f.value).items("data").mapNotNull { club ->
+                val code = club.text("code"); val crest = club.crest()
+                if (code == null || crest == null) null else "el-$code" to crest
+            }.toMap()
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            emptyMap() // Optional artwork must never hide a game or table.
+        }
+    }
+    private fun Side.withLogo(logos: Map<String, String>) = if (logo.isNullOrBlank()) copy(logo = logos[id]) else this
+    private suspend fun withLogos(games: List<Game>, season: String, l: League, cacheOnly: Boolean): List<Game> {
+        val logos = logos(season, l, games.flatMap { listOf(it.home, it.away) }, cacheOnly)
+        return games.map { it.copy(home = it.home.withLogo(logos), away = it.away.withLogo(logos)) }
+    }
     private suspend fun games(season: String, l: League, cacheOnly: Boolean = false, age: Long = 6 * 3_600_000L): Fetched<List<Game>> {
         val parts = mutableListOf<Fetched<String>>(); val games = mutableListOf<Game>(); var offset = 0
         do {
@@ -172,7 +195,7 @@ class EuroLeagueClient(private val http: OkHttpClient, private val json: Json, p
             check(parsed.none { next -> games.any { it.id == next.id } }) { "Repeated EuroLeague page" }
             games += parsed; offset += data.size
         } while (offset < total)
-        return Fetched(games.distinctBy { it.id }, parts.minOf { it.updatedAt }, parts.any { it.stale })
+        return Fetched(withLogos(games.distinctBy { it.id }, season, l, cacheOnly), parts.minOf { it.updatedAt }, parts.any { it.stale })
     }
     private suspend fun header(g: Game, cacheOnly: Boolean = false): Fetched<Game> {
         val f = get("$live/Header?gamecode=${g.id.substringAfterLast('-')}&seasoncode=${g.id.removePrefix(euroCompetition(g.league).prefix).substringBefore('-')}", 60_000, cacheOnly)
@@ -191,7 +214,7 @@ class EuroLeagueClient(private val http: OkHttpClient, private val json: Json, p
                 catch (e: Exception) { if (e is CancellationException) throw e; stale = true; g }
             } else g
         }
-        return Fetched(list, updated, stale)
+        return Fetched(withLogos(list, season(date, l), l, cacheOnly), updated, stale)
     }
     suspend fun match(g: Game): Fetched<Match> {
         val l = g.league
@@ -213,6 +236,7 @@ class EuroLeagueClient(private val http: OkHttpClient, private val json: Json, p
                 if (totals.size == 2) stats += StatLine(key, totals[0].sumOf { it.number(key) ?: 0 }.toString(), totals[1].sumOf { it.number(key) ?: 0 }.toString())
             }
         } catch (e: Exception) { if (e is CancellationException) throw e; stale = true }
+        game = withLogos(listOf(game), season, l, false).single()
         return Fetched(Match(game, emptyList(), stats, json.parseToJsonElement(f.value).field("venue").text("name")), updated, stale)
     }
     suspend fun standings(l: League = euroLeague): Fetched<List<Table>> {
@@ -236,7 +260,9 @@ class EuroLeagueClient(private val http: OkHttpClient, private val json: Json, p
             return Fetched(parseEuroCupStandings(json.parseToJsonElement(f.value), l), minOf(updated, f.updatedAt), stale || f.stale)
         }
         val f = get("$api/v1/standings?seasoncode=$season", 15 * 60_000)
-        return Fetched(parseEuroStandings(f.value), f.updatedAt, f.stale)
+        val tables = parseEuroStandings(f.value)
+        val logos = logos(season, l, tables.flatMap { it.rows.map { row -> row.team } })
+        return Fetched(tables.map { it.copy(rows = it.rows.map { row -> row.copy(team = row.team.withLogo(logos)) }) }, f.updatedAt, f.stale)
     }
     suspend fun teams(l: League = euroLeague): List<Side> = games(season(LocalDate.now(), l), l, age = 24 * 3_600_000).value.flatMap { listOf(it.home, it.away) }.distinctBy { it.id }.map { it.copy(score = null) }
     suspend fun form(teams: Set<String>, l: League = euroLeague): Map<String, String> {

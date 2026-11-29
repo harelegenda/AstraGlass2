@@ -65,10 +65,13 @@ class MetadataRepository(
     private val now: () -> Long = System::currentTimeMillis,
     private val endpoint: String = "https://api.tvmaze.com/",
     private val tmdbEndpoint: String = "https://api.themoviedb.org/3/",
+    translationDirectory: File = File(directory.parentFile, "metadata-translations"),
+    translationEndpoint: String = "https://translate.googleapis.com/translate_a/single",
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val client = http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(7, TimeUnit.SECONDS).build()
+    private val translator = DescriptionTranslator(translationDirectory, client, now, translationEndpoint)
     private val lock = Mutex()
     private var lastRequestNanos = 0L
 
@@ -92,7 +95,7 @@ class MetadataRepository(
     }
 
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}): MetadataResult =
+        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false): MetadataResult =
         withContext(Dispatchers.IO) {
             val requestContext = currentCoroutineContext()
             var result = MetadataResult(plot, episodes)
@@ -101,7 +104,14 @@ class MetadataRepository(
                     result = run {
                         tmdbAdapter()
                             .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options, detailYear, genre,
-                                onPlot = { value -> kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } })
+                                onPlot = { value -> kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } },
+                                transformPlot = { selected ->
+                                    if (!allowTranslation) selected else kotlinx.coroutines.runBlocking(requestContext) {
+                                        val translated = translator.translate(selected, options.language)
+                                        if (translated.plot != selected.plot) onPlot(translated.plot)
+                                        translated
+                                    }
+                                })
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { /* Provider content remains available. */ }

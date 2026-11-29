@@ -16,7 +16,7 @@ import java.time.LocalDate
 class EuroLeagueTest {
     private fun tempDir(): File = File.createTempFile("euroleague", "cache").apply { check(delete()); check(mkdir()) }
     private val json = Json
-    private fun fixture(played: Boolean = true, code: Int = 7) = """{"season":{"code":"E2026"},"gameCode":$code,"played":$played,"utcDate":"2026-09-24T18:15:00Z","local":{"club":{"code":"PAN","name":"Panathinaikos","images":{"crest":"https://example.org/p.png"}},"score":91,"partials":{"partials1":31,"partials2":11,"partials3":27,"partials4":22}},"road":{"club":{"code":"PRS","name":"Paris Basketball"},"score":72,"partials":{"partials1":17,"partials2":14,"partials3":13,"partials4":28}}}"""
+    private fun fixture(played: Boolean = true, code: Int = 7) = """{"season":{"code":"E2026"},"gameCode":$code,"played":$played,"utcDate":"2026-09-24T18:15:00Z","local":{"club":{"code":"PAN","name":"Panathinaikos","images":{"crest":"https://example.org/p.png"}},"score":91,"partials":{"partials1":31,"partials2":11,"partials3":27,"partials4":22}},"road":{"club":{"code":"PRS","name":"Paris Basketball","images":{"crest":"https://example.org/paris.png"}},"score":72,"partials":{"partials1":17,"partials2":14,"partials3":13,"partials4":28}}}"""
     @Test fun jsonStatusAndIndividualQuarters() {
         val game = parseEuroGame(json.parseToJsonElement(fixture()))!!
         assertEquals("el-E2026-7", game.id); assertEquals("el-PAN", game.home.id)
@@ -28,6 +28,42 @@ class EuroLeagueTest {
         assertEquals(GameState.IN, live.state); assertEquals(11, live.basketball!!.periods[1].home)
         assertNull(live.basketball.periods[2].home); assertEquals("42", live.home.score)
         assertNull(parseEuroGame(json.parseToJsonElement("{}")))
+    }
+
+    @Test fun euroLeagueCrestsFromClubsSurviveRestartAndOffline() = runBlocking {
+        val server = MockWebServer(); server.start(); val dir = tempDir()
+        val day = LocalDate.of(2026, 9, 24)
+        val league = LEAGUES.first { it.slug == "euroleague" }
+        val body = fixture(false).replace("\"crest\":\"https://example.org/p.png\"", "\"crest\":null")
+            .replace("\"crest\":\"https://example.org/paris.png\"", "\"crest\":\" \"")
+        fun client() = EuroLeagueClient(OkHttpClient(), json, dir,
+            server.url("").toString().trimEnd('/'), now = { 0L })
+        try {
+            server.enqueue(MockResponse().setBody("{\"total\":1,\"data\":[$body]}"))
+            server.enqueue(MockResponse().setBody("""{"data":[{"code":"PAN","images":{"crest":"https://example.org/pan-hd.png"}},{"code":"PRS","images":{"crest":null,"logo":"https://example.org/prs-hd.png"}}],"total":2}"""))
+            val games = client().day(day).value
+            assertEquals("https://example.org/pan-hd.png", games.single().home.logo)
+            assertEquals("https://example.org/prs-hd.png", games.single().away.logo)
+            assertTrue(server.takeRequest().path!!.contains("/games?"))
+            assertEquals("/v2/competitions/E/seasons/E2026/clubs", server.takeRequest().path)
+            assertEquals(games, client().day(day, cacheOnly = true).value)
+            assertEquals(2, server.requestCount)
+            assertEquals(games.single().home.logo, client().teams(league).first { it.id == "el-PAN" }.logo)
+            server.enqueue(MockResponse().setBody(body))
+            assertEquals(games.single().home.logo, client().match(games.single()).value.game!!.home.logo)
+            server.takeRequest()
+            server.enqueue(MockResponse().setBody("<standings><group name=\"RS\"><team><name>Panathinaikos</name><code>PAN</code><ranking>1</ranking></team></group></standings>"))
+            assertEquals(games.single().home.logo, client().standings(league).value.single().rows.single().team.logo)
+            assertEquals(4, server.requestCount)
+            // A fresh API-25 client recovers the AtomicFile backup after an interrupted write.
+            val clubUrl = "${server.url("").toString().trimEnd('/')}/v2/competitions/E/seasons/E2026/clubs"
+            val key = java.security.MessageDigest.getInstance("SHA-256").digest(clubUrl.toByteArray()).joinToString("") { "%02x".format(it) }
+            val cached = File(dir, key)
+            check(cached.renameTo(File(dir, "$key.bak")))
+            cached.writeText("interrupted")
+            server.shutdown()
+            assertEquals(games, client().day(day, cacheOnly = true).value)
+        } finally { server.shutdown(); dir.deleteRecursively() }
     }
     @Test fun officialXmlOrderAndColumns() {
         val tables = parseEuroStandings("""<standings><group name="Regular Season"><team><name>Paris</name><code>PRS</code><ranking>2</ranking><totalgames>3</totalgames><wins>2</wins><losses>1</losses><ptsfavour>240</ptsfavour><ptsagainst>230</ptsagainst><difference>10</difference></team><team><name>Bayern</name><code>MUN</code><ranking>1</ranking></team></group></standings>""")

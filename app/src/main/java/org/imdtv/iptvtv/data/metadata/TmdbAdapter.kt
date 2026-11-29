@@ -17,7 +17,11 @@ import org.imdtv.iptvtv.data.model.Kind
 data class MetadataOptions(val enabled: Boolean, val credential: String, val language: String,
     val croatian: Boolean = true, val tvmaze: Boolean = true)
 
-data class MetadataResult(val plot: String?, val episodes: List<Episode>)
+enum class PlotSource { PROVIDER, TMDB }
+
+data class MetadataResult(val plot: String?, val episodes: List<Episode>,
+    val plotSource: PlotSource = PlotSource.PROVIDER, val plotLanguage: String? = null,
+    val translated: Boolean = false)
 
 internal const val TMDB_CACHE_VERSION = "v9"
 
@@ -174,14 +178,14 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             searchHits(filterYear, language, query)
         } catch (e: CancellationException) { throw e }
         catch (failure: IOException) { if (strict) throw failure; emptyList() }
-        val initial = safeSearch(effectiveYear, options.language)
+        val initial = safeSearch(effectiveYear, tmdbLanguageFallbacks(options.language).first())
         choose(initial, effectiveYear != null)?.let { return it }
         val all = initial.toMutableList()
         if (effectiveYear != null) {
-            all += safeSearch(null, options.language)
+            all += safeSearch(null, tmdbLanguageFallbacks(options.language).first())
             choose(all, false)?.let { return it }
         }
-        for (language in languageFallbacks(options.language).drop(1)) {
+        for (language in tmdbLanguageFallbacks(options.language).drop(1)) {
             try {
                 all += searchHits(effectiveYear, language)
                 if (effectiveYear != null) all += searchHits(null, language)
@@ -190,7 +194,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         }
         (choose(all, effectiveYear != null) ?: choose(all, false))?.let { return it }
         for (query in tmdbSearchQueries(name).drop(1)) {
-            for (language in languageFallbacks(options.language)) {
+            for (language in tmdbLanguageFallbacks(options.language)) {
                 all += safeSearch(effectiveYear, language, query)
                 if (effectiveYear != null) all += safeSearch(null, language, query)
             }
@@ -200,22 +204,25 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     }
 
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false): MetadataResult {
+        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }): MetadataResult {
         val id = resolve(kind, title, year, imdbId, options, detailYear, genre) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         var translatedPlot: String? = null
-        for (language in languageFallbacks(options.language)) {
+        var plotLanguage: String? = null
+        for (language in tmdbLanguageFallbacks(options.language)) {
             try {
                 val data = cached("$TMDB_CACHE_VERSION|tmdb|$type|$id|detail|$language", {
                     request("$type/$id", mapOf("language" to language), options.credential)
                 }, { !it.text("overview").isNullOrBlank() })
                 translatedPlot = data.text("overview")?.takeIf { it.isNotBlank() }
-                if (translatedPlot != null) break
+                if (translatedPlot != null) { plotLanguage = language; break }
             } catch (e: CancellationException) { throw e }
             catch (failure: IOException) { if (strict) throw failure; /* Try the next language. */ }
         }
         onPlot(translatedPlot ?: plot)
-        return MetadataResult(translatedPlot ?: plot,
+        val selected = transformPlot(MetadataResult(translatedPlot ?: plot, episodes,
+            if (translatedPlot != null) PlotSource.TMDB else PlotSource.PROVIDER, plotLanguage))
+        return selected.copy(episodes =
             if (kind == Kind.SERIES && !descriptionOnly) enrichEpisodes(id, episodes, covers, options) else episodes)
     }
 
@@ -232,10 +239,10 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         var result = episodes.map { if (it.thumb?.trim() in placeholders) it.copy(thumb = null) else it }
         val translated = mutableSetOf<Pair<Int, Int>>()
         for (season in episodes.map { it.season }.filter { it > 0 }.distinct()) {
-            for (language in languageFallbacks(options.language, options.croatian)) {
+            for (language in tmdbLanguageFallbacks(options.language)) {
                 if (result.none { it.season == season &&
                     ((it.season to it.number) !in translated ||
-                        (language == options.language && it.thumb.isNullOrBlank())) }) continue
+                        (language == tmdbLanguageFallbacks(options.language).first() && it.thumb.isNullOrBlank())) }) continue
                 try {
                     val data = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|season|$season|$language", {
                         request("tv/$id/season/$season", mapOf("language" to language), options.credential)

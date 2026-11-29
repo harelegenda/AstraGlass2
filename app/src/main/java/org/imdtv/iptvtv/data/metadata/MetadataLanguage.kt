@@ -135,3 +135,8 @@ internal fun tmdbSearchQueries(value: String): List<String> {
     val numbered = tmdbNumbers(cleaned).takeIf { it != cleaned } ?: stripped
     return listOf(value, stripped, numbered).filter { it.isNotBlank() }.distinct()
 }
+
+/** TMDB transport policy; never changes the resolved app/metadata target. */
+internal fun tmdbLanguageFallbacks(language: String): List<String> =
+    if (language == "bs-BA") listOf("hr-HR", "sr-RS", "en-US")
+    else listOf(language, "en-US").distinct()
