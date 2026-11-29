@@ -111,6 +111,7 @@ fun PlaylistPage(
             if (on || activeId != id) vm.setEnabled(id, on)
             else providers.filter { it.id != id && it.enabled }.minByOrNull { it.type.mediaServer }?.let { vm.setEnabled(id, false); onUse(it.id) }
         }
+        if (p.type == org.imdtv.iptvtv.data.db.ProviderType.XTREAM) AccountRow(vm, p)
         SettingRow(stringResource(R.string.set_a_update_playlist), update[id] ?: updatedLabel(p.lastSync), null) { vm.updatePlaylist(id) }
         listOf(org.imdtv.iptvtv.data.model.Kind.LIVE to R.string.set_a_kind_live, org.imdtv.iptvtv.data.model.Kind.MOVIE to R.string.set_a_kind_movies, org.imdtv.iptvtv.data.model.Kind.SERIES to R.string.set_a_kind_series).filter { !plex || it.first != org.imdtv.iptvtv.data.model.Kind.LIVE }.forEach { (kind, labelRes) ->
             val on = p.loads(kind)
@@ -128,3 +129,22 @@ fun PlaylistPage(
 
     }
 }
+
+/** #74: the Xtream login's name, status, expiry and connections, as the provider reports them; OK asks again. */
+@Composable
+private fun AccountRow(vm: SettingsViewModel, p: ProviderEntity) {
+    var asked by remember { mutableStateOf(0) }
+    var loading by remember { mutableStateOf(true) }
+    val a by androidx.compose.runtime.produceState<org.imdtv.iptvtv.data.source.XUserInfo?>(null, p.id, asked) { loading = true; value = vm.account(p); loading = false }
+    val text = a.let { a -> when {
+        loading -> stringResource(R.string.live_looking)
+        a == null -> stringResource(R.string.set_a_account_unavailable)
+        else -> listOfNotNull(p.username, a.status,
+            a.expDate?.toLongOrNull()?.takeIf { it > 0 }?.let { stringResource(R.string.set_a_account_expires, fullDate(it * 1000)) } ?: stringResource(R.string.set_a_account_no_expiry),
+            a.maxConnections?.takeIf { it > 0 }?.let { stringResource(R.string.set_a_account_connections, a.activeConnections ?: 0, it) }).joinToString("  ·  ")
+    } }
+    SettingRow(stringResource(R.string.set_a_account), text, null) { asked++ }
+}
+
+private fun fullDate(t: Long): String = java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", org.imdtv.iptvtv.ui.namesLocale)
+    .format(java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()))

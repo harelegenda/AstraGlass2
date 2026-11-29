@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">Les modules complémentaires de ce compte Stremio n\'ont aucun catalogue de films ou de séries</string>
     <string name="set_b_stremio_limit">Seuls les liens directs sont lus : les titres dont les modules complémentaires n\'offrent que des torrents ne peuvent pas être lus ici.</string>
     <string name="set_b_show">Afficher</string>
+    <string name="set_b_autoplay_next">Lire l’épisode suivant</string>
+    <string name="set_b_autoplay_next_expl">À la fin d’un épisode, le suivant démarre</string>
+    <string name="set_b_external_player">Lecteur externe</string>
+    <string name="set_b_external_player_expl">Ouvrir films et séries dans une autre application vidéo. Chaînes en direct : maintenez OK › Lecteur externe. La position n’est pas enregistrée</string>
 </resources>

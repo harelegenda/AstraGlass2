@@ -322,4 +322,9 @@
     <string name="set_a_deleting">Eliminando…</string>
     <string name="set_a_mark_playing">Marcar el canal en reproducción</string>
     <string name="set_a_mark_playing_expl">Un ▶ delante del nombre del canal que se está reproduciendo, para encontrarlo de nuevo tras desplazarte por la guía</string>
+    <string name="set_a_account">Cuenta</string>
+    <string name="set_a_account_unavailable">El proveedor no respondió. OK lo intenta de nuevo.</string>
+    <string name="set_a_account_expires">Caduca el %1$s</string>
+    <string name="set_a_account_no_expiry">Sin fecha de caducidad</string>
+    <string name="set_a_account_connections">%1$d de %2$d conexiones en uso</string>
 </resources>

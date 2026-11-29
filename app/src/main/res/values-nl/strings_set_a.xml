@@ -322,4 +322,9 @@
     <string name="set_a_deleting">Verwijderen…</string>
     <string name="set_a_mark_playing">Spelende zender markeren</string>
     <string name="set_a_mark_playing_expl">Een ▶ voor de naam van de zender die speelt, zodat je hem terugvindt na het scrollen door de gids</string>
+    <string name="set_a_account">Account</string>
+    <string name="set_a_account_unavailable">De provider gaf geen antwoord. OK probeert opnieuw.</string>
+    <string name="set_a_account_expires">Verloopt op %1$s</string>
+    <string name="set_a_account_no_expiry">Geen vervaldatum</string>
+    <string name="set_a_account_connections">%1$d van %2$d verbindingen in gebruik</string>
 </resources>

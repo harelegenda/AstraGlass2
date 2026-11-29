@@ -273,12 +273,26 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
     fun learnedHeight(item: VodItem): Int? = learnedHeights.value[heightKey(item)]
     private var learn: kotlinx.coroutines.Job? = null
+    /** The episode started last: its link, series and remoteId. */
+    private var playing: Triple<String, VodItem, String>? = null
+
+    /** #71: the episode at [url] ended: starts the one after it and returns (series, episode); null = off, the last one, or not an episode. */
+    fun playNext(url: String): Pair<VodItem, org.imdtv.iptvtv.data.model.Episode>? {
+        val (link, item, id) = playing ?: return null
+        if (link != url || !autoplayNext.value) return null
+        val next = org.imdtv.iptvtv.player.episodeAfter(details.value[item.id]?.episodes.orEmpty(), id) ?: return null
+        c.watchProgress.save() // the one that ended counts as watched before the player moves on
+        play(next.streamUrl, item, next.remoteId)
+        return item to next
+    }
+    private val autoplayNext = c.settings.settings.map { it.autoplayNext }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /**
      * Plays [url] from [startMs]; for [item] (the movie, or the series [episode] belongs to: its remoteId) remembers
-     * the picture height once known, and where it's left (see WatchProgress).
+     * the picture height once known, and where it's left (see WatchProgress). [external]: the title, to open it in another
+     * player app instead (its position isn't known afterwards, so nothing is remembered).
      */
-    fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0) {
+    fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0, external: String? = null) {
         viewModelScope.launch {
             val p = item?.let { providerOf(it) } ?: provider.value
             // Parental controls: a locked category's titles need the PIN. shortcut: no VOD age ratings (list APIs carry none), add them if a provider field proves reliable.
@@ -291,6 +305,13 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 runCatching { (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.stream(url) }.getOrNull()
                     ?: return@launch run { android.widget.Toast.makeText(app, R.string.vod_stremio_no_stream, android.widget.Toast.LENGTH_LONG).show() }
             } else url
+            if (external != null) {
+                val link = if (org.imdtv.iptvtv.data.source.isStalkerLink(real)) runCatching { c.stalkerLinks.resolve(real) }.getOrNull() else real
+                val opened = link != null && org.imdtv.iptvtv.player.canOpenExternally(link) &&
+                    org.imdtv.iptvtv.player.openExternally(app, org.imdtv.iptvtv.data.source.streamRequest(link, p?.userAgent, p?.login()), external, startMs)
+                if (!opened) android.widget.Toast.makeText(app, R.string.vod_external_none, android.widget.Toast.LENGTH_LONG).show()
+                return@launch
+            }
             // #47: Plex keeps sidecar subtitles as separate streams; a failed lookup just plays without them.
             val subs = if (p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX && item != null)
                 runCatching { source(p).subtitles(episode.ifEmpty { item.remoteId }) }.getOrDefault(emptyList()) else emptyList()
@@ -316,6 +337,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY)
         learn?.cancel()
+        playing = item?.takeIf { it.kind == Kind.SERIES }?.let { Triple(url, it, episode) }
         if (item == null) return
         p?.let { c.watchProgress.start(it.id, item.kind, item.id, episode, url) }
         val key = heightKey(item)

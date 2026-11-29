@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">Add-on-urile acestui cont Stremio nu au cataloage de filme sau seriale</string>
     <string name="set_b_stremio_limit">Se redau doar linkurile directe: titlurile ale căror add-on-uri oferă doar torrente nu pot fi redate aici.</string>
     <string name="set_b_show">Arată</string>
+    <string name="set_b_autoplay_next">Redă automat episodul următor</string>
+    <string name="set_b_autoplay_next_expl">Când se termină un episod, începe următorul</string>
+    <string name="set_b_external_player">Player extern</string>
+    <string name="set_b_external_player_expl">Deschide filmele și serialele în altă aplicație video. Canale live: ține apăsat OK › Player extern. Poziția nu se salvează</string>
 </resources>

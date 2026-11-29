@@ -132,6 +132,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live))
 
+    /** #71: the next episode took over the full-screen player. */
+    fun retitlePlayer(title: String) { (stack.value.last() as? Screen.Player)?.let { stack.value = stack.value.dropLast(1) + it.copy(title = title) } }
+
     fun openMatch(g: org.imdtv.iptvtv.data.sports.Game) = push(Screen.SportsMatch(g))
 
     /** A finished (or stopped) recording, from where it was left. */

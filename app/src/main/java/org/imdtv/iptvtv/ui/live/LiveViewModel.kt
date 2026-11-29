@@ -304,6 +304,20 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** #77: [ch] in the user's own player app; ours lets go of the stream first (accounts allow few connections). */
+    fun openExternally(ch: ChannelEntity) {
+        viewModelScope.launch {
+            val on = onNow(ch)
+            if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return@launch
+            val prov = c.db.providerDao().get(ch.providerId)
+            val link = if (org.imdtv.iptvtv.data.source.isStalkerLink(ch.streamUrl)) runCatching { c.stalkerLinks.resolve(ch.streamUrl) }.getOrNull() else ch.streamUrl
+            player.toBackground()
+            val opened = link != null && org.imdtv.iptvtv.player.canOpenExternally(link) && org.imdtv.iptvtv.player.openExternally(c.appContext,
+                org.imdtv.iptvtv.data.source.streamRequest(link, prov?.userAgent, prov?.login()), ch.displayName(strip.value))
+            if (!opened) { player.toForeground(); android.widget.Toast.makeText(c.appContext, R.string.vod_external_none, android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
+
     // --- Catch-up (Xtream) ---
 
     /** [ch]'s past programmes still in its catch-up window, newest first. */
@@ -643,15 +657,24 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             val sources = c.db.epgDao().sources(ch.providerId)
             DonorPool(ch.id, list, guideSiblings(ch, list), c.db.categoryDao().allKinds(ch.providerId).associate { it.id to it.name },
                 sources.flatMap { c.db.epgDao().channels(it.id) }.filter { useful(ProgrammeEntity.key(it.sourceId, it.xmltvId)) },
-                sources.associate { it.id to org.imdtv.iptvtv.ui.settings.sourceLabel(it) })
+                sources.associate { it.id to org.imdtv.iptvtv.ui.settings.sourceLabel(it) }, sources.associate { it.id to it.offsetMinutes }, keys)
         }.also { donorPool = it }
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            guideDonors(ch, pool.list, query, siblings = pool.siblings).map { GuideChoice.Channel(it, it.categoryId?.let(pool.cats::get)) } +
-                sourceChannelChoices(ch.name, pool.sourceRows, pool.sourceLabels, query).map { GuideChoice.Source(it) }
+            val channels = guideDonors(ch, pool.list, query, siblings = pool.siblings)
+            val rows = sourceChannelChoices(ch.name, pool.sourceRows, pool.sourceLabels, query)
+            // #48: what each guide says is on now, at the time this channel would show it (its own offset, else the source's).
+            val keys = channels.mapNotNull { pool.keys[it.id] } + rows.map { ProgrammeEntity.key(it.sourceId, it.xmltvId) }
+            val now = System.currentTimeMillis()
+            val onNow = keys.distinct().groupBy { ch.epgOffsetMinutes ?: pool.offsets[it.substringBefore('|').toLong()] ?: 0 }.flatMap { (offset, ks) ->
+                c.db.programmeDao().onNow(ks, now - offset * 60_000L)
+            }.associate { it.epgChannelKey to it.title }
+            channels.map { GuideChoice.Channel(it, it.categoryId?.let(pool.cats::get), pool.keys[it.id]?.let(onNow::get)) } +
+                rows.map { GuideChoice.Source(it, onNow[ProgrammeEntity.key(it.sourceId, it.xmltvId)]) }
         }
     }
     private class DonorPool(val channelId: Long, val list: List<ChannelEntity>, val siblings: List<ChannelEntity>, val cats: Map<Long, String>,
-                            val sourceRows: List<EpgChannelEntity>, val sourceLabels: Map<Long, String>)
+                            val sourceRows: List<EpgChannelEntity>, val sourceLabels: Map<Long, String>,
+                            val offsets: Map<Long, Int>, /** Channel id → guide key. */ val keys: Map<Long, String>)
     private var donorPool: DonorPool? = null
     /** The picker closed: links may change before it opens again. */
     fun clearDonors() { donorPool = null }
@@ -846,8 +869,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
 /** A "Use guide from…" row: a playlist channel's guide, or a channel of one of Your EPG sources. */
 sealed interface GuideChoice {
-    data class Channel(val channel: ChannelEntity, val category: String?) : GuideChoice
-    data class Source(val channel: SourceChannel) : GuideChoice
+    data class Channel(val channel: ChannelEntity, val category: String?, val onNow: String?) : GuideChoice
+    data class Source(val channel: SourceChannel, val onNow: String?) : GuideChoice
 }
 
 /** [all] with [item] moved [delta] steps among its [peer]s (others are stepped over); null when it can't move. */

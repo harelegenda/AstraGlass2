@@ -146,6 +146,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** #74: what the provider says about [p]'s login; null when it doesn't answer. */
+    suspend fun account(p: org.imdtv.iptvtv.data.db.ProviderEntity): org.imdtv.iptvtv.data.source.XUserInfo? =
+        (c.sourceFor(p) as? org.imdtv.iptvtv.data.source.XtreamSource)?.account()
+
     /** A media server's name, address or (SMB) login edited in place; a new address or login loads it again. */
     fun editServer(id: Long, resync: Boolean, change: (org.imdtv.iptvtv.data.db.ProviderEntity) -> org.imdtv.iptvtv.data.db.ProviderEntity) {
         viewModelScope.launch {

@@ -323,4 +323,9 @@
     <string name="set_a_deleting">Po fshihet…</string>
     <string name="set_a_mark_playing">Shëno kanalin që po luan</string>
     <string name="set_a_mark_playing_expl">Një ▶ para emrit të kanalit që po luan, që ta gjeni sërish pasi të lëvizni në udhëzues</string>
+    <string name="set_a_account">Llogaria</string>
+    <string name="set_a_account_unavailable">Ofruesi nuk u përgjigj. OK provon përsëri.</string>
+    <string name="set_a_account_expires">Skadon më %1$s</string>
+    <string name="set_a_account_no_expiry">Pa datë skadimi</string>
+    <string name="set_a_account_connections">%1$d nga %2$d lidhje në përdorim</string>
 </resources>

@@ -24,12 +24,21 @@ import org.imdtv.iptvtv.data.settings.GuideKind
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 
 /** Imports every EPG source of every provider, then rematches channels to guide entries. */
 class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
+    // The periodic job and "Update now" are separate jobs that Android may start together: both imported the same guide into
+    // the same generation, doubling every programme and the time (#76).
+    override suspend fun doWork(): Result = System.currentTimeMillis().let { queued -> running.withLock { refresh(queued) } }
+
+    /** [queued]: when this run was asked for; a source another run has imported since (keeping the same days) isn't imported again. */
+    private suspend fun refresh(queued: Long): Result {
         val c = (applicationContext as IptvApp).container
         val settings = c.settings.settings.first()
+        val days = settings.epgDaysToKeep to settings.epgPastDays
+        val sameDays = lastDays == days
+        lastDays = days
         val mode = settings.guideOrder
         val active = c.providerRepository.activeProviderId.first()
         var attempted = 0
@@ -62,7 +71,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             // Open-source mode keeps epgshare01 files for the active playlist only: another one would lose all its links.
             if (sources.isEmpty() && p.id != active) continue
             for (s in sources) {
-                if (importedThisRun(s.lastFetched, started, runAttemptCount)) continue
+                if (importedThisRun(s.lastFetched, started, runAttemptCount) || sameDays && (s.lastFetched ?: 0) >= queued) continue
                 attempted++
                 // One bad source must not block the others; keep its previous guide (importer is atomic).
                 runCatching { c.epgImporter.import(s, settings.epgDaysToKeep, settings.epgPastDays) }
@@ -82,6 +91,9 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
     }
 
     companion object {
+        private val running = kotlinx.coroutines.sync.Mutex()
+        private var lastDays: Pair<Int, Int>? = null // under [running]
+
         /** A dead feed among good ones waits for the next period instead of re-importing every source. */
         fun shouldRetry(attempted: Int, failed: Int) = attempted > 0 && failed == attempted
 

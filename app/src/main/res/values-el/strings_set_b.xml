@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">Τα πρόσθετα αυτού του λογαριασμού Stremio δεν έχουν καταλόγους ταινιών ή σειρών</string>
     <string name="set_b_stremio_limit">Παίζουν μόνο άμεσοι σύνδεσμοι: οι τίτλοι των οποίων τα πρόσθετα προσφέρουν μόνο torrent δεν μπορούν να παιχθούν εδώ.</string>
     <string name="set_b_show">Εμφάνιση</string>
+    <string name="set_b_autoplay_next">Αυτόματη αναπαραγωγή επόμενου επεισοδίου</string>
+    <string name="set_b_autoplay_next_expl">Όταν τελειώνει ένα επεισόδιο, ξεκινά το επόμενο</string>
+    <string name="set_b_external_player">Εξωτερικό πρόγραμμα αναπαραγωγής</string>
+    <string name="set_b_external_player_expl">Άνοιγμα ταινιών και σειρών σε άλλη εφαρμογή βίντεο. Ζωντανά κανάλια: κρατήστε OK › Εξωτερικό πρόγραμμα αναπαραγωγής. Το σημείο που μείνατε δεν αποθηκεύεται</string>
 </resources>

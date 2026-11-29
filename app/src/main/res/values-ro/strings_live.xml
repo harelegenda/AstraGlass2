@@ -146,4 +146,5 @@
     <string name="crash_title">IMD TV s-a oprit la pornire. Copiază detaliile de mai jos într-un issue pe GitHub.</string>
     <string name="crash_copy">Copiază</string>
     <string name="crash_open_anyway">Deschide oricum</string>
+    <string name="live_picker_now">Acum: %1$s</string>
 </resources>

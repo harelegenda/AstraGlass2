@@ -322,4 +322,9 @@
     <string name="set_a_deleting">Suppression…</string>
     <string name="set_a_mark_playing">Marquer la chaîne en cours</string>
     <string name="set_a_mark_playing_expl">Un ▶ devant le nom de la chaîne en cours de lecture, pour la retrouver après avoir fait défiler le guide</string>
+    <string name="set_a_account">Compte</string>
+    <string name="set_a_account_unavailable">Le fournisseur n’a pas répondu. OK pour réessayer.</string>
+    <string name="set_a_account_expires">Expire le %1$s</string>
+    <string name="set_a_account_no_expiry">Pas de date d’expiration</string>
+    <string name="set_a_account_connections">%1$d connexions utilisées sur %2$d</string>
 </resources>

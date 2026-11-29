@@ -193,4 +193,5 @@
     <string name="vod_search_no_programmes">Geen programma\'s gevonden</string>
     <string name="vod_search_on_now">Nu bezig</string>
     <string name="vod_stremio_no_stream">Geen afspeelbare stream: de add-ons van deze titel bieden alleen torrents of niets aan</string>
+    <string name="vod_external_none">Geen app op dit apparaat kan dit afspelen</string>
 </resources>

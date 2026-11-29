@@ -247,6 +247,12 @@ class MainActivity : ComponentActivity() {
                 }) {
                     // A catch-up programme picked in a guide menu opens with the movie controls (pause, seek).
                     androidx.compose.runtime.LaunchedEffect(live) { live.openCatchUp.collect { app.playFullScreen(it, live = false) } }
+                    androidx.compose.runtime.LaunchedEffect(vod) {
+                        app.player.ended.collect { url ->
+                            if ((app.stack.value.last() as? Screen.Player)?.live != false) return@collect
+                            vod.playNext(url)?.let { (item, ep) -> app.retitlePlayer(getString(org.imdtv.iptvtv.R.string.vod_episode_title, item.name, ep.season, ep.number)) }
+                        }
+                    }
                     androidx.compose.runtime.LaunchedEffect(live) { live.multiWatch.collect(app::addToMulti) }
                     app.resumeLive = { live.focused.value?.let(live::preview) }
                     val full: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
@@ -294,8 +300,9 @@ class MainActivity : ComponentActivity() {
                         Screen.Sports -> org.imdtv.iptvtv.ui.sports.SportsScreen(sportsVm, live, nav, { ch -> sportsVm.returning = true; full(ch) }, { g -> sportsVm.returning = true; app.openMatch(g) })
                         is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game, full)
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
-                            vod.play(url, top.item, episode, startMs)
-                            app.playFullScreen(title, live = false)
+                            // Network shares (smb://) need the app's own player.
+                            if (settings.externalPlayer && !url.startsWith("smb://")) vod.play(url, top.item, episode, startMs, external = title)
+                            else { vod.play(url, top.item, episode, startMs); app.playFullScreen(title, live = false) }
                         }, onOpen = app::open)
                         // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
                         Screen.MultiWatch -> MultiWatchHost()

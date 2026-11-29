@@ -146,4 +146,5 @@
     <string name="crash_title">O IMD TV parou ao iniciar. Copie os detalhes abaixo para um issue no GitHub.</string>
     <string name="crash_copy">Copiar</string>
     <string name="crash_open_anyway">Abrir mesmo assim</string>
+    <string name="live_picker_now">Agora: %1$s</string>
 </resources>

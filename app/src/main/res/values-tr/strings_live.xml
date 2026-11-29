@@ -146,4 +146,5 @@
     <string name="crash_title">IMD TV başlatılırken durdu. Aşağıdaki ayrıntıları bir GitHub kaydına kopyalayın.</string>
     <string name="crash_copy">Kopyala</string>
     <string name="crash_open_anyway">Yine de aç</string>
+    <string name="live_picker_now">Şimdi: %1$s</string>
 </resources>

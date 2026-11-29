@@ -100,7 +100,7 @@ enum class DpadAction(@StringRes val labelRes: Int) {
     CHANNEL_PREV(R.string.set_b_dpad_channel_prev), CHANNEL_NEXT(R.string.set_b_dpad_channel_next),
     WATCHED_BACK(R.string.set_b_dpad_watched_back), WATCHED_FORWARD(R.string.set_b_dpad_watched_forward),
     GUIDE(R.string.live_tv_guide), CATEGORIES(R.string.set_a_page_categories), INFO(R.string.set_b_dpad_info),
-    SETTINGS(R.string.set_b_settings), NOTHING(R.string.set_b_dpad_nothing),
+    SETTINGS(R.string.set_b_settings), MULTI_WATCH(R.string.multi_add), NOTHING(R.string.set_b_dpad_nothing),
 }
 
 /** "LEFT=GUIDE,UP=INFO" → the arrows set; unknown names are skipped, so an old or hand-edited value can't break the keys. */
@@ -178,6 +178,10 @@ data class AppSettings(
     val wideGuideNames: Boolean = false,
     /** #57: ▶ before the playing channel's name in the guide. */
     val markPlaying: Boolean = false,
+    /** Series: the next episode starts when one ends (#71). */
+    val autoplayNext: Boolean = false,
+    /** Movies and series open in another video player app (#77). */
+    val externalPlayer: Boolean = false,
     /** Movies and series start with subtitles in [subtitleLanguage] when the file has that language. */
     val subtitlesOn: Boolean = false,
     /** ISO 639-1 code; null = the TV's language. */

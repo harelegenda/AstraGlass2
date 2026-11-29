@@ -42,11 +42,15 @@ class EpgImporter(
             // Spool to a temp file first so the DB write lock is never held during network I/O.
             val file = File.createTempFile("epg-${source.id}-", ".xml")
             try {
-                val url = withLogin(source.url, db.providerDao().get(source.providerId)?.login())
+                val provider = db.providerDao().get(source.providerId)
+                val url = withLogin(source.url, provider?.login())
+                // The playlist's own user agent on its own server only; no-cache: a cache in between handed out yesterday's guide (#76).
+                val agent = provider?.userAgent?.takeIf { hostOf(source.url) == hostOf(provider.url) }
+                val request = Request.Builder().url(url).header("Cache-Control", "no-cache").apply { agent?.let { header("User-Agent", it) } }.build()
                 // A DNS miss is often momentary ("Unable to resolve host epgshare01.online", fine seconds later): try twice more.
                 for (wait in listOf(2_000L, 5_000L, -1L)) {
                     try {
-                        http.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                        http.newCall(request).execute().use { resp ->
                             if (!resp.isSuccessful) throw IOException("EPG request failed: HTTP ${resp.code} ${resp.message}")
                             file.sink().buffer().use { it.writeAll(resp.body!!.source()) }
                         }
@@ -77,6 +81,7 @@ class EpgImporter(
             val gen = shown + 1
             dropOtherGens(source.id, shown) // leftovers of an import that failed half-way
             var stored = 0
+            var latest = 0L
             val batch = ArrayList<ProgrammeEntity>(batchSize)
             val channels = ArrayList<EpgChannelEntity>() // a few thousand at most: written with the switch
             val skipped = parser.parse(
@@ -88,6 +93,7 @@ class EpgImporter(
                     }
                 },
                 onProgramme = { p ->
+                    if (p.stop > latest) latest = p.stop
                     if (p.stop >= from && p.start <= to) {
                         batch += ProgrammeEntity(
                             sourceId = source.id, epgChannelKey = ProgrammeEntity.key(source.id, p.channelId),
@@ -105,7 +111,8 @@ class EpgImporter(
                 db.epgDao().setGenBlocking(source.id, gen, t)
             }
             dropOtherGens(source.id, gen)
-            Log.i(TAG, "Imported ${logUrl(source.url)}: $stored programmes, $skipped skipped in ${System.currentTimeMillis() - started} ms")
+            Log.i(TAG, "Imported ${logUrl(source.url)}: $stored programmes, $skipped skipped in ${System.currentTimeMillis() - started} ms, " +
+                "guide runs to ${if (latest == 0L) "-" else java.time.Instant.ofEpochMilli(latest)}")
             stored
         }
 
@@ -117,6 +124,7 @@ class EpgImporter(
         const val TAG = "IptvEpg"
         /** Xtream EPG URLs carry the username and password in the query. */
         fun logUrl(url: String) = url.substringBefore('?')
+        private fun hostOf(url: String) = runCatching { java.net.URI(url).host }.getOrNull()
         private const val DAY = 86_400_000L
 
         /** Gzip is detected by magic bytes, not by URL or headers. */

@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">Shtesat e kësaj llogarie Stremio nuk kanë katalogë filmash ose serialesh</string>
     <string name="set_b_stremio_limit">Luhen vetëm lidhjet e drejtpërdrejta: titujt që shtesat e tyre ofrojnë vetëm torrente nuk mund të luhen këtu.</string>
     <string name="set_b_show">Shfaq</string>
+    <string name="set_b_autoplay_next">Luaj automatikisht episodin tjetër</string>
+    <string name="set_b_autoplay_next_expl">Kur mbaron një episod, fillon tjetri</string>
+    <string name="set_b_external_player">Luajtës i jashtëm</string>
+    <string name="set_b_external_player_expl">Hap filmat dhe serialet në një aplikacion tjetër video. Kanalet live: mbaj OK › Luajtës i jashtëm. Vendi ku mbetët nuk ruhet</string>
 </resources>

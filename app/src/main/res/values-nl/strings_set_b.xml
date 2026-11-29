@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">De add-ons op dit Stremio-account hebben geen film- of seriecatalogi</string>
     <string name="set_b_stremio_limit">Alleen directe links worden afgespeeld: titels waarvan de add-ons alleen torrents aanbieden, kunnen hier niet worden afgespeeld.</string>
     <string name="set_b_show">Tonen</string>
+    <string name="set_b_autoplay_next">Volgende aflevering automatisch afspelen</string>
+    <string name="set_b_autoplay_next_expl">Als een aflevering eindigt, start de volgende</string>
+    <string name="set_b_external_player">Externe speler</string>
+    <string name="set_b_external_player_expl">Open films en series in een andere video-app. Live zenders: houd OK ingedrukt › Externe speler. Waar je was wordt niet bewaard</string>
 </resources>

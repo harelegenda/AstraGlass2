@@ -146,4 +146,5 @@
     <string name="crash_title">Το IMD TV σταμάτησε κατά την εκκίνηση. Αντιγράψτε τις λεπτομέρειες παρακάτω σε ένα issue στο GitHub.</string>
     <string name="crash_copy">Αντιγραφή</string>
     <string name="crash_open_anyway">Άνοιγμα ούτως ή άλλως</string>
+    <string name="live_picker_now">Τώρα: %1$s</string>
 </resources>

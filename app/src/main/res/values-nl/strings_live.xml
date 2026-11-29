@@ -146,4 +146,5 @@
     <string name="crash_title">IMD TV is gestopt tijdens het opstarten. Kopieer de details hieronder naar een GitHub-issue.</string>
     <string name="crash_copy">Kopiëren</string>
     <string name="crash_open_anyway">Toch openen</string>
+    <string name="live_picker_now">Nu: %1$s</string>
 </resources>

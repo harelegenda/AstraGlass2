@@ -116,6 +116,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (first) onCategories()
                     org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first) overlay = true
                     org.imdtv.iptvtv.data.settings.DpadAction.SETTINGS -> if (first) onSettings()
+                    org.imdtv.iptvtv.data.settings.DpadAction.MULTI_WATCH -> if (first) focused?.let { liveVm.multiWatch.tryEmit(it) }
                     else -> Unit
                 }
             }

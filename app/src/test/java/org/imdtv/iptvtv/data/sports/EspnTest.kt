@@ -230,4 +230,13 @@ class EspnTest {
         assertTrue(fights.all { it.home.name.isNotEmpty() && it.away.name.isNotEmpty() && it.home.logo != null })
         assertEquals("UFC Fight Night: Adesanya vs Magomedov", fights.first().leagueName)
     }
+
+    @Test fun cricketScoreSplitsFromItsOvers() { // #70
+        fun side(score: String?) = Side("1", "A", "A", "A", null, score)
+        assertEquals("78", side("78 (23.2/50 ov, target 224)").shortScore)
+        assertEquals("23.2/50 ov, target 224", side("78 (23.2/50 ov, target 224)").overs)
+        assertEquals("250 & 123/3", side("250 & 123/3").shortScore)
+        assertEquals("", side("2").overs)
+        assertEquals("", side(null).shortScore)
+    }
 }

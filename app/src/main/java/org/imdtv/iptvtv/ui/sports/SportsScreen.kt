@@ -82,6 +82,7 @@ import org.imdtv.iptvtv.data.sports.favouriteKey
 import org.imdtv.iptvtv.data.sports.favouriteName
 import org.imdtv.iptvtv.data.sports.favouriteTeamKey
 import org.imdtv.iptvtv.data.sports.favouritesFirst
+import org.imdtv.iptvtv.data.sports.shortScore
 import org.imdtv.iptvtv.data.sports.smallLogo
 import org.imdtv.iptvtv.data.sports.teamKey
 import org.imdtv.iptvtv.ui.FocusBox
@@ -199,7 +200,7 @@ internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modif
                     val fav = teamKey(g.league.sport, side.id) in favTeams
                     Text(side.short, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (fav) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).weight(1f))
-                    if (g.state != GameState.PRE) Text(side.score.orEmpty(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
+                    if (g.state != GameState.PRE) Text(side.shortScore, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
                 }
             }
             Text(status(g, day), fontSize = 10.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.End,
@@ -517,8 +518,8 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
                     Text(side.name, fontSize = if (big) 22.sp else 18.sp,
                         fontWeight = if (big) FontWeight.Bold else FontWeight.Normal, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Name(g.home)
-                Text(if (g.state == GameState.PRE) "  v  " else "  ${g.home.score.orEmpty()} – ${g.away.score.orEmpty()}  ", fontSize = 22.sp,
-                    fontWeight = if (g.state == GameState.PRE) FontWeight.Normal else FontWeight.Bold, color = Color.White)
+                Text(if (g.state == GameState.PRE) "  v  " else "  ${g.home.shortScore} – ${g.away.shortScore}  ", fontSize = 22.sp,
+                    fontWeight = if (g.state == GameState.PRE) FontWeight.Normal else FontWeight.Bold, color = Color.White, maxLines = 1)
                 Name(g.away)
             }
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -561,8 +562,8 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
                     Badge(side.logo, 46.dp)
                     Text(side.short, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
-                if (i == 0) Text(if (g.state == GameState.PRE) clockTime(g.start) else "${g.home.score.orEmpty()} – ${g.away.score.orEmpty()}",
-                    fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp),
+                if (i == 0) Text(if (g.state == GameState.PRE) clockTime(g.start) else "${g.home.shortScore} – ${g.away.shortScore}",
+                    fontSize = if (g.league.sport == Sport.CRICKET && g.state != GameState.PRE) 15.sp else 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }

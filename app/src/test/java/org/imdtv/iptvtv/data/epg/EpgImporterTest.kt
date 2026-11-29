@@ -69,6 +69,18 @@ class EpgImporterTest {
     }
 
     @Test
+    fun asksForAFreshGuideWithThePlaylistsUserAgent() = runTest { // #76
+        server.enqueue(MockResponse().setBody(Buffer().write(fixture())))
+        val src = source("/guide.xml")
+        val p = db.providerDao().get(src.providerId)!!
+        db.providerDao().update(p.copy(url = server.url("/").toString(), userAgent = "Agent/1"))
+        importer().import(src, daysToKeep = 7, pastDays = 1)
+        val r = server.takeRequest()
+        assertEquals("Agent/1", r.getHeader("User-Agent"))
+        assertEquals("no-cache", r.getHeader("Cache-Control"))
+    }
+
+    @Test
     fun gzipDetected() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(gzip(fixture()))))
         val src = source("/guide.xml")

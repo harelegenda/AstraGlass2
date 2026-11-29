@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">I componenti aggiuntivi di questo account Stremio non hanno cataloghi di film o serie</string>
     <string name="set_b_stremio_limit">Vengono riprodotti solo i link diretti: i titoli i cui componenti aggiuntivi offrono solo torrent non possono essere riprodotti qui.</string>
     <string name="set_b_show">Mostra</string>
+    <string name="set_b_autoplay_next">Riproduci l’episodio successivo</string>
+    <string name="set_b_autoplay_next_expl">Alla fine di un episodio parte il successivo</string>
+    <string name="set_b_external_player">Lettore esterno</string>
+    <string name="set_b_external_player_expl">Apri film e serie in un’altra app video. Canali in diretta: tieni premuto OK › Lettore esterno. La posizione non viene salvata</string>
 </resources>

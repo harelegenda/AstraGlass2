@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">The add-ons on this Stremio account have no movie or series catalogs</string>
     <string name="set_b_stremio_limit">Only direct links play: titles whose add-ons offer only torrents can\'t play here.</string>
     <string name="set_b_show">Show</string>
+    <string name="set_b_autoplay_next">Auto-play next episode</string>
+    <string name="set_b_autoplay_next_expl">When an episode ends, the next one starts</string>
+    <string name="set_b_external_player">External player</string>
+    <string name="set_b_external_player_expl">Open movies and series in another video player app. Live channels: hold OK › External player. Where you left off isn\'t saved</string>
 </resources>

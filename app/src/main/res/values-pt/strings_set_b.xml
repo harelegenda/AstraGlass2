@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">Os complementos desta conta do Stremio não têm catálogos de filmes ou séries</string>
     <string name="set_b_stremio_limit">Apenas links diretos são reproduzidos: títulos cujos complementos oferecem só torrents não podem ser reproduzidos aqui.</string>
     <string name="set_b_show">Mostrar</string>
+    <string name="set_b_autoplay_next">Reproduzir o episódio seguinte</string>
+    <string name="set_b_autoplay_next_expl">Quando um episódio termina, começa o seguinte</string>
+    <string name="set_b_external_player">Leitor externo</string>
+    <string name="set_b_external_player_expl">Abrir filmes e séries noutra aplicação de vídeo. Canais em direto: mantenha OK › Leitor externo. O ponto onde ficou não é guardado</string>
 </resources>

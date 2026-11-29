@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">Tilläggen på det här Stremio-kontot har inga film- eller serikataloger</string>
     <string name="set_b_stremio_limit">Bara direktlänkar spelas upp: titlar vars tillägg bara erbjuder torrents kan inte spelas upp här.</string>
     <string name="set_b_show">Visa</string>
+    <string name="set_b_autoplay_next">Spela nästa avsnitt automatiskt</string>
+    <string name="set_b_autoplay_next_expl">När ett avsnitt slutar börjar nästa</string>
+    <string name="set_b_external_player">Extern spelare</string>
+    <string name="set_b_external_player_expl">Öppna filmer och serier i en annan videoapp. Livekanaler: håll OK › Extern spelare. Var du slutade sparas inte</string>
 </resources>

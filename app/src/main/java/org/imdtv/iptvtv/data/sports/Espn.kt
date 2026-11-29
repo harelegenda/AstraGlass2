@@ -108,6 +108,10 @@ enum class RaceSession { FP1, FP2, FP3, SPRINT_QUALIFYING, SPRINT, QUALIFYING, R
 /** One session of a race weekend: [gp] "Qatar Grand Prix", [place] the words a guide may name it by, [order] the drivers in finishing (or running) order. */
 /** Golf uses it for a tournament: [note] then stands in for the session ("Round 2 - In Progress"). */
 data class Race(val gp: String, val session: RaceSession, val place: Set<String>, val order: List<Driver>, val note: String? = null)
+/** Cricket's score carries its overs ("78 (23.2/50 ov, target 224)"), which fit only small print (#70). */
+val Side.shortScore get() = score?.substringBefore(" (").orEmpty()
+val Side.overs get() = score?.substringAfter(" (", "")?.removeSuffix(")").orEmpty()
+
 /** [score]: golf's to-par total ("-12"); F1 has none. */
 data class Driver(val id: String, val name: String, val short: String, val flag: String?, val score: String? = null)
 

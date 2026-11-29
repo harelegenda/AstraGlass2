@@ -322,4 +322,9 @@
     <string name="set_a_deleting">Wird gelöscht…</string>
     <string name="set_a_mark_playing">Laufenden Sender markieren</string>
     <string name="set_a_mark_playing_expl">Ein ▶ vor dem Namen des laufenden Senders, damit Sie ihn nach dem Blättern im Programmführer wiederfinden</string>
+    <string name="set_a_account">Konto</string>
+    <string name="set_a_account_unavailable">Der Anbieter hat nicht geantwortet. OK versucht es erneut.</string>
+    <string name="set_a_account_expires">Läuft ab am %1$s</string>
+    <string name="set_a_account_no_expiry">Kein Ablaufdatum</string>
+    <string name="set_a_account_connections">%1$d von %2$d Verbindungen in Benutzung</string>
 </resources>

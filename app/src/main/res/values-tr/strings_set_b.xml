@@ -368,4 +368,8 @@
     <string name="set_b_stremio_no_catalogs">Bu Stremio hesabındaki eklentilerin film veya dizi kataloğu yok</string>
     <string name="set_b_stremio_limit">Yalnızca doğrudan bağlantılar oynatılır: eklentileri yalnızca torrent sunan yapımlar burada oynatılamaz.</string>
     <string name="set_b_show">Göster</string>
+    <string name="set_b_autoplay_next">Sonraki bölümü otomatik oynat</string>
+    <string name="set_b_autoplay_next_expl">Bir bölüm bitince sonraki başlar</string>
+    <string name="set_b_external_player">Harici oynatıcı</string>
+    <string name="set_b_external_player_expl">Filmleri ve dizileri başka bir video uygulamasında aç. Canlı kanallar: OK basılı tut › Harici oynatıcı. Kaldığınız yer kaydedilmez</string>
 </resources>

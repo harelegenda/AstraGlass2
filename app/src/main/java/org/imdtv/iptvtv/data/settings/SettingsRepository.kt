@@ -94,6 +94,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val railHoldJump = booleanPreferencesKey("rail_hold_jump")
     private val wideGuideNames = booleanPreferencesKey("wide_guide_names")
     private val markPlaying = booleanPreferencesKey("mark_playing")
+    private val autoplayNext = booleanPreferencesKey("autoplay_next")
+    private val externalPlayer = booleanPreferencesKey("external_player")
     private val guideRows = intPreferencesKey("guide_rows")
     private val multiLineGuide = booleanPreferencesKey("multi_line_guide")
     private val subtitlesOn = booleanPreferencesKey("subtitles_on")
@@ -189,6 +191,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             railHoldJump = this[railHoldJump] ?: d.railHoldJump,
             wideGuideNames = this[wideGuideNames] ?: d.wideGuideNames,
             markPlaying = this[markPlaying] ?: d.markPlaying,
+            autoplayNext = this[autoplayNext] ?: d.autoplayNext, externalPlayer = this[externalPlayer] ?: d.externalPlayer,
             guideRows = this[guideRows] ?: d.guideRows,
             multiLineGuide = this[multiLineGuide] ?: d.multiLineGuide,
             subtitlesOn = this[subtitlesOn] ?: d.subtitlesOn,
@@ -272,6 +275,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[railHoldJump] = s.railHoldJump
         this[wideGuideNames] = s.wideGuideNames
         this[markPlaying] = s.markPlaying
+        this[autoplayNext] = s.autoplayNext; this[externalPlayer] = s.externalPlayer
         this[subtitlesOn] = s.subtitlesOn
         this[guideRows] = s.guideRows
         this[multiLineGuide] = s.multiLineGuide

@@ -39,6 +39,12 @@ fun nextEpisode(episodes: List<Episode>, rows: List<ProgressEntity>): NextEpisod
     else NextEpisode(eps.getOrNull(i + 1) ?: first, 0, false)
 }
 
+/** The episode after [remoteId], into the next season; null after the last. */
+fun episodeAfter(episodes: List<Episode>, remoteId: String): Episode? =
+    episodes.sortedWith(compareBy({ it.season }, { it.number })).let { eps ->
+        eps.indexOfFirst { it.remoteId == remoteId }.takeIf { it >= 0 }?.let { eps.getOrNull(it + 1) }
+    }
+
 /**
  * Remembers where the movie or episode playing now is: whenever the player stops (Back, Home, a tab change) and every
  * 30 s, so a crash or power cut loses little. Writes run on [scope] (the app's), so they finish after the screen is gone.

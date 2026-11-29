@@ -322,4 +322,9 @@
     <string name="set_a_deleting">Siliniyor…</string>
     <string name="set_a_mark_playing">Oynatılan kanalı işaretle</string>
     <string name="set_a_mark_playing_expl">Oynatılan kanalın adının önünde bir ▶, rehberde gezindikten sonra onu yeniden bulmanız için</string>
+    <string name="set_a_account">Hesap</string>
+    <string name="set_a_account_unavailable">Sağlayıcı yanıt vermedi. OK yeniden dener.</string>
+    <string name="set_a_account_expires">Bitiş: %1$s</string>
+    <string name="set_a_account_no_expiry">Bitiş tarihi yok</string>
+    <string name="set_a_account_connections">%2$d bağlantıdan %1$d kullanımda</string>
 </resources>

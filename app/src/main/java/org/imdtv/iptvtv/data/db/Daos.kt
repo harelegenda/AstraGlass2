@@ -361,6 +361,11 @@ abstract class ProgrammeDao {
     )
     abstract suspend fun searchWithDesc(keys: List<String>, now: Long, pattern: String, limit: Int, from: Long, until: Long): List<ProgrammeEntity>
 
+    /** What each of [keys] says is on at [now] ("Use guide from…"). */
+    @Query("""SELECT * FROM programme WHERE epgChannelKey IN (:keys) AND start <= :now AND stop > :now
+           AND gen = (SELECT gen FROM epg_source WHERE id = programme.sourceId)""")
+    abstract suspend fun onNow(keys: List<String>, now: Long): List<ProgrammeEntity>
+
     @Insert abstract suspend fun insertAll(list: List<ProgrammeEntity>)
     /** For use inside [androidx.room.RoomDatabase.runInTransaction] on a background thread. */
     @Insert abstract fun insertAllBlocking(list: List<ProgrammeEntity>)

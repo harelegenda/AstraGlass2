@@ -323,4 +323,9 @@
     <string name="set_a_deleting">Deleting…</string>
     <string name="set_a_mark_playing">Mark the playing channel</string>
     <string name="set_a_mark_playing_expl">A ▶ before the name of the channel that is playing, so you can find it again after scrolling the guide</string>
+    <string name="set_a_account">Account</string>
+    <string name="set_a_account_unavailable">The provider didn\'t answer. OK tries again.</string>
+    <string name="set_a_account_expires">Expires %1$s</string>
+    <string name="set_a_account_no_expiry">No expiry date</string>
+    <string name="set_a_account_connections">%1$d of %2$d connections in use</string>
 </resources>
