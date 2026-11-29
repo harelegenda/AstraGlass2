@@ -53,10 +53,11 @@ class StreamCapture(
             val seq = Seq() // outlives a failed poll, so segments already written are not appended again
             var failingSince: Long? = null
             var backoff = 1_000L
-            try {
+            var finalFailure: CaptureEnd? = null
+            val result = try {
                 while (true) {
                     currentCoroutineContext().ensureActive()
-                    if (clock() >= deadline) return@withContext CaptureEnd.Finished
+                    if (clock() >= deadline) throw Ended(CaptureEnd.Finished)
                     try {
                         val before = w.total
                         val playlist = hls
@@ -91,10 +92,10 @@ class StreamCapture(
                         }
                         if (w.total > before) { failingSince = null; backoff = 1_000 }
                     } catch (e: IOException) {
-                        if (w.total == 0L) return@withContext CaptureEnd.Refused(null)
+                        if (w.total == 0L) throw Ended(CaptureEnd.Refused(null))
                         hls = null // the media/token URL may have expired: retry from the original URL
                         val since = failingSince ?: clock().also { failingSince = it }
-                        if (clock() - since >= retryForMs) return@withContext CaptureEnd.StreamLost
+                        if (clock() - since >= retryForMs) throw Ended(CaptureEnd.StreamLost)
                         Log.i(TAG, "stream dropped, retrying: ${e.message}")
                         sleep(backoff); backoff = (backoff * 2).coerceAtMost(10_000)
                     }
@@ -102,11 +103,14 @@ class StreamCapture(
                 @Suppress("UNREACHABLE_CODE") CaptureEnd.Finished
             } catch (e: Ended) {
                 e.end
+            } catch (e: StorageFailure) {
+                e.end
             } catch (e: WriteFailed) {
                 e.end
             } finally {
-                runCatching { out.flush() }
+                try { storageIo { out.flush() } } catch (e: StorageFailure) { finalFailure = e.end }
             }
+            if (result == CaptureEnd.StorageFull) result else finalFailure ?: result
         }
 
     private class Seq(var last: Long = -1L)
@@ -165,16 +169,11 @@ class StreamCapture(
                 checkedBlock = block
                 freeBytes()?.let { if (it < MIN_FREE) throw WriteFailed(CaptureEnd.StorageFull) }
             }
-            try {
-                out.write(buf, 0, n)
-            } catch (e: IOException) {
-                val m = e.message.orEmpty()
-                throw WriteFailed(if ("ENOSPC" in m || "No space" in m) CaptureEnd.StorageFull else CaptureEnd.WriteError(m.ifEmpty { "write error" }))
-            }
+            storageIo { out.write(buf, 0, n) }
             val before = total
             total += n
             if (total / MIB != before / MIB) {
-                try { out.flush() } catch (e: IOException) { throw WriteFailed(CaptureEnd.WriteError(e.message ?: "write error")) }
+                storageIo { out.flush() }
                 onBytes(total)
             }
         }

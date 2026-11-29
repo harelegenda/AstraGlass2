@@ -4,8 +4,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import android.util.Log
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What to do with the recording rows when alarms must be set again (app start, boot, update). */
 data class Rearm(val arm: List<RecordingEntity>, val startNow: List<RecordingEntity>, val missed: List<RecordingEntity>,
@@ -17,9 +17,10 @@ fun planOnRearm(rows: List<RecordingEntity>, now: Long, running: Set<Long>): Rea
     return Rearm(
         arm = scheduled.filter { it.scheduledStart > now },
         // The start passed while the box was off or asleep, but the programme is still on: record the rest.
-        startNow = scheduled.filter { it.scheduledStart <= now && it.scheduledEnd > now },
+        startNow = scheduled.filter { it.scheduledStart <= now && it.scheduledEnd > now } +
+            rows.filter { it.status == RecStatus.RECORDING && it.id !in running && it.scheduledEnd > now },
         missed = scheduled.filter { it.scheduledEnd <= now },
-        orphaned = rows.filter { it.status == RecStatus.RECORDING && it.id !in running },
+        orphaned = rows.filter { it.status == RecStatus.RECORDING && it.id !in running && it.scheduledEnd <= now },
     )
 }
 
@@ -37,15 +38,17 @@ fun trimBackToBack(new: RecordingEntity, sameChannel: List<RecordingEntity>): Pa
     return n to changed
 }
 
-/** Exact alarms for scheduled recordings: a warning a minute before (connection-limit question) and the start. */
+/** One wakeup alarm per recording; no competing pre-start alarm during idle. */
 class RecordingScheduler(
     private val context: Context, private val dao: RecordingDao, private val startNow: suspend (Long) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
 
+    private val rearmLock = Mutex()
+
     fun arm(r: RecordingEntity) {
-        if (r.scheduledStart - WARN_BEFORE > now()) set(r.scheduledStart - WARN_BEFORE, intent(r.id, warn = true))
+        alarms.cancel(intent(r.id, warn = true)) // Remove legacy warning alarms.
         set(r.scheduledStart, intent(r.id, warn = false))
     }
 
@@ -55,7 +58,7 @@ class RecordingScheduler(
     }
 
     /** [running] is read after the rows, so a recording that starts meanwhile isn't taken for a cut-off one. */
-    suspend fun rearm(running: () -> Set<Long>) {
+    suspend fun rearm(running: () -> Set<Long>) = rearmLock.withLock {
         val rows = dao.withStatus(RecStatus.SCHEDULED, RecStatus.RECORDING)
         val plan = planOnRearm(rows, now(), running())
         plan.orphaned.forEach { dao.update(it.copy(status = RecStatus.STOPPED, statusReason = "Stopped — app was closed", actualEnd = it.actualEnd ?: now())) }
@@ -65,13 +68,7 @@ class RecordingScheduler(
     }
 
     private fun set(at: Long, pi: PendingIntent) {
-        // Android 12–12L asks the user for exact alarms; without them, the start may be a few minutes late.
-        if (Build.VERSION.SDK_INT in 31..32 && !alarms.canScheduleExactAlarms()) {
-            Log.w("IptvRecord", "exact alarms not allowed; using an inexact one")
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        } else {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
-        }
+        alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
     private fun intent(id: Long, warn: Boolean): PendingIntent = PendingIntent.getBroadcast(
@@ -81,5 +78,4 @@ class RecordingScheduler(
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
-    private companion object { const val WARN_BEFORE = 60_000L }
 }

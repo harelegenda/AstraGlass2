@@ -12,27 +12,31 @@ import kotlinx.coroutines.runBlocking
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            // After a one-click update the old app was closed: open the new one (needs "Display over other apps" too).
-            if (org.imdtv.iptvtv.data.update.reopenMarker(context).delete() && android.provider.Settings.canDrawOverlays(context)) {
-                context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
-            return
-        }
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         val pending = goAsync()
         Thread {
             try {
                 val app = context.applicationContext as IptvApp
-                // One small DataStore file; goAsync allows ~10 s.
-                if (runBlocking { app.container.settings.settings.first().startOnBoot }) {
-                    context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                runBlocking {
+                    // Rearm directly under the receiver lifetime, independently of the activity.
+                    kotlinx.coroutines.withTimeout(8_000) {
+                        rearmRecordingBroadcast(intent.action, app.container.recordingScheduler) { app.container.recordings.running.value.keys }
+                    }
                 }
+                val open = if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+                    org.imdtv.iptvtv.data.update.reopenMarker(context).delete() && android.provider.Settings.canDrawOverlays(context)
+                } else runBlocking { app.container.settings.settings.first().startOnBoot }
+                if (open) context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (e: Exception) {
-                android.util.Log.w("BootReceiver", "start on boot skipped: $e") // never crash the process at boot
-            } finally {
-                pending.finish()
-            }
+                android.util.Log.w("BootReceiver", "boot/update recovery failed", e)
+            } finally { pending.finish() }
         }.start()
     }
+}
+
+internal suspend fun rearmRecordingBroadcast(action: String?, scheduler: org.imdtv.iptvtv.recording.RecordingScheduler,
+    running: () -> Set<Long>): Boolean {
+    if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return false
+    scheduler.rearm(running)
+    return true
 }

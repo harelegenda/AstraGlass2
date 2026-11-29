@@ -69,6 +69,7 @@
     <string name="vod_xmb_no_recordings">Još nema snimaka. Držite OK na kanalu u TV-u uživo da ga snimite.</string>
 
     <!-- Movies and series -->
+    <string name="vod_show_all">Prikaži sve</string>
     <string name="vod_continue_watching">Nastavi gledati</string>
     <string name="vod_updating_movies">Ažuriranje filmova…</string>
     <string name="vod_updating_series">Ažuriranje serija…</string>

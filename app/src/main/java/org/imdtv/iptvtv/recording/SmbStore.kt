@@ -59,14 +59,39 @@ internal fun connectShare(s: SmbSettings, server: String = s.server, shareName: 
     }
 }
 
-private fun pathIn(folder: String, name: String) = folder.trim('/', '\\').replace('/', '\\').let { if (it.isEmpty()) name else "$it\\$name" }
-
+fun normalizeSmbFolder(folder: String): String {
+    val parts = folder.replace('/', '\\').split('\\').filter { it.isNotEmpty() && it != "." }
+    require(parts.none { it == ".." || it.any { c -> c < ' ' || c in ":*?\"<>|" } }) { "Invalid SMB folder" }
+    return parts.joinToString("\\")
+}
+private fun pathIn(folder: String, name: String) = normalizeSmbFolder(folder).let { if (it.isEmpty()) name else "$it\\$name" }
 private fun DiskShare.makeFolders(folder: String) {
     var path = ""
-    folder.trim('/', '\\').split('/', '\\').filter { it.isNotEmpty() }.forEach { part ->
-        path = if (path.isEmpty()) part else "$path\\$part"
+    normalizeSmbFolder(folder).split('\\').filter { it.isNotEmpty() }.forEach { part ->
+        path = pathIn(path, part)
         if (!folderExists(path)) mkdir(path)
     }
+}
+internal fun storageFailure(error: Exception): CaptureEnd {
+    if (error is kotlinx.coroutines.CancellationException) throw error
+    val full = generateSequence<Throwable>(error) { it.cause }.take(16).any {
+        (it is com.hierynomus.mssmb2.SMBApiException && it.statusCode == 0xC000007FL) ||
+            it.message.orEmpty().let { m -> m.contains("ENOSPC", true) || m.contains("No space", true) }
+    }
+    return if (full) CaptureEnd.StorageFull else CaptureEnd.WriteError(error.message ?: "write error")
+}
+internal inline fun storageIo(action: () -> Unit) {
+    try { action() }
+    catch (e: IOException) { throw StorageFailure(storageFailure(e)) }
+    catch (e: com.hierynomus.smbj.common.SMBRuntimeException) { throw StorageFailure(storageFailure(e)) }
+}
+internal class StorageFailure(val end: CaptureEnd) : Exception()
+internal data class SmbFolderEntry(val name: String, val directory: Boolean)
+internal fun childFolders(folder: String, list: (String) -> List<SmbFolderEntry>): List<String> {
+    val path = normalizeSmbFolder(folder)
+    return list(path).filter { it.directory && it.name != "." && it.name != ".." }
+        .map { require(it.name.isNotEmpty() && '/' !in it.name && '\\' !in it.name); pathIn(path, it.name) }
+        .sortedWith(String.CASE_INSENSITIVE_ORDER)
 }
 
 private fun DiskShare.create(path: String): SmbFile = openFile(path, setOf(AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL,
@@ -77,6 +102,7 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
     override val kind = RecStorage.SMB
 
     override fun create(fileName: String): Pair<String, OutputStream> {
+        normalizeSmbFolder(s.folder)
         val c = connectShare(s)
         try {
             c.share.makeFolders(s.folder)
@@ -85,7 +111,7 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
             val file = c.share.create(path)
             val out = object : FilterOutputStream(file.outputStream) {
                 override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
-                override fun close() { try { super.close() } finally { runCatching { file.close() }; c.close() } }
+                override fun close() { try { file.use { out.close() } } finally { c.close() } }
             }
             return smbLocation(s.server, s.share, path.replace('\\', '/')) to out
         } catch (e: Exception) {
@@ -94,26 +120,53 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
         }
     }
 
+    fun listFolders(folder: String = s.folder): List<String> {
+        val path = normalizeSmbFolder(folder)
+        return connectShare(s).use { c -> childFolders(path) { dir ->
+            c.share.list(dir).map { SmbFolderEntry(it.fileName,
+                it.fileAttributes and com.hierynomus.msfscc.FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L) }
+        } }
+    }
+    fun createFolder(folder: String) {
+        val path = normalizeSmbFolder(folder)
+        require(path.isNotEmpty())
+        connectShare(s).use { it.share.makeFolders(path) }
+    }
+
     override fun delete(location: String) {
         val (server, share, path) = parseSmbLocation(location) ?: return
         connectShare(s, server, share).use { it.share.rm(path.replace('/', '\\')) }
     }
 
-    override fun freeBytes(): Long? = runCatching { connectShare(s).use { it.share.shareInformation.freeSpace } }.getOrNull()
+    override fun freeBytes(): Long? = try { connectShare(s).use { it.share.shareInformation.freeSpace } }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
 }
 
 /** Settings › Test: writes and removes a small file. Null = it worked; else what went wrong. */
-fun testShare(s: SmbSettings): String? = try {
-    connectShare(s).use { c ->
-        c.share.makeFolders(s.folder)
-        val path = pathIn(s.folder, ".imdtv-test")
-        c.share.openFile(path, setOf(AccessMask.GENERIC_WRITE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OVERWRITE_IF, null)
-            .use { f -> f.outputStream.use { it.write("AstraGlass2 IPTV".toByteArray()) } }
-        c.share.rm(path)
+fun testShare(s: SmbSettings): String? {
+    var location: String? = null
+    val store = SmbStore(s)
+    return try {
+        val (path, stream) = store.create(".astraglass-test-${java.util.UUID.randomUUID()}.ts")
+        location = path
+        stream.use { out ->
+            val block = ByteArray(64 * 1024) { 0x5a.toByte() }
+            repeat(32) { out.write(block) }
+            out.flush()
+        }
+        store.delete(path)
+        location = null
+        null
+    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (e: Exception) {
+        when (val failure = storageFailure(e)) {
+            CaptureEnd.StorageFull -> "STATUS_DISK_FULL (0xC000007F)"
+            is CaptureEnd.WriteError -> failure.message
+            else -> error("Unexpected storage result")
+        }
+    } finally {
+        location?.let { try { store.delete(it) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { /* Preserve original error. */ } }
     }
-    null
-} catch (e: Exception) {
-    e.message ?: e::class.simpleName
 }
 
 /** Plays smb:// recordings: reads at any offset, so seeking works. */

@@ -1,6 +1,7 @@
 package org.imdtv.iptvtv.recording
 
 import android.util.Log
+import androidx.room.withTransaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
@@ -35,16 +36,23 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     val others = otherStreams()
     val (location, raw) = try {
         store.create(recordingFileName(row.channelName, row.title, now()))
-    } catch (e: Exception) {
+    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        if (storageFailure(e) == CaptureEnd.StorageFull) return finish(RecStatus.FAILED, "Stopped — storage full", null, 0)
         Log.w(TAG, "can't create the recording file: $e")
         return finish(RecStatus.FAILED, "Failed — couldn't save to ${store.kind.label()}: ${e.message}", null, 0)
     }
     val out = Counting(raw)
     dao.update(row.copy(status = RecStatus.RECORDING, actualStart = now(), storage = store.kind, location = location))
     suspend fun done(status: RecStatus, reason: String?): RecStatus {
-        runCatching { out.close() }
-        if (out.count == 0L) { runCatching { store.delete(location) }; return finish(status, reason, null, 0) }
-        return finish(status, reason, location, out.count)
+        val closeFailure = finishRecordingOutput(out)
+        val finalStatus = if (closeFailure != null) RecStatus.STOPPED else status
+        val finalReason = when (val failure = closeFailure) {
+            CaptureEnd.StorageFull -> "Stopped — storage full"
+            is CaptureEnd.WriteError -> "Stopped — ${failure.message}"
+            else -> reason
+        }
+        if (out.count == 0L) { runCatching { store.delete(location) }; return finish(finalStatus, finalReason, null, 0) }
+        return finish(finalStatus, finalReason, location, out.count)
     }
     return try {
         val end = capture.capture(streamRequest(link, p.userAgent, p.login()), out, row.scheduledEnd, store::freeBytes) { b ->
@@ -79,3 +87,30 @@ private class Counting(out: OutputStream) : FilterOutputStream(out) {
 }
 
 private const val TAG = "IptvRecord"
+
+/** Always attempt close after a failed final flush, retaining storage-full priority. */
+internal fun finishRecordingOutput(out: OutputStream): CaptureEnd? {
+    var failure: CaptureEnd? = null
+    try { storageIo { out.flush() } } catch (e: StorageFailure) { failure = e.end }
+    try { storageIo { out.close() } } catch (e: StorageFailure) {
+        if (failure != CaptureEnd.StorageFull) failure = e.end
+    }
+    return failure
+}
+
+internal suspend fun prepareRecordingPart(id: Long, db: AppDatabase, now: Long) = db.withTransaction {
+    val dao = db.recordingDao()
+    val row = dao.get(id) ?: return@withTransaction
+    if (row.location != null) {
+        dao.insert(row.copy(id = 0, status = RecStatus.STOPPED, actualEnd = now,
+            statusReason = "Stopped \u2014 recording continued in a new part"))
+    }
+    dao.update(row.copy(status = RecStatus.RECORDING, location = null, bytes = 0,
+        actualStart = null, actualEnd = null, positionMs = 0, statusReason = null))
+}
+
+internal fun retryRecording(reason: String?): Boolean {
+    val text = reason.orEmpty().lowercase(java.util.Locale.ROOT)
+    if (listOf("storage full", "disk_full", "enospc", "access_denied", "permission", "logon_failure").any { it in text }) return false
+    return listOf("stream lost", "timeout", "timed out", "connection", "socket", "network", "broken pipe", "disconnected", "end of file").any { it in text }
+}

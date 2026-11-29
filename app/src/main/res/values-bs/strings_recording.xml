@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_smb_choose">Odaberi mapu</string>
+    <string name="rec_smb_usb_hint">U FRITZ!NAS prvo odaberite USB uređaj, zatim napravite mapu za snimanje.</string>
+    <string name="rec_smb_loading">Učitavanje mapa…</string>
+    <string name="rec_smb_error">SMB greška: %1$s</string>
+    <string name="rec_smb_select">Koristi ovu mapu</string>
+    <string name="rec_smb_parent">Nadređena mapa</string>
+    <string name="rec_smb_create">Napravi mapu</string>
+    <string name="rec_smb_create_hint">Unesite naziv jedne mape.</string>
+    <string name="rec_live_conflict_title">TV uživo tokom snimanja</string>
+    <string name="rec_live_conflict_body">Pružalac usluge ne dozvoljava drugu vezu tokom snimanja: %1$s</string>
+    <string name="rec_live_keep">Nastavi snimanje</string>
+    <string name="rec_live_stop_watch">Zaustavi snimanje i gledaj uživo</string>
+    <string name="rec_live_release_failed">Snimanje još nije zaustavljeno. Pokušajte ponovo gledati TV uživo kasnije.</string>
+    <string name="rec_part_continued">Snimanje je nastavljeno u novom dijelu</string>
+</resources>

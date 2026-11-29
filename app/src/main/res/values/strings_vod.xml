@@ -69,6 +69,7 @@
     <string name="vod_xmb_no_recordings">No recordings yet. Hold OK on a channel in Live TV to record it.</string>
 
     <!-- Movies and series -->
+    <string name="vod_show_all">Show all</string>
     <string name="vod_continue_watching">Continue watching</string>
     <string name="vod_updating_movies">Updating movies…</string>
     <string name="vod_updating_series">Updating series…</string>

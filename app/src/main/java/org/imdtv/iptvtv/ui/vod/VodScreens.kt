@@ -11,6 +11,9 @@ import org.imdtv.iptvtv.ui.theme.themeBackground
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,15 +45,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,6 +75,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +98,48 @@ import org.imdtv.iptvtv.ui.live.SectionRowBox
 import org.imdtv.iptvtv.ui.live.otherPlaylistItems
 import org.imdtv.iptvtv.ui.live.railTitle
 import org.imdtv.iptvtv.ui.live.toggled
+
+/** Only placed, currently composed targets are eligible. One pending operation per screen. */
+internal class VodFocusCoordinator {
+    val targets = mutableStateMapOf<Pair<Any, Int>, FocusRequester>()
+    private var pending: Job? = null
+    private var pendingRow: Any? = null
+    fun cancelRow(row: Any) { if (pendingRow == row) cancel() }
+    fun cancel() { pending?.cancel(); pending = null }
+    fun move(scope: CoroutineScope, row: Any, action: suspend () -> Unit) {
+        cancel(); pendingRow = row
+        pending = scope.launch { withFrameNanos { }; action() }
+    }
+    fun request(scope: CoroutineScope, row: Any, index: Int, finished: () -> Unit = {}, prepare: suspend () -> Boolean = { true }) {
+        cancel()
+        pendingRow = row
+        pending = scope.launch {
+            try {
+            withTimeoutOrNull(1500) {
+                if (!prepare()) return@withTimeoutOrNull
+                val target = snapshotFlow {
+                    targets[row to index] ?: if (index >= 0) targets.entries
+                        .filter { it.key.first == row && it.key.second >= 0 }
+                        .minByOrNull { it.key.second }?.value else null
+                }.first { it != null }
+                withFrameNanos { }
+                if (targets[row to index] === target || (index >= 0 && targets.entries.any { it.key.first == row && it.value === target })) target?.requestFocus()
+            }
+            } finally { finished() }
+        }
+    }
+}
+
+@Composable
+private fun activeTarget(coordinator: VodFocusCoordinator, row: Any, index: Int, requester: FocusRequester, active: Boolean): Modifier {
+    var placed by remember(requester) { mutableStateOf(false) }
+    DisposableEffect(coordinator, row, index, requester, placed, active) {
+        val key = row to index
+        if (placed && active) coordinator.targets[key] = requester
+        onDispose { if (coordinator.targets[key] === requester) coordinator.targets.remove(key) }
+    }
+    return Modifier.onGloballyPositioned { placed = true }
+}
 
 private val leftKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft }
 
@@ -107,28 +166,82 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
     val railFocus = remember { FocusRequester() }
     var refocus by remember { mutableStateOf(0) }
     // Rows load asynchronously, so the first poster grabs focus itself once it exists (per tab / grid).
-    val wantFirst = remember(kind, gridCat?.id) { mutableStateOf(true) }
+    val returning = remember(kind, gridCat?.id) { vm.categoryReturn?.takeIf { gridCat == null && it.kind == kind && it.ready } }
+    val wantFirst = remember(kind, gridCat?.id) { mutableStateOf(returning == null) }
+    var restoringCategory by remember(kind, gridCat?.id) { mutableStateOf(returning != null) }
+    val skipReturnFocus = remember(kind, gridCat?.id) { mutableStateOf(returning != null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val coordinator = remember { VodFocusCoordinator() }
+    DisposableEffect(coordinator) { onDispose { coordinator.cancel() } }
+    var activeRow by remember(kind, gridCat?.id) { mutableStateOf<Any?>(returning?.row) }
+    val visibleKeys by rememberUpdatedState(buildList<Any> {
+        if (favs.isNotEmpty()) add("fav")
+        cats.forEach { add(VodViewModel.rowId(it.category)) }
+        others.forEach { o -> o.categories.forEach { add(VodViewModel.rowId(it.first)) } }
+    })
     // Back from a title: its row/grid scrolled back and the title focused, not the first poster (#55).
     var back by remember(kind, gridCat?.id) { mutableStateOf(vm.reopen?.takeIf { it.kind == kind && it.gridId == gridCat?.id }) }
     // Fresh per tab / category (grid ↔ rows starts at the top, as before); only Back from a title restores a position.
-    val rowsState = remember(kind, gridCat?.id) { androidx.compose.foundation.lazy.LazyListState(back?.listIndex ?: 0, back?.listOffset ?: 0) }
+    val rowsState = remember(kind, gridCat?.id) { androidx.compose.foundation.lazy.LazyListState(returning?.listIndex ?: back?.listIndex ?: 0, returning?.listOffset ?: back?.listOffset ?: 0) }
     val gridState = remember(kind, gridCat?.id) { androidx.compose.foundation.lazy.grid.LazyGridState(back?.listIndex ?: 0, back?.listOffset ?: 0) }
     fun opened(row: Any?, index: Int, rows: Boolean) {
         vm.reopen = if (rows) VodViewModel.Reopen(kind, null, row, index, rowsState.firstVisibleItemIndex, rowsState.firstVisibleItemScrollOffset)
             else VodViewModel.Reopen(kind, gridCat?.id, null, index, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
     }
 
+    fun pickCategory(cat: CategoryEntity?, origin: VodViewModel.CategoryReturn? = null) {
+        vm.categoryReturn = origin; vm.gridCategory.value = cat; railOpen = false
+    }
+    fun pickOther(cat: CategoryEntity, origin: VodViewModel.CategoryReturn? = null) {
+        vm.categoryReturn = origin; if (vm.openOther(cat)) onUsePlaylist(cat); railOpen = false
+    }
+    fun showCategory(cat: CategoryEntity, row: Any, index: Int, sideIndex: Int, sideOffset: Int, other: Boolean) {
+        val origin = VodViewModel.CategoryReturn(kind, row, index, rowsState.firstVisibleItemIndex,
+            rowsState.firstVisibleItemScrollOffset, sideIndex, sideOffset)
+        if (other) pickOther(cat, origin) else pickCategory(cat, origin)
+    }
+    fun enterRow(key: Any, index: Int) {
+        if (activeRow != key) {
+            activeRow = key
+            if (!restoringCategory) coordinator.move(scope, key) {
+                // Lazy focus search can report focus while measuring a newly composed row.
+                withFrameNanos { }
+                val currentIndex = visibleKeys.indexOf(key)
+                if (activeRow == key && currentIndex >= 0) rowsState.scrollToItem(currentIndex)
+            }
+        }
+    }
+    // Switching an IPTV playlist can move the originating category into the active section.
+    LaunchedEffect(returning, cats, others) {
+        val origin = returning?.takeIf { restoringCategory } ?: return@LaunchedEffect
+        val keys = buildList<Any> {
+            if (favs.isNotEmpty()) add("fav")
+            cats.forEach { add(VodViewModel.rowId(it.category)) }
+            others.forEach { o -> o.categories.forEach { add(VodViewModel.rowId(it.first)) } }
+        }
+        coordinator.request(scope, origin.row, -1, finished = {
+            vm.categoryReturn = null; restoringCategory = false
+        }) {
+            val index = keys.indexOf(origin.row)
+            if (index < 0) false else {
+                rowsState.scrollToItem(index, origin.listOffset)
+                true
+            }
+        }
+    }
     val metadataLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
     LaunchedEffect(metadataLocale) { vm.refreshMetadataLanguage() }
     LaunchedEffect(focused?.id) { val f = focused ?: return@LaunchedEffect; delay(500); vm.loadDetail(f) }
     LaunchedEffect(refocus, railOpen, gridCat?.id, kind) {
+        val skip = !railOpen && skipReturnFocus.value
+        if (!railOpen) skipReturnFocus.value = false
         withFrameNanos { }
-        runCatching { if (railOpen) railFocus.requestFocus() else firstItem.requestFocus() }
+        runCatching { if (railOpen) railFocus.requestFocus() else if (!skip) firstItem.requestFocus() }
     }
     // Rows can move while away (Continue watching appears after playing), so the opened row is found by its key.
     LaunchedEffect(back) {
         val b = back?.takeIf { it.row != null && wantFirst.value } ?: return@LaunchedEffect
-        val keys = buildList<Any> { if (favs.isNotEmpty()) add("fav"); cats.forEach { add(it.category.id) }; others.forEach { o -> o.categories.forEach { add("o${it.first.id}") } } }
+        val keys = buildList<Any> { if (favs.isNotEmpty()) add("fav"); cats.forEach { add(VodViewModel.rowId(it.category)) }; others.forEach { o -> o.categories.forEach { add(VodViewModel.rowId(it.first)) } } }
         val at = keys.indexOf(b.row)
         if (at < 0) { back = null; vm.reopen = null; withFrameNanos { }; runCatching { firstItem.requestFocus() } } else rowsState.scrollToItem(at)
     }
@@ -136,7 +249,10 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         LaunchedEffect(Unit) { if (wantFirst.value) { withFrameNanos { }; runCatching { firstItem.requestFocus(); wantFirst.value = false; vm.reopen = null } } }
     }
 
-    Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent {
+        if (it.type == KeyEventType.KeyDown && it.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)) coordinator.cancel()
+        false
+    }.themeBackground(LocalTheme.current.colors.vodBg)) {
         Backdrop(focused?.let { details[it.id]?.backdrop ?: it.poster })
         Box(Modifier.padding(start = 50.dp, top = 22.dp)) { nav() }
         // On the search bar's line: the nav's clock and ping take the top right.
@@ -199,25 +315,35 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                 LazyColumn(Modifier.fillMaxSize(), state = rowsState, contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     bottom = (maxHeight - rowHeight(poster, gap)).coerceAtLeast(0.dp))) {
                     if (favs.isNotEmpty()) item(key = "fav") {
-                        PosterRow(stringResource(R.string.vod_favourites_row), favs, firstItem.takeIf { back == null }, vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways,
+                        PosterRow(stringResource(R.string.vod_favourites_row), favs, firstItem.takeIf { back == null }, vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways, coordinator = coordinator, restoreLocally = false,
                             back = back?.takeIf { it.row == "fav" }?.index?.let { it to firstItem }, onOpened = { opened("fav", it, rows = true) })
                     }
-                    itemsIndexed(cats, key = { _, c -> c.category.id }) { i, rc ->
+                    itemsIndexed(cats, key = { _, c -> VodViewModel.rowId(c.category) }) { i, rc ->
                         val cont = rc.category.id == VodViewModel.CONTINUE_ID
                         val items by if (cont) vm.continueWatching.collectAsState()
                             else produceState<List<VodItem>?>(null, rc.category.id) { value = vm.inCategory(rc.category.id) }
                         val rows by vm.progress.collectAsState()
                         PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && i == 0 && favs.isEmpty() }, vm, onOpen, openRail, claim,
-                            progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
-                            back = back?.takeIf { it.row == rc.category.id }?.index?.let { it to firstItem }, onOpened = { opened(rc.category.id, it, rows = true) })
+                            coordinator = coordinator, restoreLocally = false, progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
+                            rowKey = VodViewModel.rowId(rc.category),
+                            rowActive = rowsState.layoutInfo.visibleItemsInfo.any { it.key == VodViewModel.rowId(rc.category) },
+                            category = if (cont) null else { index, sideIndex, sideOffset -> showCategory(rc.category, VodViewModel.rowId(rc.category), index, sideIndex, sideOffset, false) },
+                            restore = returning?.takeIf { it.row == VodViewModel.rowId(rc.category) }, onRestored = { vm.categoryReturn = null; restoringCategory = false },
+                            onRowFocus = { enterRow(VodViewModel.rowId(rc.category), i + if (favs.isNotEmpty()) 1 else 0) },
+                            back = back?.takeIf { it.row == VodViewModel.rowId(rc.category) }?.index?.let { it to firstItem }, onOpened = { opened(VodViewModel.rowId(rc.category), it, rows = true) })
                     }
                     // All covers every playlist in use: the other playlists' categories follow, "Plex (Home) › Films".
                     others.forEach { o ->
-                        items(o.categories, key = { "o${it.first.id}" }) { (cat, _) ->
+                        items(o.categories, key = { VodViewModel.rowId(it.first) }) { (cat, _) ->
                             val items by produceState<List<VodItem>?>(null, cat.id) { value = vm.inCategory(cat.id) }
                             PosterRow("${o.provider.railTitle()} › ${cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }}", items, firstItem.takeIf { back == null && favs.isEmpty() && cats.isEmpty() && o === others.first() && cat == o.categories.first().first },
-                                vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways,
-                                back = back?.takeIf { it.row == "o${cat.id}" }?.index?.let { it to firstItem }, onOpened = { opened("o${cat.id}", it, rows = true) })
+                                vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways, coordinator = coordinator, restoreLocally = false,
+                                rowKey = VodViewModel.rowId(cat),
+                                rowActive = rowsState.layoutInfo.visibleItemsInfo.any { it.key == VodViewModel.rowId(cat) },
+                                category = { index, sideIndex, sideOffset -> showCategory(cat, VodViewModel.rowId(cat), index, sideIndex, sideOffset, true) },
+                                restore = returning?.takeIf { it.row == VodViewModel.rowId(cat) }, onRestored = { vm.categoryReturn = null; restoringCategory = false },
+                                onRowFocus = { enterRow(VodViewModel.rowId(cat), (if (favs.isNotEmpty()) 1 else 0) + cats.size + others.takeWhile { it != o }.sumOf { it.categories.size } + o.categories.indexOfFirst { it.first.id == cat.id }) },
+                                back = back?.takeIf { it.row == VodViewModel.rowId(cat) }?.index?.let { it to firstItem }, onOpened = { opened(VodViewModel.rowId(cat), it, rows = true) })
                         }
                     }
                 } } }
@@ -227,11 +353,11 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         lockMenu?.let { cat -> org.imdtv.iptvtv.ui.ContextMenu(cat.name, listOf(
             stringResource(if (cat.parentalLock) R.string.live_menu_parental_off else R.string.live_menu_parental_on) to { vm.setParentalLock(cat, !cat.parentalLock); lockMenu = null })) { lockMenu = null } }
         if (railOpen) VodRail(cats, gridCat?.id, railFocus, onLongPress = { c -> if (vm.parentalOn.value) lockMenu = c },
-            onPick = { vm.gridCategory.value = it; railOpen = false },
+            onPick = { pickCategory(it) },
             onClose = { railOpen = false; refocus++ },
             others = others, expanded = vm.expandedPlaylists.collectAsState().value,
             onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
-            onPickOther = { cat -> if (vm.openOther(cat)) onUsePlaylist(cat); railOpen = false },
+            onPickOther = { pickOther(it) },
             activeTitle = vm.activeProvider.collectAsState().value?.railTitle())
     }
 }
@@ -244,25 +370,81 @@ private fun rowToTop(padPx: Float) = object : androidx.compose.foundation.gestur
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - padPx
 }
 
-private val ROW_TITLE = 18.dp
+private val ROW_TITLE = 24.dp
 /** Title + gap + the LazyRow's 6dp focus padding top and bottom + poster with its 3dp frame + [gap] below. */
 private fun rowHeight(poster: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp) = ROW_TITLE + 6.dp + 12.dp + poster + 6.dp + gap
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequester?, vm: VodViewModel, onOpen: (VodItem) -> Unit, openRail: () -> Unit, claim: @Composable () -> Unit,
+internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequester?, vm: VodViewModel?, onOpen: (VodItem) -> Unit, openRail: () -> Unit, claim: @Composable () -> Unit,
                       progress: (VodItem) -> Float? = { null }, poster: androidx.compose.ui.unit.Dp = 165.dp, gap: androidx.compose.ui.unit.Dp = 18.dp,
                       sideways: androidx.compose.foundation.gestures.BringIntoViewSpec,
-                      back: Pair<Int, FocusRequester>? = null, onOpened: (Int) -> Unit = {}) {
+                      back: Pair<Int, FocusRequester>? = null, onOpened: (Int) -> Unit = {},
+                      category: ((Int, Int, Int) -> Unit)? = null, restore: VodViewModel.CategoryReturn? = null,
+                      onRestored: () -> Unit = {}, onRowFocus: () -> Unit = {}, rowKey: Any = title,
+                      coordinator: VodFocusCoordinator = remember { VodFocusCoordinator() }, restoreLocally: Boolean = true,
+                      rowActive: Boolean = true) {
+    // Keep every remembered requester, poster index and scroll state in its category's scope.
+    key(rowKey) {
+    val openCategory by rememberUpdatedState(category)
     // [back]: the poster opened before (#55) takes the screen's first focus, with the row scrolled to it.
     val target = (back?.first ?: 0).let { if (items != null) it.coerceAtMost(items.lastIndex.coerceAtLeast(0)) else it }
     val req = back?.second ?: focus
-    val rowState = androidx.compose.foundation.lazy.rememberLazyListState(target)
+    val savedPosition = remember { vm?.rowPositions?.get(rowKey.toString()) }
+    val rowState = androidx.compose.foundation.lazy.rememberLazyListState(restore?.sideIndex ?: savedPosition?.sideIndex ?: target, restore?.sideOffset ?: savedPosition?.sideOffset ?: 0)
+    val allFocus = remember { FocusRequester() }
+    val posterFocus = coordinator.targets
+    val rowScope = androidx.compose.runtime.rememberCoroutineScope()
+    DisposableEffect(rowKey) { onDispose { coordinator.cancelRow(rowKey) } }
+    var lastPoster by rememberSaveable { mutableStateOf(restore?.index ?: savedPosition?.index ?: target) }
+    DisposableEffect(rowKey, rowState) {
+        onDispose { vm?.rowPositions?.set(rowKey.toString(), VodViewModel.RowPosition(lastPoster,
+            rowState.firstVisibleItemIndex, rowState.firstVisibleItemScrollOffset)) }
+    }
+    var restored by remember { mutableStateOf(restore == null) }
+    LaunchedEffect(restore) {
+        if (restoreLocally && restore != null && !restored) {
+            coordinator.request(rowScope, rowKey, -1, finished = onRestored)
+            restored = true
+        }
+    }
+    fun down() { coordinator.request(rowScope, rowKey, lastPoster) }
+    // Header and posters share one vertical target: only entering another row scrolls it.
+    val vertical = remember { object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+        override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
+    } }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides
+        (if (category != null) vertical else androidx.compose.foundation.gestures.LocalBringIntoViewSpec.current)) {
     // A row still loading has only placeholders: scroll to the opened poster once its titles are in.
     if (back != null) LaunchedEffect(items != null) { if (items != null) rowState.scrollToItem(target) }
-    Column(Modifier.padding(bottom = gap)) {
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    val rowFocus = Modifier.focusProperties {
+        // Entering a category from above should reach its posters, not its trailing header.
+        enter = { direction ->
+            if (direction == androidx.compose.ui.focus.FocusDirection.Down)
+                posterFocus[rowKey to lastPoster] ?: posterFocus.entries.filter { it.key.first == rowKey && it.key.second >= 0 }.minByOrNull { it.key.second }?.value ?: FocusRequester.Default
+            else FocusRequester.Default
+        }
+    }.focusGroup()
+    Column(Modifier.padding(bottom = gap).then(rowFocus).testTag("vod-row-$rowKey")) {
         // Fixed line height: the column's scroll-to-top offset counts on it ([ROW_TITLE]).
+        if (category == null) {
         Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, modifier = Modifier.height(ROW_TITLE))
+        } else Row(Modifier.fillMaxWidth().padding(end = 50.dp).height(ROW_TITLE), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1,
+                fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis,
+                color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
+                modifier = Modifier.weight(1f).height(ROW_TITLE))
+            Spacer(Modifier.width(12.dp))
+            Btn(stringResource(R.string.vod_show_all) + " ›",
+                Modifier.width(124.dp).height(ROW_TITLE).then(activeTarget(coordinator, rowKey, -1, allFocus, rowActive))
+                .onPreviewKeyEvent {
+                    if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown) { down(); true }
+                    else false
+                }, compact = true, onFocused = onRowFocus, buttonFocus = allFocus) {
+                openCategory?.invoke(lastPoster, rowState.firstVisibleItemIndex, rowState.firstVisibleItemScrollOffset)
+            }
+        }
         Spacer(Modifier.height(6.dp))
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides sideways) {
         // Padding leaves room for the focused poster's 1.06× scale and outline, which a LazyRow would clip.
@@ -271,15 +453,26 @@ private fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequeste
             // While loading (null) the row shows focusable placeholders: an empty row has nothing to focus, so a fast
             // Down made the focus search lay out every remaining row in one key event (ANR). Keyed by position so the
             // placeholder that has focus becomes the real poster in the same slot and keeps it.
-            itemsIndexed(items ?: List(PLACEHOLDERS) { null }, key = { i, _ -> i }) { i, item ->
+            itemsIndexed(items ?: List(maxOf(PLACEHOLDERS, (restore?.sideIndex ?: 0) + 8)) { null }, key = { i, _ -> i }) { i, item ->
                 if (i == target && req != null) claim()
-                Poster(item, Modifier.then(if (i == target && req != null) Modifier.focusRequester(req) else Modifier)
-                    .onPreviewKeyEvent { if (i == 0 && leftKey(it)) { openRail(); true } else false },
-                    progress = item?.let(progress), height = poster, onFocused = { item?.let { vm.focused.value = it } }, onClick = { item?.let { onOpened(i); onOpen(it) } })
+                val posterRequester = remember { FocusRequester() }
+                Poster(item, Modifier.then(activeTarget(coordinator, rowKey, i, posterRequester,
+                    rowActive && rowState.layoutInfo.visibleItemsInfo.any { it.index == i })).focusRequester(posterRequester)
+                    .focusProperties { if (category != null) up = allFocus }
+                    .then(if (i == target && req != null) Modifier.focusRequester(req) else Modifier)
+                    .onPreviewKeyEvent {
+                        if (i == 0 && leftKey(it)) { openRail(); true }
+                        else false
+                    },
+                    progress = item?.let(progress), height = poster, onFocused = { lastPoster = i; onRowFocus(); item?.let { vm?.focused?.value = it } }, onClick = { item?.let { onOpened(i); onOpen(it) } })
             }
         }
         }
     }
+}
+
+}
+
 }
 
 /** [item] null = a placeholder card while its row loads. */
@@ -403,7 +596,28 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
 }
 
 @Composable
-private fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Btn(text: String, modifier: Modifier = Modifier, compact: Boolean = false,
+                onFocused: () -> Unit = {}, buttonFocus: FocusRequester? = null, onClick: () -> Unit) {
+    if (compact) {
+        var focused by remember { mutableStateOf(false) }
+        val localRequester = remember { FocusRequester() }
+        val requester = buttonFocus ?: localRequester
+        val t = LocalTheme.current.colors
+        // The existing VOD button palette/shape, without its scale or FocusBox's outer frame.
+        Box(modifier.focusRequester(requester).onFocusChanged {
+            if (focused != it.isFocused) { focused = it.isFocused; if (focused) onFocused() }
+        }.clip(RoundedCornerShape(6.dp))
+            .background(if (t.autumn) { if (focused) t.focus else t.cell }
+                else if (focused) Color.White else Color(0x1FFFFFFF))
+            .clickable(remember { MutableInteractionSource() }, indication = null) {
+                onClick()
+            }, contentAlignment = Alignment.Center) {
+            Text(text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                color = if (t.autumn) { if (focused) t.onFocus else t.text } else if (focused) Color.Black else Color.White,
+                modifier = Modifier.padding(horizontal = 8.dp))
+        }
+        return
+    }
     FocusBox(onClick = onClick, modifier = modifier) { f ->
         Text(
             text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White,

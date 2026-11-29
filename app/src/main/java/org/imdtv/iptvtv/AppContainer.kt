@@ -207,6 +207,7 @@ class AppContainer(context: Context) {
     private val player = lazy {
         PlayerManager(appContext).also { p ->
             p.guard = { retry -> recordings.blocksWatching { main.post(retry) } }
+            p.liveFailure = { providerId, retry -> recordings.livePlaybackFailed(providerId) { main.post(retry) } }
             p.resolveLink = stalkerLinks::resolve
             p.smbSettings = { smbSettings(kotlinx.coroutines.runBlocking { settings.settings.first() }) } // on the player's loader thread
         }

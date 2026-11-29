@@ -20,6 +20,7 @@ import java.io.IOException
 import java.io.OutputStream
 
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [25], application = android.app.Application::class)
 class StreamCaptureTest {
     private val server = MockWebServer()
     private var now = 0L
@@ -40,6 +41,29 @@ class StreamCaptureTest {
     private fun body(b: ByteArray) = MockResponse().setBody(Buffer().write(b))
     private suspend fun run(path: String, sink: OutputStream = out, free: () -> Long? = { null }, stopAt: Long = Long.MAX_VALUE) =
         capture().capture(req(path), sink, deadline, free) { if (it >= stopAt) now = deadline }
+
+    @Test fun smbDiskFullOnWriteAndFlushDoesNotCrash() = runTest {
+        route = { body(bytes(2 * MiB, 1)) }
+        for (failWrite in listOf(true, false)) {
+            val sink = object : OutputStream() {
+                override fun write(b: Int) { if (failWrite) throw diskFull() }
+                override fun write(b: ByteArray, off: Int, len: Int) { if (failWrite) throw diskFull() }
+                override fun flush() { throw diskFull() }
+            }
+            assertEquals(CaptureEnd.StorageFull, run("/live/1.ts", sink = sink))
+        }
+    }
+    private fun diskFull() = com.hierynomus.mssmb2.SMBApiException(0xC000007FL,
+        com.hierynomus.mssmb2.SMB2MessageCommandCode.SMB2_WRITE, "disk full", null)
+
+    @Test fun finalFlushFailureOverridesFinished() = runTest {
+        now = deadline
+        val sink = object : OutputStream() {
+            override fun write(b: Int) = Unit
+            override fun flush() { throw diskFull() }
+        }
+        assertEquals(CaptureEnd.StorageFull, run("/live/1.ts", sink = sink))
+    }
 
     @Test fun tsBodyIsCopiedUntilDeadline() = runTest {
         val data = bytes(3 * MiB, 7)

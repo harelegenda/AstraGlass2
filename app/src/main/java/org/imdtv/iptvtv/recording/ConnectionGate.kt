@@ -11,3 +11,6 @@ fun gate(limit: Int?, inUse: Int, canFree: Int): Gate = when {
     inUse - canFree < limit -> Gate.ASK
     else -> Gate.NO_FREE
 }
+
+/** Limits are advisory for live playback: only a real network/provider failure triggers a conflict. */
+internal fun liveRecordingConflict(recording: Boolean, live: Boolean, networkFailure: Boolean) = recording && live && networkFailure

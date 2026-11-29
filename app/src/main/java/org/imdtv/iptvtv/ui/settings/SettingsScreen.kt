@@ -440,3 +440,58 @@ private fun StartOnBootRow(on: Boolean, onToggle: (Boolean) -> Unit) {
         }
     }
 }
+
+
+/** D-pad navigation uses the same menu and edit controls as the other TV settings. */
+@Composable
+internal fun SmbFolderPicker(s: AppSettings, select: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var path by remember { mutableStateOf("") }
+    var folders by remember { mutableStateOf<List<String>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var revision by remember { mutableStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val settings = org.imdtv.iptvtv.recording.SmbSettings(s.smbServer, s.smbShare, s.smbFolder, s.smbUser, s.smbPassword)
+    val store = remember(settings) { org.imdtv.iptvtv.recording.SmbStore(settings) }
+    val target = "\\\\${s.smbServer}\\${s.smbShare}\\" + s.smbFolder.replace('/', '\\')
+    SettingRow(stringResource(R.string.rec_smb_choose), stringResource(R.string.rec_smb_usb_hint), target) {
+        path = ""; open = true; revision++
+    }
+    LaunchedEffect(open, path, revision, settings) {
+        if (!open) return@LaunchedEffect
+        busy = true; error = null; folders = emptyList()
+        try { folders = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.listFolders(path) } }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { error = e.message ?: e.javaClass.simpleName }
+        finally { busy = false }
+    }
+    if (open) org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.rec_smb_choose), onDismiss = { open = false }) { first ->
+        Text("\\\\${s.smbServer}\\${s.smbShare}\\$path")
+        org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.vod_cancel), Modifier.focusRequester(first)) { open = false }
+        if (busy) Text(stringResource(R.string.rec_smb_loading))
+        error?.let { Text(stringResource(R.string.rec_smb_error, it)) }
+        if (!busy && error == null) {
+            org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.rec_smb_select), Modifier) { select(path); open = false }
+            if (path.isNotEmpty()) org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.rec_smb_parent), Modifier) { path = path.substringBeforeLast('\\', "") }
+            EditRow(stringResource(R.string.rec_smb_create), stringResource(R.string.rec_smb_create_hint), "", "") { name ->
+                scope.launch {
+                    busy = true; error = null
+                    try {
+                        val child = org.imdtv.iptvtv.recording.normalizeSmbFolder(name)
+                        require(child.isNotEmpty() && '\\' !in child)
+                        val next = if (path.isEmpty()) child else "$path\\$child"
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { store.createFolder(next) }
+                        path = next; revision++
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) { error = e.message ?: e.javaClass.simpleName }
+                    finally { busy = false }
+                }
+            }
+            folders.forEach { folder ->
+                org.imdtv.iptvtv.ui.MenuItem(folder.substringAfterLast('\\'), Modifier) { path = folder }
+            }
+        }
+        if (!busy && error != null) org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.rec_smb_parent), Modifier) { path = path.substringBeforeLast('\\', ""); revision++ }
+    }
+}

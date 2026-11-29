@@ -185,6 +185,15 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     /** #55: the title opened from the rows/grid, so Back lands on it (the screen is rebuilt after the detail page). */
     data class Reopen(val kind: Kind, val gridId: Long?, val row: Any?, val index: Int, val listIndex: Int, val listOffset: Int)
     var reopen: Reopen? = null
+    data class CategoryReturn(val kind: Kind, val row: Any, val index: Int, val listIndex: Int,
+        val listOffset: Int, val sideIndex: Int, val sideOffset: Int, val ready: Boolean = false)
+    var categoryReturn: CategoryReturn? = null
+    data class RowPosition(val index: Int, val sideIndex: Int, val sideOffset: Int)
+    val rowPositions = mutableMapOf<String, RowPosition>()
+    fun closeCategory() {
+        categoryReturn = categoryReturn?.copy(ready = true)
+        gridCategory.value = null
+    }
     val details = MutableStateFlow<Map<Long, VodDetail>>(emptyMap())
     private val providerDetails = mutableMapOf<Long, VodDetail>()
     private val detailRequests = DetailRequests(viewModelScope)
@@ -203,6 +212,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setKind(k: Kind) {
         if (kind.value == k) return
+        categoryReturn = null
         kind.value = k
         gridCategory.value = null
         focused.value = null
@@ -427,6 +437,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        fun rowId(cat: CategoryEntity): String = "${cat.kind}:${cat.providerId}:${cat.id}"
         const val ROW_LIMIT = 30
         const val GRID_LIMIT = 600
         /** The Continue watching pseudo-category (not a row in the category table). */

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_smb_choose">Choose folder</string>
+    <string name="rec_smb_usb_hint">Select the USB drive folder under FRITZ!NAS before creating the recording folder.</string>
+    <string name="rec_smb_loading">Loading folders…</string>
+    <string name="rec_smb_error">SMB error: %1$s</string>
+    <string name="rec_smb_select">Use this folder</string>
+    <string name="rec_smb_parent">Parent folder</string>
+    <string name="rec_smb_create">Create folder</string>
+    <string name="rec_smb_create_hint">Enter a single folder name.</string>
+    <string name="rec_live_conflict_title">Live TV during recording</string>
+    <string name="rec_live_conflict_body">The provider does not allow a second connection during recording: %1$s</string>
+    <string name="rec_live_keep">Continue recording</string>
+    <string name="rec_live_stop_watch">Stop recording &amp; watch live</string>
+    <string name="rec_live_release_failed">The recording has not stopped yet. Please try live TV again later.</string>
+    <string name="rec_part_continued">Recording continued in a new part</string>
+</resources>

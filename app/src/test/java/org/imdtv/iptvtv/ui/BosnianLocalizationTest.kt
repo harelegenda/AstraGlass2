@@ -26,6 +26,19 @@ import org.w3c.dom.Element
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25], application = Application::class)
 class BosnianLocalizationTest {
+    @Test fun smbFolderBrowserIsLocalized() {
+        assertEquals("Odaberi mapu", localized("bs").getString(R.string.rec_smb_choose))
+        assertEquals("Ordner w\u00e4hlen", localized("de").getString(R.string.rec_smb_choose))
+        assertEquals("Choose folder", localized("en").getString(R.string.rec_smb_choose))
+    }
+    @Test fun recordingConflictActionsAreLocalized() {
+        assertEquals("Continue recording", localized("en").getString(R.string.rec_live_keep))
+        assertEquals("Aufnahme fortsetzen", localized("de").getString(R.string.rec_live_keep))
+        assertEquals("Nastavi snimanje", localized("bs").getString(R.string.rec_live_keep))
+        for (tag in listOf("en", "de", "bs")) {
+            assertTrue(localized(tag).getString(R.string.rec_live_conflict_body, "News").contains("News"))
+        }
+    }
     private val context get() = ApplicationProvider.getApplicationContext<Context>()
     private val locale = Locale.forLanguageTag("bs")
     private fun localized(tag: String): Context = context.createConfigurationContext(
@@ -50,6 +63,12 @@ class BosnianLocalizationTest {
         .findAll(value).map { it.value }.toList().sorted()
 
 
+    @Test fun vodShowAllHasExactTranslations() {
+        assertEquals("Show all", localized("en").getString(R.string.vod_show_all))
+        assertEquals("Alle anzeigen", localized("de").getString(R.string.vod_show_all))
+        assertEquals("Prikaži sve", localized("bs").getString(R.string.vod_show_all))
+    }
+
     @Test fun scottishSportsResourcesAreAbsentInEveryLocale() {
         resDir.listFiles()!!.filter { it.isDirectory && (it.name == "values" || it.name.startsWith("values-")) }.forEach { dir ->
             dir.listFiles()!!.filter { it.extension == "xml" }.forEach { file ->
@@ -63,7 +82,7 @@ class BosnianLocalizationTest {
         val base = elements("values")
         val bs = elements("values-bs")
         assertEquals(base.keys, bs.keys)
-        assertEquals(setOf("strings_goal_api.xml", "strings_live.xml", "strings_remote.xml", "strings_set_a.xml",
+        assertEquals(setOf("strings_goal_api.xml", "strings_live.xml", "strings_recording.xml", "strings_remote.xml", "strings_set_a.xml",
             "strings_set_b.xml", "strings_sports.xml", "strings_tmdb.xml", "strings_vod.xml"),
             File(resDir, "values-bs").listFiles()!!.map { it.name }.toSet())
         base.forEach { (key, source) ->

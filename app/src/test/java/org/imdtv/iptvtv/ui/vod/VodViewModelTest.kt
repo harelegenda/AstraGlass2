@@ -17,6 +17,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [25])
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class VodViewModelTest {
+    @Test fun categoryRowIdentitySeparatesProvidersAndMediaKinds() {
+        val movie = org.imdtv.iptvtv.data.db.CategoryEntity(7, 1, org.imdtv.iptvtv.data.model.Kind.MOVIE, "7", "Name")
+        assertEquals(VodViewModel.rowId(movie), VodViewModel.rowId(movie.copy(name = "Renamed")))
+        org.junit.Assert.assertNotEquals(VodViewModel.rowId(movie), VodViewModel.rowId(movie.copy(providerId = 2)))
+        org.junit.Assert.assertNotEquals(VodViewModel.rowId(movie), VodViewModel.rowId(movie.copy(kind = org.imdtv.iptvtv.data.model.Kind.SERIES)))
+    }
     @Test fun episodeFocusDebouncesDeduplicatesAndRejectsLateResults() = runTest {
         val requests = EpisodeRequests(this)
         val started = mutableListOf<String>()

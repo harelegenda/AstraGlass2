@@ -41,10 +41,10 @@ class RecordingRepository(
 ) {
     private val dao = db.recordingDao()
     val prompt = MutableStateFlow<Prompt?>(null)
+    private var declined = false
     /** Recordings the service is running now, by id (set by the service). */
     val running = MutableStateFlow<Map<Long, RecordingEntity>>(emptyMap())
     /** "Keep recording" was picked: further plays are refused with a notice, not asked again, until recordings end. */
-    private var declined = false
 
     fun observe(): Flow<List<RecordingEntity>> = dao.observeAll()
 
@@ -129,7 +129,8 @@ class RecordingRepository(
     /** A scheduled start: record, skip or fail, by the answer at the warning and the connection limit. */
     suspend fun onStart(id: Long) {
         if (id in running.value) return // the alarm and the app's start-up re-arm can both start it
-        val r = dao.get(id)?.takeIf { it.status == RecStatus.SCHEDULED } ?: return
+        val r = dao.get(id)?.takeIf { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING && it.scheduledEnd > now() } ?: return
+        if (r.status == RecStatus.RECORDING) { started(r); return }
         if ((prompt.value as? Prompt.StartsSoon)?.id == id) prompt.value = null
         fun end(status: RecStatus, reason: String) = scope.launch { dao.update(r.copy(status = status, statusReason = reason)) }
         if (r.skipAsked) { dao.update(r.copy(status = RecStatus.SKIPPED, statusReason = "Skipped — you were watching")); return }
@@ -169,6 +170,21 @@ class RecordingRepository(
                 // Retry once the recording has let go of the connection (or after a while, if it hangs).
                 scope.launch { withTimeoutOrNull(RELEASE_WAIT) { running.first { newest.id !in it } }; retry() }
             }
+        return true
+    }
+
+    fun livePlaybackFailed(providerId: Long?, retry: () -> Unit): Boolean {
+        val rec = providerId?.let(::runningOn).orEmpty()
+        if (!liveRecordingConflict(rec.isNotEmpty(), true, true)) return false
+        val ids = rec.map { it.id }.toSet()
+        prompt.value = Prompt.LiveConflict(rec.first().title) {
+            ids.forEach(::stop)
+            scope.launch {
+                val released = withTimeoutOrNull(RELEASE_WAIT) { running.first { rows -> ids.none { it in rows } }; true } == true
+                if (released) retry()
+                else prompt.value = Prompt.Notice("", res = R.string.rec_live_release_failed)
+            }
+        }
         return true
     }
 

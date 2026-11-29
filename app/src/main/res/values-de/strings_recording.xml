@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_smb_choose">Ordner wählen</string>
+    <string name="rec_smb_usb_hint">Unter FRITZ!NAS zuerst den USB-Datenträger wählen, dann den Aufnahmeordner anlegen.</string>
+    <string name="rec_smb_loading">Ordner werden geladen…</string>
+    <string name="rec_smb_error">SMB-Fehler: %1$s</string>
+    <string name="rec_smb_select">Diesen Ordner verwenden</string>
+    <string name="rec_smb_parent">Übergeordneter Ordner</string>
+    <string name="rec_smb_create">Ordner anlegen</string>
+    <string name="rec_smb_create_hint">Einen einzelnen Ordnernamen eingeben.</string>
+    <string name="rec_live_conflict_title">Live-TV während der Aufnahme</string>
+    <string name="rec_live_conflict_body">Der Provider erlaubt keine zweite Verbindung während der Aufnahme: %1$s</string>
+    <string name="rec_live_keep">Aufnahme fortsetzen</string>
+    <string name="rec_live_stop_watch">Aufnahme stoppen &amp; Live schauen</string>
+    <string name="rec_live_release_failed">Die Aufnahme wurde noch nicht beendet. Bitte Live-TV später erneut versuchen.</string>
+    <string name="rec_part_continued">Aufnahme in einer neuen Teildatei fortgesetzt</string>
+</resources>

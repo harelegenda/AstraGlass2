@@ -237,7 +237,24 @@ class PlayerManager(private val context: Context) {
     private var attachedAt = 0L
 
     @androidx.annotation.VisibleForTesting
+    private var playbackGeneration = 0L
+    var liveProviderId: Long? = null
+    var liveFailure: ((Long?, () -> Unit) -> Boolean)? = null
+
     internal fun streamError(error: PlaybackException) {
+        val failedUrl = url
+        val networkFailure = generateSequence<Throwable>(error) { it.cause }.take(16).any { it is java.io.IOException }
+        if (!vod && failedUrl != null && networkFailure && !org.imdtv.iptvtv.recording.isRecordingLocation(failedUrl)) {
+            val ua = userAgent; val credentials = login; val protection = drm
+            val expectedGeneration = playbackGeneration + 1 // stop() below invalidates the failed attempt.
+            if (liveFailure?.invoke(liveProviderId) {
+                    if (playbackGeneration == expectedGeneration) play(failedUrl, ua, credentials, false, protection)
+                } == true) {
+                stop() // Only the failed live attempt; the recording owns its own HTTP connection.
+                return
+            }
+        }
+
         Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${retries + 1}/$MAX_RETRIES)", error)
         fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false) }
         if (!scheduleRetry()) _errors.tryEmit(error)
@@ -305,7 +322,8 @@ class PlayerManager(private val context: Context) {
 
     private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0) {
         if (url == this.url && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
-        if (guarded && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs) } == true) return
+        if (guarded && vod && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs) } == true) return
+        playbackGeneration++
         startAt = startMs
         handler.removeCallbacks(retry)
         retries = 0
@@ -511,6 +529,7 @@ class PlayerManager(private val context: Context) {
     var beforeStop: () -> Unit = {}
 
     fun stop() {
+        playbackGeneration++
         fallback = null; clipMs = 0
         beforeStop()
         handler.removeCallbacks(retry)

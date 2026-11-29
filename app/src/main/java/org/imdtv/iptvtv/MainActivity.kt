@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         // Back in the live guide opens the playing channel (menu focused keeps the usual Back).
                         inGuide && settings.backToFullScreen && !menuFocused -> guideToFull()
-                        top == Screen.Vod && grid != null && settings.theme != ThemeId.XCUBE_180 && settings.theme != ThemeId.GAMESTATION -> vod.gridCategory.value = null
+                        top == Screen.Vod && grid != null && settings.theme != ThemeId.XCUBE_180 && settings.theme != ThemeId.GAMESTATION -> vod.closeCategory()
                         top == Screen.Live && live.retroGuideOpen && settings.theme == ThemeId.CELESTIAL_RETRO -> live.retroGuideOpen = false
                         app.back() -> Unit
                         else -> when (rootBack(top, menuFocused, exitHint, settings.confirmExit)) {
@@ -328,7 +328,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        // Don't keep streaming (or holding the provider's connection) after the user leaves the app.
+        // Release only playback; RecordingService owns recording connections and locks independently.
         app.player.toBackground()
         (application as IptvApp).container.parental.relock() // "Until the app closes"
     }

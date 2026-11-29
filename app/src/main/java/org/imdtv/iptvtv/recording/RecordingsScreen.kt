@@ -67,6 +67,7 @@ fun recordingStatus(context: Context, r: RecordingEntity): String = when (r.stat
 
 // The reason is stored on the row in English (the tests and the service write it); it's shown translated.
 private val FIXED_REASONS = mapOf(
+    "Stopped \u2014 recording continued in a new part" to R.string.rec_part_continued,
     "Stopped — app was closed" to R.string.vod_rec_reason_app_closed,
     "Missed — the box was off" to R.string.vod_rec_reason_missed,
     "Skipped — you were watching" to R.string.vod_rec_reason_skipped,

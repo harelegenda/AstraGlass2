@@ -27,6 +27,7 @@ sealed interface Prompt {
     /** Decision 8: a scheduled recording needs the connection the player holds. No answer by [deadline] = record. */
     data class StartsSoon(val id: Long, val title: String, val channel: String, val deadline: Long) : Prompt
     /** Decision 9: watching needs the connection a recording holds. */
+    data class LiveConflict(val title: String, val onStop: () -> Unit) : Prompt
     data class StopRecordingToWatch(val title: String, val onStop: () -> Unit) : Prompt
     /** Decision 10: Record now needs the connection the player holds. */
     data class RecordNowStopsWatching(val channel: String, val onRecord: () -> Unit) : Prompt
@@ -49,6 +50,11 @@ fun PromptHost(repo: RecordingRepository, onLeavePlayer: () -> Unit) {
                 MenuItem(stringResource(R.string.vod_rec_record), Modifier.focusRequester(first)) { clear(q) }
                 MenuItem(stringResource(R.string.vod_rec_keep_watching), Modifier) { repo.keepWatching(q.id) }
             }
+        }
+        is Prompt.LiveConflict -> MenuFrame(stringResource(R.string.rec_live_conflict_title), onDismiss = { repo.keepRecording() }) { first ->
+            Body(stringResource(R.string.rec_live_conflict_body, q.title))
+            MenuItem(stringResource(R.string.rec_live_keep), Modifier.focusRequester(first)) { repo.keepRecording() }
+            MenuItem(stringResource(R.string.rec_live_stop_watch), Modifier) { clear(q); q.onStop() }
         }
         is Prompt.StopRecordingToWatch -> MenuFrame(stringResource(R.string.vod_rec_stop_q), onDismiss = { repo.keepRecording() }) { first ->
             Body(stringResource(R.string.vod_rec_stop_to_watch_body, q.title))
