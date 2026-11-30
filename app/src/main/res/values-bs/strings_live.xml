@@ -137,4 +137,19 @@
     <string name="live_rail_jump_hint">Držite gore: vrh / prethodna lista\nDržite dolje: sljedeća lista / dno</string>
     <string name="live_menu_audio_sync">Usklađivanje zvuka: %1$s</string>
     <string name="live_menu_audio_sync_settings">Kao u postavkama (%1$s)</string>
+    <string name="ts_fallback">Timeshift pohrana nije dostupna. Koristi se predmemorija uređaja.</string>
+    <string name="ts_failed">Timeshift je zaustavljen. Povratak na TV uživo.</string>
+    <string name="ts_trimmed">Pauzirana pozicija više nije dostupna.</string>
+    <string name="ts_live">Povratak uživo</string>
+    <string name="ts_pause">Pauza</string>
+    <string name="ts_resume">Nastavi</string>
+    <string name="ts_back10">-10 s</string>
+    <string name="ts_forward10">+10 s</string>
+    <string name="ts_timeline">Timeshift vremenska traka</string>
+    <string name="ts_live_badge">UŽIVO</string>
+    <string name="ts_badge_smb">SMB</string>
+    <string name="ts_badge_usb">USB</string>
+    <string name="ts_badge_cache">Predm.</string>
+    <string name="ts_single_fallback">Pružatelj je ograničio drugi tok. Timeshift sada koristi jednu vezu.</string>
+    <string name="ts_preparing">Priprema timeshift međuspremnika…</string>
 </resources>

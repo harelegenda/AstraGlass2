@@ -167,6 +167,161 @@ class PlayerManager(private val context: Context) {
     }
     /** The stream loaded now is a movie/episode (else live). */
     private var vod = false
+    private var timeshiftSettings = org.imdtv.iptvtv.data.settings.AppSettings()
+    private var timeshift: org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine? = null
+    private var timeshiftTransition: kotlinx.coroutines.Job? = null
+    private var timeshiftCleanup: kotlinx.coroutines.Job? = null
+    internal var createTimeshiftEngine: (Context, org.imdtv.iptvtv.data.settings.AppSettings,
+        org.imdtv.iptvtv.data.source.StreamRequest) -> org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine =
+        { ctx, settings, request -> org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine.create(ctx, settings, request) }
+    internal enum class TimeshiftPlaybackMode { DIRECT, SWITCHING_TO_LOCAL, LOCAL }
+    internal var timeshiftPlaybackMode = TimeshiftPlaybackMode.DIRECT
+        private set
+    var timeshiftDualAvailable: (Long?) -> Boolean = { false }
+    private val dualBlockedProviders = mutableSetOf<Long?>()
+    internal fun dualBlocked(provider: Long?) = provider in dualBlockedProviders
+    private var dualTimeshift = false
+    private var timeshiftAvailable = false
+    private var pendingLocalPause = false
+    private var pendingLocalDelta = 0L
+    private var timeshiftGeneration = 0L
+    private val _timeshiftUiState = MutableStateFlow(org.imdtv.iptvtv.player.timeshift.TimeshiftUiState())
+    val timeshiftUiState: StateFlow<org.imdtv.iptvtv.player.timeshift.TimeshiftUiState> = _timeshiftUiState
+    private var timeshiftStartupCleaned = false
+    private var timeshiftStartupCleanup: kotlinx.coroutines.Job? = null
+    fun setTimeshiftSettings(settings: org.imdtv.iptvtv.data.settings.AppSettings) {
+        timeshiftSettings = settings
+        if (!timeshiftStartupCleaned) {
+            timeshiftStartupCleaned = true
+            timeshiftStartupCleanup = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { org.imdtv.iptvtv.player.timeshift.LocalTimeshiftStorage.cleanup(java.io.File(context.cacheDir, "timeshift")) }
+                if (settings.smbServer.isNotBlank() && settings.smbShare.isNotBlank()) runCatching {
+                    val smb = org.imdtv.iptvtv.recording.TimeshiftSmbSession(
+                        org.imdtv.iptvtv.recording.SmbSettings(settings.smbServer, settings.smbShare, settings.smbFolder, settings.smbUser, settings.smbPassword),
+                        java.util.UUID.randomUUID().toString())
+                    try { smb.cleanupOrphans() } finally { smb.close() }
+                }
+                org.imdtv.iptvtv.recording.usbDirs(context).forEach {
+                    runCatching { org.imdtv.iptvtv.player.timeshift.LocalTimeshiftStorage.cleanup(java.io.File(it.parentFile, "timeshift")) }
+                }
+            }
+        }
+    }
+    private var pausedTimeshiftPosition: Long? = null
+    fun setTimeshiftPaused(paused: Boolean) {
+        if (timeshift == null && timeshiftTransition?.isActive != true) return
+        if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) {
+            if (paused) switchToLocal(true, 0) else {
+                pendingLocalPause = false
+                player.playWhenReady = true
+                _timeshiftUiState.value = _timeshiftUiState.value.copy(isPaused = false)
+            }
+            return
+        }
+        org.imdtv.iptvtv.player.timeshift.TimeshiftControls(player).pause(paused)
+        updateTimeshiftState()
+    }
+    fun togglePause() { setTimeshiftPaused(player.playWhenReady) }
+    fun seekRelativeMs(deltaMs: Long) {
+        if (timeshift == null && timeshiftTransition?.isActive != true) return
+        if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) {
+            if (deltaMs < 0) switchToLocal(false, deltaMs)
+            return
+        }
+        org.imdtv.iptvtv.player.timeshift.TimeshiftControls(player).seek(deltaMs)
+        pausedTimeshiftPosition = null
+        updateTimeshiftState()
+    }
+    fun jumpToLive() {
+        if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) return
+        org.imdtv.iptvtv.player.timeshift.TimeshiftControls(player).live()
+        pausedTimeshiftPosition = null
+        _timeshiftUiState.value = _timeshiftUiState.value.copy(bufferTrimmedNotice = false)
+        updateTimeshiftState()
+    }
+    private fun switchToLocal(paused: Boolean, deltaMs: Long) {
+        timeshiftPlaybackMode = TimeshiftPlaybackMode.SWITCHING_TO_LOCAL
+        pendingLocalPause = paused
+        pendingLocalDelta = deltaMs
+        if (paused) player.playWhenReady = false
+        _timeshiftUiState.value = _timeshiftUiState.value.copy(isPaused = paused)
+        if (timeshiftAvailable) attachLocal()
+    }
+    private fun attachLocal() {
+        val engine = timeshift ?: return
+        if (!timeshiftAvailable) return
+        val source = androidx.media3.exoplayer.hls.HlsMediaSource.Factory(engine.factory())
+            .createMediaSource(MediaItem.Builder().setUri(engine.uri).setLiveConfiguration(
+                MediaItem.LiveConfiguration.Builder()
+                    .setTargetOffsetMs(org.imdtv.iptvtv.player.timeshift.timeshiftLiveOffset(engine.segments))
+                    .setMinPlaybackSpeed(1f).setMaxPlaybackSpeed(1f).build()).build())
+        val duration = engine.segments.sumOf { it.durationMs }
+        // Pause at the published end; rewind relative to that same end. Only complete segments are exposed.
+        val position = if (pendingLocalPause || pendingLocalDelta < 0)
+            (duration + pendingLocalDelta).coerceIn(0, (duration - 1).coerceAtLeast(0)) else C.TIME_UNSET
+        player.setMediaSource(source, position)
+        player.playWhenReady = !pendingLocalPause
+        timeshiftPlaybackMode = TimeshiftPlaybackMode.LOCAL
+        player.prepare()
+        updateTimeshiftState()
+    }
+    private fun updateTimeshiftState() {
+        val engine = timeshift ?: return
+        if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) {
+            val duration = engine.segments.sumOf { it.durationMs }
+            _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState(
+                canTimeshift = timeshiftAvailable, isPreparing = !timeshiftAvailable, isActive = timeshiftAvailable,
+                isPaused = !player.playWhenReady, positionMs = duration, bufferDurationMs = duration,
+                storageTarget = engine.target)
+            return
+        }
+        if (!player.playWhenReady && !player.currentTimeline.isEmpty) {
+            val oldest = engine.segments.firstOrNull()?.startMs ?: 0
+            if (pausedTimeshiftPosition == null) pausedTimeshiftPosition =
+                player.currentTimeline.getWindow(player.currentMediaItemIndex, androidx.media3.common.Timeline.Window()).positionInFirstPeriodMs + player.currentPosition
+            if (org.imdtv.iptvtv.player.timeshift.expiredPosition(pausedTimeshiftPosition, oldest)) {
+                pausedTimeshiftPosition = oldest
+                player.seekTo(0)
+                if (!_timeshiftUiState.value.bufferTrimmedNotice) timeshiftNotice(R.string.ts_trimmed)
+                _timeshiftUiState.value = _timeshiftUiState.value.copy(bufferTrimmedNotice = true)
+            }
+        } else pausedTimeshiftPosition = null
+        val duration = player.duration.takeIf { it != C.TIME_UNSET } ?: 0
+        val livePosition = if (!player.currentTimeline.isEmpty)
+            player.currentTimeline.getWindow(player.currentMediaItemIndex, androidx.media3.common.Timeline.Window()).defaultPositionMs
+                .takeIf { it != C.TIME_UNSET } ?: duration else duration
+        val offset = org.imdtv.iptvtv.player.timeshift.liveOffset(livePosition, player.currentPosition)
+        _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState(
+            canTimeshift = timeshiftAvailable, isActive = duration > 0, isPaused = !player.playWhenReady, liveOffsetMs = offset,
+            positionMs = player.currentPosition.coerceAtLeast(0), bufferDurationMs = duration, isAtLiveEdge = offset <= 2_000, storageTarget = engine.target,
+            bufferTrimmedNotice = _timeshiftUiState.value.bufferTrimmedNotice)
+    }
+    private fun timeshiftNotice(id: Int) { android.widget.Toast.makeText(context, id, android.widget.Toast.LENGTH_LONG).show() }
+    private fun disposeTimeshift(): kotlinx.coroutines.Job? {
+        timeshiftGeneration++
+        val old = timeshift; timeshift = null
+        old?.cancelNow()
+        pausedTimeshiftPosition = null
+        view?.keepScreenOn = player.isPlaying
+        // Generation checks retire pending creations; let them return so their storage can be closed.
+        timeshiftTransition = null
+        timeshiftPlaybackMode = TimeshiftPlaybackMode.DIRECT
+        timeshiftAvailable = false
+        pendingLocalPause = false
+        pendingLocalDelta = 0
+        _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState()
+        val previousCleanup = timeshiftCleanup
+        return scope.launch {
+            previousCleanup?.join()
+            if (old != null) try { old.close() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                // The session directory remains an orphan for the next startup cleanup.
+                Log.w(TAG, "Timeshift cleanup deferred to next startup", e)
+            }
+        }.also { timeshiftCleanup = it }
+    }
+
 
     private val _errors = MutableSharedFlow<PlaybackException>(extraBufferCapacity = 1)
     val errors: SharedFlow<PlaybackException> = _errors
@@ -337,6 +492,25 @@ class PlayerManager(private val context: Context) {
     var liveFailure: ((Long?, () -> Unit) -> Boolean)? = null
 
     internal fun streamError(error: PlaybackException) {
+        if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+            _timeshiftUiState.value = _timeshiftUiState.value.copy(bufferTrimmedNotice = true)
+            timeshiftNotice(R.string.ts_trimmed)
+            player.seekTo(0); player.prepare()
+            return
+        }
+        if (timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) {
+            val address = resolvedAddress
+            player.stop(); player.clearMediaItems()
+            val done = disposeTimeshift()
+            val token = timeshiftGeneration
+            scope.launch {
+                done?.join()
+                if (token == timeshiftGeneration && url != null && address != null) {
+                    timeshiftNotice(R.string.ts_failed); loadDirect(address)
+                }
+            }
+            return
+        }
         val failedUrl = url
         val networkFailure = generateSequence<Throwable>(error) { it.cause }.take(16).any { it is java.io.IOException }
         if (!vod && failedUrl != null && networkFailure && !org.imdtv.iptvtv.recording.isRecordingLocation(failedUrl)) {
@@ -417,6 +591,10 @@ class PlayerManager(private val context: Context) {
 
     private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null) {
         if (url == this.url && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
+        if (timeshift != null) {
+            player.stop(); player.clearMediaItems()
+        }
+        if (timeshift != null || timeshiftTransition?.isActive == true) disposeTimeshift()
         if (guarded && vod && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext) } == true) return
         playbackGeneration++
         clearOnlineSubtitle()
@@ -447,6 +625,7 @@ class PlayerManager(private val context: Context) {
         override fun run() {
             if (url == null || vod) return
             handler.postDelayed(this, WATCH_MS)
+            if (timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return
             // IDLE = a retry is pending; not playing = paused on purpose.
             if (player.playbackState == Player.STATE_IDLE || !player.playWhenReady) return stall.reset()
             if (stall.update(player.currentPosition, android.os.SystemClock.elapsedRealtime())) {
@@ -476,7 +655,90 @@ class PlayerManager(private val context: Context) {
     }
 
     /** [address]: the saved link, or what a portal link resolved to. */
-    private fun load(address: String) {
+    private fun load(address: String) = loadTimeshift(address)
+
+    private fun loadTimeshift(address: String, forceSingle: Boolean = false) {
+        resolvedAddress = address
+        val cleanup = disposeTimeshift()
+        if (vod || drm != null || timeshiftSettings.timeshiftPreset == org.imdtv.iptvtv.data.settings.TimeshiftPreset.OFF) {
+            loadDirect(address); return
+        }
+        val generation = ++timeshiftGeneration
+        val playback = playbackGeneration
+        val provider = liveProviderId
+        val settings = timeshiftSettings
+        dualTimeshift = !forceSingle && !dualBlocked(provider) && when (settings.timeshiftConnectionMode) {
+            org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.AUTO -> timeshiftDualAvailable(provider)
+            org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.DUAL -> true
+            org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.SINGLE -> false
+        }
+        val dual = dualTimeshift
+        _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState(
+            isPreparing = true, storageTarget = settings.timeshiftTarget)
+        if (dual) loadDirect(address) else {
+            player.stop(); player.clearMediaItems()
+            timeshiftPlaybackMode = TimeshiftPlaybackMode.SWITCHING_TO_LOCAL
+            pendingLocalPause = false; pendingLocalDelta = 0
+            _buffering.value = true
+        }
+        timeshiftTransition = scope.launch {
+            // A single connection must release the old provider request before opening its replacement.
+            // Dual playback has already started; slow NAS cleanup cannot delay the picture.
+            if (!dual) cleanup?.join()
+            timeshiftStartupCleanup?.join()
+            if (generation != timeshiftGeneration || playback != playbackGeneration || url == null) return@launch
+            val req = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
+            val engine = try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    try { createTimeshiftEngine(context, settings, req) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (e: Exception) {
+                        if (settings.timeshiftTarget == org.imdtv.iptvtv.data.settings.TimeshiftTarget.DEVICE) throw e
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { timeshiftNotice(R.string.ts_fallback) }
+                        createTimeshiftEngine(context,
+                            settings.copy(timeshiftTarget = org.imdtv.iptvtv.data.settings.TimeshiftTarget.DEVICE), req)
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) {
+                if (generation == timeshiftGeneration) {
+                    timeshiftNotice(R.string.ts_failed)
+                    val wasDirect = timeshiftPlaybackMode == TimeshiftPlaybackMode.DIRECT
+                    disposeTimeshift()
+                    if (!wasDirect) loadDirect(address)
+                }
+                return@launch
+            }
+            if (generation != timeshiftGeneration) { engine.close(); return@launch }
+            timeshift = engine
+            view?.keepScreenOn = true
+            engine.start(ready = {
+                if (timeshift === engine && playback == playbackGeneration) {
+                    timeshiftAvailable = true
+                    if (timeshiftPlaybackMode == TimeshiftPlaybackMode.SWITCHING_TO_LOCAL) attachLocal()
+                    updateTimeshiftState()
+                    scope.launch {
+                        while (timeshift === engine) { updateTimeshiftState(); kotlinx.coroutines.delay(500) }
+                    }
+                }
+            }, failed = { failure ->
+                if (timeshift === engine && playback == playbackGeneration) {
+                    if (dual && failure.connectionRejected) {
+                        dualBlockedProviders += provider
+                        timeshiftNotice(R.string.ts_single_fallback)
+                        player.stop(); player.clearMediaItems()
+                        loadTimeshift(address, forceSingle = true)
+                    } else {
+                        val wasDirect = timeshiftPlaybackMode == TimeshiftPlaybackMode.DIRECT
+                        timeshiftNotice(R.string.ts_failed)
+                        disposeTimeshift()
+                        if (!wasDirect) { player.stop(); player.clearMediaItems(); loadDirect(address) }
+                    }
+                }
+            })
+        }
+    }
+    private fun loadDirect(address: String) {
         resolvedAddress = address
         // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
         val req = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
@@ -591,7 +853,7 @@ class PlayerManager(private val context: Context) {
         PlayerView.switchTargetView(player, this.view, view)
         this.view?.keepScreenOn = false
         this.view = view
-        view.keepScreenOn = player.isPlaying
+        view.keepScreenOn = player.isPlaying || timeshift != null
     }
 
     fun detach(view: PlayerView) {
@@ -603,7 +865,7 @@ class PlayerManager(private val context: Context) {
     }
 
     /** Stops the TV screensaver (which would also stop playback via onStop) only while video plays. */
-    fun onPlayingChanged(isPlaying: Boolean) { view?.keepScreenOn = isPlaying }
+    fun onPlayingChanged(isPlaying: Boolean) { view?.keepScreenOn = isPlaying || timeshift != null; updateTimeshiftState() }
 
     /** The stream playing now, or the one [toForeground] will resume. */
     val currentUrl: String? get() = url ?: resume?.url
@@ -616,7 +878,7 @@ class PlayerManager(private val context: Context) {
     /** Releases the provider connection (accounts allow only 1–2) when the app leaves the screen. */
     fun toBackground() {
         val u = url ?: return
-        val vod = player.isCurrentMediaItemSeekable && player.duration != C.TIME_UNSET
+        val vod = this.vod && player.isCurrentMediaItemSeekable && player.duration != C.TIME_UNSET
         resume = Resume(u, userAgent, login, if (vod) player.currentPosition else null, this.vod, drm)
         stop()
     }
@@ -644,6 +906,7 @@ class PlayerManager(private val context: Context) {
         _formats.value = StreamFormats.UNKNOWN
         player.stop()
         player.clearMediaItems()
+        disposeTimeshift()
         applyDecoder()
     }
 

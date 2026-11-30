@@ -34,8 +34,13 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -56,10 +61,10 @@ import org.imdtv.iptvtv.ui.clockTime
 /**
  * Info overlay over live full screen (spec §4.2): now/next, then a row of TV guide, Settings and Restart cards and the
  * channels watched before. Focus starts on TV guide, so OK, OK still opens the guide. Celestial Plus (#2) has a smaller
- * bar and small icon buttons (Settings, TV guide, Restart) set apart by a line. No play/pause: a paused live stream outlives the player's buffer (~50 s), then the provider drops it.
+ * bar and small icon buttons (Settings, TV guide, Restart) set apart by a line. Timeshift controls appear only when a local capture window is active.
  */
 @Composable
-fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) -> Unit, onMenuOpen: (Boolean) -> Unit = {}) {
+fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) -> Unit, onMenuOpen: (Boolean) -> Unit = {}, onTimeshiftFocus: (Boolean) -> Unit = {}) {
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
     val focused by vm.focused.collectAsState()
@@ -138,6 +143,8 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
                     }
                 }
             }
+            val timeshift by vm.player.timeshiftUiState.collectAsState()
+            if (timeshift.isActive || timeshift.isPreparing) TimeshiftRow(vm.player, timeshift, onTimeshiftFocus)
             if (!plus) Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
                 if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
             }
@@ -195,6 +202,70 @@ private fun RecentCard(ch: ChannelEntity, name: String, cur: GuideProgramme?, fo
             Text(((ch.customNumber ?: ch.number)?.takeIf { org.imdtv.iptvtv.ui.LocalShowNumbers.current }?.let { "$it  " }.orEmpty()) + name, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = FontWeight.SemiBold,
                 color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(cur?.title ?: stringResource(R.string.live_no_guide_info), fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, color = fg.copy(alpha = .75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Compact transport row; arrow seeking is confined to the focusable timeline. */
+@Composable
+private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
+    state: org.imdtv.iptvtv.player.timeshift.TimeshiftUiState, onFocus: (Boolean) -> Unit) {
+    val colors = LocalTheme.current.colors
+    val timelineFocus = remember { FocusRequester() }
+    val liveFocus = remember { FocusRequester() }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onFocus(false) } }
+    Column(Modifier.padding(horizontal = 48.dp, vertical = 6.dp).fillMaxWidth()
+        .onFocusChanged { onFocus(it.hasFocus) }.focusGroup()
+        .background(colors.cell.copy(alpha = .9f), RoundedCornerShape(8.dp)).padding(8.dp)) {
+        Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimeshiftButton(stringResource(if (state.isPaused) R.string.ts_resume else R.string.ts_pause), Modifier.width(96.dp)) { player.togglePause() }
+            TimeshiftButton(stringResource(R.string.ts_back10), Modifier.width(52.dp)) { player.seekRelativeMs(-10_000) }
+            val label = stringResource(R.string.ts_timeline)
+            val fraction = (state.positionMs.toFloat() / state.bufferDurationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
+            FocusBox(onClick = { player.togglePause() }, modifier = Modifier.weight(1f).fillMaxHeight()
+                .focusRequester(timelineFocus)
+                .focusProperties { up = liveFocus }
+                .semantics {
+                    contentDescription = label
+                    progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+                    setProgress { value ->
+                        player.seekRelativeMs((value.coerceIn(0f, 1f) * state.bufferDurationMs).toLong() - state.positionMs); true
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    if (event.key == Key.DirectionLeft || event.key == Key.DirectionRight) {
+                        if (event.type == KeyEventType.KeyDown) player.seekRelativeMs(if (event.key == Key.DirectionLeft) -10_000 else 10_000)
+                        true
+                    } else false
+                }) { focused ->
+                Box(Modifier.fillMaxSize().border(if (focused) 2.dp else 1.dp, if (focused) colors.focus else colors.muted, RoundedCornerShape(6.dp)).padding(6.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.fillMaxWidth().height(5.dp).background(colors.muted))
+                    Box(Modifier.fillMaxWidth(fraction).height(5.dp).background(colors.focus))
+                }
+            }
+            TimeshiftButton(stringResource(R.string.ts_forward10), Modifier.width(52.dp)) { player.seekRelativeMs(10_000) }
+            Text(if (state.isAtLiveEdge) stringResource(R.string.ts_live_badge) else org.imdtv.iptvtv.player.timeshift.delayLabel(state.liveOffsetMs),
+                color = colors.text, fontSize = 13.sp, modifier = Modifier.width(62.dp))
+            Text(stringResource(when (state.storageTarget) {
+                org.imdtv.iptvtv.data.settings.TimeshiftTarget.SMB -> R.string.ts_badge_smb
+                org.imdtv.iptvtv.data.settings.TimeshiftTarget.USB -> R.string.ts_badge_usb
+                else -> R.string.ts_badge_cache
+            }), color = colors.muted, fontSize = 11.sp, modifier = Modifier.width(46.dp))
+            TimeshiftButton(stringResource(R.string.ts_live), Modifier.width(132.dp)
+                .focusRequester(liveFocus)
+                .focusProperties { down = timelineFocus }) { player.jumpToLive() }
+        }
+        if (state.isPreparing) Text(stringResource(R.string.ts_preparing), color = colors.muted, fontSize = 11.sp, maxLines = 1)
+        if (state.bufferTrimmedNotice) Text(stringResource(R.string.ts_trimmed), color = colors.muted, fontSize = 11.sp, maxLines = 1)
+    }
+}
+@Composable
+private fun TimeshiftButton(label: String, modifier: Modifier, click: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    FocusBox(onClick = click, modifier = modifier.fillMaxHeight()) { focused ->
+        Box(Modifier.fillMaxSize().background(if (focused) colors.focus else colors.cell, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
+            Text(label, color = if (focused) colors.onFocus else colors.text, fontSize = 12.sp, maxLines = 1)
         }
     }
 }

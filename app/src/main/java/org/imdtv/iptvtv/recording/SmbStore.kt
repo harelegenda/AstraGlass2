@@ -265,3 +265,70 @@ internal fun deleteSmbRecordingFile(remove: () -> Unit) {
         if (e.statusCode !in setOf(0xC000000FL, 0xC0000034L, 0xC000003AL)) throw e
     }
 }
+
+/** Owned by one timeshift engine; file handles never own the shared connection. */
+internal interface TimeshiftSmbIo : Closeable {
+    fun output(name: String): OutputStream
+    fun input(name: String, offset: Long): java.io.InputStream
+    fun freeBytes(): Long
+    fun delete(name: String)
+    fun cleanupOrphans()
+}
+internal class TimeshiftSmbSession(settings: SmbSettings, sessionId: String) : TimeshiftSmbIo {
+    private val connection = run {
+        require(sessionId.matches(Regex("[a-f0-9-]{36}")))
+        connectShare(settings)
+    }
+    private val root = pathIn(settings.folder, "timeshift")
+    private val directory: String
+    init {
+        require(sessionId.matches(Regex("[a-f0-9-]{36}")))
+        directory = pathIn(root, sessionId)
+        try { connection.share.makeFolders(directory) } catch (e: Exception) { connection.close(); throw e }
+    }
+    private fun path(name: String): String {
+        require(name.matches(Regex("[0-9]+\\.ts")))
+        return pathIn(directory, name)
+    }
+    override fun output(name: String): OutputStream {
+        val f = connection.share.create(path(name))
+        return object : FilterOutputStream(f.outputStream) {
+            override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+            override fun close() { try { out.close() } finally { f.close() } }
+        }
+    }
+    override fun input(name: String, offset: Long): java.io.InputStream {
+        val f = connection.share.openFile(path(name), setOf(AccessMask.GENERIC_READ), null,
+            SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null)
+        return object : java.io.InputStream() {
+            private val buffer = ByteArray(512 * 1024)
+            private var next = offset
+            private var pos = 0
+            private var end = 0
+            override fun read(): Int { val b = ByteArray(1); return if (read(b, 0, 1) < 0) -1 else b[0].toInt() and 255 }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (len == 0) return 0
+                if (pos == end) {
+                    end = f.read(buffer, next, 0, buffer.size); pos = 0
+                    if (end <= 0) return -1
+                    next += end
+                }
+                val n = minOf(len, end - pos)
+                System.arraycopy(buffer, pos, b, off, n); pos += n
+                return n
+            }
+            override fun close() = f.close()
+        }
+    }
+    override fun freeBytes(): Long = connection.share.shareInformation.freeSpace
+    override fun delete(name: String) = deleteSmbRecordingFile { connection.share.rm(path(name)) }
+    override fun cleanupOrphans() {
+        connection.share.list(root).filter { it.fileName != directory.substringAfterLast('\\') &&
+            it.fileName.matches(Regex("[a-f0-9-]{36}")) }.forEach {
+            connection.share.rmdir(pathIn(root, it.fileName), true)
+        }
+    }
+    override fun close() {
+        try { connection.share.rmdir(directory, true) } finally { connection.close() }
+    }
+}

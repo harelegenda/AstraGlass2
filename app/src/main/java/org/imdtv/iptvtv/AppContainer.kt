@@ -262,6 +262,15 @@ class AppContainer(context: Context) {
         )
     }
 
+    /** Conservative AUTO decision: reserve one direct stream plus one capture stream beside PVR. */
+    fun timeshiftDualAvailable(providerId: Long?): Boolean {
+        val recordingsNow = recordings.running.value.values.count { it.providerId == providerId }
+        val limit = providerId?.let { limits[it] } ?: return false
+        return limit >= 2 && org.imdtv.iptvtv.recording.gate(limit, recordingsNow + 1, 0) == org.imdtv.iptvtv.recording.Gate.GO
+    }
+
+    suspend fun refreshTimeshiftConnectionLimit(providerId: Long) { refreshLimit(providerId) }
+
     /** Xtream: asks the provider for the login's stream limit and keeps it; falls back to the last known one. */
     private suspend fun refreshLimit(providerId: Long): Int? {
         val p = db.providerDao().get(providerId) ?: return null

@@ -1,0 +1,286 @@
+package org.imdtv.iptvtv.player.timeshift
+
+import android.content.Context
+import android.net.Uri
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.imdtv.iptvtv.data.settings.*
+import org.imdtv.iptvtv.data.source.StreamRequest
+import org.imdtv.iptvtv.recording.*
+import java.io.*
+import java.util.UUID
+import java.util.concurrent.TimeUnit
+
+internal data class RemoteSegment(val url: HttpUrl, val durationMs: Long, val sequence: Long, val discontinuity: Boolean)
+internal fun mediaSegments(text: String, base: HttpUrl): List<RemoteSegment> {
+    require(text.trimStart().startsWith("#EXTM3U"))
+    // Keep step one deliberately narrow: muxed, complete MPEG-TS segments only.
+    require(!text.contains("#EXT-X-MAP:") && !text.contains("#EXT-X-BYTERANGE:") &&
+        !text.contains("#EXT-X-PART:") && !text.contains("#EXT-X-MEDIA:") &&
+        !text.contains("#EXT-X-SKIP:") && !text.contains("#EXT-X-I-FRAMES-ONLY"))
+    require(text.lineSequence().none { it.startsWith("#EXT-X-KEY:") && !it.contains("METHOD=NONE") })
+    var seq = text.lineSequence().firstOrNull { it.startsWith("#EXT-X-MEDIA-SEQUENCE:") }?.substringAfter(':')?.trim()?.toLong() ?: 0
+    var duration = 0L
+    var discontinuity = false
+    return buildList {
+        for (raw in text.lineSequence()) {
+            val l = raw.trim()
+            when {
+                l.startsWith("#EXTINF:") -> duration = (l.substringAfter(':').substringBefore(',').toDouble() * 1000).toLong()
+                l == "#EXT-X-DISCONTINUITY" -> discontinuity = true
+                l.isNotEmpty() && !l.startsWith("#") -> {
+                    require(duration > 0)
+                    add(RemoteSegment(base.resolve(l) ?: error("URI"), duration, seq++, discontinuity))
+                    duration = 0; discontinuity = false
+                }
+            }
+        }
+    }
+}
+
+internal enum class TimeshiftFailurePhase { PLAYLIST, SEGMENT, TS_STREAM, STORAGE }
+internal data class TimeshiftFailure(val phase: TimeshiftFailurePhase, val httpStatus: Int?, val cause: Exception) {
+    val connectionRejected get() = httpStatus in setOf(401, 403, 429, 503)
+}
+private class TimeshiftHttpException(val status: Int, val phase: TimeshiftFailurePhase) : IOException("Timeshift HTTP $status")
+private class TimeshiftStorageException(cause: Exception) : IOException(cause)
+private inline fun <T> storageOperation(block: () -> T): T = try { block() }
+    catch (e: CancellationException) { throw e }
+    catch (e: Exception) { throw TimeshiftStorageException(e) }
+internal const val TIMESHIFT_START_RESERVE_MS = 3600L
+internal const val TIMESHIFT_LIVE_OFFSET_MS = 2400L
+internal fun timeshiftReady(segments: List<Segment>) =
+    segments.size >= 3 && segments.sumOf { it.durationMs } >= TIMESHIFT_START_RESERVE_MS
+// GOP boundaries may exceed the TS target. Keep two complete segment durations in reserve.
+internal fun timeshiftLiveOffset(segments: List<Segment>) =
+    maxOf(TIMESHIFT_LIVE_OFFSET_MS, (segments.maxOfOrNull { it.durationMs } ?: 0L) * 2)
+
+data class TimeshiftUiState(
+    val canTimeshift: Boolean = false,
+    val isPreparing: Boolean = false,
+    val isActive: Boolean = false, val isPaused: Boolean = false, val liveOffsetMs: Long = 0,
+    val positionMs: Long = 0, val bufferDurationMs: Long = 0, val isAtLiveEdge: Boolean = true,
+    val storageTarget: TimeshiftTarget = TimeshiftTarget.DEVICE, val bufferTrimmedNotice: Boolean = false,
+)
+
+@androidx.annotation.OptIn(UnstableApi::class)
+internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val target: TimeshiftTarget,
+    private val preset: TimeshiftPreset, private val req: StreamRequest) {
+    private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val window = TimeshiftWindow(storage, preset.durationMs, preset.maxBytes)
+    private var job: Job? = null
+    @Volatile private var phase = TimeshiftFailurePhase.STORAGE
+    val uri: Uri = Uri.parse("timeshift://session/index.m3u8")
+    val segments get() = window.snapshot()
+    private suspend fun <T> fetch(url: HttpUrl, use: suspend (Response) -> T): T {
+        val requestPhase = phase
+        val call = http.newCall(Request.Builder().url(url).apply { req.headers.forEach { (k, v) -> header(k, v) } }.build())
+        val watcher = scope.launch { try { awaitCancellation() } finally { call.cancel() } }
+        try { return call.execute().use { if (!it.isSuccessful) throw TimeshiftHttpException(it.code, requestPhase); use(it) } } finally { watcher.cancel() }
+    }
+    fun start(ready: () -> Unit, failed: (TimeshiftFailure) -> Unit) {
+        job = scope.launch {
+            try {
+                if (!req.url.toHttpUrl().encodedPath.endsWith(".m3u8", true)) {
+                    captureTs(ready); return@launch
+                }
+                var media = req.url.toHttpUrl()
+                var lastSequence: Long? = null
+                var id = 0L
+                var startMs = 0L
+                var discontinuitySequence = 0L
+                var announced = false
+                while (isActive) {
+                    phase = TimeshiftFailurePhase.PLAYLIST
+                    val fetched = fetch(media) { it.body!!.string() to it.request.url }
+                    val text = fetched.first
+                    media = fetched.second
+                    val parsed = parseHls(text, media)
+                    if (parsed is Hls.Master) {
+                        require(!text.contains("#EXT-X-MEDIA:"))
+                        media = parsed.variants.minBy { it.bandwidth }.url
+                        continue
+                    }
+                    val list = mediaSegments(text, media)
+                    val reset = lastSequence?.let { last -> list.lastOrNull()?.sequence?.let { it < last } } == true
+                    if (reset) lastSequence = null
+                    for (s in list) {
+                        if (lastSequence?.let { s.sequence <= it } == true) continue
+                        val name = "$id.ts"
+                        // Reserve the entire bounded segment before downloading. Unknown lengths are
+                        // capped at 16 MiB; this also bounds temporary and in-flight disk usage.
+                        phase = TimeshiftFailurePhase.SEGMENT
+                        fetch(s.url) { response ->
+                            val length = response.body!!.contentLength()
+                            val cap = if (length >= 0) length else minOf(16L shl 20, preset.maxBytes)
+                            require(cap in 1..preset.maxBytes)
+                            storageOperation {
+                                window.makeRoom(cap, s.durationMs)
+                                check(storage.freeBytes() >= RESERVE_BYTES + cap)
+                            }
+                            var bytes = 0L
+                            // Four 64 KiB blocks maximum queued between provider and SMB writer.
+                            coroutineScope {
+                                val queue = Channel<ByteArray>(4)
+                                val writer = async(Dispatchers.IO) {
+                                    try {
+                                        storageOperation {
+                                            storage.output(name).buffered(256 * 1024).use { out ->
+                                                for (block in queue) out.write(block)
+                                            }
+                                        }
+                                    } finally { queue.cancel() }
+                                }
+                                try {
+                                    response.body!!.byteStream().use { input ->
+                                        while (true) {
+                                            ensureActive()
+                                            val block = ByteArray(64 * 1024)
+                                            val n = input.read(block)
+                                            if (n < 0) break
+                                            bytes += n
+                                            check(bytes <= cap)
+                                            if (bytes == n.toLong()) check(n >= 1 && block[0] == 0x47.toByte())
+                                            queue.send(if (n == block.size) block else block.copyOf(n))
+                                        }
+                                    }
+                                    queue.close(); writer.await()
+                                } finally { queue.cancel() }
+                            }
+                            check(bytes > 0 && (length < 0 || bytes == length))
+                            val discontinuity = s.discontinuity || (reset && lastSequence == null) || lastSequence?.let { s.sequence != it + 1 } == true
+                            if (discontinuity) discontinuitySequence++
+                            storageOperation { window.publish(Segment(id++, s.durationMs, bytes, startMs, discontinuity, discontinuitySequence)) }
+                            startMs += s.durationMs
+                        }
+                        lastSequence = s.sequence
+                        if (!announced && timeshiftReady(segments)) { announced = true; withContext(Dispatchers.Main) { ready() } }
+                    }
+                    check(!text.contains("#EXT-X-ENDLIST"))
+                    delay(1500)
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                val failurePhase = when (e) {
+                    is TimeshiftHttpException -> e.phase
+                    is TimeshiftStorageException -> TimeshiftFailurePhase.STORAGE
+                    else -> phase
+                }
+                withContext(Dispatchers.Main) { failed(TimeshiftFailure(failurePhase, (e as? TimeshiftHttpException)?.status, e)) }
+            }
+        }
+    }
+    private suspend fun captureTs(ready: () -> Unit) = coroutineScope {
+        data class Pending(val chunk: TsChunk, val discontinuity: Boolean)
+        val queue = Channel<Pending>(1) // one bounded segment queued, one writing, one assembling
+        val writer = launch(Dispatchers.IO) {
+            var id = 0L; var time = 0L; var discontinuities = 0L; var announced = false
+            try {
+                for ((chunk, discontinuity) in queue) {
+                    val size = chunk.bytes.size.toLong()
+                    storageOperation {
+                        window.makeRoom(size, chunk.durationMs)
+                        check(storage.freeBytes() >= RESERVE_BYTES + size)
+                        storage.output("$id.ts").buffered(256 * 1024).use { it.write(chunk.bytes) }
+                        if (discontinuity) discontinuities++
+                        window.publish(Segment(id++, chunk.durationMs, size, time, discontinuity, discontinuities))
+                    }
+                    time += chunk.durationMs
+                    if (!announced && timeshiftReady(segments)) { announced = true; withContext(Dispatchers.Main) { ready() } }
+                }
+            } finally { queue.cancel() }
+        }
+        try {
+            var failures = 0
+            while (isActive) {
+                var first = true
+                try {
+                    phase = TimeshiftFailurePhase.TS_STREAM
+                    fetch(req.url.toHttpUrl()) { response ->
+                        TsSegmenter().read(response.body!!.byteStream()) { chunk ->
+                            ensureActive(); queue.send(Pending(chunk, first)); first = false; failures = 0
+                        }
+                    }
+                    throw IOException("TS connection ended")
+                } catch (e: CancellationException) { throw e }
+                catch (e: IOException) {
+                    if (e is TimeshiftHttpException || ++failures > 3) throw e
+                    delay(failures * 500L)
+                }
+            }
+        } finally { queue.close(); writer.cancelAndJoin() }
+    }
+    fun cancelNow() { scope.cancel() }
+    suspend fun close() {
+        cancelNow()
+        withContext(Dispatchers.IO) {
+            window.closeReaders()
+            job?.join()
+            http.connectionPool.evictAll()
+            http.dispatcher.executorService.shutdown()
+            storage.close()
+        }
+    }
+    fun factory(): DataSource.Factory = DataSource.Factory {
+        object : BaseDataSource(true) {
+            private var input: InputStream? = null
+            private var current: Uri? = null
+            private var remaining = C.LENGTH_UNSET.toLong()
+            override fun open(dataSpec: DataSpec): Long {
+                transferInitializing(dataSpec)
+                val name = dataSpec.uri.lastPathSegment ?: error("URI")
+                if (name == "index.m3u8") {
+                    val bytes = playlist(segments).toByteArray(Charsets.UTF_8)
+                    require(dataSpec.position <= bytes.size)
+                    input = ByteArrayInputStream(bytes, dataSpec.position.toInt(), bytes.size - dataSpec.position.toInt())
+                    remaining = bytes.size - dataSpec.position
+                } else {
+                    val segment = segments.first { it.name == name }
+                    require(dataSpec.position in 0..segment.bytes)
+                    input = window.input(name, dataSpec.position)
+                    remaining = segment.bytes - dataSpec.position
+                }
+                if (dataSpec.length != C.LENGTH_UNSET.toLong()) remaining = minOf(remaining, dataSpec.length)
+                current = dataSpec.uri; transferStarted(dataSpec)
+                return remaining
+            }
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                if (length == 0) return 0
+                if (remaining == 0L) return C.RESULT_END_OF_INPUT
+                val n = input!!.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
+                if (n > 0) { remaining -= n; bytesTransferred(n) }
+                return n
+            }
+            override fun getUri() = current
+            override fun close() { try { input?.close() } finally { input = null; if (current != null) { current = null; transferEnded() } } }
+        }
+    }
+    companion object {
+        fun create(context: Context, settings: AppSettings, req: StreamRequest): HlsTimeshiftEngine {
+            val id = UUID.randomUUID().toString()
+            val storage = when (settings.timeshiftTarget) {
+                TimeshiftTarget.DEVICE -> LocalTimeshiftStorage(File(context.cacheDir, "timeshift"), id)
+                TimeshiftTarget.USB -> {
+                    val usb = usbDirs(context).firstOrNull { settings.recordUsbPath == null || it.path == settings.recordUsbPath }
+                        ?: throw IOException("USB unavailable")
+                    LocalTimeshiftStorage(File(usb.parentFile, "timeshift"), id)
+                }
+                TimeshiftTarget.SMB -> {
+                    val s = SmbSettings(settings.smbServer, settings.smbShare, settings.smbFolder, settings.smbUser, settings.smbPassword)
+                    require(s.complete)
+                    SmbTimeshiftStorage(s, id)
+                }
+            }
+            try { check(storage.freeBytes() >= RESERVE_BYTES) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { storage.close(); throw e }
+            return HlsTimeshiftEngine(storage, settings.timeshiftTarget, settings.timeshiftPreset, req)
+        }
+    }
+}

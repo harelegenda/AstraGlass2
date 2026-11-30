@@ -123,6 +123,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val smbUser = stringPreferencesKey("smb_user")
     private val smbPassword = stringPreferencesKey("smb_password")
 
+    private val timeshiftPreset = stringPreferencesKey("timeshift_preset")
+    private val timeshiftConnectionMode = stringPreferencesKey("timeshift_connection_mode")
+    private val timeshiftTarget = stringPreferencesKey("timeshift_target")
+
     val settings: Flow<AppSettings> = prefs.data.map { it.toSettings() }.distinctUntilChanged()
 
     suspend fun update(change: (AppSettings) -> AppSettings) {
@@ -139,6 +143,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             audioDelayMs = this[audioDelay] ?: d.audioDelayMs,
             channelAudioDelays = this[channelAudioDelays] ?: d.channelAudioDelays,
             bufferSeconds = this[bufferSeconds] ?: d.bufferSeconds,
+            timeshiftPreset = TimeshiftPreset.entries.find { it.name == this[timeshiftPreset] } ?: TimeshiftPreset.OFF,
+            timeshiftConnectionMode = TimeshiftConnectionMode.entries.find { it.name == this[timeshiftConnectionMode] } ?: TimeshiftConnectionMode.AUTO,
+            timeshiftTarget = TimeshiftTarget.entries.find { it.name == this[timeshiftTarget] } ?: TimeshiftTarget.DEVICE,
             lastChannelOnStart = this[lastChannelOnStart] ?: d.lastChannelOnStart,
             confirmExit = this[confirmExit] ?: d.confirmExit,
             zapLeftRight = this[zapLeftRight] ?: d.zapLeftRight,
@@ -237,6 +244,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[audioDelay] = s.audioDelayMs
         this[channelAudioDelays] = s.channelAudioDelays
         this[bufferSeconds] = s.bufferSeconds
+        this[timeshiftPreset] = s.timeshiftPreset.name
+        this[timeshiftTarget] = s.timeshiftTarget.name
+        this[timeshiftConnectionMode] = s.timeshiftConnectionMode.name
         this[lastChannelOnStart] = s.lastChannelOnStart
         this[confirmExit] = s.confirmExit
         this[zapLeftRight] = s.zapLeftRight

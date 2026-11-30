@@ -29,6 +29,26 @@ class SettingsRepositoryTest {
 
     @After fun tearDown() = scope.cancel()
 
+    @Test fun timeshiftConnectionModeDefaultsRoundTripsAndRejectsUnknownValues() = runTest {
+        assertEquals(TimeshiftConnectionMode.AUTO, repo.settings.first().timeshiftConnectionMode)
+        for (mode in TimeshiftConnectionMode.entries) {
+            repo.update { it.copy(timeshiftConnectionMode = mode) }
+            assertEquals(mode, SettingsRepository(prefs).settings.first().timeshiftConnectionMode)
+        }
+        prefs.edit { it[stringPreferencesKey("timeshift_connection_mode")] = "future" }
+        assertEquals(TimeshiftConnectionMode.AUTO, repo.settings.first().timeshiftConnectionMode)
+    }
+
+    @Test fun timeshiftSettingsRoundTripAndUnknownPresetIsOff() = runTest {
+        assertEquals(TimeshiftPreset.OFF, repo.settings.first().timeshiftPreset)
+        for (preset in TimeshiftPreset.entries) for (target in TimeshiftTarget.entries) {
+            repo.update { it.copy(timeshiftPreset = preset, timeshiftTarget = target) }
+            assertEquals(preset, repo.settings.first().timeshiftPreset)
+            assertEquals(target, repo.settings.first().timeshiftTarget)
+        }
+        prefs.edit { it[stringPreferencesKey("timeshift_preset")] = "future" }
+        assertEquals(TimeshiftPreset.OFF, repo.settings.first().timeshiftPreset)
+    }
     @Test fun removePersonalKeyRestoresKeylessMode() = runTest {
         prefs.edit { it[stringPreferencesKey("opensubtitles_api_key")] = "secret" }
         assertEquals("secret", repo.settings.first().openSubtitlesApiKey)

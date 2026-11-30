@@ -400,4 +400,20 @@
     <string name="set_b_os_save_error">API ključ nije mogu?e sa?uvati. Poku?ajte ponovo.</string>
     <string name="set_b_os_remove">Ukloni API ključ / koristi način bez ključa</string>
     <string name="set_b_os_timing_help">Vrijeme: prilagodite FPS kod postepenog odstupanja, zatim poravnajte dijalog uz pregled titla u playeru.</string>
+    <string name="ts_size">Timeshift međuspremnik</string>
+    <string name="ts_off">Isključeno</string>
+    <string name="ts_small">Do 10 min / najviše 512 MiB</string>
+    <string name="ts_medium">Do 20 min / najviše 1 GiB</string>
+    <string name="ts_large">Do 30 min / najviše 1,5 GiB</string>
+    <string name="ts_location">Lokacija Timeshift pohrane</string>
+    <string name="ts_device">Memorija uređaja (predmemorija)</string>
+    <string name="ts_usb">USB uređaj</string>
+    <string name="ts_smb">SMB / NAS</string>
+    <string name="ts_help">Nešifrirani HLS i MPEG-TS prijenosi uživo. Primjenjuje se prvo dostignuto vremensko ili prostorno ograničenje.</string>
+    <string name="ts_location_help">SMB koristi postavke mrežne pohrane snimaka. Ako pohrana nije dostupna, koristi se predmemorija uređaja.</string>
+    <string name="ts_connection_mode">Način povezivanja za timeshift</string>
+    <string name="ts_connection_help">Automatski: koristi dvije slobodne veze pružatelja za trenutnu reprodukciju uživo, inače jednu.</string>
+    <string name="ts_connection_auto">Automatski</string>
+    <string name="ts_connection_dual">Trenutno prebacivanje / 2 toka</string>
+    <string name="ts_connection_single">Jedna veza / 1 tok</string>
 </resources>

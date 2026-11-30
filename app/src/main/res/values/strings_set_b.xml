@@ -399,4 +399,20 @@
     <string name="set_b_os_save_error">Could not save the API key. Please try again.</string>
     <string name="set_b_os_remove">Remove API key / use keyless mode</string>
     <string name="set_b_os_timing_help">Timing: adjust FPS for gradual drift, then use the player cue preview to align dialogue.</string>
+    <string name="ts_size">Timeshift buffer</string>
+    <string name="ts_off">Off</string>
+    <string name="ts_small">Up to 10 min / max. 512 MiB</string>
+    <string name="ts_medium">Up to 20 min / max. 1 GiB</string>
+    <string name="ts_large">Up to 30 min / max. 1.5 GiB</string>
+    <string name="ts_location">Timeshift storage</string>
+    <string name="ts_device">Device cache</string>
+    <string name="ts_usb">USB drive</string>
+    <string name="ts_smb">SMB / NAS</string>
+    <string name="ts_help">Plain HLS and MPEG-TS live streams. The time or size limit applies, whichever comes first.</string>
+    <string name="ts_location_help">SMB uses the recording share settings. Unavailable storage falls back to device cache.</string>
+    <string name="ts_connection_mode">Timeshift connection mode</string>
+    <string name="ts_connection_help">Automatic: uses two free provider connections for instant live playback; otherwise one.</string>
+    <string name="ts_connection_auto">Automatic</string>
+    <string name="ts_connection_dual">Instant switching / 2 streams</string>
+    <string name="ts_connection_single">Single connection / 1 stream</string>
 </resources>

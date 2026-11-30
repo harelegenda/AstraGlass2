@@ -31,6 +31,16 @@ enum class ThemeColour(val label: String, @StringRes val labelRes: Int, val glas
     GRAPHITE("Graphite", R.string.set_a_colour_graphite, listOf(0xFF12151C, 0xFF29303B, 0xFF444E5E), listOf(0xFF5A6478, 0xFF262B38)),
 }
 
+enum class TimeshiftPreset(val durationMs: Long, val maxBytes: Long, val labelRes: Int) {
+    OFF(0, 0, R.string.ts_off), SMALL(600_000, 512L shl 20, R.string.ts_small),
+    MEDIUM(1_200_000, 1024L shl 20, R.string.ts_medium), LARGE(1_800_000, 1536L shl 20, R.string.ts_large)
+}
+enum class TimeshiftConnectionMode(val labelRes: Int) {
+    AUTO(R.string.ts_connection_auto), DUAL(R.string.ts_connection_dual), SINGLE(R.string.ts_connection_single)
+}
+enum class TimeshiftTarget(val labelRes: Int) {
+    DEVICE(R.string.ts_device), USB(R.string.ts_usb), SMB(R.string.ts_smb)
+}
 enum class AudioDecoder { HARDWARE, SOFTWARE }
 
 /** Where a channel logo can come from; the setting is an order of these (first available wins). */
@@ -279,6 +289,9 @@ data class AppSettings(
     val channelAudioDelays: String = "",
     /** #53 Buffer before playing, seconds; 0 = default. */
     val bufferSeconds: Int = 0,
+    val timeshiftPreset: TimeshiftPreset = TimeshiftPreset.OFF,
+    val timeshiftTarget: TimeshiftTarget = TimeshiftTarget.DEVICE,
+    val timeshiftConnectionMode: TimeshiftConnectionMode = TimeshiftConnectionMode.AUTO,
     /** The custom category or Favourites [lastLiveChannelId] was played from (#63); null = its own category. */
     val lastLiveEntryKey: String? = null,
 ) {

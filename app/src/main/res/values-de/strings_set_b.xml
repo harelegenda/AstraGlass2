@@ -398,4 +398,20 @@
     <string name="set_b_os_save_error">API-Key konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
     <string name="set_b_os_remove">API-Schlüssel entfernen / schlüssellosen Modus nutzen</string>
     <string name="set_b_os_timing_help">Timing: Bei zunehmender Abweichung FPS anpassen, danach den Dialog mit der Textvorschau im Player ausrichten.</string>
+    <string name="ts_size">Timeshift-Puffer</string>
+    <string name="ts_off">Aus</string>
+    <string name="ts_small">Bis zu 10 Min. / max. 512 MiB</string>
+    <string name="ts_medium">Bis zu 20 Min. / max. 1 GiB</string>
+    <string name="ts_large">Bis zu 30 Min. / max. 1,5 GiB</string>
+    <string name="ts_location">Timeshift-Speicherort</string>
+    <string name="ts_device">Gerätespeicher (Cache)</string>
+    <string name="ts_usb">USB-Laufwerk</string>
+    <string name="ts_smb">SMB / NAS</string>
+    <string name="ts_help">Unverschlüsselte HLS- und MPEG-TS-Live-Streams. Es gilt die zuerst erreichte Zeit- oder Speichergrenze.</string>
+    <string name="ts_location_help">SMB nutzt die Aufnahme-Freigabe. Bei nicht verfügbarem Speicher wird der Gerätecache verwendet.</string>
+    <string name="ts_connection_mode">Timeshift-Verbindungsmodus</string>
+    <string name="ts_connection_help">Automatisch: nutzt zwei freie Provider-Verbindungen für sofortige Live-Wiedergabe, sonst eine.</string>
+    <string name="ts_connection_auto">Automatisch</string>
+    <string name="ts_connection_dual">Sofort-Umschalten / 2 Streams</string>
+    <string name="ts_connection_single">Einzelverbindung / 1 Stream</string>
 </resources>

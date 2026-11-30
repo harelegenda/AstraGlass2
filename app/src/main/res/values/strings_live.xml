@@ -137,4 +137,19 @@
     <string name="live_rail_jump_hint">Hold up: top / previous playlist\nHold down: next playlist / bottom</string>
     <string name="live_menu_audio_sync">Audio sync: %1$s</string>
     <string name="live_menu_audio_sync_settings">As in Settings (%1$s)</string>
+    <string name="ts_fallback">Timeshift storage unavailable. Using device cache.</string>
+    <string name="ts_failed">Timeshift stopped. Returning to live TV.</string>
+    <string name="ts_trimmed">The paused position has expired.</string>
+    <string name="ts_live">Back to live</string>
+    <string name="ts_pause">Pause</string>
+    <string name="ts_resume">Resume</string>
+    <string name="ts_back10">-10 s</string>
+    <string name="ts_forward10">+10 s</string>
+    <string name="ts_timeline">Timeshift timeline</string>
+    <string name="ts_live_badge">LIVE</string>
+    <string name="ts_badge_smb">SMB</string>
+    <string name="ts_badge_usb">USB</string>
+    <string name="ts_badge_cache">Cache</string>
+    <string name="ts_single_fallback">Provider limited the second stream. Timeshift now uses one connection.</string>
+    <string name="ts_preparing">Preparing timeshift buffer…</string>
 </resources>

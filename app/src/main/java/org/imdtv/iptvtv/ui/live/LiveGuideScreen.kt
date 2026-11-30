@@ -41,7 +41,9 @@ import org.imdtv.iptvtv.ui.Spinner
 import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.settings.HeaderSize
-import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.tv.material3.ProvideTextStyle
 import androidx.compose.ui.platform.LocalDensity
 
 @Composable
@@ -84,8 +86,9 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         val sky = backdrop == null && !boxed
         GuideHero(vm, Modifier.padding(start = 24.dp, top = 80.dp)
             .then(if (sky) Modifier.width(575.dp) else if (settings.headerSize == HeaderSize.LARGE) Modifier.width(450.dp) else Modifier.padding(end = previewW + 24.dp).fillMaxWidth())
-            // Liquid Glass: a fixed-size panel, so moving focus doesn't re-rasterise it for each description length.
-            .then(if (backdrop != null) Modifier.height(232.dp - shift) else Modifier).glass().padding(inset), settings.headerSize, sky)
+            // Keep the hero's layout, but leave the video unobstructed in every theme.
+            .then(if (backdrop != null) Modifier.height(232.dp - shift) else Modifier)
+            .padding(inset), settings.headerSize, sky)
 
         if (rail?.isEmpty() == true) {
             Text(stringResource(R.string.live_all_hidden), fontSize = 16.sp,
@@ -129,7 +132,16 @@ private fun GuideHero(vm: LiveViewModel, modifier: Modifier, size: HeaderSize, s
     val formats by vm.player.formats.collectAsState()
     val cursor by vm.cursor.collectAsState()
     val hero = channels.find { it.id == focused?.id } ?: focused // the list has the renamed copy
-    Hero(hero, hero?.displayName(strip).orEmpty(), programmes[focused?.id].orEmpty(), now, logoSource, heroBadges(focused?.id, previewingId, formats), modifier, size,
-        at = Timeline.cursorAt(cursor, now, vm.inPast.collectAsState().value), sky = sky,
-        showName = vm.settings.collectAsState().value.wideGuideNames)
+    val density = LocalDensity.current
+    val textShadow = remember(density) {
+        with(density) {
+            Shadow(color = Color.Black.copy(alpha = .85f), offset = Offset(0f, 1.dp.toPx()), blurRadius = 3.dp.toPx())
+        }
+    }
+    // Only the programme info inherits this shadow; the grid and navigation keep their own styles.
+    ProvideTextStyle(TextStyle(shadow = textShadow)) {
+        Hero(hero, hero?.displayName(strip).orEmpty(), programmes[focused?.id].orEmpty(), now, logoSource, heroBadges(focused?.id, previewingId, formats), modifier, size,
+            at = Timeline.cursorAt(cursor, now, vm.inPast.collectAsState().value), sky = sky,
+            showName = vm.settings.collectAsState().value.wideGuideNames)
+    }
 }

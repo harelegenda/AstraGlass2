@@ -274,6 +274,15 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         ChoiceRow(stringResource(R.string.set_b_buffer), stringResource(R.string.set_b_buffer_expl), listOf(0, 5, 10, 15, 30), s.bufferSeconds,
                             { if (it == 0) stringResource(R.string.set_b_buffer_default) else stringResource(R.string.set_b_buffer_s, it) },
                             ) { v -> vm.update { it.copy(bufferSeconds = v) } } // no "(Default)" tag: the option is already called Default
+                        ChoiceRow(stringResource(R.string.ts_size), stringResource(R.string.ts_help),
+                            org.imdtv.iptvtv.data.settings.TimeshiftPreset.entries, s.timeshiftPreset,
+                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftPreset = v) } }
+                        ChoiceRow(stringResource(R.string.ts_connection_mode), stringResource(R.string.ts_connection_help),
+                            org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.entries, s.timeshiftConnectionMode,
+                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftConnectionMode = v) } }
+                        ChoiceRow(stringResource(R.string.ts_location), stringResource(R.string.ts_location_help),
+                            org.imdtv.iptvtv.data.settings.TimeshiftTarget.entries, s.timeshiftTarget,
+                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftTarget = v) } }
                         // Each arrow's own action (#21). The old "Change channel with" pair is gone: a saved choice still shows
                         // here as the arrow's action, and the default pair is tagged (Default).
                         val dpad = org.imdtv.iptvtv.data.settings.parseDpadKeys(s.dpadKeys)

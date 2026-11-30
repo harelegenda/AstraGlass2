@@ -137,4 +137,19 @@
     <string name="live_parental_locked_ok">Drücke OK, um die PIN einzugeben.</string>
     <string name="live_menu_audio_sync">Audio-Sync: %1$s</string>
     <string name="live_menu_audio_sync_settings">Wie in den Einstellungen (%1$s)</string>
+    <string name="ts_fallback">Timeshift-Speicher nicht verfügbar. Gerätecache wird verwendet.</string>
+    <string name="ts_failed">Timeshift beendet. Zurück zu Live-TV.</string>
+    <string name="ts_trimmed">Die pausierte Position ist nicht mehr verfügbar.</string>
+    <string name="ts_live">Zurück zu Live</string>
+    <string name="ts_pause">Pause</string>
+    <string name="ts_resume">Fortsetzen</string>
+    <string name="ts_back10">-10 s</string>
+    <string name="ts_forward10">+10 s</string>
+    <string name="ts_timeline">Timeshift-Zeitachse</string>
+    <string name="ts_live_badge">LIVE</string>
+    <string name="ts_badge_smb">SMB</string>
+    <string name="ts_badge_usb">USB</string>
+    <string name="ts_badge_cache">Cache</string>
+    <string name="ts_single_fallback">Der Anbieter begrenzt den zweiten Stream. Timeshift nutzt jetzt eine Verbindung.</string>
+    <string name="ts_preparing">Timeshift-Puffer wird aufgebaut…</string>
 </resources>

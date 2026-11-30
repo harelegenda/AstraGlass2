@@ -112,18 +112,40 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
 
     var overlay by remember { mutableStateOf(false) }
     var lastKey by remember { mutableLongStateOf(0L) }
+    val timeshift by player.timeshiftUiState.collectAsState()
+    var timeshiftFocused by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     val leftHeld = remember { BooleanArray(1) }
     BackHandler(enabled = overlay) { overlay = false }
-    LaunchedEffect(overlay, lastKey, menuOpen) {
-        if (overlay) { if (!menuOpen) { delay(5_000); overlay = false } }
+    LaunchedEffect(overlay, lastKey, menuOpen, timeshift.isPaused, timeshiftFocused) {
+        if (overlay) { if (!menuOpen && !(timeshift.isActive && timeshift.isPaused) && !timeshiftFocused) { delay(5_000); overlay = false } }
         else if (live) { withFrameNanos { }; runCatching { keys.requestFocus() } }
     }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
-            .onPreviewKeyEvent { lastKey = System.nanoTime(); liveVm?.numberKey(it, true) == true },
+            .onPreviewKeyEvent { event ->
+                lastKey = System.nanoTime()
+                val code = event.nativeKeyEvent.keyCode
+                if (live && (timeshift.isActive || timeshift.isPreparing) && code in setOf(
+                    android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
+                    android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
+                    android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
+                    if (event.type == KeyEventType.KeyDown && (event.nativeKeyEvent.repeatCount == 0 ||
+                        code == android.view.KeyEvent.KEYCODE_MEDIA_REWIND || code == android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
+                        when (code) {
+                            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> player.togglePause()
+                            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> player.setTimeshiftPaused(false)
+                            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> player.setTimeshiftPaused(true)
+                            android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> player.seekRelativeMs(-10_000)
+                            else -> player.seekRelativeMs(10_000)
+                        }
+                        overlay = true
+                    }
+                    true
+                } else liveVm?.numberKey(event, true) == true
+            },
     ) {
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
@@ -227,7 +249,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     else -> false
                 }
             })
-            if (overlay) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onMenuOpen = { menuOpen = it })
+            if (overlay) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onMenuOpen = { menuOpen = it }, onTimeshiftFocus = { timeshiftFocused = it })
         }
         if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
         if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))

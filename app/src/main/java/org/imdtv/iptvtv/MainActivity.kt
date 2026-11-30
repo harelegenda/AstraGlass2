@@ -95,7 +95,21 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         } }
+        app.player.timeshiftDualAvailable = (application as IptvApp).container::timeshiftDualAvailable
         CatalogueSyncWorker.runOnLaunch(this)
+        lifecycleScope.launch {
+            (application as IptvApp).container.settings.settings.collect { app.player.setTimeshiftSettings(it) }
+        }
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val container = (application as IptvApp).container
+            // Refresh off the playback path; an unknown limit conservatively selects SINGLE.
+            kotlinx.coroutines.flow.combine(container.providerRepository.activeProviderId,
+                container.settings.settings.map {
+                    it.timeshiftPreset != org.imdtv.iptvtv.data.settings.TimeshiftPreset.OFF &&
+                        it.timeshiftConnectionMode == org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.AUTO
+                }.distinctUntilChanged()) { id, enabled -> id.takeIf { enabled } }
+                .distinctUntilChanged().collect { id -> if (id != null) container.refreshTimeshiftConnectionLimit(id) }
+        }
         // Audio decoder (spec §4.4): the player rebuilds when idle, else from the next stream.
         lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { it.audioDecoder }.distinctUntilChanged()
