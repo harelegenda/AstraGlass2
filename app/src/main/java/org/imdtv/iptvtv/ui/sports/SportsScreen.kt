@@ -198,7 +198,8 @@ internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modif
                 else for (side in listOf(g.home, g.away)) Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge(side.logo, 16.dp)
                     val fav = teamKey(g.league.sport, side.id) in favTeams
-                    Text(side.short, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    // Two innings ("356 & 307/5d") leave no room for the name (#70).
+                    Text(if ('&' in side.shortScore) side.abbr else side.short, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         fontWeight = if (fav) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).weight(1f))
                     if (g.state != GameState.PRE) Text(side.shortScore, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
                 }
@@ -511,16 +512,22 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
                 // F1: the Grand Prix and session, the followed teams' drivers (with places once it has run).
                 Text(raceTitle(g), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (drivers.isNotEmpty()) Text(drivers.joinToString(" · "), fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else Row(verticalAlignment = Alignment.CenterVertically) {
+            } else {
                 // Home team first (as listed everywhere); the favourite larger and bold.
                 // Neither followed (a game browsed with no favourites): both plain.
-                @Composable fun Name(side: org.imdtv.iptvtv.data.sports.Side) = (side == fav && teamKey(g.league.sport, side.id) in favTeams).let { big ->
-                    Text(side.name, fontSize = if (big) 22.sp else 18.sp,
+                @Composable fun Name(side: org.imdtv.iptvtv.data.sports.Side, m: Modifier = Modifier) = (side == fav && teamKey(g.league.sport, side.id) in favTeams).let { big ->
+                    Text(side.name, modifier = m, fontSize = if (big) 22.sp else 18.sp,
                         fontWeight = if (big) FontWeight.Bold else FontWeight.Normal, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                // A cricket score ("356 & 307/5d") is too long to share a line (#70).
+                if (g.league.sport == Sport.CRICKET && g.state != GameState.PRE) for (side in listOf(g.home, g.away)) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Name(side, Modifier.weight(1f, fill = false))
+                    Text("  " + side.shortScore, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
                 Name(g.home)
                 Text(if (g.state == GameState.PRE) "  v  " else "  ${g.home.shortScore} – ${g.away.shortScore}  ", fontSize = 22.sp,
                     fontWeight = if (g.state == GameState.PRE) FontWeight.Normal else FontWeight.Bold, color = Color.White, maxLines = 1)
                 Name(g.away)
+                }
             }
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
@@ -550,6 +557,7 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
 @Composable
 internal fun ScoreCard(g: Game, modifier: Modifier) {
     if (g.race != null) return RaceScoreCard(g, modifier)
+    val cricket = g.league.sport == Sport.CRICKET
     val colors = LocalTheme.current.colors
     Column(modifier.panel().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -562,8 +570,8 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
                     Badge(side.logo, 46.dp)
                     Text(side.short, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
-                if (i == 0) Text(if (g.state == GameState.PRE) clockTime(g.start) else "${g.home.shortScore} – ${g.away.shortScore}",
-                    fontSize = if (g.league.sport == Sport.CRICKET && g.state != GameState.PRE) 15.sp else 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(80.dp),
+                if (i == 0) Text(if (g.state == GameState.PRE) clockTime(g.start) else if (cricket) "${g.home.shortScore}\n${g.away.shortScore}" else "${g.home.shortScore} – ${g.away.shortScore}",
+                    fontSize = if (cricket && g.state != GameState.PRE) 14.sp else 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(if (cricket) 100.dp else 80.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }

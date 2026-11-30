@@ -25,6 +25,7 @@ class EspnTest {
         val cricket = parseCricket(fx("cricket-header.json"), leagueById("cricket/header")!!)
         assertTrue(cricket.isNotEmpty())
         assertTrue(cricket.any { it.state == GameState.POST && it.home.score != null })
+        assertTrue(cricket.all { it.series?.toIntOrNull() != null }) // the match page 404s on "header" (#70)
     }
 
     @Test fun badShapesDropGamesNotTheScreen() {
@@ -238,5 +239,16 @@ class EspnTest {
         assertEquals("250 & 123/3", side("250 & 123/3").shortScore)
         assertEquals("", side("2").overs)
         assertEquals("", side(null).shortScore)
+    }
+
+    @Test fun aTestMatchStaysOnTodayWhileItIsPlayed() { // #68
+        val day = java.time.LocalDate.of(2026, 11, 27); val utc = java.time.ZoneOffset.UTC
+        fun on(state: GameState, d: java.time.LocalDate, today: java.time.LocalDate) = cricketOn(
+            parseCricket(fx("cricket-header.json"), leagueById("cricket/header")!!).first()
+                .copy(start = day.atTime(5, 0).toInstant(utc).toEpochMilli(), state = state), d, today, utc)
+        assertTrue(on(GameState.PRE, day, day))
+        assertTrue(on(GameState.IN, day.plusDays(3), day.plusDays(3)))
+        assertFalse(on(GameState.IN, day.plusDays(4), day.plusDays(3))) // not tomorrow
+        assertFalse(on(GameState.POST, day.plusDays(3), day.plusDays(3)))
     }
 }

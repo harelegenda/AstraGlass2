@@ -99,6 +99,8 @@ data class Game(
     val detail: String, val home: Side, val away: Side, val broadcasts: List<String>,
     /** F1: the session; [home] and [away] are then both the Grand Prix. */
     val race: Race? = null,
+    /** Cricket: ESPN's id of the series, which its match page is asked for by. */
+    val series: String? = null,
 ) {
     // Every F1 team is in every session.
     fun has(teamKey: String) = if (race != null) teamKey.startsWith(league.sport.key + ":") else teamKey == teamKey(league.sport, home.id) || teamKey == teamKey(league.sport, away.id)
@@ -350,8 +352,12 @@ fun golfMatch(text: String, r: Race): Int? {
 /** Cricket's header feed: every current series at once. */
 fun parseCricket(root: JsonElement, league: League): List<Game> = root.first("sports").a("leagues").flatMap { l ->
     val name = l.s("name") ?: return@flatMap emptyList()
-    l.a("events").mapNotNull { e -> runCatching { game(e, e, league, name, null) }.getOrNull() }
+    l.a("events").mapNotNull { e -> runCatching { game(e, e, league, name, null) }.getOrNull()?.copy(series = l.s("id")) }
 }
+
+/** A match is on its first day and, as a Test lasts five, on [today] while it's being played (#68). */
+internal fun cricketOn(g: Game, day: LocalDate, today: LocalDate, zone: java.time.ZoneId) =
+    java.time.Instant.ofEpochMilli(g.start).atZone(zone).toLocalDate() == day || day == today && g.state == GameState.IN
 
 /** ESPN marks a level game settled on penalties W or L ("1-1 L"); football counts it as a draw (#68). */
 internal fun formResult(result: String, score: String): String =
@@ -564,7 +570,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             async {
                 runCatching {
                     if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge(l)).let { f ->
-                        Fetched(parseCricket(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
+                        Fetched(parseCricket(f.value, l).filter { cricketOn(it, day, LocalDate.now(), java.time.ZoneId.systemDefault()) }, f.updatedAt, f.stale)
                     } else if (l.sport == Sport.F1) get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge(l)).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
                         Fetched(parseRacing(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
@@ -577,7 +583,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
         if (parts.isEmpty()) null else Fetched(parts.flatMap { it.value }, parts.minOf { it.updatedAt }, parts.any { it.stale })
     }
 
-    suspend fun match(g: Game): Fetched<Match> = get("$site/${g.league.sport.key}/${g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
+    suspend fun match(g: Game): Fetched<Match> = get("$site/${g.league.sport.key}/${g.series ?: g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
 
     suspend fun standings(l: League): Fetched<List<Table>> =
         get("https://site.api.espn.com/apis/v2/sports/${l.sport.key}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }

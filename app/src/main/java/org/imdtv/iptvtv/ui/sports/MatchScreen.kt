@@ -154,13 +154,17 @@ private fun TeamsPanel(g: Game, teams: List<TeamSheet>, staleSince: Long?, modif
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge(t.side.logo, 32.dp)
-                    Text(t.side.name, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 8.dp).weight(1f))
                     val side = if (t.side.id == g.away.id) g.away else g.home
-                    if (g.state != GameState.PRE) Column(Modifier.padding(start = 6.dp), horizontalAlignment = Alignment.End) {
-                        Text(side.shortScore, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                    val below = '&' in side.shortScore // two innings ("356 & 307/5d") leave no room beside the name (#70)
+                    @Composable fun Score(align: Alignment.Horizontal, m: Modifier) = Column(m, horizontalAlignment = align) {
+                        Text(side.shortScore, fontSize = if (below) 18.sp else 22.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                         if (side.overs.isNotEmpty()) Text(side.overs, fontSize = 10.sp, color = colors.muted, maxLines = 1)
                     }
+                    Column(Modifier.padding(start = 8.dp).weight(1f)) {
+                        Text(t.side.name, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (below) Score(Alignment.Start, Modifier)
+                    }
+                    if (g.state != GameState.PRE && !below) Score(Alignment.End, Modifier.padding(start = 6.dp))
                 }
                 Text(stringResource(R.string.sports_recent_form), fontSize = 11.sp, color = colors.muted, modifier = Modifier.padding(top = 6.dp, bottom = 3.dp))
                 t.form.take(5).forEach { f ->
