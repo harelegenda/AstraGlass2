@@ -78,7 +78,7 @@ import org.imdtv.iptvtv.ui.clockTime
  * bar and small icon buttons (Settings, TV guide, Restart) set apart by a line. Timeshift controls appear only when a local capture window is active.
  */
 @Composable
-fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) -> Unit, onMenuOpen: (Boolean) -> Unit = {}, onTimeshiftFocus: (Boolean) -> Unit = {}) {
+fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) -> Unit, onMenuOpen: (Boolean) -> Unit = {}) {
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
     val focused by vm.focused.collectAsState()
@@ -158,7 +158,7 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
                 }
             }
             val timeshift by vm.player.timeshiftUiState.collectAsState()
-            if (timeshift.isActive || timeshift.isPreparing) TimeshiftRow(vm.player, timeshift, onTimeshiftFocus)
+            if (timeshift.isActive || timeshift.isPreparing) TimeshiftRow(vm.player, timeshift)
             if (!plus) Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
                 if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
             }
@@ -223,7 +223,7 @@ private fun RecentCard(ch: ChannelEntity, name: String, cur: GuideProgramme?, fo
 /** Compact transport row; arrow seeking is confined to the focusable timeline. */
 @Composable
 private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
-    state: org.imdtv.iptvtv.player.timeshift.TimeshiftUiState, onFocus: (Boolean) -> Unit) {
+    state: org.imdtv.iptvtv.player.timeshift.TimeshiftUiState) {
     val colors = LocalTheme.current.colors
     val timelineFocus = remember { FocusRequester() }
     val liveFocus = remember { FocusRequester() }
@@ -232,9 +232,8 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
     val glass = lerp(lerp(Color(0xFF0E1118), colors.cell.copy(alpha = 1f), .08f),
         colors.accent.copy(alpha = 1f), .04f).copy(alpha = .58f)
     val muted = Color.White.copy(alpha = .68f)
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onFocus(false) } }
     Column(Modifier.padding(horizontal = 48.dp, vertical = 2.dp).fillMaxWidth()
-        .onFocusChanged { onFocus(it.hasFocus) }.focusGroup()
+        .focusGroup()
         .background(glass, shape).border(1.dp, Color.White.copy(alpha = .14f), shape)
         .padding(horizontal = 10.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically,

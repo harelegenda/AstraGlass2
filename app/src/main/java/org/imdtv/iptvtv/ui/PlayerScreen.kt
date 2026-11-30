@@ -155,12 +155,19 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     DisposableEffect(onlineOpen, controller) {
         val view = controller
         val timeout = view?.controllerShowTimeoutMs ?: 5000
-        if (onlineOpen) { view?.controllerShowTimeoutMs = 0; view?.showController() }
-        onDispose { view?.controllerShowTimeoutMs = timeout }
+        if (onlineOpen) {
+            view?.controllerAutoShow = false
+            view?.hideController()
+        }
+        onDispose {
+            view?.controllerShowTimeoutMs = timeout
+            view?.controllerAutoShow = true
+        }
     }
     LaunchedEffect(onlineOpen) {
         if (!onlineOpen && returnOnlineFocus) {
             withFrameNanos { }
+            controller?.controllerAutoShow = true
             controller?.showController()
             if (onlineButton?.visibility == android.view.View.VISIBLE) onlineButton?.requestFocus() else controller?.requestFocus()
             returnOnlineFocus = false
@@ -182,14 +189,18 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var overlay by remember { mutableStateOf(false) }
     var lastKey by remember { mutableLongStateOf(0L) }
     val timeshift by player.timeshiftUiState.collectAsState()
-    var timeshiftFocused by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     val leftHeld = remember { BooleanArray(1) }
     BackHandler(enabled = overlay) { overlay = false }
-    LaunchedEffect(overlay, lastKey, menuOpen, timeshift.isPaused, timeshiftFocused) {
-        if (overlay) { if (!menuOpen && !(timeshift.isActive && timeshift.isPaused) && !timeshiftFocused) { delay(5_000); overlay = false } }
-        else if (live) { withFrameNanos { }; runCatching { keys.requestFocus() } }
+    LaunchedEffect(overlay, lastKey, menuOpen, timeshift.isPaused, timeshift.isPreparing) {
+        if (overlay) {
+            // A focused timeshift control must not keep running playback out of full screen.
+            if (!menuOpen && !timeshift.isPaused && !timeshift.isPreparing) {
+                delay(5_000)
+                overlay = false
+            }
+        } else if (live) { withFrameNanos { }; runCatching { keys.requestFocus() } }
     }
 
     Box(
@@ -203,6 +214,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     return@onPreviewKeyEvent true
                 }
                 if (pillFocused && event.type == KeyEventType.KeyDown) introInteraction++
+                // Preview runs before child controls consume D-pad/OK, restarting the idle timer.
                 lastKey = System.nanoTime()
                 val code = event.nativeKeyEvent.keyCode
                 if (live && (timeshift.isActive || timeshift.isPreparing) && code in setOf(
@@ -359,7 +371,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     else -> false
                 }
             })
-            if (overlay) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onMenuOpen = { menuOpen = it }, onTimeshiftFocus = { timeshiftFocused = it })
+            if (overlay) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onMenuOpen = { menuOpen = it })
         }
         if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
         if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
@@ -466,7 +478,6 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
     val repository = container.onlineSubtitles
     val settings by container.settings.settings.collectAsState(initial = org.imdtv.iptvtv.data.settings.AppSettings())
     val active by player.onlineSubtitle.collectAsState()
-    val colors = LocalTheme.current.colors
     var query by remember(search.generation) { mutableStateOf(search.searchTitle) }
     var language by remember { mutableStateOf(settings.onlineSubtitleLanguage) }
     var results by remember { mutableStateOf<List<OnlineSubtitle>?>(null) }
@@ -478,11 +489,25 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
     val scope = rememberCoroutineScope()
     val languageFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
+    val resultFocus = remember { FocusRequester() }
+    val resultList = androidx.compose.foundation.lazy.rememberLazyListState()
+    var resultRevision by remember { mutableLongStateOf(0L) }
+    var focusedResultRevision by remember { mutableLongStateOf(0L) }
+    val muted = Color.White.copy(alpha = .68f)
     var delayMs by remember(active?.original) { mutableLongStateOf(active?.delayMs ?: 0) }
     val errorText = stringResource(R.string.vod_os_error)
     val staleText = stringResource(R.string.vod_os_stale)
     val loadedText = stringResource(R.string.vod_os_loaded)
-    LaunchedEffect(results) { if (results != null) { withFrameNanos { }; runCatching { searchFocus.requestFocus() } } }
+    LaunchedEffect(resultRevision, busy) {
+        if (resultRevision > focusedResultRevision && !busy) {
+            focusedResultRevision = resultRevision
+            if (!results.isNullOrEmpty()) {
+                resultList.scrollToItem(0)
+                withFrameNanos { }
+                resultFocus.requestFocus()
+            } else searchFocus.requestFocus()
+        }
+    }
     val delayStatus by player.subtitleDelayStatus.collectAsState()
     LaunchedEffect(active?.delayMs) { delayMs = active?.delayMs ?: 0 }
     fun changeDelay(value: Long) {
@@ -506,22 +531,22 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
         }
     }
     SubtitlePanel(stringResource(R.string.vod_os_title), onClose, wide = true, translucent = true) { entry ->
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Field(stringResource(R.string.vod_os_query), query, modifier = Modifier.fillMaxWidth().focusRequester(entry), openOnOk = true) { query = it }
+        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SubtitleQuery(stringResource(R.string.vod_os_query), query, Modifier.fillMaxWidth().focusRequester(entry)) { query = it }
             var languageOpen by remember { mutableStateOf(false) }
             fun closeLanguages() { languageOpen = false; scope.launch { withFrameNanos { }; languageFocus.requestFocus() } }
-            SubtitleAction(stringResource(R.string.set_b_os_language) + ": " +
-                (language?.uppercase(java.util.Locale.ROOT) ?: stringResource(R.string.set_b_os_auto)),
-                Modifier.focusRequester(languageFocus)) { languageOpen = true }
             if (languageOpen) SubtitlePanel(stringResource(R.string.set_b_os_language), ::closeLanguages) { selected ->
                 (listOf<String?>(null) + listOf("bs", "hr", "sr", "de", "en")).forEach { code ->
                     SubtitleAction(code?.uppercase(java.util.Locale.ROOT) ?: stringResource(R.string.set_b_os_auto),
-                        if (code == language) Modifier.focusRequester(selected) else Modifier) {
+                        if (code == language) Modifier.focusRequester(selected) else Modifier, selected = code == language) {
                         language = code; closeLanguages()
                     }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SubtitleAction(stringResource(R.string.set_b_os_language) + ": " +
+                    (language?.uppercase(java.util.Locale.ROOT) ?: stringResource(R.string.set_b_os_auto)),
+                    Modifier.weight(1.2f).focusRequester(languageFocus)) { languageOpen = true }
                 SubtitleAction(stringResource(R.string.vod_os_search), Modifier.weight(1f).focusRequester(searchFocus), !busy) {
                     perform {
                         if (!player.acceptsSubtitleGeneration(search.generation)) return@perform
@@ -529,66 +554,20 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
                             query.trim().takeIf { it != search.searchTitle },
                             isCurrent = { player.acceptsSubtitleGeneration(search.generation) })
                         if (player.acceptsSubtitleGeneration(search.generation)) when (found) {
-                            is SubtitleSearchResult.Matches -> { results = found.subtitles; status = if (found.subtitles.isEmpty()) context.getString(R.string.vod_os_empty) else null }
-                            is SubtitleSearchResult.SetupRequired -> { results = emptyList(); status = context.getString(found.messageRes) }
+                            is SubtitleSearchResult.Matches -> { results = found.subtitles; resultRevision++; status = if (found.subtitles.isEmpty()) context.getString(R.string.vod_os_empty) else null }
+                            is SubtitleSearchResult.SetupRequired -> { results = emptyList(); resultRevision++; status = context.getString(found.messageRes) }
                         }
                     }
                 }
-                SubtitleAction(stringResource(R.string.vod_os_close), Modifier.weight(1f), onClick = onClose)
                 SubtitleAction(stringResource(R.string.vod_os_play_pause), Modifier.weight(1f)) { player.player.playWhenReady = !player.player.playWhenReady }
             }
-            if (busy) { Spinner(size = 24.dp); Text(stringResource(R.string.vod_os_loading), color = colors.text) }
-            delayStatus?.let { Text(stringResource(it), color = colors.muted) }
-            status?.let { Text(it, color = colors.muted, maxLines = 2) }
-            if (active != null) {
-                Text(stringResource(R.string.vod_os_delay, delayMs / 1000.0), color = colors.text)
-                val current = active!!
-                val formats by player.formats.collectAsState()
-                val modeLabels = listOf(R.string.vod_os_fps_auto, R.string.vod_os_fps_normal, R.string.vod_os_fps_pal_film, R.string.vod_os_fps_film_pal)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SubtitleAction(stringResource(modeLabels[current.fpsMode.ordinal]), Modifier.weight(1f)) {
-                        player.setOnlineSubtitleDelay(repository, delayMs, SubtitleFpsMode.values()[(current.fpsMode.ordinal + 1) % 4])
-                    }
-                    Text(stringResource(R.string.vod_os_fps_detected,
-                        current.fps?.let { String.format(java.util.Locale.ROOT, "%.3f", it) } ?: "?",
-                        formats.frameRate?.let { String.format(java.util.Locale.ROOT, "%.3f", it) } ?: "?"), color = colors.muted)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(-5000L, -500L, 500L, 5000L).forEach { step ->
-                        SubtitleAction(stringResource(R.string.vod_os_step, step / 1000.0), Modifier.weight(1f)) {
-                            changeDelay((delayMs + step).coerceIn(-600000L, 600000L))
-                        }
-                    }
-                    SubtitleAction(stringResource(R.string.vod_os_timing_reset), Modifier.weight(1f)) { changeDelay(0) }
-                }
-                var syncOpen by remember(current.original) { mutableStateOf(false) }
-                var cueIndex by remember(current.original) { mutableStateOf(0) }
-                var syncError by remember { mutableStateOf(false) }
-                val syncFocus = remember { FocusRequester() }
-                fun closeSync() { syncOpen = false; scope.launch { withFrameNanos { }; syncFocus.requestFocus() } }
-                SubtitleAction(stringResource(R.string.vod_os_sync), Modifier.focusRequester(syncFocus), current.cues.isNotEmpty()) {
-                    cueIndex = current.cues.indexOfFirst { (it.startMs * current.factor).toLong() + current.delayMs >= player.player.currentPosition }
-                        .let { if (it < 0) current.cues.lastIndex else it }
-                    syncError = false; syncOpen = true
-                }
-                if (syncOpen) SubtitlePanel(stringResource(R.string.vod_os_sync), ::closeSync, translucent = true) { first ->
-                    Text(stringResource(R.string.set_b_os_timing_help), color = colors.muted, maxLines = 3)
-                    val cue = current.cues.getOrNull(cueIndex)
-                    Text(stringResource(R.string.vod_os_cue, cueIndex + 1, current.cues.size), color = colors.muted)
-                    Text(cue?.text.orEmpty(), color = colors.text, maxLines = 3,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SubtitleAction(stringResource(R.string.vod_os_previous_cue), Modifier.weight(1f).focusRequester(first), cueIndex > 0) { cueIndex--; syncError = false }
-                        SubtitleAction(stringResource(R.string.vod_os_next_cue), Modifier.weight(1f), cueIndex < current.cues.lastIndex) { cueIndex++; syncError = false }
-                    }
-                    if (syncError) Text(stringResource(R.string.vod_os_sync_range), color = colors.muted)
-                    SubtitleAction(stringResource(R.string.vod_os_set_now), enabled = cue != null) {
-                        if (cue != null && player.syncOnlineSubtitle(repository, cue)) closeSync() else syncError = true
-                    }
-                    SubtitleAction(stringResource(R.string.vod_os_close), onClick = ::closeSync)
-                }
+            if (busy) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spinner(size = 20.dp)
+                Text(stringResource(R.string.vod_os_loading), color = muted, fontSize = 12.sp)
             }
-            LazyColumn(Modifier.height(110.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            delayStatus?.let { Text(stringResource(it), color = muted, fontSize = 12.sp, maxLines = 2) }
+            status?.let { Text(it, color = muted, fontSize = 12.sp, maxLines = 2) }
+            LazyColumn(Modifier.weight(1f, fill = false).heightIn(min = 120.dp, max = 210.dp), state = resultList, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(results.orEmpty(), key = { it.id }) { subtitle ->
                     val match = stringResource(when (subtitle.match) {
                         "hash" -> R.string.vod_os_match_hash
@@ -597,7 +576,8 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
                     })
                     val downloads = subtitle.downloadCount?.toString() ?: stringResource(R.string.vod_os_unknown)
                     SubtitleAction("[${subtitle.language.uppercase(java.util.Locale.ROOT)}] ${subtitle.label} ? " +
-                        stringResource(R.string.vod_os_result, downloads, match), enabled = !busy) {
+                        stringResource(R.string.vod_os_result, downloads, match),
+                        modifier = Modifier.fillMaxWidth().then(if (subtitle.id == results?.firstOrNull()?.id) Modifier.focusRequester(resultFocus) else Modifier), enabled = !busy) {
                         if (!busy) perform {
                             val original = repository.download(subtitle, settings.openSubtitlesApiKey)
                             if (player.acceptsSubtitleGeneration(search.generation)) {
@@ -608,6 +588,59 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
                                 status = if (player.loadOnlineSubtitle(search.generation, original, transformed, subtitle.language, 0, subtitle.fps, SubtitleFpsMode.AUTO, factor, cues, repository)) loadedText else staleText
                             }
                         }
+                    }
+                }
+            }
+            if (active != null) {
+                val current = active!!
+                val formats by player.formats.collectAsState()
+                val modeLabels = listOf(R.string.vod_os_fps_auto, R.string.vod_os_fps_normal, R.string.vod_os_fps_pal_film, R.string.vod_os_fps_film_pal)
+                var syncOpen by remember(current.original) { mutableStateOf(false) }
+                var cueIndex by remember(current.original) { mutableStateOf(0) }
+                var syncError by remember { mutableStateOf(false) }
+                val syncFocus = remember { FocusRequester() }
+                fun closeSync() { syncOpen = false; scope.launch { withFrameNanos { }; syncFocus.requestFocus() } }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(-5000L, -500L).forEach { step ->
+                        SubtitleAction(stringResource(R.string.vod_os_step, step / 1000.0), Modifier.weight(.8f)) {
+                            changeDelay((delayMs + step).coerceIn(-600000L, 600000L))
+                        }
+                    }
+                    Text(stringResource(R.string.vod_os_delay, delayMs / 1000.0), color = Color.White,
+                        fontSize = 13.sp, maxLines = 2, modifier = Modifier.weight(1.1f))
+                    listOf(500L, 5000L).forEach { step ->
+                        SubtitleAction(stringResource(R.string.vod_os_step, step / 1000.0), Modifier.weight(.8f)) {
+                            changeDelay((delayMs + step).coerceIn(-600000L, 600000L))
+                        }
+                    }
+                    SubtitleAction(stringResource(modeLabels[current.fpsMode.ordinal]), Modifier.weight(1.4f), selected = true) {
+                        player.setOnlineSubtitleDelay(repository, delayMs, SubtitleFpsMode.values()[(current.fpsMode.ordinal + 1) % 4])
+                    }
+                    SubtitleAction(stringResource(R.string.vod_os_sync), Modifier.weight(1.4f).focusRequester(syncFocus), current.cues.isNotEmpty()) {
+                        cueIndex = current.cues.indexOfFirst { (it.startMs * current.factor).toLong() + current.delayMs >= player.player.currentPosition }
+                            .let { if (it < 0) current.cues.lastIndex else it }
+                        syncError = false; syncOpen = true
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SubtitleAction(stringResource(R.string.vod_os_timing_reset)) { changeDelay(0) }
+                    Text(stringResource(R.string.vod_os_fps_detected,
+                        current.fps?.let { String.format(java.util.Locale.ROOT, "%.3f", it) } ?: "?",
+                        formats.frameRate?.let { String.format(java.util.Locale.ROOT, "%.3f", it) } ?: "?"), color = muted, fontSize = 12.sp)
+                }
+                if (syncOpen) SubtitlePanel(stringResource(R.string.vod_os_sync), ::closeSync, translucent = true) { first ->
+                    Text(stringResource(R.string.set_b_os_timing_help), color = muted, maxLines = 3)
+                    val cue = current.cues.getOrNull(cueIndex)
+                    Text(stringResource(R.string.vod_os_cue, cueIndex + 1, current.cues.size), color = muted)
+                    Text(cue?.text.orEmpty(), color = Color.White, maxLines = 3,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SubtitleAction(stringResource(R.string.vod_os_previous_cue), Modifier.weight(1f), cueIndex > 0) { cueIndex--; syncError = false }
+                        SubtitleAction(stringResource(R.string.vod_os_next_cue), Modifier.weight(1f), cueIndex < current.cues.lastIndex) { cueIndex++; syncError = false }
+                    }
+                    if (syncError) Text(stringResource(R.string.vod_os_sync_range), color = muted)
+                    SubtitleAction(stringResource(R.string.vod_os_set_now), Modifier.focusRequester(first), enabled = cue != null) {
+                        if (cue != null && player.syncOnlineSubtitle(repository, cue)) closeSync() else syncError = true
                     }
                 }
             }
