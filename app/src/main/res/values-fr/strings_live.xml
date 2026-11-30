@@ -147,4 +147,12 @@
     <string name="crash_copy">Copier</string>
     <string name="crash_open_anyway">Ouvrir quand même</string>
     <string name="live_picker_now">En ce moment : %1$s</string>
+    <string name="multi_layout_pip">Disposition : image dans l\'image</string>
+    <string name="multi_layout_grid">Disposition : mosaïque</string>
+    <string name="multi_make_main">Mettre en image principale</string>
+    <string name="live_paused">En pause</string>
+    <string name="live_shift_pause">Pause</string>
+    <string name="live_shift_play">Lecture</string>
+    <string name="live_shift_back">Reculer de 30 secondes</string>
+    <string name="live_shift_forward">Avancer de 30 secondes</string>
 </resources>

@@ -147,4 +147,12 @@
     <string name="crash_copy">Kopjo</string>
     <string name="crash_open_anyway">Hape gjithsesi</string>
     <string name="live_picker_now">Tani: %1$s</string>
+    <string name="multi_layout_pip">Paraqitja: figurë në figurë</string>
+    <string name="multi_layout_grid">Paraqitja: pllaka</string>
+    <string name="multi_make_main">Bëje pamjen kryesore</string>
+    <string name="live_paused">Në pauzë</string>
+    <string name="live_shift_pause">Pauzë</string>
+    <string name="live_shift_play">Luaj</string>
+    <string name="live_shift_back">30 sekonda prapa</string>
+    <string name="live_shift_forward">30 sekonda përpara</string>
 </resources>

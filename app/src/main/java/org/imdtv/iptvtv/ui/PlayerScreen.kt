@@ -90,9 +90,26 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
     val skipIntro = androidx.compose.runtime.rememberUpdatedState(if (inIntro && intro != null) ({ player.player.seekTo(intro.last); inIntro = false }) else null)
 
+    // Live pause (#79): the remote's media keys; without them, the overlay's buttons.
+    val shifting = player.shifting.collectAsState().value && live
+    fun mediaKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        val act: () -> Unit = when (e.key) {
+            Key.MediaPlayPause -> ({ player.shiftPause(player.player.playWhenReady) })
+            Key.MediaPause -> ({ player.shiftPause(true) })
+            Key.MediaPlay -> ({ player.shiftPause(false) })
+            Key.MediaRewind -> ({ player.shiftBy(-SHIFT_STEP) })
+            Key.MediaFastForward -> ({ player.shiftBy(SHIFT_STEP) })
+            else -> return false
+        }
+        if (e.type == KeyEventType.KeyDown) act()
+        return true
+    }
+    // Leaving full screen: the channel plays on (behind live) in the guide's preview.
+    androidx.compose.runtime.DisposableEffect(live) { onDispose { if (live) player.shiftPause(false) } }
+
     Box(
         Modifier.fillMaxSize().background(Color.Black)
-            .onPreviewKeyEvent { lastKey = System.nanoTime(); liveVm?.numberKey(it, true) == true },
+            .onPreviewKeyEvent { lastKey = System.nanoTime(); shifting && mediaKey(it) || liveVm?.numberKey(it, true) == true },
     ) {
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
@@ -183,6 +200,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             if (overlay) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onMenuOpen = { menuOpen = it })
         }
         if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
+        if (shifting && !overlay) ShiftBadge(player, Modifier.align(Alignment.TopStart).padding(top = 27.dp, start = 48.dp))
         if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
         error?.let {
             Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(24.dp))
@@ -196,6 +214,31 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(24.dp))
         }
     }
+}
+
+/** One press of rewind or fast forward on live TV. */
+internal const val SHIFT_STEP = 30_000L
+/** Nearer live than this counts as live. */
+internal const val SHIFT_LIVE = 10_000L
+
+/** (paused, ms behind live), twice a second; null = no live pause on this channel. */
+@Composable
+internal fun shiftNow(player: PlayerManager): Pair<Boolean, Long>? = androidx.compose.runtime.produceState(shiftRead(player), player) {
+    while (true) { delay(500); value = shiftRead(player) }
+}.value
+
+private fun shiftRead(player: PlayerManager) = player.shiftState()?.let { (behind, _) -> !player.player.playWhenReady to behind / 1000 * 1000 }
+
+/** "-2:35", "-1:02:35". */
+internal fun shiftLabel(ms: Long): String = (ms / 1000).let { s -> if (s >= 3600) "-%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "-%d:%02d".format(s / 60, s % 60) }
+
+/** Full screen while paused or behind live. */
+@Composable
+private fun ShiftBadge(player: PlayerManager, modifier: Modifier) {
+    val (paused, behind) = shiftNow(player) ?: return
+    if (!paused && behind < SHIFT_LIVE) return
+    Text((if (paused) androidx.compose.ui.res.stringResource(R.string.live_paused) + "  " else "") + shiftLabel(behind), fontSize = 14.sp, color = Color.White,
+        modifier = modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 4.dp))
 }
 
 /** Its own composable, so the minute tick recomposes only this Text. */

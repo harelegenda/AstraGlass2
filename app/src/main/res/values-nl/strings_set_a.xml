@@ -329,4 +329,6 @@
     <string name="set_a_account_connections">%1$d van %2$d verbindingen in gebruik</string>
     <string name="set_a_time_offset_all">Tijdverschuiving: alle gidsen</string>
     <string name="set_a_time_offset_all_expl">Geeft alle gidsen hieronder dezelfde verschuiving. Een zender met een eigen verschuiving houdt die</string>
+    <string name="set_a_logo_size">Grootte zenderlogo</string>
+    <string name="set_a_logo_size_expl">Logo in de kop van de gids en de info op volledig scherm. Een middelgrote kop gaat tot Groot; een kleine blijft Gemiddeld</string>
 </resources>

@@ -1,5 +1,8 @@
 package org.imdtv.iptvtv.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
 
@@ -33,9 +36,19 @@ val LocalTitleScale = androidx.compose.runtime.staticCompositionLocalOf { 1f }
 /** Appearance › Movies & Series › Title size: the same for movie and series titles. */
 val LocalVodTitleScale = androidx.compose.runtime.staticCompositionLocalOf { 1f }
 
+/** Appearance › Live TV › Channel logo size (#80). */
+val LocalLogoScale = androidx.compose.runtime.staticCompositionLocalOf { 1f }
+
 /** Playback › Catch-up; off hides every catch-up control (clock icons, past programmes, Restart, held Left). */
 var catchUpOn by androidx.compose.runtime.mutableStateOf(true)
 val org.imdtv.iptvtv.data.db.ChannelEntity.hasCatchUp get() = catchUpOn && archiveDays != null
+
+/** A header's logo, [width] x [height] at the Medium size; [maxScale]: how much bigger its header has room for. */
+@Composable
+fun HeaderLogo(ch: ChannelEntity, source: List<LogoKind>, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, maxScale: Float = Float.MAX_VALUE, fontSize: TextUnit = 16.sp) {
+    val k = minOf(LocalLogoScale.current, maxScale)
+    ChannelLogo(ch, source, Modifier.size(width * k, height * k).padding(4.dp), fontSize)
+}
 
 /** The channel's logo per the Channel logos setting; the number tile while loading, on error and when there is none. */
 @Composable

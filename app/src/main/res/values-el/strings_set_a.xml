@@ -329,4 +329,6 @@
     <string name="set_a_account_connections">%1$d από %2$d συνδέσεις σε χρήση</string>
     <string name="set_a_time_offset_all">Χρονική μετατόπιση: όλοι οι οδηγοί</string>
     <string name="set_a_time_offset_all_expl">Ορίζει την ίδια μετατόπιση σε όλους τους παρακάτω οδηγούς. Ένα κανάλι με δική του μετατόπιση τη διατηρεί</string>
+    <string name="set_a_logo_size">Μέγεθος λογότυπου καναλιού</string>
+    <string name="set_a_logo_size_expl">Λογότυπο στην κεφαλίδα του οδηγού και στις πληροφορίες πλήρους οθόνης. Η μεσαία κεφαλίδα χωρά έως Μεγάλο· η μικρή μένει στο Μεσαίο</string>
 </resources>

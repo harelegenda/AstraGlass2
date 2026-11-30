@@ -330,4 +330,6 @@
     <string name="set_a_account_connections">%1$d of %2$d connections in use</string>
     <string name="set_a_time_offset_all">Time offset: all guides</string>
     <string name="set_a_time_offset_all_expl">Sets every guide below to the same offset. A channel with its own offset keeps it</string>
+    <string name="set_a_logo_size">Channel logo size</string>
+    <string name="set_a_logo_size_expl">Logo in the guide header and full-screen info. A Medium header fits up to Large; a Small header stays at Medium</string>
 </resources>

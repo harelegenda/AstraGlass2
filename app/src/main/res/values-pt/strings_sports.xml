@@ -83,4 +83,5 @@
     <string name="sports_col_ga">GC</string>
     <string name="sports_last5">Últimos 5</string>
     <string name="sports_region_asia">Ásia</string>
+    <string name="sports_all">Todos os desportos</string>
 </resources>

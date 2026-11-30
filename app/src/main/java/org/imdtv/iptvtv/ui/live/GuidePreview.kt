@@ -53,7 +53,6 @@ import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.data.settings.HeaderSize
-import org.imdtv.iptvtv.ui.ChannelLogo
 import kotlinx.coroutines.flow.first
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.repo.GuideProgramme
@@ -73,6 +72,9 @@ internal fun backgroundBitmap(colors: ThemeColors, density: androidx.compose.ui.
     return img
 }
 
+/** The full-screen player still shows the stream over the guide (#78): the preview must not take it yet. */
+val LocalHoldPreview = androidx.compose.runtime.compositionLocalOf { false }
+
 /** FADE blends the picture into the background (Glass); NONE is a plain box (Plus); RIM a glass edge (Liquid Glass). */
 enum class PreviewEdge { FADE, NONE, RIM }
 
@@ -82,7 +84,7 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
     val colors = LocalTheme.current.colors
     Box(modifier.size(530.dp, 300.dp).onGloballyPositioned { origin = it.positionInRoot() }) {
         // SurfaceView (PlayerView default): video goes to a hardware overlay, so playing it doesn't redraw the UI.
-        if (visible) {
+        if (visible && !LocalHoldPreview.current) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
                     useController = false
@@ -160,9 +162,9 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp)) { Column(if (beside) Modifier.width(300.dp) else Modifier) {
         // Sky, Small: a smaller logo so logo row, meta line and one description line fit the small header.
         val logo = @Composable {
-            Box(if (sky && size == HeaderSize.SMALL) Modifier.size(50.dp, 36.dp) else Modifier.size(60.dp, 43.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
-                ChannelLogo(ch, logoSource, Modifier.fillMaxSize().padding(4.dp))
-            }
+            // The header's height is fixed: Medium has room for Large, Small for no more.
+            val max = when (size) { HeaderSize.LARGE -> Float.MAX_VALUE; HeaderSize.MEDIUM -> 1.35f; HeaderSize.SMALL -> 1f }
+            if (sky && size == HeaderSize.SMALL) org.imdtv.iptvtv.ui.HeaderLogo(ch, logoSource, 50.dp, 36.dp, max) else org.imdtv.iptvtv.ui.HeaderLogo(ch, logoSource, 60.dp, 43.dp, max)
         }
         // Small header: logo beside a smaller title, so the hero fits in ~75dp.
         // Sky, Medium: the same, so the description fits under the meta line.
@@ -198,7 +200,7 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
         }
         if (size == HeaderSize.LARGE || sky) cur?.desc?.let {
             Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = Color(0xFFEAF0FF),
-                maxLines = if (!sky) 3 else if (size == HeaderSize.SMALL) 1 else 2, overflow = TextOverflow.Ellipsis,
+                maxLines = if (!sky) (if (org.imdtv.iptvtv.ui.LocalLogoScale.current > 1.35f) 2 else 3) else if (size == HeaderSize.SMALL) 1 else 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = if (sky && size != HeaderSize.LARGE) 2.dp else 7.dp))
         }
         if (cur != null && !later && !aired && size != HeaderSize.SMALL) {

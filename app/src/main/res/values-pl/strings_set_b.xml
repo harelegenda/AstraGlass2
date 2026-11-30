@@ -372,4 +372,7 @@
     <string name="set_b_autoplay_next_expl">Po zakończeniu odcinka zaczyna się następny</string>
     <string name="set_b_external_player">Zewnętrzny odtwarzacz</string>
     <string name="set_b_external_player_expl">Otwieraj filmy i seriale w innej aplikacji wideo. Kanały na żywo: przytrzymaj OK › Zewnętrzny odtwarzacz. Miejsce oglądania nie jest zapisywane</string>
+    <string name="set_b_timeshift">Pauza i przewijanie na żywo</string>
+    <string name="set_b_timeshift_expl">Zapisuje oglądany kanał w pamięci urządzenia (około 4 GB na godzinę w HD), aby można było wstrzymać i cofnąć. Działa z kanałami MPEG-TS (.ts), od następnego otwartego kanału</string>
+    <string name="set_b_timeshift_min">%1$d min</string>
 </resources>

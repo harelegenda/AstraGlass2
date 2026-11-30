@@ -137,6 +137,8 @@ class AppContainer(context: Context) {
 
     private val player = lazy {
         PlayerManager(appContext).also { p ->
+            // Live pause files a killed app left behind.
+            java.io.File(appContext.cacheDir, "timeshift").listFiles()?.let { old -> Thread { old.forEach { it.deleteRecursively() } }.start() }
             p.guard = { retry -> recordings.blocksWatching { main.post(retry) } }
             p.resolveLink = stalkerLinks::resolve
             p.smbSettings = { smbSettings(kotlinx.coroutines.runBlocking { settings.settings.first() }) } // on the player's loader thread

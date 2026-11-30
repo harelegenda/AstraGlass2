@@ -329,4 +329,6 @@
     <string name="set_a_account_connections">%2$d bağlantıdan %1$d kullanımda</string>
     <string name="set_a_time_offset_all">Saat farkı: tüm rehberler</string>
     <string name="set_a_time_offset_all_expl">Aşağıdaki tüm rehberlere aynı farkı uygular. Kendi farkı olan kanal onu korur</string>
+    <string name="set_a_logo_size">Kanal logosu boyutu</string>
+    <string name="set_a_logo_size_expl">Rehber başlığındaki ve tam ekran bilgisindeki logo. Orta başlık en fazla Büyük alır; küçük başlık Orta kalır</string>
 </resources>

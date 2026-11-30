@@ -372,4 +372,7 @@
     <string name="set_b_autoplay_next_expl">Όταν τελειώνει ένα επεισόδιο, ξεκινά το επόμενο</string>
     <string name="set_b_external_player">Εξωτερικό πρόγραμμα αναπαραγωγής</string>
     <string name="set_b_external_player_expl">Άνοιγμα ταινιών και σειρών σε άλλη εφαρμογή βίντεο. Ζωντανά κανάλια: κρατήστε OK › Εξωτερικό πρόγραμμα αναπαραγωγής. Το σημείο που μείνατε δεν αποθηκεύεται</string>
+    <string name="set_b_timeshift">Παύση και επιστροφή ζωντανά</string>
+    <string name="set_b_timeshift_expl">Κρατά το κανάλι που βλέπετε στον χώρο αποθήκευσης της συσκευής (περίπου 4 GB την ώρα σε HD), για παύση και επιστροφή. Λειτουργεί σε κανάλια MPEG-TS (.ts), από το επόμενο κανάλι που θα ανοίξετε</string>
+    <string name="set_b_timeshift_min">%1$d λεπτά</string>
 </resources>

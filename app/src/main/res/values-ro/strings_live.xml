@@ -147,4 +147,12 @@
     <string name="crash_copy">Copiază</string>
     <string name="crash_open_anyway">Deschide oricum</string>
     <string name="live_picker_now">Acum: %1$s</string>
+    <string name="multi_layout_pip">Aspect: imagine în imagine</string>
+    <string name="multi_layout_grid">Aspect: mozaic</string>
+    <string name="multi_make_main">Setează ca imagine principală</string>
+    <string name="live_paused">În pauză</string>
+    <string name="live_shift_pause">Pauză</string>
+    <string name="live_shift_play">Redare</string>
+    <string name="live_shift_back">Înapoi 30 de secunde</string>
+    <string name="live_shift_forward">Înainte 30 de secunde</string>
 </resources>

@@ -86,6 +86,9 @@ enum class EpgTextSize(@StringRes val labelRes: Int, val scale: Float) {
     XLARGE(R.string.set_a_size_xlarge, 1.2f), LARGE(R.string.set_a_size_large, 1.1f), MEDIUM(R.string.set_a_size_medium, 1f), SMALL(R.string.set_a_size_small, .88f)
 }
 
+/** Channel logo in the guide header and the info overlay (Appearance › Live TV, #80). */
+enum class LogoSize(@StringRes val labelRes: Int, val scale: Float) { MEDIUM(R.string.set_a_size_medium, 1f), LARGE(R.string.set_a_size_large, 1.35f), XLARGE(R.string.set_a_size_xlarge, 1.8f) }
+
 /** Settings › Channels › Channel display: what the TV guide's channel column shows. */
 enum class GuideChannelDisplay(@StringRes val labelRes: Int) { NAME(R.string.set_a_guide_display_name), LOGO(R.string.set_a_guide_display_logo), BOTH(R.string.set_a_guide_display_both) }
 
@@ -180,6 +183,10 @@ data class AppSettings(
     val markPlaying: Boolean = false,
     /** Series: the next episode starts when one ends (#71). */
     val autoplayNext: Boolean = false,
+    /** Live pause (#79): minutes of the channel watched kept on disk; 0 = off. */
+    val timeshiftMinutes: Int = 0,
+    /** Multi-Watch as picture in picture (#81); off = tiles. */
+    val multiPip: Boolean = false,
     /** Movies and series open in another video player app (#77). */
     val externalPlayer: Boolean = false,
     /** Movies and series start with subtitles in [subtitleLanguage] when the file has that language. */
@@ -229,6 +236,7 @@ data class AppSettings(
     val titleSize: TitleSize = TitleSize.LARGE,
     val vodTitleSize: TitleSize = TitleSize.LARGE,
     val epgTextSize: EpgTextSize = EpgTextSize.MEDIUM,
+    val logoSize: LogoSize = LogoSize.MEDIUM,
     val guideDisplay: GuideChannelDisplay = GuideChannelDisplay.NAME,
     val vodSort: VodSort = VodSort.PLAYLIST,
     /** Parental controls (App behaviour); [parentalPin] and [parentalWord] are hashes (Pin.hash), never the PIN itself. */
@@ -300,7 +308,7 @@ data class AppSettings(
     fun resetAppearance() = AppSettings().let { d ->
         copy(theme = d.theme, themeColour = d.themeColour, themeDark = d.themeDark, guideRows = d.guideRows, headerSize = d.headerSize,
             previewFade = d.previewFade, themeLooks = emptyMap(), multiLineGuide = d.multiLineGuide, wideGuideNames = d.wideGuideNames, markPlaying = d.markPlaying, showDateTime = d.showDateTime,
-            showDate = d.showDate, clock24h = d.clock24h, playerClock = d.playerClock, epgTextSize = d.epgTextSize)
+            showDate = d.showDate, clock24h = d.clock24h, playerClock = d.playerClock, epgTextSize = d.epgTextSize, logoSize = d.logoSize)
     }
 
     fun clamped() = copy(

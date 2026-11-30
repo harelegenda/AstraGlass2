@@ -147,4 +147,12 @@
     <string name="crash_copy">Kopyala</string>
     <string name="crash_open_anyway">Yine de aç</string>
     <string name="live_picker_now">Şimdi: %1$s</string>
+    <string name="multi_layout_pip">Düzen: resim içinde resim</string>
+    <string name="multi_layout_grid">Düzen: kutular</string>
+    <string name="multi_make_main">Ana görüntü yap</string>
+    <string name="live_paused">Duraklatıldı</string>
+    <string name="live_shift_pause">Duraklat</string>
+    <string name="live_shift_play">Oynat</string>
+    <string name="live_shift_back">30 saniye geri</string>
+    <string name="live_shift_forward">30 saniye ileri</string>
 </resources>

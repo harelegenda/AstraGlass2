@@ -372,4 +372,7 @@
     <string name="set_b_autoplay_next_expl">Kur mbaron një episod, fillon tjetri</string>
     <string name="set_b_external_player">Luajtës i jashtëm</string>
     <string name="set_b_external_player_expl">Hap filmat dhe serialet në një aplikacion tjetër video. Kanalet live: mbaj OK › Luajtës i jashtëm. Vendi ku mbetët nuk ruhet</string>
+    <string name="set_b_timeshift">Pauzë dhe kthim në transmetim</string>
+    <string name="set_b_timeshift_expl">Ruan kanalin që po shikon në memorien e kësaj pajisjeje (rreth 4 GB në orë në HD), që të mund të ndalosh dhe të kthehesh. Funksionon me kanale MPEG-TS (.ts), nga kanali tjetër që hap</string>
+    <string name="set_b_timeshift_min">%1$d minuta</string>
 </resources>

@@ -147,4 +147,12 @@
     <string name="crash_copy">Kopieren</string>
     <string name="crash_open_anyway">Trotzdem öffnen</string>
     <string name="live_picker_now">Jetzt: %1$s</string>
+    <string name="multi_layout_pip">Layout: Bild im Bild</string>
+    <string name="multi_layout_grid">Layout: Kacheln</string>
+    <string name="multi_make_main">Als Hauptbild</string>
+    <string name="live_paused">Pausiert</string>
+    <string name="live_shift_pause">Pause</string>
+    <string name="live_shift_play">Wiedergabe</string>
+    <string name="live_shift_back">30 Sekunden zurück</string>
+    <string name="live_shift_forward">30 Sekunden vor</string>
 </resources>

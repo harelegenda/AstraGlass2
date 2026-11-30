@@ -3,7 +3,6 @@ package org.imdtv.iptvtv.ui.live
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
 
-import org.imdtv.iptvtv.ui.ChannelLogo
 import androidx.compose.ui.draw.clip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -121,9 +120,7 @@ fun PlusGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
                 programmes[ch.id].orEmpty().firstOrNull { it.start <= at && at < it.stop }
             } }.value
             Row(Modifier.padding(start = 40.dp, top = 52.dp).width(570.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(70.dp, 50.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
-                ChannelLogo(ch, logoSource, Modifier.fillMaxSize().padding(4.dp))
-            }
+            org.imdtv.iptvtv.ui.HeaderLogo(ch, logoSource, 70.dp, 50.dp)
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (cur != null) "${if (dayDate(cur.start) != dayDate(now)) "${dayDate(cur.start)} " else ""}${clockTime(cur.start)}  ${cur.title}" else ch.displayName(strip), fontSize = 15.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current,

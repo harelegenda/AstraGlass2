@@ -372,4 +372,7 @@
     <string name="set_b_autoplay_next_expl">Endet eine Folge, startet die nächste</string>
     <string name="set_b_external_player">Externer Player</string>
     <string name="set_b_external_player_expl">Filme und Serien in einer anderen Player-App öffnen. Live-Sender: OK halten › Externer Player. Die Position wird nicht gespeichert</string>
+    <string name="set_b_timeshift">Live-Pause und Zurückspulen</string>
+    <string name="set_b_timeshift_expl">Speichert den laufenden Sender auf diesem Gerät (etwa 4 GB pro Stunde in HD), damit du pausieren und zurückspulen kannst. Für MPEG-TS-Sender (.ts), ab dem nächsten geöffneten Sender</string>
+    <string name="set_b_timeshift_min">%1$d Minuten</string>
 </resources>

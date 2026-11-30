@@ -89,4 +89,6 @@
     <string name="sports_col_ga">GA</string>
     <string name="sports_last5">Last 5</string>
     <string name="sports_region_asia">Asia</string>
+    <string name="sports_all">All sports</string>
+    <string name="sports_sport_nascar" translatable="false">NASCAR</string>
 </resources>

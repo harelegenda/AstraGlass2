@@ -104,7 +104,7 @@ fun sportName(s: Sport) = stringResource(when (s) {
     Sport.FOOTBALL -> R.string.sports_sport_football; Sport.AMERICAN_FOOTBALL -> R.string.sports_sport_american_football
     Sport.BASKETBALL -> R.string.sports_sport_basketball; Sport.HOCKEY -> R.string.sports_sport_hockey
     Sport.RUGBY -> R.string.sports_sport_rugby; Sport.CRICKET -> R.string.sports_sport_cricket
-    Sport.F1 -> R.string.sports_sport_f1; Sport.GOLF -> R.string.sports_sport_golf; Sport.MMA -> R.string.sports_sport_mma
+    Sport.F1 -> R.string.sports_sport_f1; Sport.GOLF -> R.string.sports_sport_golf; Sport.MMA -> R.string.sports_sport_mma; Sport.NASCAR -> R.string.sports_sport_nascar
 })
 
 @Composable
@@ -231,8 +231,12 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
         Row(Modifier.zIndex(1f).padding(start = 24.dp, top = 62.dp).focusProperties { enter = { pageFocus } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The sport first: every page below is for it (the open page stays, now for the sport picked).
             val sports = Sport.entries.filter { it.key in s.sports }
-            DropDown(stringResource(R.string.sports_change_sport, sportName(sport)), sports.map { sportName(it) }, sports.indexOf(sport)) { i ->
-                vm.update { it.copy(sportsSport = sports[i].key) }
+            // All sports is for Games; the other pages are always one sport's.
+            val allLabel = stringResource(R.string.sports_all)
+            val all = s.sportsSport == ALL_SPORTS && page == SportsPage.GAMES
+            DropDown(stringResource(R.string.sports_change_sport, if (all) allLabel else sportName(sport)), listOf(allLabel) + sports.map { sportName(it) }, if (all) 0 else sports.indexOf(sport) + 1) { i ->
+                vm.update { it.copy(sportsSport = if (i == 0) ALL_SPORTS else sports[i - 1].key) }
+                if (i == 0) vm.page.value = SportsPage.GAMES
             }
             PagePill(R.string.sports_games, SportsPage.GAMES)
             PagePill(R.string.sports_fav_teams, SportsPage.TEAMS)
@@ -245,7 +249,7 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
         // Back from a page: focus its row of pills (the page's own items have gone).
         LaunchedEffect(page) { if (pillsAfterBack) { pillsAfterBack = false; androidx.compose.runtime.withFrameNanos { }; runCatching { pageFocus.requestFocus() } } }
         when (page) {
-            SportsPage.GAMES -> GamesPage(vm, live, s, sport, screen, onFull, onMatch)
+            SportsPage.GAMES -> GamesPage(vm, live, s, vm.gameSports(s), screen, onFull, onMatch)
             SportsPage.TEAMS -> TeamsPage(vm, s, sport)
             SportsPage.LEAGUES -> LeaguesPage(vm, s, sport)
             SportsPage.STANDINGS -> StandingsPage(vm, s, sport)
@@ -274,7 +278,7 @@ fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) ->
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sport: Sport, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
+private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sports: List<Sport>, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
     val offset by vm.dayOffset.collectAsState()
     val fetched by vm.games.collectAsState()
     val failed by vm.failed.collectAsState()
@@ -282,10 +286,10 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     val lineups by vm.lineupsOut.collectAsState()
     val strip by live.strip.collectAsState()
     val colors = LocalTheme.current.colors
-    LaunchedEffect(sport, offset) { vm.poll(sport, offset, strip) } // stops when the page closes: no calls off screen
+    LaunchedEffect(sports, offset) { vm.poll(sports, offset, strip) } // stops when the page closes: no calls off screen
     // The channel search index (47k names) builds while ESPN answers, not after it on the first lookup.
     LaunchedEffect(strip) { vm.warm(strip) }
-    LaunchedEffect(sport) { if (sport == Sport.F1) vm.loadDriverTeams() }
+    LaunchedEffect(sports) { if (Sport.F1 in sports) vm.loadDriverTeams() }
     val driverTeams by vm.driverTeams.collectAsState()
     // Day strip
     Row(Modifier.padding(start = 24.dp, top = 98.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -330,9 +334,9 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
             add(stringResource(R.string.multi_add) to { close(); scope.launch { vm.onTv(g, strip)?.takeIf { it.liveAt(System.currentTimeMillis()) }?.let { live.multiWatch.tryEmit(it.ch) } ?: vm.preview(g, strip) } })
             // F1: both "sides" are the Grand Prix; teams are followed on Favourite teams.
             if (g.race == null) for (side in listOf(g.home, g.away)) {
-                val key = teamKey(sport, side.id)
+                val key = teamKey(g.league.sport, side.id)
                 if (key in favTeams) add(stringResource(R.string.sports_fav_remove, side.name) to { close(); vm.update { st -> st.copy(sportsTeams = st.sportsTeams.filterNot { favouriteTeamKey(it) == key }.toSet()) } })
-                else add(stringResource(R.string.sports_fav_add, side.name) to { close(); vm.update { st -> st.copy(sportsTeams = st.sportsTeams + favouriteKey(sport, side.id, side.name)) } })
+                else add(stringResource(R.string.sports_fav_add, side.name) to { close(); vm.update { st -> st.copy(sportsTeams = st.sportsTeams + favouriteKey(g.league.sport, side.id, side.name)) } })
             }
         }, onDismiss = close)
     }
@@ -420,14 +424,15 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     Box(Modifier.padding(start = 24.dp, top = 356.dp, end = 24.dp, bottom = 12.dp).fillMaxSize().panel().padding(horizontal = 12.dp, vertical = 6.dp)) {
         if (fetched != null && rest.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.sports_no_games else R.string.sports_no_other_games), fontSize = 12.sp,
             color = colors.muted, modifier = Modifier.align(Alignment.Center))
-        val sections = remember(rest, s.sportsLeagues) { rest.groupBy { it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
+        val sections = remember(rest, s.sportsLeagues) { rest.groupBy { it.league.sport.key + it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
             .sortedBy { it.second.first().league.id !in s.sportsLeagues } }
         // Each league is exactly 76 dp (16 heading + 4 + 56 cards) and two plus their gap fill the panel, so no row is cut off at the bottom.
         // Exactly four cards across: with scroll-only-if-needed, moving along shifts by whole cards, none half off the edge.
         androidx.compose.foundation.layout.BoxWithConstraints {
         val cardW = (maxWidth - 6.dp * 3) / 4
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(sections, key = { it.first }) { (name, games) ->
+            items(sections, key = { it.first }) { (_, games) ->
+                val name = games.first().leagueName
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(16.dp).padding(start = 2.dp)) {
                         Badge(games.first().leagueLogo, 14.dp)

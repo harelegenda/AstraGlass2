@@ -372,4 +372,7 @@
     <string name="set_b_autoplay_next_expl">När ett avsnitt slutar börjar nästa</string>
     <string name="set_b_external_player">Extern spelare</string>
     <string name="set_b_external_player_expl">Öppna filmer och serier i en annan videoapp. Livekanaler: håll OK › Extern spelare. Var du slutade sparas inte</string>
+    <string name="set_b_timeshift">Pausa och spola tillbaka live</string>
+    <string name="set_b_timeshift_expl">Sparar kanalen du ser på enhetens lagring (cirka 4 GB i timmen i HD) så att du kan pausa och gå tillbaka. Fungerar med MPEG-TS-kanaler (.ts), från nästa kanal du öppnar</string>
+    <string name="set_b_timeshift_min">%1$d minuter</string>
 </resources>

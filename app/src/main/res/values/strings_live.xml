@@ -144,4 +144,12 @@
     <string name="multi_add_channel">Add channel</string>
     <string name="multi_locked">Locked</string>
     <string name="live_picker_now">Now: %1$s</string>
+    <string name="multi_layout_pip">Layout: picture in picture</string>
+    <string name="multi_layout_grid">Layout: tiles</string>
+    <string name="multi_make_main">Make main picture</string>
+    <string name="live_paused">Paused</string>
+    <string name="live_shift_pause">Pause</string>
+    <string name="live_shift_play">Play</string>
+    <string name="live_shift_back">Back 30 seconds</string>
+    <string name="live_shift_forward">Forward 30 seconds</string>
 </resources>

@@ -329,4 +329,6 @@
     <string name="set_a_account_connections">%1$d av %2$d anslutningar används</string>
     <string name="set_a_time_offset_all">Tidsförskjutning: alla guider</string>
     <string name="set_a_time_offset_all_expl">Ger alla guider nedan samma förskjutning. En kanal med egen förskjutning behåller den</string>
+    <string name="set_a_logo_size">Storlek på kanallogga</string>
+    <string name="set_a_logo_size_expl">Logga i guidens huvud och i helskärmsinfon. Ett medelstort huvud rymmer högst Stor; ett litet stannar på Medel</string>
 </resources>

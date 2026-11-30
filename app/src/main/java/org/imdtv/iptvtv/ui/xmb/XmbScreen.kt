@@ -292,7 +292,7 @@ fun XmbScreen(
                     if (d < -3 || d > 6) return@forEachIndexed
                     val y = FOCUS_Y + ITEM_H * d + if (d > 0) 26.dp else 0.dp
                     Row(Modifier.offset(x = listX, y = y).width(250.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp, 30.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x22FFFFFF)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(42.dp, 30.dp), contentAlignment = Alignment.Center) {
                             ChannelLogo(ch, logoSource, Modifier.fillMaxSize().padding(2.dp))
                         }
                         Column(Modifier.padding(start = 10.dp).weight(1f)) {

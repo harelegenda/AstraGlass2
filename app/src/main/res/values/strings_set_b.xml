@@ -372,4 +372,7 @@
     <string name="set_b_autoplay_next_expl">When an episode ends, the next one starts</string>
     <string name="set_b_external_player">External player</string>
     <string name="set_b_external_player_expl">Open movies and series in another video player app. Live channels: hold OK › External player. Where you left off isn\'t saved</string>
+    <string name="set_b_timeshift">Live pause and rewind</string>
+    <string name="set_b_timeshift_expl">Keeps the channel you are watching on this device\'s storage (about 4 GB an hour in HD), so you can pause and go back. Works on MPEG-TS (.ts) channels, from the next channel you open</string>
+    <string name="set_b_timeshift_min">%1$d minutes</string>
 </resources>

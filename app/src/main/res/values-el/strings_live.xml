@@ -147,4 +147,12 @@
     <string name="crash_copy">Αντιγραφή</string>
     <string name="crash_open_anyway">Άνοιγμα ούτως ή άλλως</string>
     <string name="live_picker_now">Τώρα: %1$s</string>
+    <string name="multi_layout_pip">Διάταξη: εικόνα μέσα σε εικόνα</string>
+    <string name="multi_layout_grid">Διάταξη: πλακίδια</string>
+    <string name="multi_make_main">Ορισμός ως κύρια εικόνα</string>
+    <string name="live_paused">Σε παύση</string>
+    <string name="live_shift_pause">Παύση</string>
+    <string name="live_shift_play">Αναπαραγωγή</string>
+    <string name="live_shift_back">Πίσω 30 δευτερόλεπτα</string>
+    <string name="live_shift_forward">Μπροστά 30 δευτερόλεπτα</string>
 </resources>
