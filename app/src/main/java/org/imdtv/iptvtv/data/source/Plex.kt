@@ -214,7 +214,7 @@ class PlexSource(
     }
 
     override suspend fun intro(id: String) = get(url("/library/metadata/$id", "includeMarkers" to "1")).items.firstOrNull()
-        ?.markers?.firstOrNull { it.type == "intro" && it.end > it.start }?.let { it.start..it.end }
+        ?.markers.also { Log.i("IptvVod", "Plex markers: ${it?.map { m -> m.type }}") }?.firstOrNull { it.type == "intro" && it.end > it.start }?.let { it.start..it.end }
 
     /** #47: Plex lists a sidecar .srt/.ass/.vtt as a subtitle stream (type 3) with its own key; embedded ones have none. */
     override suspend fun subtitles(id: String) = get(url("/library/metadata/$id")).items.firstOrNull()?.media?.firstOrNull()?.parts?.firstOrNull()
