@@ -181,7 +181,11 @@ data class AppSettings(
     val multiLineGuide: Boolean = false,
     /** Twice the guide's channel column, and the channel name beside the header logo (#20). */
     val wideGuideNames: Boolean = false,
-    /** Movies and series start with subtitles in [subtitleLanguage] when the file has that language. */
+    /** Device-local credential; deliberately excluded from backup DTOs. */
+    /** Empty restores keyless mode after removing the personal key. */
+    val openSubtitlesApiKey: String = "",
+    val onlineSubtitleLanguage: String? = null,
+    /** Movies and series start with subtitles in [subtitleLanguage] when available. */
     val subtitlesOn: Boolean = false,
     /** ISO 639-1 code; null = the TV's language. */
     val subtitleLanguage: String? = null,
@@ -342,4 +346,4 @@ fun guideRowChoices(h: HeaderSize, liquid: Boolean): List<Int> =
 
 /** The Subtitle language choices besides "TV language" (ISO 639-1); shown sorted by display name. */
 val SUBTITLE_LANGUAGES = listOf("ar", "bg", "bs", "cs", "da", "de", "el", "en", "es", "et", "fa", "fi", "fr", "he", "hi", "hr",
-    "hu", "id", "it", "ja", "ko", "nl", "no", "pl", "pt", "ro", "ru", "sk", "sv", "th", "tr")
+    "hu", "id", "it", "ja", "ko", "nl", "no", "pl", "pt", "ro", "ru", "sr", "sk", "sv", "th", "tr")

@@ -105,6 +105,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val wideGuideNames = booleanPreferencesKey("wide_guide_names")
     private val guideRows = intPreferencesKey("guide_rows")
     private val multiLineGuide = booleanPreferencesKey("multi_line_guide")
+    private val openSubtitlesApiKey = stringPreferencesKey("opensubtitles_api_key")
+    private val onlineSubtitleLanguage = stringPreferencesKey("online_subtitle_language")
     private val subtitlesOn = booleanPreferencesKey("subtitles_on")
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
     private val smbBackupFolder = stringPreferencesKey("smb_backup_folder")
@@ -207,6 +209,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             wideGuideNames = this[wideGuideNames] ?: d.wideGuideNames,
             guideRows = this[guideRows] ?: d.guideRows,
             multiLineGuide = this[multiLineGuide] ?: d.multiLineGuide,
+            openSubtitlesApiKey = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[openSubtitlesApiKey]).orEmpty(),
+            onlineSubtitleLanguage = this[onlineSubtitleLanguage],
             subtitlesOn = this[subtitlesOn] ?: d.subtitlesOn,
             subtitleLanguage = this[subtitleLanguage],
             backupFolder = this[backupFolder],
@@ -296,6 +300,11 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[showRecent] = s.showRecent
         this[railHoldJump] = s.railHoldJump
         this[wideGuideNames] = s.wideGuideNames
+        val cleanSubtitleKey = org.imdtv.iptvtv.data.subtitles.OnlineSubtitleRepository.cleanApiKey(s.openSubtitlesApiKey)
+        if (cleanSubtitleKey.isEmpty()) remove(openSubtitlesApiKey)
+        else if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[openSubtitlesApiKey]).orEmpty() != cleanSubtitleKey)
+            this[openSubtitlesApiKey] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(cleanSubtitleKey)
+        s.onlineSubtitleLanguage?.let { this[onlineSubtitleLanguage] = it } ?: remove(onlineSubtitleLanguage)
         this[subtitlesOn] = s.subtitlesOn
         this[guideRows] = s.guideRows
         this[multiLineGuide] = s.multiLineGuide

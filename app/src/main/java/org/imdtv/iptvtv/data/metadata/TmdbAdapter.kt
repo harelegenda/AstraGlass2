@@ -22,11 +22,12 @@ enum class PlotSource { PROVIDER, TMDB }
 data class MetadataResult(val plot: String?, val episodes: List<Episode>,
     val plotSource: PlotSource = PlotSource.PROVIDER, val plotLanguage: String? = null,
     val translated: Boolean = false,
-    val episodeDescriptions: Map<String, EpisodeDescription> = emptyMap())
+    val episodeDescriptions: Map<String, EpisodeDescription> = emptyMap(),
+    val tmdbId: Long? = null, val imdbId: String? = null, val originalTitle: String? = null)
 
 data class EpisodeDescription(val source: PlotSource, val language: String?, val original: String)
 
-internal const val TMDB_CACHE_VERSION = "v9"
+internal const val TMDB_CACHE_VERSION = "v10"
 
 @Serializable internal data class TmdbSearchSignals(val popularity: Double = 0.0, val vote_count: Long = 0)
 
@@ -210,17 +211,33 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         return null
     }
 
+    /** Identity lookup deliberately does not fetch plots, translations or seasons. */
+    internal fun resolveImdb(kind: Kind, title: String, year: Int?, tmdbId: Long?, imdbId: String?, options: MetadataOptions): String? {
+        imdbId?.takeIf { it.matches(Regex("tt\\d+")) }?.let { return it }
+        val id = tmdbId?.takeIf { it > 0 }?.toString() ?: resolve(kind, title, year, null, options) ?: return null
+        val type = if (kind == Kind.MOVIE) "movie" else "tv"
+        val data = cached("$TMDB_CACHE_VERSION|tmdb|$type|$id|identity", {
+            request("$type/$id", mapOf("append_to_response" to "external_ids"), options.credential)
+        }, { !it.text("imdb_id").isNullOrBlank() || !(it["external_ids"] as? JsonObject)?.text("imdb_id").isNullOrBlank() })
+        return sequenceOf(data.text("imdb_id"), (data["external_ids"] as? JsonObject)?.text("imdb_id"))
+            .filterNotNull().firstOrNull { it.matches(Regex("tt\\d+")) }
+    }
+
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
         episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }): MetadataResult {
         val id = resolve(kind, title, year, imdbId, options, detailYear, genre) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         var translatedPlot: String? = null
         var plotLanguage: String? = null
+        var resolvedImdb = imdbId?.takeIf { Regex("tt\\d+").matches(it) }
+        var originalTitle: String? = null
         for (language in tmdbLanguageFallbacks(options.language)) {
             try {
                 val data = cached("$TMDB_CACHE_VERSION|tmdb|$type|$id|detail|$language", {
-                    request("$type/$id", mapOf("language" to language), options.credential)
+                    request("$type/$id", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
                 }, { !it.text("overview").isNullOrBlank() })
+                resolvedImdb = data.text("imdb_id")?.takeIf { Regex("tt\\d+").matches(it) } ?: (data["external_ids"] as? JsonObject)?.text("imdb_id")?.takeIf { Regex("tt\\d+").matches(it) } ?: resolvedImdb
+                originalTitle = data.text("original_title") ?: data.text("original_name")
                 translatedPlot = data.text("overview")?.takeIf { it.isNotBlank() }
                 if (translatedPlot != null) { plotLanguage = language; break }
             } catch (e: CancellationException) { throw e }
@@ -228,7 +245,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         }
         onPlot(translatedPlot ?: plot)
         val selected = transformPlot(MetadataResult(translatedPlot ?: plot, episodes,
-            if (translatedPlot != null) PlotSource.TMDB else PlotSource.PROVIDER, plotLanguage))
+            if (translatedPlot != null) PlotSource.TMDB else PlotSource.PROVIDER, plotLanguage, tmdbId = id.toLongOrNull(), imdbId = resolvedImdb, originalTitle = originalTitle))
         val origins = mutableMapOf<String, EpisodeDescription>()
         return selected.copy(episodeDescriptions = origins, episodes =
             if (kind == Kind.SERIES && !descriptionOnly) enrichEpisodes(id, episodes, covers, options, origins) else episodes)
@@ -253,7 +270,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                         (language == tmdbLanguageFallbacks(options.language).first() && it.thumb.isNullOrBlank())) }) continue
                 try {
                     val data = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|season|$season|$language", {
-                        request("tv/$id/season/$season", mapOf("language" to language), options.credential)
+                        request("tv/$id/season/$season", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
                     }, { it.items("episodes").isNotEmpty() && it.items("episodes").all { ep -> !ep.text("overview").isNullOrBlank() } })
                     val byNumber = data.items("episodes").groupBy { it.text("episode_number")?.toIntOrNull() }
                     result = result.map { ep ->

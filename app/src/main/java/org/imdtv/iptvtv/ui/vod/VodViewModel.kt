@@ -266,6 +266,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val subtitleMetadata = mutableMapOf<Long, org.imdtv.iptvtv.data.metadata.MetadataResult>()
+    val subtitleSearchContext get() = player.subtitleSearchContext
     private var lastDetailItem: VodItem? = null
     private fun currentAppLanguage(): String = org.imdtv.iptvtv.ui.AppLanguage.get(getApplication())
         .ifBlank { java.util.Locale.getDefault().toLanguageTag() }
@@ -334,6 +336,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                                 details.value = details.value + (item.id to (details.value[item.id] ?: d).copy(plot = plot))
                         } })
                     if (isCurrent() && currentAppLanguage() == appLanguage) {
+                        subtitleMetadata[item.id] = enriched
                         episodeOrigins[item.id] = enriched.episodeDescriptions
                         details.value = details.value + (item.id to d.copy(plot = enriched.plot, episodes = enriched.episodes.map {
                             it.copy(plot = translatedEpisodes[item.id to it.remoteId] ?: it.plot)
@@ -423,7 +426,15 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private fun startPlay(p: ProviderEntity?, url: String, item: VodItem?, episode: String, startMs: Long,
                           subs: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList()) {
-        player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs,
+        val ep = details.value[item?.id]?.episodes?.find { it.remoteId == episode }
+        val meta = subtitleMetadata[item?.id]
+        val searchContext = item?.let {
+            org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext(0, episode.isNotEmpty(), it.name,
+                org.imdtv.iptvtv.data.metadata.cleanSeriesTitle(meta?.originalTitle ?: it.name), meta?.tmdbId,
+                meta?.imdbId ?: it.remoteId.takeIf { id -> Regex("tt\\d+").matches(id) },
+                it.year ?: details.value[it.id]?.year, ep?.season, ep?.number, currentAppLanguage(), meta?.originalTitle)
+        }
+        player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs, subtitleContext = searchContext,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY)
         learn?.cancel()
         if (item == null) return

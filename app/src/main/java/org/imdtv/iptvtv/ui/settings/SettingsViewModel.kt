@@ -83,6 +83,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         metadataCacheStatus.value = if (c.metadataCache.clear()) R.string.metadata_cache_cleared else R.string.metadata_cache_error
     } }
 
+    internal suspend fun saveSubtitleKey(value: String): SubtitleKeySaveResult = saveReceivedSubtitleKey(value) { key ->
+        c.settings.update { it.copy(openSubtitlesApiKey = key) }
+    }
+
     fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch {
         c.settings.update(change)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -527,3 +531,13 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 /** Xtream and Stalker (MAC) always; M3U when its backed-up address had its login taken out. */
 fun needsLogin(p: BPlaylist) = p.type == org.imdtv.iptvtv.data.db.ProviderType.XTREAM.name || p.type == org.imdtv.iptvtv.data.db.ProviderType.STALKER.name ||
     (p.type == org.imdtv.iptvtv.data.db.ProviderType.M3U.name && org.imdtv.iptvtv.data.security.hasLoginPlaceholders(p.url))
+
+internal enum class SubtitleKeySaveResult { SAVED, EMPTY, FAILED }
+
+internal suspend fun saveReceivedSubtitleKey(value: String, persist: suspend (String) -> Unit): SubtitleKeySaveResult {
+    val key = org.imdtv.iptvtv.data.subtitles.OnlineSubtitleRepository.cleanApiKey(value)
+    if (key.isEmpty()) return SubtitleKeySaveResult.EMPTY
+    return try { persist(key); SubtitleKeySaveResult.SAVED }
+    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+    catch (_: Exception) { SubtitleKeySaveResult.FAILED }
+}

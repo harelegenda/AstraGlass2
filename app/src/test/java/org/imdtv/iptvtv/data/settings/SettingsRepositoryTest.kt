@@ -29,6 +29,25 @@ class SettingsRepositoryTest {
 
     @After fun tearDown() = scope.cancel()
 
+    @Test fun removePersonalKeyRestoresKeylessMode() = runTest {
+        prefs.edit { it[stringPreferencesKey("opensubtitles_api_key")] = "secret" }
+        assertEquals("secret", repo.settings.first().openSubtitlesApiKey)
+        repo.update { it.copy(openSubtitlesApiKey = "") }
+        assertEquals("", repo.settings.first().openSubtitlesApiKey)
+        assertNull(prefs.data.first()[stringPreferencesKey("opensubtitles_api_key")])
+    }
+    @Test fun phoneKeyIsTrimmedSavedImmediatelyAndReportsOutcome() = runTest {
+        var stored = "existing"
+        val form = org.imdtv.iptvtv.data.support.parseForm("key=%20new-key%20")
+        val saved = org.imdtv.iptvtv.ui.settings.saveReceivedSubtitleKey(form["key"]!!) { stored = it }
+        assertEquals(org.imdtv.iptvtv.ui.settings.SubtitleKeySaveResult.SAVED, saved)
+        assertEquals("new-key", stored)
+        assertEquals(org.imdtv.iptvtv.ui.settings.SubtitleKeySaveResult.EMPTY,
+            org.imdtv.iptvtv.ui.settings.saveReceivedSubtitleKey("  ") { stored = it })
+        assertEquals("new-key", stored)
+        assertEquals(org.imdtv.iptvtv.ui.settings.SubtitleKeySaveResult.FAILED,
+            org.imdtv.iptvtv.ui.settings.saveReceivedSubtitleKey("key") { throw java.io.IOException("storage") })
+    }
     @Test fun lastLiveEntrySurvivesReloadAndCanBeCleared() = runTest {
         for (key in listOf("favourites", "custom:42")) {
             repo.update { it.copy(lastLiveChannelId = 42L, lastLiveEntryKey = key) }
@@ -53,6 +72,18 @@ class SettingsRepositoryTest {
         val loaded = SettingsRepository(prefs).settings.first()
         assertFalse(loaded.autoTranslateDescriptions)
         assertFalse(loaded.cacheMetadataLocally)
+    }
+    @Test fun onlineSubtitleSettingsFailClosedWithoutKeystore() = runTest {
+        // Robolectric API 25 has no AndroidKeyStore: never fall back to a plaintext key.
+        assertTrue(runCatching { repo.update { it.copy(openSubtitlesApiKey = "private-key") } }.isFailure)
+        assertFalse(prefs.data.first().asMap().values.any { it == "private-key" })
+        assertEquals("", repo.settings.first().openSubtitlesApiKey)
+        repo.update { it.copy(onlineSubtitleLanguage = "sr") }
+        assertEquals("sr", SettingsRepository(prefs).settings.first().onlineSubtitleLanguage)
+        val backup = org.imdtv.iptvtv.data.backup.BSettings.of(AppSettings(openSubtitlesApiKey = "private-key"))
+        assertFalse(backup.toString().contains("private-key"))
+        repo.update { it.copy(onlineSubtitleLanguage = null) }
+        assertNull(repo.settings.first().onlineSubtitleLanguage)
     }
     @Test fun defaultsMatchSpec() = runTest { assertEquals(AppSettings(), repo.settings.first()) }
 
@@ -115,7 +146,7 @@ class SettingsRepositoryTest {
 
     @Test fun channelsInGuideFollowsHeaderSize() {
         val med = AppSettings().withHeader(HeaderSize.MEDIUM)
-        assertEquals(7, med.guideRows)                        // 5 at Large ≈ 6.6 at Medium on a 1080p TV
+        assertEquals(7, med.guideRows)                        // 5 at Large Ã¢â€°Ë† 6.6 at Medium on a 1080p TV
         assertEquals(5, med.withHeader(HeaderSize.LARGE).guideRows)
         assertEquals((8..14).toList(), guideRowChoices(HeaderSize.SMALL, liquid = false))
         assertEquals(14, AppSettings(guideRows = 9).withHeader(HeaderSize.SMALL).guideRows)

@@ -11,8 +11,7 @@ data class PhoneField(val key: String, val label: String, val value: String = ""
 
 /**
  * Add / edit playlist from a phone: serves a form at /[path] on the local network (a short address people can type) and
- * hands the first submitted form to [onSubmit] (then stops). No secret is ever in the page, and a sent form only fills the
- * TV's fields (Save is still pressed on the TV), so the guessable address is acceptable. [types] non-empty = a type picker; each field shows only for its [PhoneField.types].
+ * hands the first submitted form to [onSubmit] (then stops). No secret is ever in the page, and the caller decides whether a received form fills TV fields or is saved immediately. [types] non-empty = a type picker; each field shows only for its [PhoneField.types].
  */
 class PhoneFormServer(
     addr: InetAddress, private val path: String, private val title: String, private val types: List<String>, private val type: String,
@@ -54,7 +53,13 @@ class PhoneFormServer(
             "POST" -> {
                 val len = Regex("(?im)^content-length:\\s*(\\d+)").find(head)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it in 0..MAX_BODY }
                     ?: return reply("413 Payload Too Large", "")
-                val body = ByteArray(len).also { var n = 0; while (n < len) { val r = inp.read(it, n, len - n); if (r < 0) break; n += r } }
+                val body = ByteArray(len)
+                var received = 0
+                while (received < len) {
+                    val count = inp.read(body, received, len - received)
+                    if (count < 0) return reply("400 Bad Request", "")
+                    received += count
+                }
                 onSubmit(parseForm(String(body, Charsets.UTF_8)))
                 reply("200 OK", shell("<p>${esc(doneText)}</p>"))
                 stop() // one form per QR code

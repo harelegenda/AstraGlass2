@@ -26,6 +26,28 @@ import org.w3c.dom.Element
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25], application = Application::class)
 class BosnianLocalizationTest {
+    @Test fun timingLabelsAreLocalized() {
+        for (id in listOf(R.string.vod_os_sync, R.string.vod_os_set_now, R.string.vod_os_previous_cue,
+            R.string.vod_os_next_cue, R.string.vod_os_sync_range, R.string.vod_os_fps_detected)) {
+            val texts = listOf("en", "de", "bs").map { localized(it).getString(id) }
+            assertEquals(3, texts.distinct().size)
+        }
+    }
+    @Test fun subtitleSaveFeedbackIsLocalized() {
+        for (id in listOf(R.string.set_b_os_remove, R.string.vod_os_delay_applying, R.string.vod_os_delay_applied, R.string.vod_os_auth_error, R.string.vod_os_http_error, R.string.set_b_os_saved, R.string.set_b_os_empty, R.string.set_b_os_save_error, R.string.set_b_os_received)) {
+            val texts = listOf("en", "de", "bs").map { localized(it).getString(id) }
+            assertTrue(texts.all { it.isNotBlank() })
+            assertEquals(3, texts.distinct().size)
+        }
+    }
+    @Test fun onlineSubtitleLabelsAreLocalized() {
+        assertTrue(SUBTITLE_LANGUAGES.contains("sr"))
+        assertEquals("Jezik online titlova", localized("bs").getString(R.string.set_b_os_language))
+        for (tag in listOf("en", "de", "bs")) {
+            assertTrue(localized(tag).getString(R.string.set_b_os_help).contains("opensubtitles.com/consumers"))
+            assertTrue(localized(tag).getString(R.string.vod_os_setup).isNotBlank())
+        }
+    }
     @Test fun backupStorageLabelsAreLocalized() {
         assertEquals("Device storage", localized("en").getString(R.string.backup_device))
         assertEquals("Ger\u00e4tespeicher", localized("de").getString(R.string.backup_device))

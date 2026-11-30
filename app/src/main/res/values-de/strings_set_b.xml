@@ -387,4 +387,15 @@
     <string name="backup_retry">Erneut versuchen</string>
     <string name="backup_change_folder">Öffentliche Backups durchsuchen</string>
     <string name="backup_list_error">Backups können nicht aufgelistet werden: %1$s</string>
+    <string name="set_b_os_key">OpenSubtitles API-Key</string>
+    <string name="set_b_os_help">Optional: Eigenen Key auf opensubtitles.com/consumers erstellen. Lokal gespeichert; nicht im Backup.</string>
+    <string name="set_b_os_phone">Untertitel-Key per Handy eingeben</string>
+    <string name="set_b_os_received">An TV gesendet.</string>
+    <string name="set_b_os_language">Sprache für Online-Untertitel</string>
+    <string name="set_b_os_auto">Bosnisch → Kroatisch → Serbisch → Deutsch → Englisch</string>
+    <string name="set_b_os_saved">API-Key gespeichert</string>
+    <string name="set_b_os_empty">Bitte einen API-Key eingeben.</string>
+    <string name="set_b_os_save_error">API-Key konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
+    <string name="set_b_os_remove">API-Schlüssel entfernen / schlüssellosen Modus nutzen</string>
+    <string name="set_b_os_timing_help">Timing: Bei zunehmender Abweichung FPS anpassen, danach den Dialog mit der Textvorschau im Player ausrichten.</string>
 </resources>

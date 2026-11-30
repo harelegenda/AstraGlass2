@@ -95,6 +95,18 @@ class MetadataRepository(
         return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache) { context.ensureActive() }
     }
 
+    suspend fun resolveSubtitleImdb(search: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext,
+        settings: org.imdtv.iptvtv.data.settings.AppSettings): String? = withContext(Dispatchers.IO) {
+        val credential = settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN }
+        if (!settings.tmdbEnabled || credential.isBlank()) return@withContext null
+        try {
+            tmdbAdapter().resolveImdb(if (search.isEpisode) Kind.SERIES else Kind.MOVIE,
+                search.providerTitle, search.year, search.tmdbId, search.imdbId,
+                MetadataOptions(true, credential, search.appLanguage))
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: IOException) { null }
+    }
+
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
         episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false): MetadataResult =
         withContext(Dispatchers.IO) {

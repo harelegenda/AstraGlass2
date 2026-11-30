@@ -123,19 +123,27 @@ fun PhoneFormQr(path: String, title: String, types: List<String>, type: String, 
     val now by androidx.compose.runtime.rememberUpdatedState(Triple(fields, type, onSubmit))
     val scope = rememberCoroutineScope()
     LaunchedEffect(gen) {
-        server?.stop()
-        val s = withContext(Dispatchers.IO) {
-            runCatching {
-                val addr = lanAddress() ?: return@runCatching null
-                // The server's thread calls back: hand the form to the main thread, then serve a new link (with the new values).
-                org.imdtv.iptvtv.data.support.PhoneFormServer(addr, path, title, types, now.second, now.first, send, done) { form -> scope.launch { now.third(form); gen++ } }
-                    .also { qr = qrImage(it.url) }
-            }.getOrNull()
+        var opened: org.imdtv.iptvtv.data.support.PhoneFormServer? = null
+        qr = null
+        failed = false
+        try {
+            val s = withContext(Dispatchers.IO) {
+                runCatching {
+                    val addr = lanAddress() ?: return@runCatching null
+                    org.imdtv.iptvtv.data.support.PhoneFormServer(addr, path, title, types, now.second, now.first, send, done) { form ->
+                        scope.launch { now.third(form); gen++ }
+                    }.also { opened = it }
+                }.getOrNull()
+            }
+            server = s
+            qr = s?.let { qrImage(it.url) }
+            failed = s == null
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            // Also runs if the dialog closes while the server is being created on IO.
+            opened?.stop()
         }
-        server = s
-        failed = s == null
     }
-    DisposableEffect(Unit) { onDispose { server?.stop() } }
     androidx.compose.foundation.layout.Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         val img = qr
         if (img != null) Image(img, contentDescription = stringResource(R.string.set_b_use_phone), filterQuality = FilterQuality.None,
@@ -144,7 +152,7 @@ fun PhoneFormQr(path: String, title: String, types: List<String>, type: String, 
             img != null -> stringResource(R.string.set_b_phone_scan, server?.address ?: "")
             failed -> stringResource(R.string.set_b_log_no_net)
             else -> stringResource(R.string.set_b_log_preparing)
-        }, fontSize = 12.sp, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        }, fontSize = 12.sp, color = org.imdtv.iptvtv.ui.theme.LocalTheme.current.colors.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

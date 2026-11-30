@@ -388,4 +388,15 @@
     <string name="backup_retry">Retry</string>
     <string name="backup_change_folder">Browse public backups</string>
     <string name="backup_list_error">Cannot list backups: %1$s</string>
+    <string name="set_b_os_key">OpenSubtitles API key</string>
+    <string name="set_b_os_help">Optional: create your own key at opensubtitles.com/consumers. Stored locally; excluded from backups.</string>
+    <string name="set_b_os_phone">Enter subtitle key by phone</string>
+    <string name="set_b_os_received">Sent to TV.</string>
+    <string name="set_b_os_language">Online subtitle language</string>
+    <string name="set_b_os_auto">Bosnian → Croatian → Serbian → German → English</string>
+    <string name="set_b_os_saved">API key saved</string>
+    <string name="set_b_os_empty">Enter a non-empty API key.</string>
+    <string name="set_b_os_save_error">Could not save the API key. Please try again.</string>
+    <string name="set_b_os_remove">Remove API key / use keyless mode</string>
+    <string name="set_b_os_timing_help">Timing: adjust FPS for gradual drift, then use the player cue preview to align dialogue.</string>
 </resources>

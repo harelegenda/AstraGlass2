@@ -72,6 +72,9 @@ class AppContainer(context: Context) {
             })
     }
     val json: Json = xtreamJson()
+    val onlineSubtitles by lazy { org.imdtv.iptvtv.data.subtitles.OnlineSubtitleRepository(appContext, http, identityResolver = { search ->
+        metadata.resolveSubtitleImdb(search, settings.settings.first())
+    }) }
     val metadataCache by lazy { org.imdtv.iptvtv.data.metadata.MetadataCacheController(java.io.File(appContext.filesDir, "tvmaze"), java.io.File(appContext.filesDir, "metadata-translations")) }
     val metadata by lazy { org.imdtv.iptvtv.data.metadata.MetadataRepository(java.io.File(appContext.filesDir, "tvmaze"), http, cache = metadataCache) }
     val prefs: DataStore<Preferences> by lazy {
@@ -220,6 +223,7 @@ class AppContainer(context: Context) {
 
     private val player = lazy {
         PlayerManager(appContext).also { p ->
+            p.onSubtitleFilesChanged = { onlineSubtitles.setActiveFiles(it) }
             p.guard = { retry -> recordings.blocksWatching { main.post(retry) } }
             p.liveFailure = { providerId, retry -> recordings.livePlaybackFailed(providerId) { main.post(retry) } }
             p.resolveLink = stalkerLinks::resolve

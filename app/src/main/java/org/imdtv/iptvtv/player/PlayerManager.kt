@@ -1,5 +1,7 @@
 package org.imdtv.iptvtv.player
 
+import org.imdtv.iptvtv.data.subtitles.*
+
 import org.imdtv.iptvtv.data.source.uiText
 import org.imdtv.iptvtv.R
 import android.content.Context
@@ -192,13 +194,19 @@ class PlayerManager(private val context: Context) {
         val size = player.videoSize.height.takeIf { it > 0 && v != null } // the old stream's size lingers until the new one decodes
         val f = StreamFormats(
             height = size ?: v?.height?.takeIf { it != Format.NO_VALUE },
-            frameRate = v?.frameRate?.takeIf { it > 0f },
+            frameRate = v?.frameRate?.takeIf { it.isFinite() && it > 0f },
             audioChannels = a?.channelCount?.takeIf { it != Format.NO_VALUE },
         )
         if (f != _formats.value) Log.i(TAG, "formats $f ${a?.sampleMimeType} stream par ${v?.pixelWidthHeightRatio} ${tail(url)}" +
             " text " + player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.joinToString { g ->
                 g.getTrackFormat(0).let { "${it.sampleMimeType}/${it.language}${if (g.isSelected) "*" else ""}" } })
         _formats.value = f
+        val active = onlineSubtitle.value
+        val repository = timingRepository
+        if (active != null && repository != null && f.frameRate != null && active.fpsMode == SubtitleFpsMode.AUTO &&
+            subtitleFactor(active.fpsMode, active.fps, videoFps()) != active.factor) {
+            setOnlineSubtitleDelay(repository, active.delayMs)
+        }
     }
     private var userAgent: String? = null
     private var retries = 0
@@ -220,7 +228,25 @@ class PlayerManager(private val context: Context) {
 
             override fun onIsPlayingChanged(isPlaying: Boolean) = onPlayingChanged(isPlaying)
 
-            override fun onTracksChanged(tracks: Tracks) = readFormats()
+            override fun onTracksChanged(tracks: Tracks) {
+                readFormats()
+                val online = onlineSubtitle.value ?: return
+                if (!acceptsSubtitleGeneration(online.generation)) return
+                val expectedId = pendingOnlineSubtitleId ?: return
+                val group = tracks.groups.firstOrNull { g -> g.type == C.TRACK_TYPE_TEXT &&
+                    (0 until g.length).any { g.getTrackFormat(it).id?.let { it == expectedId || it.endsWith(":" + expectedId) } == true } } ?: return
+                if (!selectPendingOnline) return
+                val index = (0 until group.length).first { group.getTrackFormat(it).id?.let { it == expectedId || it.endsWith(":" + expectedId) } == true }
+                if (group.isTrackSelected(index)) {
+                    selectPendingOnline = false
+                    pendingOnlineSubtitleId = null
+                    subtitleDelayStatus.value = R.string.vod_os_delay_applied
+                } else {
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                        .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, index)).build()
+                }
+            }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 if (videoSize.width > 0) Log.i(TAG, "video ${videoSize.width}x${videoSize.height} par ${videoSize.pixelWidthHeightRatio} ${tail(url)}")
@@ -238,6 +264,75 @@ class PlayerManager(private val context: Context) {
 
     @androidx.annotation.VisibleForTesting
     private var playbackGeneration = 0L
+    private val _subtitleSearchContext = kotlinx.coroutines.flow.MutableStateFlow<org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext?>(null)
+    val subtitleSearchContext: kotlinx.coroutines.flow.StateFlow<org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext?> = _subtitleSearchContext
+    data class ActiveOnlineSubtitle(val generation: Long, val original: java.io.File, val file: java.io.File,
+        val language: String, val delayMs: Long, val fps: Double? = null,
+        val fpsMode: SubtitleFpsMode = SubtitleFpsMode.NORMAL, val factor: Double = 1.0, val cues: List<SubtitleCue> = emptyList())
+    val onlineSubtitle = kotlinx.coroutines.flow.MutableStateFlow<ActiveOnlineSubtitle?>(null)
+    var onSubtitleFilesChanged: (List<java.io.File>) -> Unit = {}
+    private var selectPendingOnline = false
+    private var pendingOnlineSubtitleId: String? = null
+    private var timingRepository: OnlineSubtitleRepository? = null
+    private var subtitleDelayJob: kotlinx.coroutines.Job? = null
+    val subtitleDelayStatus = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
+    internal fun onlineSubtitleId(delayMs: Long, factor: Double = 1.0, mode: SubtitleFpsMode = SubtitleFpsMode.NORMAL) =
+        "$ONLINE_LABEL-$delayMs-${mode.name}-${java.lang.Double.doubleToLongBits(factor)}"
+    fun videoFps(): Double? = player.videoFormat?.frameRate?.toDouble()?.takeIf { it.isFinite() && it > 0 }
+        ?: formats.value.frameRate?.toDouble()?.takeIf { it.isFinite() && it > 0 }
+    fun syncOnlineSubtitle(repository: OnlineSubtitleRepository, cue: SubtitleCue): Boolean {
+        val source = onlineSubtitle.value ?: return false
+        val delay = subtitleSyncDelay(player.currentPosition, cue.startMs, source.factor) ?: return false
+        setOnlineSubtitleDelay(repository, delay)
+        return true
+    }
+
+    fun setOnlineSubtitleDelay(repository: org.imdtv.iptvtv.data.subtitles.OnlineSubtitleRepository, delayMs: Long, mode: SubtitleFpsMode? = null) {
+        require(delayMs in -600000L..600000L)
+        val source = onlineSubtitle.value ?: return
+        timingRepository = repository
+        subtitleDelayJob?.cancel()
+        subtitleDelayStatus.value = R.string.vod_os_delay_applying
+        subtitleDelayJob = scope.launch {
+            try {
+                val chosenMode = mode ?: source.fpsMode
+                val factor = subtitleFactor(chosenMode, source.fps, videoFps())
+                val file = repository.shiftedFile(source.original, delayMs, factor, chosenMode)
+                if (acceptsSubtitleGeneration(source.generation) && onlineSubtitle.value?.original == source.original) {
+                    if (!loadOnlineSubtitle(source.generation, source.original, file, source.language, delayMs, source.fps, chosenMode, factor, source.cues))
+                        subtitleDelayStatus.value = R.string.vod_os_stale
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { subtitleDelayStatus.value = R.string.vod_os_error }
+        }
+    }
+    private var resolvedAddress: String? = null
+    fun acceptsSubtitleGeneration(generation: Long): Boolean =
+        subtitleGenerationMatches(playbackGeneration, _subtitleSearchContext.value?.generation, generation)
+    private fun clearOnlineSubtitle() {
+        timingRepository = null
+        subtitleDelayJob?.cancel(); pendingOnlineSubtitleId = null; subtitleDelayStatus.value = null
+        _subtitleSearchContext.value = null; onlineSubtitle.value = null; selectPendingOnline = false
+        resolvedAddress = null; onSubtitleFilesChanged(emptyList())
+    }
+    /** Rebuild the existing source, retaining all provider configuration and playback state. Main thread only. */
+    fun loadOnlineSubtitle(generation: Long, original: java.io.File, file: java.io.File, language: String, delayMs: Long = 0, fps: Double? = null, fpsMode: SubtitleFpsMode = SubtitleFpsMode.NORMAL, factor: Double = 1.0, cues: List<SubtitleCue> = emptyList(), repository: OnlineSubtitleRepository? = null): Boolean {
+        if (!acceptsSubtitleGeneration(generation) || !vod || !file.isFile) return false
+        val address = resolvedAddress ?: return false
+        val position = player.currentPosition
+        val playing = player.playWhenReady
+        val speed = player.playbackParameters
+        timingRepository = repository ?: timingRepository
+        onlineSubtitle.value = ActiveOnlineSubtitle(generation, original, file, language, delayMs, fps, fpsMode, factor, cues)
+        onSubtitleFilesChanged(listOf(original, file))
+        pendingOnlineSubtitleId = onlineSubtitleId(delayMs, factor, fpsMode)
+        selectPendingOnline = true
+        startAt = position
+        load(address)
+        player.playbackParameters = speed
+        player.playWhenReady = playing
+        return true
+    }
     var liveProviderId: Long? = null
     var liveFailure: ((Long?, () -> Unit) -> Boolean)? = null
 
@@ -291,13 +386,13 @@ class PlayerManager(private val context: Context) {
     /** [lengthMs]: catch-up's programme length; the item is cut there (a server's .ts can claim ~25 h, and the bar showed it). */
     fun play(url: String, userAgent: String?, login: Login? = null, vod: Boolean = false, drm: Drm? = null, startMs: Long = 0,
              fallbackUrl: String? = null, parallel: Boolean = false, lengthMs: Long = 0,
-             subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null) {
+             subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null) {
         sideSubs = subtitles
         channelDelayMs = channelAudioDelayMs
         fallback = fallbackUrl
         clipMs = lengthMs
         this.parallel = parallel
-        play(url, userAgent, login, vod, drm, guarded = true, startMs)
+        play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext)
     }
     private var fallback: String? = null
     /** #47: a media server's external subtitle files for the title passed to [play]. */
@@ -320,10 +415,12 @@ class PlayerManager(private val context: Context) {
      *  gets a retry that plays without asking again. */
     var guard: ((retry: () -> Unit) -> Boolean)? = null
 
-    private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0) {
+    private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null) {
         if (url == this.url && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
-        if (guarded && vod && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs) } == true) return
+        if (guarded && vod && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext) } == true) return
         playbackGeneration++
+        clearOnlineSubtitle()
+        _subtitleSearchContext.value = subtitleContext?.copy(generation = playbackGeneration)
         startAt = startMs
         handler.removeCallbacks(retry)
         retries = 0
@@ -380,6 +477,7 @@ class PlayerManager(private val context: Context) {
 
     /** [address]: the saved link, or what a portal link resolved to. */
     private fun load(address: String) {
+        resolvedAddress = address
         // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
         val req = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
         // Some providers send live streams in bursts ~10 s apart: Media3's 8 s default dropped the connection in each gap.
@@ -413,7 +511,7 @@ class PlayerManager(private val context: Context) {
             return fail(context.getString(R.string.live_err_unsupported_format), e, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)
         }
         val at = startAt; startAt = 0 // once: a later reload of this stream (retry) is not a resume
-        if (at > 0) player.setMediaSource(source, at) else player.setMediaSource(source)
+        if (at > 0 || onlineSubtitle.value != null) player.setMediaSource(source, at) else player.setMediaSource(source)
         player.prepare()
     }
     private var startAt = 0L
@@ -426,10 +524,14 @@ class PlayerManager(private val context: Context) {
     }
 
     private fun mediaItem(uri: String, spec: DrmSpec?): MediaItem = MediaItem.Builder().setUri(uri).apply {
-        if (vod && sideSubs.isNotEmpty()) setSubtitleConfigurations(sideSubs.map {
+        if (vod) setSubtitleConfigurations(sideSubs.map {
             MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(withLogin(it.url, login))).setMimeType(it.mime)
                 .setLanguage(it.language).setLabel(it.label).build()
-        })
+        } + listOfNotNull(onlineSubtitle.value?.let {
+            MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(it.file))
+                .setMimeType(if (it.file.extension == "vtt") "text/vtt" else "application/x-subrip")
+                .setLanguage(it.language).setLabel(context.getString(R.string.vod_os_title)).setId(onlineSubtitleId(it.delayMs, it.factor, it.fpsMode)).build()
+        }))
         if (clipMs > 0) setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(clipMs).build())
         spec ?: return@apply
         setDrmConfiguration(MediaItem.DrmConfiguration.Builder(if (spec.scheme == DrmScheme.WIDEVINE) C.WIDEVINE_UUID else C.CLEARKEY_UUID).apply {
@@ -453,6 +555,7 @@ class PlayerManager(private val context: Context) {
 
     /** A recording (file path or smb://) from [startMs]; no guard: it uses no provider connection. */
     fun playRecording(location: String, startMs: Long) {
+        playbackGeneration++; clearOnlineSubtitle()
         fallback = null; clipMs = 0; channelDelayMs = null
         handler.removeCallbacks(retry)
         resolving?.cancel()
@@ -530,6 +633,7 @@ class PlayerManager(private val context: Context) {
 
     fun stop() {
         playbackGeneration++
+        clearOnlineSubtitle()
         fallback = null; clipMs = 0
         beforeStop()
         handler.removeCallbacks(retry)
@@ -544,6 +648,7 @@ class PlayerManager(private val context: Context) {
     }
 
     private companion object {
+        const val ONLINE_LABEL = "AstraGlass2-online-subtitle"
         const val MAX_RETRIES = 3
         /** Longer than the gaps of providers that send in bursts, short enough that a dead stream is retried within the buffer. */
         const val READ_TIMEOUT_MS = 20_000
@@ -627,3 +732,6 @@ private class StreamAspectVideoRenderer(
     private companion object { const val SAR_W = "sar-width"; const val SAR_H = "sar-height" }
 }
 
+
+/** Pure gate shared by playback and API-25 tests; stop and every accepted new play invalidate old results. */
+internal fun subtitleGenerationMatches(current: Long, context: Long?, result: Long): Boolean = context != null && current == context && result == current

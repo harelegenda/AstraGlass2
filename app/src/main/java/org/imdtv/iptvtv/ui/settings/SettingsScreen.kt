@@ -346,6 +346,35 @@ fun SubtitleRows(vm: SettingsViewModel, first: FocusRequester) {
     SwitchRow(stringResource(R.string.set_b_movies_series), stringResource(R.string.set_b_movies_series_expl), s.subtitlesOn, Modifier.focusRequester(first)) { on ->
         vm.update { it.copy(subtitlesOn = on) }
     }
+    EditRow(stringResource(R.string.set_b_os_key), stringResource(R.string.set_b_os_help), if (s.openSubtitlesApiKey.isBlank()) "" else "??????", "", secret = true) { value -> vm.update { it.copy(openSubtitlesApiKey = org.imdtv.iptvtv.data.subtitles.OnlineSubtitleRepository.cleanApiKey(value)) } }
+    var phone by remember { mutableStateOf(false) }
+    val opener = remember { FocusRequester() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    SettingRow(stringResource(R.string.set_b_os_remove), "", null) { vm.update { it.copy(openSubtitlesApiKey = "") } }
+    val savedText = stringResource(R.string.set_b_os_saved)
+    var error by remember { mutableStateOf<Int?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    fun closePhone() { phone = false; scope.launch { androidx.compose.runtime.withFrameNanos { }; opener.requestFocus() } }
+    SettingRow(stringResource(R.string.set_b_os_phone), stringResource(R.string.set_b_os_help), null,
+        Modifier.focusRequester(opener)) { error = null; phone = true }
+    if (phone) org.imdtv.iptvtv.ui.SubtitlePanel(stringResource(R.string.set_b_os_key), ::closePhone) { firstFocus ->
+        PhoneFormQr("subtitleskey", stringResource(R.string.set_b_os_key), emptyList(), "",
+            listOf(org.imdtv.iptvtv.data.support.PhoneField("key", stringResource(R.string.set_b_os_key), secret = true)),
+            onSubmit = { form -> if (!saving) scope.launch {
+                saving = true
+                try {
+                    when (vm.saveSubtitleKey(form["key"].orEmpty())) {
+                        SubtitleKeySaveResult.SAVED -> { vm.notice.value = savedText; closePhone() }
+                        SubtitleKeySaveResult.EMPTY -> error = R.string.set_b_os_empty
+                        SubtitleKeySaveResult.FAILED -> error = R.string.set_b_os_save_error
+                    }
+                } finally { saving = false }
+            } }, done = stringResource(R.string.set_b_os_received))
+        error?.let { Text(stringResource(it), color = LocalTheme.current.colors.text) }
+        org.imdtv.iptvtv.ui.SubtitleAction(stringResource(R.string.set_a_cancel), Modifier.focusRequester(firstFocus), !saving, ::closePhone)
+    }
+    ChoiceRow(stringResource(R.string.set_b_os_language), "", listOf<String?>(null) + org.imdtv.iptvtv.data.settings.SUBTITLE_LANGUAGES,
+        s.onlineSubtitleLanguage, { it?.let { code -> java.util.Locale(code).displayLanguage } ?: stringResource(R.string.set_b_os_auto) }, default = null) { value -> vm.update { it.copy(onlineSubtitleLanguage = value) } }
     if (s.subtitlesOn) {
         val tv = java.util.Locale.getDefault().displayLanguage
         ChoiceRow(stringResource(R.string.set_b_movies_series_lang), stringResource(R.string.set_b_movies_series_lang_expl),

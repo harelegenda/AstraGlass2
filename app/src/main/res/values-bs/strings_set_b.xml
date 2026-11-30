@@ -389,4 +389,15 @@
     <string name="backup_retry">Pokušaj ponovo</string>
     <string name="backup_change_folder">Pregledaj javne sigurnosne kopije</string>
     <string name="backup_list_error">Nije moguće prikazati kopije: %1$s</string>
+    <string name="set_b_os_key">OpenSubtitles API ključ</string>
+    <string name="set_b_os_help">Opcionalno: napravite vlastiti ključ na opensubtitles.com/consumers. Čuva se lokalno; ne ulazi u sigurnosnu kopiju.</string>
+    <string name="set_b_os_phone">Unos ključa za titlove telefonom</string>
+    <string name="set_b_os_received">Poslano na TV.</string>
+    <string name="set_b_os_language">Jezik online titlova</string>
+    <string name="set_b_os_auto">Bosanski → hrvatski → srpski → njemački → engleski</string>
+    <string name="set_b_os_saved">API ključ sa?uvan</string>
+    <string name="set_b_os_empty">Unesite API ključ koji nije prazan.</string>
+    <string name="set_b_os_save_error">API ključ nije mogu?e sa?uvati. Poku?ajte ponovo.</string>
+    <string name="set_b_os_remove">Ukloni API ključ / koristi način bez ključa</string>
+    <string name="set_b_os_timing_help">Vrijeme: prilagodite FPS kod postepenog odstupanja, zatim poravnajte dijalog uz pregled titla u playeru.</string>
 </resources>
