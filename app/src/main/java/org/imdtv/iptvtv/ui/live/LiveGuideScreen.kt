@@ -67,6 +67,8 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
     // Liquid's framed preview, also Glass's when Preview fade is off: 16:9, as tall as the hero panel.
     val boxed = backdrop != null || !settings.previewFade
     val boxH = 232.dp - shift
+    val fadeH = (300.dp - shift) * 1.2f
+    val fadeW = fadeH * 16 / 9
     Box(Modifier.fillMaxSize().onSizeChanged { screen = Size(it.width.toFloat(), it.height.toFloat()) }.drawWithCache {
         // The Chromecast GPU is the bottleneck: rasterise the full-screen gradients once, then just blit them.
         val img = backdrop?.sharp ?: backgroundBitmap(colors, this, size, Offset.Zero, size)
@@ -78,10 +80,10 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
             // so the nav pill never overlaps it. Fade: full corner preview, shrunk with the header.
             modifier = Modifier.align(Alignment.TopEnd).then(
                 if (boxed) Modifier.padding(top = 80.dp, end = 30.dp).size(boxH * 16 / 9, boxH)
-                else Modifier.size((300.dp - shift) * 53 / 30, 300.dp - shift)))
+                else Modifier.size(fadeW, fadeH)))
         Box(Modifier.padding(start = 24.dp, top = 22.dp)) { nav() }
         // Medium/Small: the hero runs up to the preview, so the description fits beside the title.
-        val previewW = if (boxed) boxH * 16 / 9 + 30.dp else (300.dp - shift) * 53 / 30
+        val previewW = if (boxed) boxH * 16 / 9 + 30.dp else fadeW
         // Celestial Glass with the faded preview: Sky Glass style, text across ~60% of the screen over the faded video.
         val sky = backdrop == null && !boxed
         GuideHero(vm, Modifier.padding(start = 24.dp, top = 80.dp)

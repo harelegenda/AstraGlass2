@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Paint
 import androidx.media3.ui.PlayerView
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.settings.LogoKind
@@ -81,7 +83,8 @@ enum class PreviewEdge { FADE, NONE, RIM }
 fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifier, edge: PreviewEdge = PreviewEdge.FADE) {
     var origin by remember { mutableStateOf(Offset.Zero) }
     val colors = LocalTheme.current.colors
-    Box(modifier.size(530.dp, 300.dp).onGloballyPositioned { origin = it.positionInRoot() }) {
+    Box(modifier.then(if (edge == PreviewEdge.FADE) Modifier.size(640.dp, 360.dp) else Modifier.size(530.dp, 300.dp))
+        .onGloballyPositioned { origin = it.positionInRoot() }) {
         // SurfaceView (PlayerView default): video goes to a hardware overlay, so playing it doesn't redraw the UI.
         if (visible) {
             AndroidView(
@@ -114,17 +117,32 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
         }.border(1.dp, Brush.linearGradient(listOf(Color(0xB3FFFFFF), Color(0x26FFFFFF))), RoundedCornerShape(16.dp)))
         if (edge == PreviewEdge.FADE) Box(Modifier.fillMaxSize().drawWithCache {
             val bg = backgroundBitmap(colors, this, size, origin, screen)
-            val left = ImageBitmap(size.width.toInt(), size.height.toInt())
-            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(left), size) {
-                drawImage(bg)
-                drawRect(Brush.horizontalGradient(0f to Color.Black, (if (colors.opaque) .25f else 0f) to Color.Black, (if (colors.opaque) .85f else .45f) to Color.Transparent), blendMode = BlendMode.DstIn)
+            val masks = listOf(
+                Brush.horizontalGradient(
+                    0f to Color.Black, .15f to Color.Black.copy(alpha = .9f),
+                    .35f to Color.Black.copy(alpha = .35f), .55f to Color.Transparent,
+                ),
+                // At 120% preview height, 85% is fully opaque before the grid in every header size.
+                Brush.verticalGradient(
+                    .68f to Color.Transparent, .72f to Color.Black.copy(alpha = .15f),
+                    .765f to Color.Black.copy(alpha = .5f), .81f to Color.Black.copy(alpha = .85f),
+                    .85f to Color.Black,
+                ),
+            )
+            val overlay = ImageBitmap(size.width.toInt().coerceAtLeast(1), size.height.toInt().coerceAtLeast(1))
+            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(overlay), size) {
+                val canvas = drawContext.canvas
+                val paint = Paint()
+                for (mask in masks) {
+                    // Mask each background copy independently, then SrcOver their union into one cached bitmap.
+                    // Multiplying both masks on one layer would expose the left edge above the bottom fade.
+                    canvas.saveLayer(Rect(Offset.Zero, size), paint)
+                    drawImage(bg)
+                    drawRect(mask, blendMode = BlendMode.DstIn)
+                    canvas.restore()
+                }
             }
-            val bottom = ImageBitmap(size.width.toInt(), size.height.toInt())
-            CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bottom), size) {
-                drawImage(bg)
-                drawRect(Brush.verticalGradient((if (colors.opaque) .3f else .6f) to Color.Transparent, 1f to Color.Black), blendMode = BlendMode.DstIn)
-            }
-            onDrawBehind { drawImage(left); drawImage(bottom) }
+            onDrawBehind { drawImage(overlay) }
         })
         Row(
             Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 45.dp).clip(RoundedCornerShape(10.dp))
