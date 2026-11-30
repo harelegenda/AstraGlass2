@@ -24,6 +24,7 @@ data class VodPreviewState(val sessionId: PreviewSessionId, val target: VodPrevi
 class VodPreviewController(
     private val scope: CoroutineScope,
     private val player: PlayerManager,
+    private val prefetch: suspend (VodPreviewTarget, () -> Boolean) -> Unit,
     private val resolve: suspend (VodPreviewTarget, PreviewSessionId, VodPreviewMode, () -> Boolean) -> VodPreviewRequest?,
 ) {
     private val mutableState = MutableStateFlow<VodPreviewState?>(null)
@@ -87,7 +88,9 @@ class VodPreviewController(
         fun current() = mutableState.value?.sessionId == id && target == selected && mode == selectedMode
         job = scope.launch {
             try {
-                delay(1_200)
+                // Only the waiter belongs to this focus job; provider IO is ViewModel-owned.
+                launch { prefetch(selected, ::current) }
+                delay(650)
                 if (!current()) return@launch
                 mutableState.value = mutableState.value?.copy(phase = VodPreviewPhase.RESOLVING)
                 val request = resolve(selected, id, selectedMode, ::current)

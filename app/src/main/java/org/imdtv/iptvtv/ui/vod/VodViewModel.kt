@@ -200,7 +200,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private val providerDetailRequests = ProviderDetailRequests(viewModelScope)
     private val detailRequests = DetailRequests(viewModelScope)
 
-    val previewController = VodPreviewController(viewModelScope, player, ::resolvePreview)
+    val previewController = VodPreviewController(viewModelScope, player, ::prefetchPreview, ::resolvePreview)
     val previewState get() = previewController.state
     fun cancelPreview() = previewController.cancelPreview()
 
@@ -230,20 +230,23 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Warm only provider data; this never acquires a playback permit or starts playback. */
+    private suspend fun prefetchPreview(target: VodPreviewTarget, current: () -> Boolean) {
+        val item = target.item
+        if (item.kind != Kind.SERIES || !current()) return
+        val p = providerOf(item)
+        if (!current() || p?.type != ProviderType.XTREAM) return
+        ensureProviderDetail(item)
+        if (!current()) return
+    }
+
     private suspend fun resolvePreview(target: VodPreviewTarget, id: org.imdtv.iptvtv.player.PreviewSessionId,
         mode: org.imdtv.iptvtv.data.settings.VodPreviewMode, current: () -> Boolean): org.imdtv.iptvtv.player.VodPreviewRequest? {
         val item = target.item
         val p = providerOf(item)
         if (!current() || p?.type != ProviderType.XTREAM) return null
-        val settings = c.settings.settings.first()
-        if (!current() || settings.vodPreviewMode != mode) return null
-        val category = item.categoryId?.let { c.db.categoryDao().get(it) }
-        if (!current()) return null
-        val locked = settings.parentalOn && settings.parentalLocked(category?.parentalLock == true, null)
-        val allowed = c.parental.allow(locked, "v${item.kind}${item.id}", Long.MAX_VALUE, ask = false)
-        if (!current() || !allowed) return null
         val url: String
-        val duration: Int?
+        val durationSecs: Int?
         if (item.kind == Kind.SERIES) {
             val result = ensureProviderDetail(item)
             if (!current()) return null
@@ -251,22 +254,23 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             val ep = episodes.firstOrNull { it.season == 1 && it.number == 1 }
                 ?: episodes.filter { it.season > 0 && it.number > 0 }
                     .minWithOrNull(compareBy<Episode> { it.season }.thenBy { it.number }) ?: return null
-            url = ep.streamUrl; duration = ep.durationSecs
+            url = ep.streamUrl
+            durationSecs = ep.durationSecs
         } else {
             url = item.streamUrl ?: return null
-            duration = providerDetails[providerDetailKey(item)]?.durationSecs ?: details.value[item.id]?.durationSecs
+            durationSecs = (providerDetails[providerDetailKey(item)] ?: details.value[item.id])?.durationSecs
         }
         if (!current() || !(url.startsWith("http://", true) || url.startsWith("https://", true))) return null
-        // Re-read controls after network IO; previews never ask for a PIN.
-        val latest = c.settings.settings.first()
-        if (!current() || latest.vodPreviewMode != mode) return null
-        val latestCategory = item.categoryId?.let { c.db.categoryDao().get(it) }
+        // Read controls once, after provider IO; previews never ask for a PIN.
+        val settings = c.settings.settings.first()
+        if (!current() || settings.vodPreviewMode != mode) return null
+        val category = item.categoryId?.let { c.db.categoryDao().get(it) }
         if (!current()) return null
-        val stillAllowed = c.parental.allow(latest.parentalOn && latest.parentalLocked(latestCategory?.parentalLock == true, null),
+        val allowed = c.parental.allow(settings.parentalOn && settings.parentalLocked(category?.parentalLock == true, null),
             "v${item.kind}${item.id}", Long.MAX_VALUE, ask = false)
-        if (!current() || !stillAllowed) return null
+        if (!current() || !allowed) return null
         return org.imdtv.iptvtv.player.VodPreviewRequest(id, p.id, url, p.userAgent, p.login(),
-            startMs = if (duration != null && duration > 0 && duration < 240) 0L else 120_000L,
+            startMs = if (durationSecs?.let { it > 0 && it.toLong() * 1_000L < 120_000L } == true) 0L else 60_000L,
             muted = mode == org.imdtv.iptvtv.data.settings.VodPreviewMode.MUTED)
     }
 

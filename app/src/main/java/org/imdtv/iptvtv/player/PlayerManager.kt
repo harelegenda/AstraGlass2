@@ -38,7 +38,14 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.LoadControl
+import androidx.media3.exoplayer.analytics.PlayerId
+import androidx.media3.exoplayer.source.TrackGroupArray
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -70,6 +77,52 @@ private val LIVE_CAPTIONS = listOf(
  * movies ~40 s in (OOM, 26 Nov).
  */
 internal fun readAheadFor(availRam: Long, maxHeap: Long): Long = minOf(availRam / 4, maxHeap - (256L shl 20)).coerceIn(16L shl 20, 256L shl 20)
+
+
+/** Keep both delegate lifecycles in sync; StateFlow safely exposes Main's owner to the playback thread. */
+@OptIn(UnstableApi::class)
+private class PurposeLoadControl(
+    private val normal: DefaultLoadControl,
+    private val preview: DefaultLoadControl,
+    private val purpose: () -> PlaybackPurpose,
+) : LoadControl {
+    private val active get() = if (purpose() == PlaybackPurpose.VOD_PREVIEW) preview else normal
+
+    // Kotlin delegation leaves Java default methods on LoadControl itself. Media3's
+    // back-buffer defaults throw, so forward its current API explicitly (also in debug).
+    override fun getAllocator() = normal.allocator
+
+    // ExoPlayer reads these during construction; keep them stable across purpose changes.
+    override fun getBackBufferDurationUs(playerId: PlayerId) = normal.getBackBufferDurationUs(playerId)
+    override fun retainBackBufferFromKeyframe(playerId: PlayerId) = normal.retainBackBufferFromKeyframe(playerId)
+
+    override fun onPrepared(playerId: PlayerId) {
+        normal.onPrepared(playerId)
+        preview.onPrepared(playerId)
+    }
+
+    override fun onTracksSelected(parameters: LoadControl.Parameters, trackGroups: TrackGroupArray,
+        trackSelections: Array<out ExoTrackSelection?>) {
+        normal.onTracksSelected(parameters, trackGroups, trackSelections)
+        preview.onTracksSelected(parameters, trackGroups, trackSelections)
+    }
+
+    override fun onStopped(playerId: PlayerId) {
+        normal.onStopped(playerId)
+        preview.onStopped(playerId)
+    }
+
+    override fun onReleased(playerId: PlayerId) {
+        normal.onReleased(playerId)
+        preview.onReleased(playerId)
+    }
+
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters) = active.shouldContinueLoading(parameters)
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters) = active.shouldStartPlayback(parameters)
+    override fun shouldContinuePreloading(timeline: androidx.media3.common.Timeline,
+        mediaPeriodId: androidx.media3.exoplayer.source.MediaSource.MediaPeriodId,
+        bufferedDurationUs: Long) = active.shouldContinuePreloading(timeline, mediaPeriodId, bufferedDurationUs)
+}
 
 /** The app's single ExoPlayer. Create and use on the main thread. */
 @OptIn(UnstableApi::class)
@@ -105,7 +158,7 @@ class PlayerManager(private val context: Context) {
             try {
                 previewCleanup?.join()
                 timeshiftCleanup?.join()
-                timeshiftStartupCleanup?.join()
+                // Startup file cleanup is independent of provider connection release.
                 if (epoch != previewEpoch || previewSession != request.sessionId) return@withContext PreviewStartResult.Cancelled
                 val permit = acquirePreview(request.providerId, request.sessionId)
                     ?: return@withContext if (epoch == previewEpoch) PreviewStartResult.Skipped else PreviewStartResult.Cancelled
@@ -215,10 +268,17 @@ class PlayerManager(private val context: Context) {
             else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
         ),
     ).apply {
-        bufferMs(bufferS)?.let { (start, stall) ->
-            setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(
-                maxOf(androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, start), maxOf(androidx.media3.exoplayer.DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, start), start, stall).build())
-        }
+        // Both policies use the allocator ExoPlayer reads from. Purpose changes need no rebuild.
+        val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
+        val normal = DefaultLoadControl.Builder().setAllocator(allocator).apply {
+            bufferMs(bufferS)?.let { (start, stall) ->
+                setBufferDurationsMs(maxOf(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, start),
+                    maxOf(DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, start), start, stall)
+            }
+        }.build()
+        val preview = DefaultLoadControl.Builder().setAllocator(allocator)
+            .setBufferDurationsMs(5_000, 10_000, 600, 1_500).build()
+        setLoadControl(PurposeLoadControl(normal, preview) { purpose })
     }.build()
 
     fun setAudioDecoder(d: AudioDecoder) { wantedDecoder = d; rebuildIfIdle() }
@@ -235,10 +295,12 @@ class PlayerManager(private val context: Context) {
 
     /** Swaps in a player built for [wantedDecoder], keeping the listener and the attached view. */
     private fun applyDecoder() {
+        player.setSeekParameters(SeekParameters.DEFAULT)
         if (wantedDecoder == audioDecoder && wantedBufferSeconds == bufferSeconds) return
         val old = player
         old.removeListener(listener)
         player = build(wantedDecoder, wantedBufferSeconds).also { it.addListener(listener); it.addAnalyticsListener(diagnostics); applySubtitles(it) }
+        player.setSeekParameters(SeekParameters.DEFAULT)
         audioDecoder = wantedDecoder
         bufferSeconds = wantedBufferSeconds
         view?.let { PlayerView.switchTargetView(player, null, it) }
@@ -704,6 +766,7 @@ class PlayerManager(private val context: Context) {
     private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
                      providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL) {
         if (purpose == PlaybackPurpose.NORMAL) previewSession?.let(::stopVodPreview)
+        if (purpose == PlaybackPurpose.NORMAL) player.setSeekParameters(SeekParameters.DEFAULT)
         if (url == this.url && purpose == this.purpose && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
         if (timeshift != null) {
             player.stop(); player.clearMediaItems()
@@ -720,6 +783,7 @@ class PlayerManager(private val context: Context) {
         handler.removeCallbacks(retry)
         retries = 0
         applyDecoder() // a new stream: a pending decoder change takes effect now, before playWhenReady is set on it
+        player.setSeekParameters(if (purpose == PlaybackPurpose.VOD_PREVIEW) SeekParameters.CLOSEST_SYNC else SeekParameters.DEFAULT)
         player.volume = if (purpose == PlaybackPurpose.VOD_PREVIEW && previewMuted) 0f else 1f
         player.playWhenReady = true
         this.vod = vod

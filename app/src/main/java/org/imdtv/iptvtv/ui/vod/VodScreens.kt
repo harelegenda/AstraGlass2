@@ -587,7 +587,7 @@ fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String) {
         status?.state in listOf(org.imdtv.iptvtv.player.PreviewPlaybackState.Loading, org.imdtv.iptvtv.player.PreviewPlaybackState.Playing)
     val alpha by androidx.compose.animation.core.animateFloatAsState(
         if (ownsPlayer && state?.firstFrameRendered == true) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.tween(450), label = "vod-preview")
+        animationSpec = androidx.compose.animation.core.tween(180), label = "vod-preview")
     DisposableEffect(vm, id) {
         var rendered = false
         val listener = object : androidx.media3.common.Player.Listener {
