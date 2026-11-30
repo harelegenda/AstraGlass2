@@ -22,7 +22,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -108,7 +107,7 @@ private fun RecordingEntity.playable() = location != null && (status == RecStatu
 @Composable
 fun RecordingMenu(r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) -> Unit, onDismiss: () -> Unit) {
     val c = (LocalContext.current.applicationContext as IptvApp).container
-    val scope = rememberCoroutineScope()
+    val scope = c.background // not the menu's own scope: closing the menu would cancel the delete halfway
     var confirm by remember(r.id) { mutableStateOf(false) }
     if (confirm) {
         ContextMenu(stringResource(R.string.vod_rec_delete_q, r.title), listOf(
