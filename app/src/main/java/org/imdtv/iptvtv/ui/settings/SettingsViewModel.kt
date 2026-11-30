@@ -415,6 +415,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Backup & restore (spec §7–8) ---
 
+    var backupTarget = "internal"
+    var backupUsbPath: String? = null
+    val backupBusy = MutableStateFlow(false)
+    private fun backupStorage(): org.imdtv.iptvtv.data.backup.BackupStorage = if (backupTarget == "smb") {
+        val s = settings.value
+        require(s.smbServer.isNotBlank() && s.smbShare.isNotBlank()) { str(R.string.backup_smb_setup) }
+        org.imdtv.iptvtv.data.backup.SmbBackupStorage(org.imdtv.iptvtv.recording.SmbSettings(s.smbServer, s.smbShare, s.smbBackupFolder, s.smbUser, s.smbPassword))
+    } else c.backupStorage(backupTarget, backupUsbPath)
+    fun setSmbBackupFolder(folder: String) = update { it.copy(smbBackupFolder = folder) }
+
     val backupStatus = MutableStateFlow<String?>(null)
     val backupFiles = MutableStateFlow<List<SharedFile>>(emptyList())
     /** The chosen backup, decoded, while logins are asked for; null otherwise. */
@@ -422,29 +432,47 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val restoreRunning = MutableStateFlow(false)
 
     fun backUpNow() {
-        if (restoreRunning.value) return
+        if (restoreRunning.value || backupBusy.value) return
+        backupBusy.value = true
         backupStatus.value = str(R.string.set_b_saving)
         viewModelScope.launch {
-            backupStatus.value = try { writeBackup(getApplication(), kotlinx.coroutines.withContext(Dispatchers.Default) { encodeBackup(c.backup.create()) }, settings.value.backupFolder) }
+            backupStatus.value = try { backupStorage().save(kotlinx.coroutines.withContext(Dispatchers.IO) { encodeBackup(c.backup.create()) }).let { str(R.string.set_b_saved_to, it.name, it.volume) } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { str(R.string.set_b_backup_save_failed, e.message ?: e::class.simpleName ?: "") }
+            finally { backupBusy.value = false }
         }
     }
 
-    fun refreshBackups() { viewModelScope.launch { backupFiles.value = listBackups(getApplication(), settings.value.backupFolder) } }
+    fun refreshBackups() {
+        if (backupBusy.value || restoreRunning.value) return
+        backupBusy.value = true
+        backupFiles.value = emptyList()
+        backupStatus.value = null
+        viewModelScope.launch {
+            try { backupFiles.value = backupStorage().list() }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { backupStatus.value = str(R.string.backup_list_error, e.message.orEmpty()) }
+            finally { backupBusy.value = false }
+        }
+    }
     fun setBackupFolder(path: String?) = update { it.copy(backupFolder = path) }
 
     /** An unreadable or newer file only shows its message; nothing changes. */
     fun openBackup(f: SharedFile) {
+        if (backupBusy.value || restoreRunning.value) return
+        backupBusy.value = true
+        pendingRestore.value = null
         viewModelScope.launch {
             try {
-                val text = readBackup(getApplication(), f.uri)
+                val text = if (f.uri.scheme == "smb") backupStorage().read(f) else readBackup(getApplication(), f.uri)
                 pendingRestore.value = kotlinx.coroutines.withContext(Dispatchers.Default) { decodeBackup(text) }
                 backupStatus.value = null
             } catch (e: BackupException) {
                 backupStatus.value = e.localized(getApplication())
-            } catch (e: java.io.IOException) {
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
                 backupStatus.value = str(R.string.set_b_backup_unreadable)
-            }
+            } finally { backupBusy.value = false }
         }
     }
 
@@ -461,7 +489,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [logins] by playlist index; a playlist that needs a login and has none here was skipped by the user. */
     fun restore(b: Backup, logins: Map<Int, Pair<String, String>>) {
-        if (restoreRunning.value) return
+        if (restoreRunning.value || backupBusy.value) return
         restoreRunning.value = true
         viewModelScope.launch {
           try {

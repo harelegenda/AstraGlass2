@@ -444,7 +444,12 @@ private fun StartOnBootRow(on: Boolean, onToggle: (Boolean) -> Unit) {
 
 /** D-pad navigation uses the same menu and edit controls as the other TV settings. */
 @Composable
-internal fun SmbFolderPicker(s: AppSettings, select: (String) -> Unit) {
+internal fun SmbFolderPicker(s: AppSettings, select: (String) -> Unit) = SmbFolderPicker(
+    org.imdtv.iptvtv.recording.SmbSettings(s.smbServer, s.smbShare, s.smbFolder, s.smbUser, s.smbPassword),
+    stringResource(R.string.rec_smb_usb_hint), select)
+
+@Composable
+internal fun SmbFolderPicker(settings: org.imdtv.iptvtv.recording.SmbSettings, hint: String, select: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var path by remember { mutableStateOf("") }
     var folders by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -452,10 +457,9 @@ internal fun SmbFolderPicker(s: AppSettings, select: (String) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableStateOf(0) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val settings = org.imdtv.iptvtv.recording.SmbSettings(s.smbServer, s.smbShare, s.smbFolder, s.smbUser, s.smbPassword)
     val store = remember(settings) { org.imdtv.iptvtv.recording.SmbStore(settings) }
-    val target = "\\\\${s.smbServer}\\${s.smbShare}\\" + s.smbFolder.replace('/', '\\')
-    SettingRow(stringResource(R.string.rec_smb_choose), stringResource(R.string.rec_smb_usb_hint), target) {
+    val target = "\\\\${settings.server}\\${settings.share}\\" + settings.folder.replace('/', '\\')
+    SettingRow(stringResource(R.string.rec_smb_choose), hint, target) {
         path = ""; open = true; revision++
     }
     LaunchedEffect(open, path, revision, settings) {
@@ -467,7 +471,7 @@ internal fun SmbFolderPicker(s: AppSettings, select: (String) -> Unit) {
         finally { busy = false }
     }
     if (open) org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.rec_smb_choose), onDismiss = { open = false }) { first ->
-        Text("\\\\${s.smbServer}\\${s.smbShare}\\$path")
+        Text("\\\\${settings.server}\\${settings.share}\\$path")
         org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.vod_cancel), Modifier.focusRequester(first)) { open = false }
         if (busy) Text(stringResource(R.string.rec_smb_loading))
         error?.let { Text(stringResource(R.string.rec_smb_error, it)) }

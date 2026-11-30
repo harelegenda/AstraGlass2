@@ -140,13 +140,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Ukloniti %1$s?</string>
     <string name="set_b_backup_now">Napravi sigurnosnu kopiju sada</string>
-    <string name="set_b_backup_now_expl">Sačuvaj liste kanala, kategorije, omiljene i postavke u datoteku — podaci za prijavu se nikada ne čuvaju</string>
+    <string name="set_b_backup_now_expl">Sačuvaj liste i postavke bez prijava za liste ili lozinki; SMB korisničko ime je uključeno.</string>
     <string name="set_b_backup_folder">Mapa za sigurnosne kopije</string>
     <string name="set_b_backup_folder_expl">Lokacija čuvanja sigurnosnih kopija; OK za odabir</string>
     <string name="set_b_downloads">Preuzimanja</string>
     <string name="set_b_restore">Vrati sigurnosnu kopiju</string>
-    <string name="set_b_restore_expl">Odaberite sigurnosnu kopiju iz mape Preuzimanja ili s USB uređaja</string>
-    <string name="set_b_no_backups">Nema sigurnosnih kopija u mapi Preuzimanja, vašoj mapi za kopije niti na USB uređajima</string>
+    <string name="set_b_restore_expl">Odaberite memoriju i datoteku kopije</string>
+    <string name="set_b_no_backups">Nema sigurnosnih kopija u ovoj mapi</string>
     <string name="set_b_browse_backup">Potraži sigurnosnu kopiju…</string>
     <string name="set_b_browse_backup_expl">Pronađite datoteku sigurnosne kopije u bilo kojoj mapi</string>
     <string name="set_b_backup_restore_title">Sigurnosna kopija i vraćanje</string>
@@ -195,7 +195,7 @@
     <string name="set_b_support_expl">Novosti i pomoć</string>
     <string name="set_b_version">Verzija</string>
     <string name="set_b_version_available">Verzija %1$s je dostupna. Pritisnite OK za ažuriranje</string>
-    <string name="set_b_version_check">AstraGlass2 IPTV za Android TV. Ažuriranja aplikacije instaliraju se ručno.</string>
+    <string name="set_b_version_check">Pritisnite OK za provjeru ažuriranja na GitHubu.</string>
     <string name="set_b_check_failed">Nije moguće provjeriti ažuriranja. Provjerite vezu</string>
     <string name="set_b_latest">Imate najnoviju verziju</string>
     <string name="set_b_qr_for">QR kod za %1$s</string>
@@ -372,4 +372,21 @@
     <string name="set_b_show">Prikaži</string>
     <string name="set_a_theme_astra_cinema" translatable="false">Astra Cinema</string>
     <string name="app_name">AstraGlass2 IPTV</string>
+    <string name="updater_checking">Provjera ažuriranja…</string>
+    <string name="updater_permission">U postavkama dozvolite instalaciju iz ove aplikacije pa pokušajte ponovo.</string>
+    <string name="updater_open_settings">Otvori postavke</string>
+    <string name="updater_no_notes">Napomene o izdanju nisu dostupne.</string>
+    <string name="updater_no_installer">Instalacijski program nije dostupan.</string>
+    <string name="updater_download_failed">Preuzimanje ažuriranja nije uspjelo ili datoteka nije potpuna.</string>
+    <string name="backup_storage">Memorija</string>
+    <string name="backup_device">Memorija uređaja</string>
+    <string name="backup_usb">USB memorija</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Mape aplikacije se brišu pri deinstalaciji.</string>
+    <string name="backup_no_usb">USB memorija nije priključena</string>
+    <string name="backup_smb_setup">Koristi SMB server i prijavu iz postavki snimanja; ova mapa za kopije je odvojena.</string>
+    <string name="backup_loading">Učitavanje…</string>
+    <string name="backup_retry">Pokušaj ponovo</string>
+    <string name="backup_change_folder">Pregledaj javne sigurnosne kopije</string>
+    <string name="backup_list_error">Nije moguće prikazati kopije: %1$s</string>
 </resources>

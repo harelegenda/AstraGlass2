@@ -26,6 +26,11 @@ import org.w3c.dom.Element
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25], application = Application::class)
 class BosnianLocalizationTest {
+    @Test fun backupStorageLabelsAreLocalized() {
+        assertEquals("Device storage", localized("en").getString(R.string.backup_device))
+        assertEquals("Ger\u00e4tespeicher", localized("de").getString(R.string.backup_device))
+        assertEquals("Memorija ure\u0111aja", localized("bs").getString(R.string.backup_device))
+    }
     @Test fun smbFolderBrowserIsLocalized() {
         assertEquals("Odaberi mapu", localized("bs").getString(R.string.rec_smb_choose))
         assertEquals("Ordner w\u00e4hlen", localized("de").getString(R.string.rec_smb_choose))

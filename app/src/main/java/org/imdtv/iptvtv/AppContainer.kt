@@ -188,6 +188,20 @@ class AppContainer(context: Context) {
         }
     }
 
+    fun backupStorage(target: String, usbPath: String? = null): org.imdtv.iptvtv.data.backup.BackupStorage {
+        val context = appContext
+        return when (target) {
+            "usb" -> {
+                val dir = org.imdtv.iptvtv.data.backup.backupUsbDirs(context).firstOrNull { it.path == usbPath }
+                    ?: throw java.io.IOException("USB storage unavailable")
+                org.imdtv.iptvtv.data.backup.LocalBackupStorage(dir) {
+                    org.imdtv.iptvtv.data.backup.backupUsbDirs(context).any { it.path == usbPath }
+                }
+            }
+            else -> org.imdtv.iptvtv.data.backup.LocalBackupStorage(java.io.File(context.filesDir, "backups"))
+        }
+    }
+
     val backup: org.imdtv.iptvtv.data.backup.BackupRepository by lazy {
         org.imdtv.iptvtv.data.backup.BackupRepository(db, settings, providerRepository)
     }
@@ -200,7 +214,7 @@ class AppContainer(context: Context) {
         }, background)
     }
 
-    val updater: org.imdtv.iptvtv.data.update.Updater by lazy { org.imdtv.iptvtv.data.update.Updater(appContext, http, json, prefs) }
+    val updater: org.imdtv.iptvtv.data.update.Updater by lazy { org.imdtv.iptvtv.data.update.Updater(appContext, http, json, prefs, settings) }
 
     val search: org.imdtv.iptvtv.data.search.SearchRepository by lazy { org.imdtv.iptvtv.data.search.SearchRepository(db) }
 

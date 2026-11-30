@@ -49,10 +49,27 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
     var refocusRestore by remember { mutableStateOf(false) }
     LaunchedEffect(refocusRestore) { if (refocusRestore) { withFrameNanos { }; backToRestore(); refocusRestore = false } }
 
+    val busy by vm.backupBusy.collectAsState()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var target by remember { mutableStateOf(vm.backupTarget) }
+    if (!busy && !running) {
+        ChoiceRow(stringResource(R.string.backup_storage), stringResource(R.string.backup_storage_hint), listOf("internal", "usb", "smb"), target,
+            { stringResource(when(it) { "usb" -> R.string.backup_usb; "smb" -> R.string.backup_smb; else -> R.string.backup_device }) }) { next ->
+            val drives = org.imdtv.iptvtv.data.backup.backupUsbDirs(context)
+            if (next == "usb" && drives.isEmpty()) vm.notice(context.getString(R.string.backup_no_usb))
+            else { target = next; vm.backupTarget = next; listing = false; vm.cancelRestore()
+                if (next == "usb" && vm.backupUsbPath == null) vm.backupUsbPath = drives.first().path }
+        }
+        if (target == "usb") org.imdtv.iptvtv.data.backup.backupUsbDirs(context).forEach { drive ->
+            SettingRow(drive.path, if (vm.backupUsbPath == drive.path) "OK" else "", null) { vm.backupUsbPath = drive.path; listing = false }
+        }
+        if (target == "smb") SmbFolderPicker(org.imdtv.iptvtv.recording.SmbSettings(settings.smbServer, settings.smbShare, settings.smbBackupFolder, settings.smbUser, settings.smbPassword), stringResource(R.string.backup_smb_setup)) { vm.setSmbBackupFolder(it); listing = false }
+    }
+    if (busy) Text(stringResource(R.string.backup_loading))
     status?.let { Text(it, fontSize = 15.sp, color = Color.White, modifier = Modifier.padding(bottom = 8.dp)) }
-    SettingRow(stringResource(R.string.set_b_backup_now), stringResource(R.string.set_b_backup_now_expl), null, first) { vm.backUpNow() }
-    SettingRow(stringResource(R.string.set_b_backup_folder), stringResource(R.string.set_b_backup_folder_expl), settings.backupFolder?.substringAfterLast('/') ?: stringResource(R.string.set_b_downloads),
-        Modifier.focusRequester(folderRow)) { listing = false; browsing = BrowseMode.SAVE }
+    SettingRow(stringResource(R.string.set_b_backup_now), stringResource(R.string.set_b_backup_now_expl), null, first) { if (!busy && !running) vm.backUpNow() }
+    SettingRow(stringResource(R.string.backup_change_folder), stringResource(R.string.backup_storage_hint), null,
+        Modifier.focusRequester(folderRow)) { if (!busy && !running) { listing = false; browsing = BrowseMode.RESTORE } }
     browsing?.let { mode ->
         FolderBrowser(mode, park = ::park, onClose = { park(); browsing = null; if (mode == BrowseMode.RESTORE) refocusRestore = true },
             onFolder = { vm.setBackupFolder(it) }, onFile = { vm.openBackup(it); listing = false })
@@ -60,16 +77,19 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
     }
     SettingRow(stringResource(R.string.set_b_restore), stringResource(R.string.set_b_restore_expl), if (listing || pending != null) "▾" else "›",
         Modifier.focusRequester(restoreRow), busy = running) {
-        if (running) return@SettingRow
+        if (running || busy) return@SettingRow
         vm.cancelRestore(); listing = !listing; if (listing) vm.refreshBackups()
     }
     val b = pending
     when {
+        busy -> Unit
         running -> Unit
         b != null -> RestoreForm(b, vm, park = { backToRestore() }) { backToRestore(); vm.cancelRestore() }
         listing -> {
             files.forEach { f -> SettingRow(f.name, f.volume, null) { backToRestore(); listing = false; vm.openBackup(f) } }
-            if (files.isEmpty()) Text(stringResource(R.string.set_b_no_backups), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
+            SettingRow(stringResource(R.string.backup_retry), "", null) { vm.refreshBackups() }
+            SettingRow(stringResource(R.string.set_b_cancel), "", null) { backToRestore(); listing = false }
+            if (files.isEmpty() && status == null) Text(stringResource(R.string.set_b_no_backups), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
             SettingRow(stringResource(R.string.set_b_browse_backup), stringResource(R.string.set_b_browse_backup_expl), "›") { park(); browsing = BrowseMode.RESTORE }
         }
     }
@@ -136,8 +156,9 @@ enum class BrowseMode { SAVE, RESTORE }
 @Composable
 private fun FolderBrowser(mode: BrowseMode, park: () -> Unit, onClose: () -> Unit, onFolder: (String?) -> Unit, onFile: (org.imdtv.iptvtv.data.files.SharedFile) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var access by remember { mutableStateOf(org.imdtv.iptvtv.data.files.hasAllFilesAccess()) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { access = org.imdtv.iptvtv.data.files.hasAllFilesAccess(); onPauseOrDispose { } }
+    var access by remember { mutableStateOf((org.imdtv.iptvtv.data.files.hasAllFilesAccess() || (android.os.Build.VERSION.SDK_INT < 30 && context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED))) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { access = (org.imdtv.iptvtv.data.files.hasAllFilesAccess() || (android.os.Build.VERSION.SDK_INT < 30 && context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED)); onPauseOrDispose { } }
+    val askRead = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { access = it }
     var dir by remember { mutableStateOf<java.io.File?>(null) } // null = the list of drives
     val roots = remember { org.imdtv.iptvtv.data.files.storageRoots(context) }
     val top = remember { FocusRequester() }
@@ -151,7 +172,8 @@ private fun FolderBrowser(mode: BrowseMode, park: () -> Unit, onClose: () -> Uni
         modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
     if (!access) {
         val grant = remember { org.imdtv.iptvtv.data.files.allFilesAccessIntent(context) }
-        if (grant != null) SettingRow(stringResource(R.string.set_b_allow_files), stringResource(R.string.set_b_allow_files_expl), "›",
+        if (android.os.Build.VERSION.SDK_INT < 30) SettingRow(stringResource(R.string.set_b_allow_files), "", null, Modifier.focusRequester(top)) { askRead.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) }
+        else if (grant != null) SettingRow(stringResource(R.string.set_b_allow_files), stringResource(R.string.set_b_allow_files_expl), "›",
             Modifier.focusRequester(top)) { context.startActivity(grant) }
         else Text(stringResource(R.string.set_b_no_all_files), fontSize = 14.sp,
             color = LocalTheme.current.colors.muted)
@@ -167,8 +189,25 @@ private fun FolderBrowser(mode: BrowseMode, park: () -> Unit, onClose: () -> Uni
         SettingRow(stringResource(R.string.set_b_cancel), "", null) { onClose() }
         return
     }
-    val folders = remember(d) { d.listFiles().orEmpty().filter { it.isDirectory && !it.isHidden }.sortedBy { it.name.lowercase() } }
-    val files = remember(d, mode) { if (mode == BrowseMode.RESTORE) org.imdtv.iptvtv.data.backup.backupFilesIn(d).sortedByDescending { it.modified } else emptyList() }
+    var folders by remember(d) { mutableStateOf<List<java.io.File>>(emptyList()) }
+    var files by remember(d) { mutableStateOf<List<org.imdtv.iptvtv.data.files.SharedFile>>(emptyList()) }
+    var failure by remember(d) { mutableStateOf<String?>(null) }
+    var loading by remember(d) { mutableStateOf(true) }
+    var revision by remember { mutableStateOf(0) }
+    LaunchedEffect(d, revision) {
+        loading = true
+        try {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val entries = d.listFiles() ?: throw java.io.IOException(context.getString(R.string.backup_list_error, d.path))
+                entries.filter { it.isDirectory && !it.isHidden }.sortedBy { it.name.lowercase() } to org.imdtv.iptvtv.data.backup.backupFilesIn(d)
+            }
+            folders = result.first; files = result.second; failure = null
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { failure = e.message }
+        finally { loading = false }
+    }
+    if (loading) Text(stringResource(R.string.backup_loading))
+    failure?.let { Text(it); SettingRow(stringResource(R.string.backup_retry), "", null) { revision++ } }
     SettingRow(stringResource(R.string.set_b_up), d.path, null, Modifier.focusRequester(top)) { up() }
     if (mode == BrowseMode.SAVE) SettingRow(stringResource(R.string.set_b_use_folder), d.path, null) { onFolder(d.path); onClose() }
     files.forEach { f -> SettingRow(f.name, stringResource(R.string.set_b_restore_from_file), null) { onFile(f); onClose() } }

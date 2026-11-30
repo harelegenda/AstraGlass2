@@ -1,74 +1,80 @@
 package org.imdtv.iptvtv.data.backup
 
-import org.imdtv.iptvtv.R
-import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.os.Environment
-import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.data.files.SharedFile
-import org.imdtv.iptvtv.data.files.hasAllFilesAccess
-import org.imdtv.iptvtv.data.files.listSharedFiles
+import org.imdtv.iptvtv.recording.SmbSettings
+import org.imdtv.iptvtv.recording.SmbStore
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.time.LocalDate
 
+const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
 fun backupFileName(date: LocalDate) = "iptv-backup-$date.json"
-
-/** Saves to Download/ on a USB volume if one is mounted, else internal Downloads. Returns where, for the message. */
-/** Saves to [folder] when one is set and readable with all files access; otherwise to Downloads / a USB stick. */
-suspend fun writeBackup(context: Context, json: String, folder: String? = null): String = withContext(Dispatchers.IO) {
-    val name = backupFileName(LocalDate.now())
-    val dir = folder?.let(::File)?.takeIf { hasAllFilesAccess() && (it.isDirectory || it.mkdirs()) }
-    if (dir != null) {
-        // Same day twice: "name (1).json", like MediaStore does.
-        val file = generateSequence(0) { it + 1 }.map { n -> File(dir, if (n == 0) name else name.replace(".json", " ($n).json")) }
-            .first { !it.exists() }
-        file.writeText(json)
-        return@withContext context.getString(R.string.set_b_saved_to, file.name, dir.path)
+fun isBackupName(name: String) = name.startsWith("iptv-backup-") && name.endsWith(".json", true)
+fun backupUsbDirs(context: Context): List<File> = context.getExternalFilesDirs(null).drop(1).filterNotNull()
+    .filter { Environment.getExternalStorageState(it) == Environment.MEDIA_MOUNTED }.map { File(it, "Backups") }
+fun readLimitedBackup(input: InputStream): String {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val n = input.read(buffer)
+        if (n < 0) break
+        if (out.size().toLong() + n > MAX_BACKUP_BYTES) throw IOException("Backup exceeds size limit")
+        out.write(buffer, 0, n)
     }
-    if (Build.VERSION.SDK_INT >= 29) {
-        val usb = MediaStore.getExternalVolumeNames(context).firstOrNull { it != MediaStore.VOLUME_EXTERNAL_PRIMARY }
-        val volume = usb ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "application/json")
-            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-        }
-        val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.getContentUri(volume), values) ?: error("Couldn't create $name")
+    return out.toString("UTF-8")
+}
+interface BackupStorage {
+    suspend fun save(json: String): SharedFile
+    suspend fun list(): List<SharedFile>
+    suspend fun read(file: SharedFile): String
+}
+class LocalBackupStorage(private val dir: File, private val available: () -> Boolean = { true }) : BackupStorage {
+    private fun check() { if (!available()) throw IOException("Backup storage unavailable") }
+    override suspend fun save(json: String): SharedFile = withContext(Dispatchers.IO) {
+        check()
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Cannot create backup folder")
+        val temp = File.createTempFile("backup-", ".tmp", dir)
         try {
-            resolver.openOutputStream(uri)!!.use { it.write(json.toByteArray()) }
-        } catch (e: Exception) {
-            resolver.delete(uri, null, null)
-            throw e
-        }
-        // MediaStore renames a clash to "name (1).json"; report the name it really used.
-        val saved = resolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-            if (c.moveToFirst()) c.getString(0) else null
-        } ?: name
-        context.getString(if (usb != null) R.string.set_b_saved_usb else R.string.set_b_saved_downloads, saved)
-    } else {
-        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
-        File(dir, name).writeText(json)
-        context.getString(R.string.set_b_saved_downloads, name)
+            temp.outputStream().use { it.write(json.toByteArray(Charsets.UTF_8)); it.fd.sync() }
+            synchronized(LocalBackupStorage::class.java) {
+                val name = backupFileName(LocalDate.now())
+                val target = generateSequence(0) { it + 1 }.map { File(dir, if (it == 0) name else name.removeSuffix(".json") + " ($it).json") }.first { !it.exists() }
+                check()
+                if (!temp.renameTo(target)) throw IOException("Cannot finish backup")
+                SharedFile(target.name, Uri.fromFile(target), dir.path, target.length(), target.lastModified())
+            }
+        } finally { temp.delete() }
+    }
+    override suspend fun list(): List<SharedFile> = withContext(Dispatchers.IO) {
+        check()
+        if (!dir.exists()) emptyList() else backupFilesIn(dir)
+    }
+    override suspend fun read(file: SharedFile): String = withContext(Dispatchers.IO) {
+        check()
+        val f = File(file.uri.path ?: throw IOException("Invalid backup path"))
+        require(f.canonicalFile.parentFile == dir.canonicalFile)
+        f.inputStream().use(::readLimitedBackup)
     }
 }
-
-/** Backups in Downloads / on USB, newest first (files this app wrote are visible without storage permission). */
-suspend fun listBackups(context: Context, folder: String? = null): List<SharedFile> = withContext(Dispatchers.IO) {
-    val inFolder = folder?.let(::File)?.takeIf { hasAllFilesAccess() }?.let { backupFilesIn(it, folder) }.orEmpty()
-    (inFolder + listSharedFiles(context, setOf("json")).filter { it.name.startsWith("iptv-backup-") })
-        .distinctBy { it.uri }.sortedByDescending { it.modified }
+class SmbBackupStorage(private val settings: SmbSettings) : BackupStorage {
+    private val store get() = SmbStore(settings)
+    override suspend fun save(json: String) = withContext(Dispatchers.IO) { store.writeBackup(backupFileName(LocalDate.now()), json) }
+    override suspend fun list() = withContext(Dispatchers.IO) { store.listBackups() }
+    override suspend fun read(file: SharedFile) = withContext(Dispatchers.IO) { store.readBackup(file.uri.toString()) }
 }
-
-/** Backup files (*.json) directly in [dir]. */
 fun backupFilesIn(dir: File, label: String = dir.path): List<SharedFile> =
-    dir.listFiles().orEmpty().filter { it.isFile && it.extension.equals("json", true) }
-        .map { SharedFile(it.name, android.net.Uri.fromFile(it), label, it.length(), it.lastModified()) }
-
+    (dir.listFiles() ?: throw IOException("Cannot list backup folder")).filter { it.isFile && isBackupName(it.name) }
+        .map { SharedFile(it.name, Uri.fromFile(it), label, it.length(), it.lastModified()) }.sortedByDescending { it.modified }
 suspend fun readBackup(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
-    context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: throw BackupException("Not a readable backup file", R.string.set_b_backup_unreadable)
+    context.contentResolver.openInputStream(uri)?.use(::readLimitedBackup) ?: throw IOException("Cannot read backup")
 }
+suspend fun writeBackup(context: Context, json: String, folder: String? = null): String =
+    LocalBackupStorage(folder?.let(::File) ?: File(context.filesDir, "backups")).save(json).uri.toString()
+suspend fun listBackups(context: Context, folder: String? = null): List<SharedFile> =
+    LocalBackupStorage(folder?.let(::File) ?: File(context.filesDir, "backups")).list()

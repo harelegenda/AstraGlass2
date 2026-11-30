@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import org.imdtv.iptvtv.IptvApp
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,11 +69,18 @@ fun AboutRows(first: Modifier) {
     SendLogsRow()
 }
 
-/** This standalone app is updated manually with an AstraGlass2 IPTV APK. */
+/** Manual release check and current release notes. */
 @Composable
 private fun VersionRow(first: Modifier) {
+    val container = (LocalContext.current.applicationContext as IptvApp).container
+    val updater = container.updater
+    val status by updater.status.collectAsState()
     SettingRow(stringResource(R.string.set_b_version), stringResource(R.string.set_b_version_check),
-        BuildConfig.VERSION_NAME, first) {}
+        BuildConfig.VERSION_NAME, first) { container.background.launch { updater.check(manual = true) } }
+    status?.let { Text(it, fontSize = 15.sp) }
+    SettingRow(stringResource(R.string.set_b_whats_new, BuildConfig.VERSION_NAME), "", null) {
+        container.background.launch { updater.checkWhatsNew(force = true) }
+    }
 }
 
 /** A row whose OK shows a QR code for [label] (a TV has no browser) with the address written out. Never prompts. */

@@ -142,13 +142,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">%1$s entfernen?</string>
     <string name="set_b_backup_now">Jetzt sichern</string>
-    <string name="set_b_backup_now_expl">Playlists, Kategorien, Favoriten und Einstellungen in einer Datei speichern – Logins werden nie gespeichert</string>
+    <string name="set_b_backup_now_expl">Playlists und Einstellungen ohne Playlist-Logins oder Passwörter sichern; der SMB-Benutzername ist enthalten.</string>
     <string name="set_b_backup_folder">Backup-Ordner</string>
     <string name="set_b_backup_folder_expl">Wo Backups gespeichert werden; OK zum Wählen</string>
     <string name="set_b_downloads">Downloads</string>
     <string name="set_b_restore">Wiederherstellen</string>
-    <string name="set_b_restore_expl">Backup aus Downloads oder von einem USB-Stick wählen</string>
-    <string name="set_b_no_backups">Keine Backups in Downloads, im Backup-Ordner oder auf USB-Sticks</string>
+    <string name="set_b_restore_expl">Speicher und Backup-Datei wählen</string>
+    <string name="set_b_no_backups">Keine Backups in diesem Ordner</string>
     <string name="set_b_browse_backup">Backup suchen…</string>
     <string name="set_b_browse_backup_expl">Eine Backup-Datei in einem beliebigen Ordner finden</string>
     <string name="set_b_backup_restore_title">Backup &amp; Wiederherstellung</string>
@@ -197,7 +197,7 @@
     <string name="set_b_support_expl">Neuigkeiten und Hilfe</string>
     <string name="set_b_version">Version</string>
     <string name="set_b_version_available">Version %1$s ist verfügbar. Mit OK aktualisieren</string>
-    <string name="set_b_version_check">AstraGlass2 IPTV für Android TV. App-Updates werden manuell installiert.</string>
+    <string name="set_b_version_check">Mit OK auf GitHub nach Updates suchen.</string>
     <string name="set_b_check_failed">Update-Suche fehlgeschlagen. Prüfe deine Verbindung</string>
     <string name="set_b_latest">Du hast die neueste Version</string>
     <string name="set_b_qr_for">QR-Code für %1$s</string>
@@ -370,4 +370,21 @@
     <string name="set_b_stremio_no_catalogs">Die Add-ons dieses Stremio-Kontos haben keine Film- oder Serienkataloge</string>
     <string name="set_b_stremio_limit">Nur direkte Links werden abgespielt: Titel, deren Add-ons nur Torrents anbieten, können hier nicht abgespielt werden.</string>
     <string name="set_b_show">Anzeigen</string>
+    <string name="updater_checking">Suche nach Updates…</string>
+    <string name="updater_permission">Erlaube in den Einstellungen die Installation aus dieser App und versuche es erneut.</string>
+    <string name="updater_open_settings">Einstellungen öffnen</string>
+    <string name="updater_no_notes">Keine Versionshinweise verfügbar.</string>
+    <string name="updater_no_installer">Kein App-Installer verfügbar.</string>
+    <string name="updater_download_failed">Der Update-Download ist fehlgeschlagen oder die Datei ist unvollständig.</string>
+    <string name="backup_storage">Speicher</string>
+    <string name="backup_device">Gerätespeicher</string>
+    <string name="backup_usb">USB-Speicher</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">App-Verzeichnisse werden bei Deinstallation entfernt.</string>
+    <string name="backup_no_usb">Kein USB-Speicher angeschlossen</string>
+    <string name="backup_smb_setup">Verwendet SMB-Server und Anmeldung aus den Aufnahme-Einstellungen; dieser Backup-Ordner ist getrennt.</string>
+    <string name="backup_loading">Wird geladen…</string>
+    <string name="backup_retry">Erneut versuchen</string>
+    <string name="backup_change_folder">Öffentliche Backups durchsuchen</string>
+    <string name="backup_list_error">Backups können nicht aufgelistet werden: %1$s</string>
 </resources>

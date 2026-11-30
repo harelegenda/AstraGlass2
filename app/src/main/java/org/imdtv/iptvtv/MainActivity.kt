@@ -307,6 +307,13 @@ class MainActivity : ComponentActivity() {
                         while (app.stack.value.last() is Screen.Player && app.back()) Unit
                         selectTab(Tab.LIVE); searchChannel(ch)
                     }
+                    val updates = (application as IptvApp).container
+                    LaunchedEffect(Unit) {
+                        kotlinx.coroutines.withTimeoutOrNull(20_000) { updates.updater.checkWhatsNew() }
+                        kotlinx.coroutines.withTimeoutOrNull(20_000) { updates.updater.check() }
+                    }
+                    org.imdtv.iptvtv.data.update.UpdatePrompt(updates.updater, updates.background)
+                    org.imdtv.iptvtv.data.update.WhatsNewPrompt(updates.updater)
                     org.imdtv.iptvtv.ui.settings.PairingPrompt((application as IptvApp).container.sync)
                     org.imdtv.iptvtv.ui.ParentalPrompt((application as IptvApp).container.parental, settings)
                     if (exitHint) org.imdtv.iptvtv.ui.InfoBar(

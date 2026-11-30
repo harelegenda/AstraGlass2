@@ -140,13 +140,13 @@
     <string name="set_b_ok">OK</string>
     <string name="set_b_remove_q">Remove %1$s?</string>
     <string name="set_b_backup_now">Back up now</string>
-    <string name="set_b_backup_now_expl">Save playlists, categories, favourites and settings to a file — logins are never saved</string>
+    <string name="set_b_backup_now_expl">Save playlists and settings without playlist logins or passwords; SMB username is included.</string>
     <string name="set_b_backup_folder">Backup folder</string>
     <string name="set_b_backup_folder_expl">Where backups are saved; OK to choose</string>
     <string name="set_b_downloads">Downloads</string>
     <string name="set_b_restore">Restore</string>
-    <string name="set_b_restore_expl">Choose a backup from Downloads or a USB stick</string>
-    <string name="set_b_no_backups">No backups in Downloads, your backup folder or on USB sticks</string>
+    <string name="set_b_restore_expl">Choose storage and a backup file</string>
+    <string name="set_b_no_backups">No backups in this folder</string>
     <string name="set_b_browse_backup">Browse for a backup…</string>
     <string name="set_b_browse_backup_expl">Find a backup file in any folder</string>
     <string name="set_b_backup_restore_title">Backup &amp; restore</string>
@@ -195,7 +195,7 @@
     <string name="set_b_support_expl">News and help</string>
     <string name="set_b_version">Version</string>
     <string name="set_b_version_available">Version %1$s is available. Press OK to update</string>
-    <string name="set_b_version_check">AstraGlass2 IPTV for Android TV. App updates are installed manually.</string>
+    <string name="set_b_version_check">Press OK to check for updates on GitHub.</string>
     <string name="set_b_check_failed">Couldn\'t check for updates. Check your connection</string>
     <string name="set_b_latest">You have the latest version</string>
     <string name="set_b_qr_for">QR code for %1$s</string>
@@ -371,4 +371,21 @@
     <string name="set_b_stremio_limit">Only direct links play: titles whose add-ons offer only torrents can\'t play here.</string>
     <string name="set_b_show">Show</string>
     <string name="set_a_theme_astra_cinema" translatable="false">Astra Cinema</string>
+    <string name="updater_checking">Checking for updates…</string>
+    <string name="updater_permission">Allow installation from this app in Settings, then try again.</string>
+    <string name="updater_open_settings">Open settings</string>
+    <string name="updater_no_notes">No release notes available.</string>
+    <string name="updater_no_installer">No app installer is available.</string>
+    <string name="updater_download_failed">The update download failed or the file is incomplete.</string>
+    <string name="backup_storage">Storage</string>
+    <string name="backup_device">Device storage</string>
+    <string name="backup_usb">USB storage</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">App folders are removed when the app is uninstalled.</string>
+    <string name="backup_no_usb">No USB storage connected</string>
+    <string name="backup_smb_setup">Uses the SMB server and login from Recording settings; this backup folder is separate.</string>
+    <string name="backup_loading">Loading…</string>
+    <string name="backup_retry">Retry</string>
+    <string name="backup_change_folder">Browse public backups</string>
+    <string name="backup_list_error">Cannot list backups: %1$s</string>
 </resources>

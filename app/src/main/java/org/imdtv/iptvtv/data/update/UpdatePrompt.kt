@@ -39,19 +39,22 @@ import org.imdtv.iptvtv.ui.MenuItem
 /** The update prompt, over every screen. The download runs in [background], so closing the prompt doesn't stop it. */
 @Composable
 fun UpdatePrompt(updater: Updater, background: CoroutineScope) {
+    val notes by updater.whatsNew.collectAsState()
     val open by updater.prompt.collectAsState()
     val update by updater.available.collectAsState()
     val progress by updater.progress.collectAsState()
     val error by updater.error.collectAsState()
+    val permission by updater.needsPermission.collectAsState()
     val scope = rememberCoroutineScope()
     val u = update ?: return
-    if (!open) return
+    if (!open || notes != null) return
     MenuFrame(stringResource(R.string.set_b_update_available, u.version), onDismiss = { scope.launch { updater.later() } }) { first ->
         // No release notes here: they show once, after the update (What's new).
         val body = error ?: progress ?: stringResource(R.string.set_b_update_ready)
         Text(body, fontSize = 15.sp, color = Color.White, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
         if (progress != null) MenuItem(stringResource(R.string.set_b_hide), Modifier.focusRequester(first)) { updater.prompt.value = false }
         else {
+            if (permission) MenuItem(stringResource(R.string.updater_open_settings), Modifier) { updater.openInstallSettings() }
             MenuItem(if (error != null) stringResource(R.string.set_b_try_again) else stringResource(R.string.set_b_update_now), Modifier.focusRequester(first)) { background.launch { updater.install(u) } }
             MenuItem(stringResource(R.string.set_b_later), Modifier) { scope.launch { updater.later() } }
         }

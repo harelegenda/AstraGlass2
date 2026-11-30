@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.map
 
 /** AppSettings in the app's DataStore, alongside ProviderRepository's "active_provider_id". */
 class SettingsRepository(private val prefs: DataStore<Preferences>) {
+    private val whatsNewVersion = stringPreferencesKey("whats_new_version")
+    val lastWhatsNewVersion: Flow<String?> = prefs.data.map { it[whatsNewVersion] }
+    suspend fun markWhatsNewShown(version: String) { prefs.edit { it[whatsNewVersion] = version } }
     private val theme = stringPreferencesKey("theme")
     private val themeColour = stringPreferencesKey("theme_colour")
     private val autoplay = booleanPreferencesKey("autoplay_on_scroll")
@@ -104,6 +107,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val multiLineGuide = booleanPreferencesKey("multi_line_guide")
     private val subtitlesOn = booleanPreferencesKey("subtitles_on")
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
+    private val smbBackupFolder = stringPreferencesKey("smb_backup_folder")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val recordingOn = booleanPreferencesKey("recording_on")
     private val recordTo = stringPreferencesKey("record_to")
@@ -206,6 +210,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             subtitlesOn = this[subtitlesOn] ?: d.subtitlesOn,
             subtitleLanguage = this[subtitleLanguage],
             backupFolder = this[backupFolder],
+            smbBackupFolder = this[smbBackupFolder] ?: "",
             recordingOn = this[recordingOn] ?: d.recordingOn,
             recordTo = org.imdtv.iptvtv.recording.RecStorage.entries.find { it.name == this[recordTo] } ?: d.recordTo,
             recordUsbPath = this[recordUsbPath],
@@ -307,6 +312,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[smbServer] = s.smbServer
         this[smbShare] = s.smbShare
         this[smbFolder] = s.smbFolder
+        this[smbBackupFolder] = s.smbBackupFolder
         this[smbUser] = s.smbUser
         // Re-encrypt only when changed: Secrets.encrypt of the same text gives a new ciphertext each time.
         if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[smbPassword]).orEmpty() != s.smbPassword) {

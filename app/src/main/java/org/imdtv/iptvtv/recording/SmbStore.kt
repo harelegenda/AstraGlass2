@@ -120,6 +120,40 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
         }
     }
 
+    fun listBackups(): List<org.imdtv.iptvtv.data.files.SharedFile> = connectShare(s).use { c ->
+        c.share.list(normalizeSmbFolder(s.folder)).filter {
+            it.fileAttributes and com.hierynomus.msfscc.FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value == 0L &&
+                org.imdtv.iptvtv.data.backup.isBackupName(it.fileName)
+        }.map { entry ->
+            org.imdtv.iptvtv.data.files.SharedFile(entry.fileName,
+                Uri.parse(smbLocation(s.server, s.share, pathIn(s.folder, entry.fileName).replace('\\', '/'))),
+                s.share, entry.endOfFile, entry.lastWriteTime.toEpochMillis())
+        }.sortedByDescending { it.modified }
+    }
+    fun readBackup(location: String): String {
+        val (server, share, path) = parseSmbLocation(location) ?: throw IOException("Invalid backup location")
+        require(server == s.server && share == s.share && normalizeSmbFolder(path).substringBeforeLast('\\', "") == normalizeSmbFolder(s.folder))
+        return connectShare(s).use { c ->
+            c.share.openFile(path.replace('/', '\\'), setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL,
+                SMB2CreateDisposition.FILE_OPEN, setOf(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE)).use { f ->
+                f.inputStream.use { org.imdtv.iptvtv.data.backup.readLimitedBackup(it) }
+            }
+        }
+    }
+    fun writeBackup(name: String, json: String): org.imdtv.iptvtv.data.files.SharedFile = connectShare(s).use { c ->
+        c.share.makeFolders(s.folder)
+        val temp = pathIn(s.folder, ".backup-${java.util.UUID.randomUUID()}.tmp")
+        try {
+            c.share.create(temp).use { f -> f.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) } }
+            val target = generateSequence(0) { it + 1 }.map { if (it == 0) name else name.removeSuffix(".json") + " ($it).json" }
+                .first { !c.share.fileExists(pathIn(s.folder, it)) }
+            c.share.openFile(temp, setOf(AccessMask.DELETE), null, SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use {
+                it.rename(pathIn(s.folder, target), false)
+            }
+            org.imdtv.iptvtv.data.files.SharedFile(target, Uri.parse(smbLocation(s.server, s.share, pathIn(s.folder, target).replace('\\', '/'))), s.share, json.toByteArray(Charsets.UTF_8).size.toLong())
+        } finally { runCatching { if (c.share.fileExists(temp)) c.share.rm(temp) } }
+    }
+
     fun listFolders(folder: String = s.folder): List<String> {
         val path = normalizeSmbFolder(folder)
         return connectShare(s).use { c -> childFolders(path) { dir ->

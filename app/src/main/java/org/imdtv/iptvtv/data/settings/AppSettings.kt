@@ -187,6 +187,7 @@ data class AppSettings(
     val subtitleLanguage: String? = null,
     /** Folder backups are saved to (absolute path; needs all files access). Null = Downloads. Not backed up: per box. */
     val backupFolder: String? = null,
+    val smbBackupFolder: String = "",
     val recordingOn: Boolean = false,
     val recordTo: org.imdtv.iptvtv.recording.RecStorage = org.imdtv.iptvtv.recording.RecStorage.INTERNAL,
     /** The chosen USB drive's recordings folder; null = the first drive found. Not backed up: per box. */

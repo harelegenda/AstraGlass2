@@ -9,6 +9,15 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25], application = android.app.Application::class)
 class SmbStoreTest {
+    @Test fun backupNamesAndIndependentFolders() {
+        assertTrue(org.imdtv.iptvtv.data.backup.isBackupName("iptv-backup-2026-11-30 (1).json"))
+        assertFalse(org.imdtv.iptvtv.data.backup.isBackupName(".backup-123.tmp"))
+        assertFalse(org.imdtv.iptvtv.data.backup.isBackupName("movie.ts"))
+        val original = org.imdtv.iptvtv.data.settings.AppSettings(smbFolder = "Recordings")
+        val changed = original.copy(smbBackupFolder = "Backups")
+        assertEquals("Recordings", changed.smbFolder)
+        assertEquals("Backups", changed.smbBackupFolder)
+    }
     @Test fun finalFlushAndCloseReportErrorsAndStillClose() {
         var closed = false
         val out = object : java.io.OutputStream() {

@@ -14,6 +14,11 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
+## New in 0.9.1
+
+- **Backup destinations:** back up and restore using device storage, USB drives or SMB/NAS shares, without exporting playlist login credentials.
+- **Built-in GitHub in-app updater:** check for releases and install APK updates from within the app. This replaces the manual-update-only limitation described below.
+
 ## New in 0.9.0
 
 - **Bosanski localization:** Bosnian joins the UI language selection, bringing the total to 14 languages.
@@ -99,7 +104,7 @@ Media-server connections are excluded from backup files and must be added again 
 - Add or edit a playlist from a phone using the TV's QR form.
 - Remote playlist setup through **[astraflow.stream/upload](https://astraflow.stream/upload)** using the device ID and device key shown on the TV.
 - PIN parental controls with a backup word, rating/category/channel locks and configurable unlock duration.
-- Backup and restore without exporting playlist login credentials.
+- Backup and restore using device storage, USB drives or SMB/NAS shares, without exporting playlist login credentials.
 - Master-/follower-sync between boxes on your home network, including playlists, credentials and settings after pairing.
 - Optional startup when the TV box starts.
 - Manual APK updates. Upstream update checks and in-app upstream APK installation are disabled.

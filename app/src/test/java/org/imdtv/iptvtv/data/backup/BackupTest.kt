@@ -34,7 +34,25 @@ import org.imdtv.iptvtv.data.settings.SettingsRepository
 import org.imdtv.iptvtv.data.settings.ThemeId
 
 @RunWith(RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [25])
 class BackupTest {
+    @Test fun localStorageRoundTripCollisionAndMissingUsb() = runTest {
+        val folder = tmp.newFolder("backups")
+        val store = LocalBackupStorage(folder)
+        val json = encodeBackup(Backup(playlists = emptyList(), settings = BSettings()))
+        val first = store.save(json)
+        val second = store.save(json)
+        assertFalse(first.name == second.name)
+        java.io.File(folder, "backup-part.tmp").writeText("incomplete")
+        assertEquals(2, store.list().size)
+        assertEquals(decodeBackup(json), decodeBackup(store.read(first)))
+        val missing = LocalBackupStorage(folder) { false }
+        try { missing.list(); org.junit.Assert.fail("Missing volume must fail") } catch (_: java.io.IOException) { }
+        assertThrows(java.io.IOException::class.java) {
+            readLimitedBackup(java.io.ByteArrayInputStream(ByteArray(MAX_BACKUP_BYTES + 1)))
+        }
+    }
+
     @get:Rule val tmp = TemporaryFolder()
     private val dbs = mutableListOf<AppDatabase>()
 
