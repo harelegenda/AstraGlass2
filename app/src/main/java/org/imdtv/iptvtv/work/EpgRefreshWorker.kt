@@ -44,7 +44,11 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
         var failed = 0
         val started = System.currentTimeMillis()
         // Android stops a job after 10 minutes and WorkManager restarts it; big guides on two playlists can take longer.
-        // A restart skips what the stopped run already imported, so it carries on instead of starting over (#66).
+        // A restart skips what the stopped run already imported, so it carries on instead of starting over (#66). The run's
+        // first start is kept on disk: Android may have killed the app too.
+        val starts = applicationContext.getSharedPreferences("epg_runs", Context.MODE_PRIVATE)
+        val firstStart = if (runAttemptCount == 0) null else starts.getLong(id.toString(), 0L).takeIf { it > 0 }
+        if (runAttemptCount == 0) starts.edit().putLong(id.toString(), started).apply()
         Log.i(EpgImporter.TAG, "Guide refresh started (attempt ${runAttemptCount + 1})")
         // The active playlist first: it's the guide on screen.
         for (p in c.db.providerDao().all().sortedBy { it.id != active }) {
@@ -70,7 +74,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             // Open-source mode keeps epgshare01 files for the active playlist only: another one would lose all its links.
             if (sources.isEmpty() && p.id != active) continue
             for (s in sources) {
-                if (importedThisRun(s.lastFetched, started, runAttemptCount) || sameDays && (s.lastFetched ?: 0) >= queued) continue
+                if (importedThisRun(s.lastFetched, firstStart) || sameDays && (s.lastFetched ?: 0) >= queued) continue
                 attempted++
                 // One bad source must not block the others; keep its previous guide (importer is atomic).
                 runCatching { c.epgImporter.import(s, settings.epgDaysToKeep, settings.epgPastDays, catchUp = settings.catchUpOn) }
@@ -86,7 +90,9 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val m = c.epgMatcher.rematch(p.id, mode)
             Log.i(EpgImporter.TAG, "Provider ${p.id}: ${m.matched} matched (${m.borrowed} borrowed), ${m.unmatched} unmatched in ${System.currentTimeMillis() - t} ms")
         }
-        return if (shouldRetry(attempted, failed)) Result.retry() else Result.success()
+        if (shouldRetry(attempted, failed)) return Result.retry()
+        starts.edit().remove(id.toString()).apply()
+        return Result.success()
     }
 
     companion object {
@@ -96,9 +102,8 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
         /** A dead feed among good ones waits for the next period instead of re-importing every source. */
         fun shouldRetry(attempted: Int, failed: Int) = attempted > 0 && failed == attempted
 
-        /** A restarted run ([attempt] > 0) skips a source imported in the 2 hours before it [started]. */
-        fun importedThisRun(lastFetched: Long?, started: Long, attempt: Int) =
-            attempt > 0 && lastFetched != null && started - lastFetched < 2 * 3_600_000L
+        /** A restarted run skips a source imported since its [firstStart]; null = this is its first attempt (or that isn't known). */
+        fun importedThisRun(lastFetched: Long?, firstStart: Long?) = lastFetched != null && firstStart != null && lastFetched >= firstStart
         private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
         /** UPDATE keeps the period's timing but applies a changed interval. */
