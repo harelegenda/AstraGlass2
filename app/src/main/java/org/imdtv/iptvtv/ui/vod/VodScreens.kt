@@ -400,8 +400,15 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
     }
 }
 
+/** Play / Resume is one button whose label changes: swapping it for another once the details load drops its focus onto Favourite. */
 @Composable
-private fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun PlayButtons(label: String, focus: FocusRequester, onFromStart: (() -> Unit)?, onPlay: () -> Unit) {
+    Btn(label, Modifier.focusRequester(focus), onPlay)
+    if (onFromStart != null) Btn(stringResource(R.string.vod_btn_from_start), onClick = onFromStart)
+}
+
+@Composable
+internal fun Btn(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FocusBox(onClick = onClick, modifier = modifier) { f ->
         Text(
             text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (f) Color.Black else Color.White,
@@ -448,10 +455,8 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
-                    if (at > 0) {
-                        Btn(stringResource(R.string.vod_btn_resume_from, duration(at)), Modifier.focusRequester(play)) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
-                        Btn(stringResource(R.string.vod_btn_from_start)) { item.streamUrl?.let { onPlay(it, item.name, "", 0) } }
-                    } else Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { item.streamUrl?.let { onPlay(it, item.name, "", 0) } }
+                    PlayButtons(if (at > 0) stringResource(R.string.vod_btn_resume_from, duration(at)) else stringResource(R.string.vod_btn_play), play,
+                        onFromStart = if (at > 0) ({ item.streamUrl?.let { onPlay(it, item.name, "", 0) } }) else null) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
@@ -481,11 +486,13 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
                     val ne = next?.episode
                     val ntitle = ne?.let { episodeTitle(it) }
-                    if (ne == null) Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { }
-                    else if (next.resume) {
-                        Btn(stringResource(R.string.vod_btn_resume_episode, ne.season, ne.number), Modifier.focusRequester(play)) { onPlay(ne.streamUrl, ntitle!!, ne.remoteId, next.startMs) }
-                        Btn(stringResource(R.string.vod_btn_from_start)) { onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
-                    } else Btn(stringResource(R.string.vod_btn_play_episode, ne.season, ne.number), Modifier.focusRequester(play)) { onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
+                    PlayButtons(when {
+                        ne == null -> stringResource(R.string.vod_btn_play)
+                        next.resume -> stringResource(R.string.vod_btn_resume_episode, ne.season, ne.number)
+                        else -> stringResource(R.string.vod_btn_play_episode, ne.season, ne.number)
+                    }, play, onFromStart = if (ne != null && next.resume) ({ onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }) else null) {
+                        if (ne != null) onPlay(ne.streamUrl, ntitle!!, ne.remoteId, if (next.resume) next.startMs else 0)
+                    }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     if (ne != null) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
                 }
