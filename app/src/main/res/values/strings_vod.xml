@@ -216,4 +216,5 @@
     <string name="vod_stremio_no_stream">No playable stream: this title\'s add-ons offer only torrents, or nothing</string>
     <string name="vod_external_none">No app on this device can play this</string>
     <string name="vod_skip_intro">Skip intro</string>
+    <string name="vod_next_episode">Next episode</string>
 </resources>

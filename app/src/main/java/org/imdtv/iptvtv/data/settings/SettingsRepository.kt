@@ -97,7 +97,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val multiPip = booleanPreferencesKey("multi_pip")
     private val timeshiftMinutes = intPreferencesKey("timeshift_minutes")
     private val markPlaying = booleanPreferencesKey("mark_playing")
-    private val autoplayNext = booleanPreferencesKey("autoplay_next")
+    private val autoplayNext = booleanPreferencesKey("autoplay_next_episode")
     private val externalPlayer = booleanPreferencesKey("external_player")
     private val guideRows = intPreferencesKey("guide_rows")
     private val multiLineGuide = booleanPreferencesKey("multi_line_guide")

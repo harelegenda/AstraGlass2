@@ -84,4 +84,9 @@
     <string name="sports_last5">Τελευταία 5</string>
     <string name="sports_region_asia">Ασία</string>
     <string name="sports_all">Όλα τα αθλήματα</string>
+    <string name="sports_sport_motorsport">Μηχανοκίνητος αθλητισμός</string>
+    <string name="sports_sport_boxing">Πυγμαχία</string>
+    <string name="sports_sport_darts">Βελάκια</string>
+    <string name="sports_sport_handball">Χάντμπολ</string>
+    <string name="sports_sport_gaelic">Γαελικά αθλήματα</string>
 </resources>

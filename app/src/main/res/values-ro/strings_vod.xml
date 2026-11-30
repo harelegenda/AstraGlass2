@@ -197,4 +197,5 @@
     <string name="vod_stremio_no_stream">Niciun flux redabil: add-on-urile acestui titlu oferă doar torrente sau nimic</string>
     <string name="vod_external_none">Nicio aplicație de pe acest dispozitiv nu poate reda acest conținut</string>
     <string name="vod_skip_intro">Sari peste intro</string>
+    <string name="vod_next_episode">Episodul următor</string>
 </resources>

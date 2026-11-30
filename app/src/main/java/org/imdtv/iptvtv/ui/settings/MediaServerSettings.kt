@@ -46,6 +46,8 @@ sealed interface ServerStep {
     data class Working(@StringRes val text: Int) : ServerStep
     data class Servers(val list: List<PlexServer>) : ServerStep // Plex
     data object Address : ServerStep // Jellyfin
+    /** Stremio add-ons entered so far. */
+    data class Addons(val names: List<String>, val error: String? = null) : ServerStep
     data class SignIn(val name: String, val user: String = "", val password: String = "", val error: String? = null) : ServerStep // Jellyfin
     /** [provider] is the playlist to add, its skipLibraries filled in from [skip] by add(). */
     data class Libraries(val name: String, val libs: List<Triple<String, String, Kind>>, val skip: Set<String>, val provider: ProviderEntity) : ServerStep
@@ -249,11 +251,34 @@ class SmbAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, scop
 }
 
 /** Link code (link.stremio.com, or its QR) or email + password → the account's add-on catalogs. */
-class StremioAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, scope, "Stremio"), PasswordSignIn {
+class StremioAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, scope, "Stremio"), PasswordSignIn, AddressFirst {
     override val usePasswordRes = R.string.set_b_stremio_use_password
     override val userRes = R.string.set_b_email
     override val signInExplRes = R.string.set_b_stremio_sign_in_expl
     private val auth get() = c.stremioAuth
+    override val addressRes = R.string.set_b_stremio_addon
+    override val addressExplRes = R.string.set_b_stremio_addon_expl
+    override val addressStart = "https://"
+    private val addons = LinkedHashMap<String, org.imdtv.iptvtv.data.source.StremioAddon>()
+
+    /** #42 Add-ons by address, no account. */
+    fun startAddons() { addons.clear(); step.value = ServerStep.Address }
+
+    override fun connect(typed: String) = launchStep {
+        val names = addons.values.map { it.name }
+        step.value = ServerStep.Working(R.string.set_b_jf_connecting)
+        val url = org.imdtv.iptvtv.data.source.addonManifest(typed)
+        // Never the typed address in a message or the log: it can hold keys.
+        val got = url?.let { try { auth.addon(it) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null } }
+        if (got != null) addons[url] = got
+        step.value = ServerStep.Addons(addons.values.map { it.name }.ifEmpty { names }, if (got == null) c.appContext.getString(R.string.set_b_stremio_addon_bad) else null)
+    }
+
+    fun addonsDone() = launchStep {
+        step.value = ServerStep.Working(R.string.set_b_jf_connecting)
+        if (addons.values.all { it.catalogs.isEmpty() }) { val u = org.imdtv.iptvtv.data.source.CINEMETA; addons[u] = auth.addon(u) }
+        libraries("Stremio add-ons", auth.catalogs(addons.values.toList()), ProviderType.STREMIO, STREMIO_ADDONS_URL, "", org.imdtv.iptvtv.data.source.STREMIO_ADDONS + addons.keys.joinToString("\n"))
+    }
 
     override fun start() = launchStep {
         var key: String? = null
@@ -288,6 +313,9 @@ class StremioAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, 
     }
 }
 
+/** The add-on playlist's address (its add-ons are kept with the sign-ins). shortcut: one such playlist; more add-ons join it. */
+const val STREMIO_ADDONS_URL = "stremio:addons"
+
 /** The media server kinds, each a page of Settings › Media servers. */
 val SERVER_TYPES = listOf(ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.EMBY, ProviderType.STREMIO, ProviderType.SMB)
 private fun ProviderType.serverName() = when (this) { ProviderType.PLEX -> "Plex"; ProviderType.JELLYFIN -> "Jellyfin"; ProviderType.EMBY -> "Emby"; ProviderType.SMB -> "SMB / NAS"; else -> "Stremio" }
@@ -318,6 +346,8 @@ fun MediaServerPage(vm: SettingsViewModel, type: ProviderType, modifier: Modifie
     androidx.compose.foundation.layout.Column(modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         androidx.tv.material3.Text(type.serverName(), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         ServerFlowRows(flow, first, stringResource(type.addRes()), stringResource(type.addExplRes()))
+        if (type == ProviderType.STREMIO && step == null && providers.none { it.url == STREMIO_ADDONS_URL })
+            SettingRow(stringResource(R.string.set_b_stremio_addon_add), stringResource(R.string.set_b_stremio_addon_add_expl), null) { runCatching { first.requestFocus() }; vm.stremio.startAddons() }
         if (type == ProviderType.STREMIO && step == null) androidx.tv.material3.Text(stringResource(R.string.set_b_stremio_limit), fontSize = 12.sp,
             color = org.imdtv.iptvtv.ui.theme.LocalTheme.current.colors.muted, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
         if (step == null || step is ServerStep.Done || step is ServerStep.Failed) providers.filter { it.type == type }.forEach { p ->
@@ -340,6 +370,7 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
         is ServerStep.Working -> stringResource(s.text) to ""
         is ServerStep.Servers -> stringResource(R.string.set_b_plex_pick_server) to ""
         ServerStep.Address -> (flow as AddressFirst).let { stringResource(it.addressRes) to stringResource(it.addressExplRes) }
+        is ServerStep.Addons -> stringResource(R.string.set_b_stremio_addons) to (s.error ?: s.names.joinToString())
         is ServerStep.SignIn -> stringResource(R.string.set_b_jf_sign_in_title, s.name) to (s.error ?: stringResource((flow as PasswordSignIn).signInExplRes))
         is ServerStep.Libraries -> stringResource(R.string.set_b_plex_pick_libraries, s.name) to ""
         is ServerStep.Adding -> stringResource(R.string.set_b_plex_adding) to s.progress
@@ -349,7 +380,7 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
     SettingRow(title, expl, null, Modifier.focusRequester(top), busy = s is ServerStep.Working || s is ServerStep.Adding) {
         when (s) {
             null -> flow.start()
-            is ServerStep.Code, ServerStep.Address, is ServerStep.SignIn, is ServerStep.Done, is ServerStep.Failed -> flow.cancel()
+            is ServerStep.Code, ServerStep.Address, is ServerStep.Addons, is ServerStep.SignIn, is ServerStep.Done, is ServerStep.Failed -> flow.cancel()
             else -> Unit
         }
     }
@@ -361,6 +392,12 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
         // Save closes the box (focus back on its row) first; a frame later focus goes to the top row before the box's row goes.
         ServerStep.Address -> EditRow(stringResource(R.string.set_b_jf_address_row), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
             scope.launch { withFrameNanos { }; stay { (flow as AddressFirst).connect(typed) } }
+        }
+        is ServerStep.Addons -> {
+            EditRow(stringResource(R.string.set_b_stremio_addon_another), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
+                scope.launch { withFrameNanos { }; stay { flow.connect(typed) } }
+            }
+            if (s.names.isNotEmpty()) SettingRow(stringResource(R.string.set_b_stremio_addons_done), "", null) { stay { (flow as StremioAddFlow).addonsDone() } }
         }
         is ServerStep.Code -> if (flow is PasswordSignIn) SettingRow(stringResource(flow.usePasswordRes), "", null) { stay { flow.usePassword() } }
         is ServerStep.SignIn -> {

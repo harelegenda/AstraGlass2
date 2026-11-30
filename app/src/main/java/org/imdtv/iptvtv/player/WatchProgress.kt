@@ -39,6 +39,14 @@ fun nextEpisode(episodes: List<Episode>, rows: List<ProgressEntity>): NextEpisod
     else NextEpisode(eps.getOrNull(i + 1) ?: first, 0, false)
 }
 
+/** The Next episode button shows this long before the end; nothing under [NEXT_MIN_MS] long gets one. */
+const val NEXT_MS = 15_000L
+private const val NEXT_MIN_MS = 120_000L
+
+/** How far across the Next episode button its shade is (0–1); null = not in the last [NEXT_MS]. Follows the position: a pause holds it, a seek back hides it. */
+fun nextShade(positionMs: Long, durationMs: Long): Float? =
+    if (durationMs < NEXT_MIN_MS || positionMs < durationMs - NEXT_MS) null else ((positionMs - (durationMs - NEXT_MS)).toFloat() / NEXT_MS).coerceIn(0f, 1f)
+
 /** The episode after [remoteId], into the next season; null after the last. */
 fun episodeAfter(episodes: List<Episode>, remoteId: String): Episode? =
     episodes.sortedWith(compareBy({ it.season }, { it.number })).let { eps ->

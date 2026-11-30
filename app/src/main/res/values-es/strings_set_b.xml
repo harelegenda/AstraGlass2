@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Pausar y rebobinar en directo</string>
     <string name="set_b_timeshift_expl">Guarda el canal que ves en el almacenamiento de este dispositivo (unos 4 GB por hora en HD) para poder pausar y volver atrás. Funciona con canales MPEG-TS (.ts), desde el próximo canal que abras</string>
     <string name="set_b_timeshift_min">%1$d minutos</string>
+    <string name="set_b_stremio_addon_add">Añadir complementos por URL</string>
+    <string name="set_b_stremio_addon_add_expl">Para Nuvio y otros usuarios de complementos de Stremio: sin cuenta</string>
+    <string name="set_b_stremio_addon">Dirección del complemento</string>
+    <string name="set_b_stremio_addon_expl">El enlace del complemento, termina en manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Ningún complemento de Stremio respondió en esa dirección</string>
+    <string name="set_b_stremio_addons">Complementos de Stremio</string>
+    <string name="set_b_stremio_addon_another">Añadir otro complemento</string>
+    <string name="set_b_stremio_addons_done">Continuar</string>
 </resources>

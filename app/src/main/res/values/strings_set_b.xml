@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Live pause and rewind</string>
     <string name="set_b_timeshift_expl">Keeps the channel you are watching on this device\'s storage (about 4 GB an hour in HD), so you can pause and go back. Works on MPEG-TS (.ts) channels, from the next channel you open</string>
     <string name="set_b_timeshift_min">%1$d minutes</string>
+    <string name="set_b_stremio_addon_add">Add add-ons by URL</string>
+    <string name="set_b_stremio_addon_add_expl">For Nuvio and other Stremio add-on users: no account needed</string>
+    <string name="set_b_stremio_addon">Add-on address</string>
+    <string name="set_b_stremio_addon_expl">The add-on\'s link, ending in manifest.json</string>
+    <string name="set_b_stremio_addon_bad">No Stremio add-on answered at that address</string>
+    <string name="set_b_stremio_addons">Stremio add-ons</string>
+    <string name="set_b_stremio_addon_another">Add another add-on</string>
+    <string name="set_b_stremio_addons_done">Continue</string>
 </resources>

@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Pauzë dhe kthim në transmetim</string>
     <string name="set_b_timeshift_expl">Ruan kanalin që po shikon në memorien e kësaj pajisjeje (rreth 4 GB në orë në HD), që të mund të ndalosh dhe të kthehesh. Funksionon me kanale MPEG-TS (.ts), nga kanali tjetër që hap</string>
     <string name="set_b_timeshift_min">%1$d minuta</string>
+    <string name="set_b_stremio_addon_add">Shto shtesa me URL</string>
+    <string name="set_b_stremio_addon_add_expl">Për Nuvio dhe përdorues të tjerë të shtesave Stremio: pa llogari</string>
+    <string name="set_b_stremio_addon">Adresa e shtesës</string>
+    <string name="set_b_stremio_addon_expl">Lidhja e shtesës, mbaron me manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Asnjë shtesë Stremio nuk u përgjigj në atë adresë</string>
+    <string name="set_b_stremio_addons">Shtesat Stremio</string>
+    <string name="set_b_stremio_addon_another">Shto një shtesë tjetër</string>
+    <string name="set_b_stremio_addons_done">Vazhdo</string>
 </resources>

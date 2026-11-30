@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Pausa och spola tillbaka live</string>
     <string name="set_b_timeshift_expl">Sparar kanalen du ser på enhetens lagring (cirka 4 GB i timmen i HD) så att du kan pausa och gå tillbaka. Fungerar med MPEG-TS-kanaler (.ts), från nästa kanal du öppnar</string>
     <string name="set_b_timeshift_min">%1$d minuter</string>
+    <string name="set_b_stremio_addon_add">Lägg till tillägg via URL</string>
+    <string name="set_b_stremio_addon_add_expl">För Nuvio och andra som använder Stremio-tillägg: inget konto behövs</string>
+    <string name="set_b_stremio_addon">Tilläggets adress</string>
+    <string name="set_b_stremio_addon_expl">Tilläggets länk, slutar på manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Inget Stremio-tillägg svarade på den adressen</string>
+    <string name="set_b_stremio_addons">Stremio-tillägg</string>
+    <string name="set_b_stremio_addon_another">Lägg till ett tillägg till</string>
+    <string name="set_b_stremio_addons_done">Fortsätt</string>
 </resources>

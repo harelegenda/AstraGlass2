@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Pauză și derulare în direct</string>
     <string name="set_b_timeshift_expl">Păstrează canalul urmărit în memoria acestui dispozitiv (circa 4 GB pe oră în HD), ca să poți pune pauză și să revii. Funcționează cu canale MPEG-TS (.ts), de la următorul canal deschis</string>
     <string name="set_b_timeshift_min">%1$d min</string>
+    <string name="set_b_stremio_addon_add">Adaugă extensii prin URL</string>
+    <string name="set_b_stremio_addon_add_expl">Pentru Nuvio și alți utilizatori de extensii Stremio: fără cont</string>
+    <string name="set_b_stremio_addon">Adresa extensiei</string>
+    <string name="set_b_stremio_addon_expl">Linkul extensiei, se termină cu manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Nicio extensie Stremio nu a răspuns la această adresă</string>
+    <string name="set_b_stremio_addons">Extensii Stremio</string>
+    <string name="set_b_stremio_addon_another">Adaugă altă extensie</string>
+    <string name="set_b_stremio_addons_done">Continuă</string>
 </resources>

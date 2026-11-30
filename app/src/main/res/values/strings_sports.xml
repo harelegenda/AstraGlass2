@@ -91,4 +91,9 @@
     <string name="sports_region_asia">Asia</string>
     <string name="sports_all">All sports</string>
     <string name="sports_sport_nascar" translatable="false">NASCAR</string>
+    <string name="sports_sport_motorsport">Motorsport</string>
+    <string name="sports_sport_boxing">Boxing</string>
+    <string name="sports_sport_darts">Darts</string>
+    <string name="sports_sport_handball">Handball</string>
+    <string name="sports_sport_gaelic">Gaelic games</string>
 </resources>

@@ -205,4 +205,5 @@
     <string name="vod_stremio_no_stream">Oynatılabilir yayın yok: bu yapımın eklentileri yalnızca torrent sunuyor ya da hiçbir şey sunmuyor</string>
     <string name="vod_external_none">Bu cihazdaki hiçbir uygulama bunu oynatamıyor</string>
     <string name="vod_skip_intro">Girişi atla</string>
+    <string name="vod_next_episode">Sonraki bölüm</string>
 </resources>

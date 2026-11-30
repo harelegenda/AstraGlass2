@@ -83,4 +83,9 @@
     <string name="sports_last5">5 të fundit</string>
     <string name="sports_region_asia">Azia</string>
     <string name="sports_all">Të gjitha sportet</string>
+    <string name="sports_sport_motorsport">Sporte motorike</string>
+    <string name="sports_sport_boxing">Boks</string>
+    <string name="sports_sport_darts">Darts</string>
+    <string name="sports_sport_handball">Hendboll</string>
+    <string name="sports_sport_gaelic">Sporte galike</string>
 </resources>

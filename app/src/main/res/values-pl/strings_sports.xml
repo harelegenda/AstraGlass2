@@ -83,4 +83,9 @@
     <string name="sports_last5">Ostatnie 5</string>
     <string name="sports_region_asia">Azja</string>
     <string name="sports_all">Wszystkie sporty</string>
+    <string name="sports_sport_motorsport">Sporty motorowe</string>
+    <string name="sports_sport_boxing">Boks</string>
+    <string name="sports_sport_darts">Dart</string>
+    <string name="sports_sport_handball">Piłka ręczna</string>
+    <string name="sports_sport_gaelic">Sporty gaelickie</string>
 </resources>

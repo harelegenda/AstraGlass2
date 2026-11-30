@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -57,7 +59,8 @@ private val OK = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 @Composable
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {},
-                 /** Where the episode's intro is, in ms: Skip intro shows while inside it (#71). */ intro: LongRange? = null) {
+                 /** Where the episode's intro is, in ms: Skip intro shows while inside it (#71). */ intro: LongRange? = null,
+                 /** The episode playing has one after it (#71): its button shows near the end. */ next: NextUp? = null) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
     val zapLeftRight = liveVm?.settings?.collectAsState()?.value?.zapLeftRight == true
@@ -88,7 +91,22 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         inIntro = false
         if (intro != null) while (true) { inIntro = player.player.currentPosition.let { it >= intro.first && it < intro.last - 1_000 }; delay(500) }
     }
-    val skipIntro = androidx.compose.runtime.rememberUpdatedState(if (inIntro && intro != null) ({ player.player.seekTo(intro.last); inIntro = false }) else null)
+    // Read while drawing only: the shade moves ten times a second.
+    var shade by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var nextShown by remember { mutableStateOf(false) }
+    var stayed by remember(next?.url) { mutableStateOf(false) }
+    LaunchedEffect(next?.url) {
+        nextShown = false
+        if (next != null) while (true) {
+            val at = org.imdtv.iptvtv.player.nextShade(player.player.currentPosition, player.player.duration)
+            shade = at ?: 0f
+            nextShown = at != null
+            delay(if (at == null) 500 else 100)
+        }
+    }
+    val offerNext = next != null && nextShown && !stayed && error == null
+    BackHandler(enabled = offerNext) { stayed = true; next?.onStay?.invoke() }
+    val skip = androidx.compose.runtime.rememberUpdatedState(if (inIntro && intro != null) ({ player.player.seekTo(intro.last); inIntro = false }) else if (offerNext) next!!.onPlay else null)
 
     // Live pause (#79): the remote's media keys; without them, the overlay's buttons.
     val shifting = player.shifting.collectAsState().value && live
@@ -114,7 +132,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
         AndroidView(
-            factory = { ctx -> VodPlayerView(ctx) { skipIntro.value }.also {
+            factory = { ctx -> VodPlayerView(ctx) { skip.value }.also {
                 it.useController = !live
                 if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it) } // shown beside the cog only when the file has subtitles
                 player.attach(it)
@@ -128,9 +146,17 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             onRelease = { player.detach(it) },
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
-        if (skipIntro.value != null) Text(androidx.compose.ui.res.stringResource(org.imdtv.iptvtv.R.string.vod_skip_intro), fontSize = 15.sp, color = Color.Black,
+        if (inIntro && intro != null) Text(androidx.compose.ui.res.stringResource(org.imdtv.iptvtv.R.string.vod_skip_intro), fontSize = 15.sp, color = Color.Black,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 110.dp).background(Color.White, RoundedCornerShape(8.dp))
-                .onTouchTap { skipIntro.value?.invoke() }.padding(horizontal = 18.dp, vertical = 9.dp))
+                .onTouchTap { skip.value?.invoke() }.padding(horizontal = 18.dp, vertical = 9.dp))
+        // A lighter shade sweeps across as the last seconds run out; with Auto-play off there's nothing to count down to.
+        else if (offerNext) Text(androidx.compose.ui.res.stringResource(R.string.vod_next_episode), fontSize = 15.sp, color = Color.Black,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 110.dp).clip(RoundedCornerShape(8.dp))
+                .drawBehind {
+                    drawRect(if (next!!.countdown) Color(0xFFA6ACB8) else Color.White)
+                    if (next.countdown) drawRect(Color.White, size = androidx.compose.ui.geometry.Size(size.width * shade, size.height))
+                }
+                .onTouchTap { skip.value?.invoke() }.padding(horizontal = 18.dp, vertical = 9.dp))
         if (liveVm != null) {
             // Key target while the overlay is closed. OK opens on key-up, so the same press can't also click the TV guide card.
             // An arrow's action (#21): zaps repeat while held; the others act once, on the first press.
@@ -215,6 +241,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         }
     }
 }
+
+/** The next episode: [url] is the one playing. [countdown]: it starts by itself at the end. */
+class NextUp(val url: String, val countdown: Boolean, val onPlay: () -> Unit, val onStay: () -> Unit)
 
 /** One press of rewind or fast forward on live TV. */
 internal const val SHIFT_STEP = 30_000L

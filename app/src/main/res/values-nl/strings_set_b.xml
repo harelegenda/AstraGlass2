@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Live pauzeren en terugspoelen</string>
     <string name="set_b_timeshift_expl">Bewaart de zender die je bekijkt op de opslag van dit apparaat (ongeveer 4 GB per uur in HD), zodat je kunt pauzeren en teruggaan. Werkt met MPEG-TS-zenders (.ts), vanaf de volgende zender die je opent</string>
     <string name="set_b_timeshift_min">%1$d minuten</string>
+    <string name="set_b_stremio_addon_add">Add-ons via URL toevoegen</string>
+    <string name="set_b_stremio_addon_add_expl">Voor Nuvio en andere gebruikers van Stremio-add-ons: geen account nodig</string>
+    <string name="set_b_stremio_addon">Adres van de add-on</string>
+    <string name="set_b_stremio_addon_expl">De link van de add-on, eindigend op manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Geen Stremio-add-on antwoordde op dat adres</string>
+    <string name="set_b_stremio_addons">Stremio-add-ons</string>
+    <string name="set_b_stremio_addon_another">Nog een add-on toevoegen</string>
+    <string name="set_b_stremio_addons_done">Doorgaan</string>
 </resources>

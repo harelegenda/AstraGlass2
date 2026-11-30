@@ -181,8 +181,8 @@ data class AppSettings(
     val wideGuideNames: Boolean = false,
     /** #57: ▶ before the playing channel's name in the guide. */
     val markPlaying: Boolean = false,
-    /** Series: the next episode starts when one ends (#71). */
-    val autoplayNext: Boolean = false,
+    /** Series: the next episode starts when one ends (#71); the Next episode button counts down to it. */
+    val autoplayNext: Boolean = true,
     /** Live pause (#79): minutes of the channel watched kept on disk; 0 = off. */
     val timeshiftMinutes: Int = 0,
     /** Multi-Watch as picture in picture (#81); off = tiles. */

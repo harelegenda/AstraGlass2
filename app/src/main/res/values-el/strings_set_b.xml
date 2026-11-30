@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Παύση και επιστροφή ζωντανά</string>
     <string name="set_b_timeshift_expl">Κρατά το κανάλι που βλέπετε στον χώρο αποθήκευσης της συσκευής (περίπου 4 GB την ώρα σε HD), για παύση και επιστροφή. Λειτουργεί σε κανάλια MPEG-TS (.ts), από το επόμενο κανάλι που θα ανοίξετε</string>
     <string name="set_b_timeshift_min">%1$d λεπτά</string>
+    <string name="set_b_stremio_addon_add">Προσθήκη πρόσθετων με URL</string>
+    <string name="set_b_stremio_addon_add_expl">Για Nuvio και άλλους χρήστες πρόσθετων Stremio: χωρίς λογαριασμό</string>
+    <string name="set_b_stremio_addon">Διεύθυνση πρόσθετου</string>
+    <string name="set_b_stremio_addon_expl">Ο σύνδεσμος του πρόσθετου, τελειώνει σε manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Κανένα πρόσθετο Stremio δεν απάντησε σε αυτή τη διεύθυνση</string>
+    <string name="set_b_stremio_addons">Πρόσθετα Stremio</string>
+    <string name="set_b_stremio_addon_another">Προσθήκη άλλου πρόσθετου</string>
+    <string name="set_b_stremio_addons_done">Συνέχεια</string>
 </resources>

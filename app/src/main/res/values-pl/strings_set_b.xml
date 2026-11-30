@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Pauza i przewijanie na żywo</string>
     <string name="set_b_timeshift_expl">Zapisuje oglądany kanał w pamięci urządzenia (około 4 GB na godzinę w HD), aby można było wstrzymać i cofnąć. Działa z kanałami MPEG-TS (.ts), od następnego otwartego kanału</string>
     <string name="set_b_timeshift_min">%1$d min</string>
+    <string name="set_b_stremio_addon_add">Dodaj dodatki przez URL</string>
+    <string name="set_b_stremio_addon_add_expl">Dla użytkowników Nuvio i innych dodatków Stremio: bez konta</string>
+    <string name="set_b_stremio_addon">Adres dodatku</string>
+    <string name="set_b_stremio_addon_expl">Link dodatku, kończący się na manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Pod tym adresem nie odpowiedział żaden dodatek Stremio</string>
+    <string name="set_b_stremio_addons">Dodatki Stremio</string>
+    <string name="set_b_stremio_addon_another">Dodaj kolejny dodatek</string>
+    <string name="set_b_stremio_addons_done">Kontynuuj</string>
 </resources>

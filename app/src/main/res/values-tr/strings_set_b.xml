@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Canlı duraklatma ve geri sarma</string>
     <string name="set_b_timeshift_expl">İzlediğiniz kanalı bu cihazın depolamasında saklar (HD için saatte yaklaşık 4 GB), böylece duraklatıp geri gidebilirsiniz. MPEG-TS (.ts) kanallarında, açtığınız bir sonraki kanaldan itibaren çalışır</string>
     <string name="set_b_timeshift_min">%1$d dakika</string>
+    <string name="set_b_stremio_addon_add">URL ile eklenti ekle</string>
+    <string name="set_b_stremio_addon_add_expl">Nuvio ve diğer Stremio eklentisi kullanıcıları için: hesap gerekmez</string>
+    <string name="set_b_stremio_addon">Eklenti adresi</string>
+    <string name="set_b_stremio_addon_expl">Eklentinin bağlantısı, manifest.json ile biter</string>
+    <string name="set_b_stremio_addon_bad">Bu adreste hiçbir Stremio eklentisi yanıt vermedi</string>
+    <string name="set_b_stremio_addons">Stremio eklentileri</string>
+    <string name="set_b_stremio_addon_another">Başka eklenti ekle</string>
+    <string name="set_b_stremio_addons_done">Devam</string>
 </resources>

@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Pausa e riavvolgimento in diretta</string>
     <string name="set_b_timeshift_expl">Conserva il canale che guardi nella memoria di questo dispositivo (circa 4 GB l\'ora in HD) per mettere in pausa e tornare indietro. Funziona con i canali MPEG-TS (.ts), dal prossimo canale aperto</string>
     <string name="set_b_timeshift_min">%1$d minuti</string>
+    <string name="set_b_stremio_addon_add">Aggiungi componenti tramite URL</string>
+    <string name="set_b_stremio_addon_add_expl">Per Nuvio e altri utenti di componenti Stremio: senza account</string>
+    <string name="set_b_stremio_addon">Indirizzo del componente</string>
+    <string name="set_b_stremio_addon_expl">Il link del componente, termina con manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Nessun componente Stremio ha risposto a quell\'indirizzo</string>
+    <string name="set_b_stremio_addons">Componenti Stremio</string>
+    <string name="set_b_stremio_addon_another">Aggiungi un altro componente</string>
+    <string name="set_b_stremio_addons_done">Continua</string>
 </resources>

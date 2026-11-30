@@ -239,6 +239,24 @@ class EspnTest {
         assertEquals("UFC Fight Night: Adesanya vs Magomedov", fights.first().leagueName)
     }
 
+    /** Shapes as TheSportsDB returned them (2026-11-30), trimmed. */
+    @Test fun sportsDbEventsBecomeGames() { // #68
+        fun day(id: String, e: String, now: String) = parseSportsDb(kotlinx.serialization.json.Json.parseToJsonElement("""{"events":[$e]}"""), leagueById(id)!!, java.time.Instant.parse(now).toEpochMilli())
+        val gp = day("motorsport/4407", """{"idEvent":"1","strEvent":"Valencia GP","strTimestamp":"2026-11-29T13:00:00","strTime":"13:00:00","strStatus":"FT","strVenue":"Circuit Ricardo Tormo",
+            "strHomeTeam":null,"strResult":"1\t/Raul Fernandez\t\t/Trackhouse\t/40:46.900\r\n2\t/Marc Marquez\t/Ducati"}""", "2026-11-29T18:00:00Z").single()
+        assertEquals(GameState.POST, gp.state)
+        assertEquals(listOf("Raul Fernandez", "Marc Marquez"), gp.race!!.order.map { it.name })
+        assertEquals(0, sdbMatch("MotoGP: Valencia", gp)); assertEquals(1, sdbMatch("Moto GP review", gp)); assertEquals(null, sdbMatch("Valencia v Betis", gp))
+        val ball = """{"idEvent":"2","strEvent":"A vs B","strTimestamp":"2026-12-06T15:00:00","strTime":"15:00:00","strStatus":"NS","strHomeTeam":"TBV Lemgo","strAwayTeam":"Bergischer HC","idHomeTeam":"7","idAwayTeam":"8","intHomeScore":null}"""
+        assertEquals(listOf(GameState.PRE, GameState.IN, GameState.POST), listOf("14:00", "15:30", "20:00").map { day("handball/4533", ball, "2026-12-06T$it:00Z").single().state })
+        val gaa = day("gaelic/5564", """{"idEvent":"3","strEvent":"x","strTimestamp":"2026-07-26T14:30:00","strTime":"14:30:00","strStatus":"FT","strHomeTeam":"Kerry GAA Football","strAwayTeam":"Mayo GAA Football","intHomeScore":"1","intAwayScore":"1"}""", "2026-07-27T00:00:00Z").single()
+        assertEquals("Kerry", gaa.home.name); assertEquals(null, gaa.home.score) // goals without points
+        val fight = day("boxing/4445", """{"idEvent":"4","strEvent":"Conah Walker vs Alexis Rocha","strTimestamp":"2026-12-05T00:00:00","strTime":"00:00:00","strStatus":null,"strHomeTeam":null}""", "2026-12-05T12:00:00Z").single()
+        assertEquals("Conah Walker" to "Alexis Rocha", fight.home.name to fight.away.name)
+        assertEquals(false, fight.timed); assertEquals(GameState.PRE, fight.state)
+        assertEquals(emptyList<Game>(), parseSportsDb(kotlinx.serialization.json.Json.parseToJsonElement("""{"events":null}"""), leagueById("darts/4554")!!))
+    }
+
     @Test fun cricketScoreSplitsFromItsOvers() { // #70
         fun side(score: String?) = Side("1", "A", "A", "A", null, score)
         assertEquals("78", side("78 (23.2/50 ov, target 224)").shortScore)

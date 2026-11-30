@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Live-Pause und Zurückspulen</string>
     <string name="set_b_timeshift_expl">Speichert den laufenden Sender auf diesem Gerät (etwa 4 GB pro Stunde in HD), damit du pausieren und zurückspulen kannst. Für MPEG-TS-Sender (.ts), ab dem nächsten geöffneten Sender</string>
     <string name="set_b_timeshift_min">%1$d Minuten</string>
+    <string name="set_b_stremio_addon_add">Add-ons per URL hinzufügen</string>
+    <string name="set_b_stremio_addon_add_expl">Für Nuvio und andere Nutzer von Stremio-Add-ons: ohne Konto</string>
+    <string name="set_b_stremio_addon">Add-on-Adresse</string>
+    <string name="set_b_stremio_addon_expl">Der Link des Add-ons, endet auf manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Unter dieser Adresse hat kein Stremio-Add-on geantwortet</string>
+    <string name="set_b_stremio_addons">Stremio-Add-ons</string>
+    <string name="set_b_stremio_addon_another">Weiteres Add-on hinzufügen</string>
+    <string name="set_b_stremio_addons_done">Weiter</string>
 </resources>

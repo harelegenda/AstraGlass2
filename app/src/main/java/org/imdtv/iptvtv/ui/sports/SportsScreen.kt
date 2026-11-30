@@ -104,7 +104,8 @@ fun sportName(s: Sport) = stringResource(when (s) {
     Sport.FOOTBALL -> R.string.sports_sport_football; Sport.AMERICAN_FOOTBALL -> R.string.sports_sport_american_football
     Sport.BASKETBALL -> R.string.sports_sport_basketball; Sport.HOCKEY -> R.string.sports_sport_hockey
     Sport.RUGBY -> R.string.sports_sport_rugby; Sport.CRICKET -> R.string.sports_sport_cricket
-    Sport.F1 -> R.string.sports_sport_f1; Sport.GOLF -> R.string.sports_sport_golf; Sport.MMA -> R.string.sports_sport_mma; Sport.NASCAR -> R.string.sports_sport_nascar
+    Sport.F1 -> R.string.sports_sport_f1; Sport.GOLF -> R.string.sports_sport_golf; Sport.MMA -> R.string.sports_sport_mma; Sport.NASCAR -> R.string.sports_sport_nascar; Sport.MOTORSPORT -> R.string.sports_sport_motorsport
+    Sport.BOXING -> R.string.sports_sport_boxing; Sport.DARTS -> R.string.sports_sport_darts; Sport.HANDBALL -> R.string.sports_sport_handball; Sport.GAELIC -> R.string.sports_sport_gaelic
 })
 
 @Composable
@@ -174,10 +175,14 @@ private val ScrollIfNeeded = object : androidx.compose.foundation.gestures.Bring
     }
 }
 
+/** The time it starts; its day when the time isn't known. */
+internal fun startTime(g: Game) = if (g.timed) clockTime(g.start) else dayDate(g.start)
+
 /** "19:45" before kick-off, ESPN's "63'" / "FT" after. */
 @Composable
 internal fun status(g: Game, day: java.time.LocalDate? = null): String {
     if (g.state != GameState.PRE) return g.detail
+    if (!g.timed) return dayDate(g.start).substringBefore(' ')
     // ESPN's day is the US one: a game on another local day says which ("Wed 00:00").
     val local = java.time.Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     return if (day != null && local != day) dayDate(g.start).substringBefore(' ') + " " + clockTime(g.start) else clockTime(g.start)
@@ -575,7 +580,7 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
                     Badge(side.logo, 46.dp)
                     Text(side.short, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
-                if (i == 0) Text(if (g.state == GameState.PRE) clockTime(g.start) else if (cricket) "${g.home.shortScore}\n${g.away.shortScore}" else "${g.home.shortScore} – ${g.away.shortScore}",
+                if (i == 0) Text(if (g.state == GameState.PRE) startTime(g) else if (cricket) "${g.home.shortScore}\n${g.away.shortScore}" else "${g.home.shortScore} – ${g.away.shortScore}",
                     fontSize = if (cricket && g.state != GameState.PRE) 14.sp else 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.width(if (cricket) 100.dp else 80.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }

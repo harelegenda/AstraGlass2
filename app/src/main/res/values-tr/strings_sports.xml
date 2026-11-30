@@ -83,4 +83,9 @@
     <string name="sports_last5">Son 5</string>
     <string name="sports_region_asia">Asya</string>
     <string name="sports_all">Tüm sporlar</string>
+    <string name="sports_sport_motorsport">Motor sporları</string>
+    <string name="sports_sport_boxing">Boks</string>
+    <string name="sports_sport_darts">Dart</string>
+    <string name="sports_sport_handball">Hentbol</string>
+    <string name="sports_sport_gaelic">Gal sporları</string>
 </resources>

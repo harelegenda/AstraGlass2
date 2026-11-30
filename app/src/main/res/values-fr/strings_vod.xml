@@ -216,4 +216,5 @@
     <string name="vod_stremio_no_stream">Aucun flux lisible : les modules complémentaires de ce titre n\'offrent que des torrents, ou rien</string>
     <string name="vod_external_none">Aucune application de cet appareil ne peut lire ce contenu</string>
     <string name="vod_skip_intro">Passer l’intro</string>
+    <string name="vod_next_episode">Épisode suivant</string>
 </resources>

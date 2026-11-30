@@ -99,6 +99,9 @@ fun PlaylistPage(
                 EditRow(stringResource(R.string.set_b_jf_address_row), "", p.url, p.url, keyboard = androidx.compose.ui.text.input.KeyboardType.Uri) { u ->
                     if (u.isNotBlank()) vm.editServer(id, true) { it.copy(url = u.trim()) }
                 }
+            if (p.url == STREMIO_ADDONS_URL) EditRow(stringResource(R.string.set_b_stremio_addon_another), "", null, "https://", keyboard = androidx.compose.ui.text.input.KeyboardType.Uri) { u ->
+                org.imdtv.iptvtv.data.source.addonManifest(u)?.let { url -> vm.editServer(id, true) { it.copy(password = it.password.orEmpty().lines().plus(url).distinct().joinToString("\n")) } }
+            }
             if (p.type == org.imdtv.iptvtv.data.db.ProviderType.SMB) {
                 EditRow(stringResource(R.string.set_b_username), "", p.username.orEmpty().ifEmpty { null }, p.username.orEmpty()) { u -> vm.editServer(id, true) { it.copy(username = u.trim()) } }
                 EditRow(stringResource(R.string.set_b_password), "", if (p.password.isNullOrEmpty()) null else "••••", "", secret = true) { pw -> vm.editServer(id, true) { it.copy(password = pw) } }

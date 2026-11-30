@@ -205,4 +205,5 @@
     <string name="vod_stremio_no_stream">Nenhum stream reproduzível: os complementos deste título oferecem apenas torrents ou nada</string>
     <string name="vod_external_none">Nenhuma aplicação neste dispositivo consegue reproduzir isto</string>
     <string name="vod_skip_intro">Saltar introdução</string>
+    <string name="vod_next_episode">Próximo episódio</string>
 </resources>

@@ -145,7 +145,7 @@ private fun TeamsPanel(g: Game, teams: List<TeamSheet>, staleSince: Long?, modif
             Badge(g.leagueLogo, 44.dp)
             Spacer(Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
-                Text(if (g.state == GameState.PRE) dayDate(g.start) + " " + clockTime(g.start) else g.detail, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                Text(if (g.state == GameState.PRE) (if (g.timed) dayDate(g.start) + " " else "") + startTime(g) else g.detail, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                     color = if (g.state == GameState.IN) colors.accent else colors.muted)
                 staleSince?.let { Text(stringResource(R.string.sports_updated, clockTime(it)), fontSize = 10.sp, color = colors.muted) }
             }

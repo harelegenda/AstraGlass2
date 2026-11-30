@@ -83,4 +83,9 @@
     <string name="sports_last5">Senaste 5</string>
     <string name="sports_region_asia">Asien</string>
     <string name="sports_all">Alla sporter</string>
+    <string name="sports_sport_motorsport">Motorsport</string>
+    <string name="sports_sport_boxing">Boxning</string>
+    <string name="sports_sport_darts">Dart</string>
+    <string name="sports_sport_handball">Handboll</string>
+    <string name="sports_sport_gaelic">Gaeliska sporter</string>
 </resources>

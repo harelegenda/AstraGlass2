@@ -375,4 +375,12 @@
     <string name="set_b_timeshift">Pausar e recuar em direto</string>
     <string name="set_b_timeshift_expl">Guarda o canal que está a ver no armazenamento deste dispositivo (cerca de 4 GB por hora em HD), para poder pausar e voltar atrás. Funciona com canais MPEG-TS (.ts), a partir do próximo canal aberto</string>
     <string name="set_b_timeshift_min">%1$d minutos</string>
+    <string name="set_b_stremio_addon_add">Adicionar extensões por URL</string>
+    <string name="set_b_stremio_addon_add_expl">Para Nuvio e outros utilizadores de extensões Stremio: sem conta</string>
+    <string name="set_b_stremio_addon">Endereço da extensão</string>
+    <string name="set_b_stremio_addon_expl">O link da extensão, termina em manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Nenhuma extensão Stremio respondeu nesse endereço</string>
+    <string name="set_b_stremio_addons">Extensões Stremio</string>
+    <string name="set_b_stremio_addon_another">Adicionar outra extensão</string>
+    <string name="set_b_stremio_addons_done">Continuar</string>
 </resources>
