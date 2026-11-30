@@ -16,6 +16,10 @@ import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.ui.clockTime
 import org.imdtv.iptvtv.ui.dayDate
+import org.imdtv.iptvtv.player.PlaybackOwner
+import org.imdtv.iptvtv.player.PlaybackPurpose
+import org.imdtv.iptvtv.player.PreviewSessionId
+import org.imdtv.iptvtv.player.PreviewPermit
 
 /**
  * Recording actions for the UI, the alarms and the player. The service does the recording; this decides whether a
@@ -30,15 +34,62 @@ class RecordingRepository(
     private val limitOf: suspend (providerId: Long) -> Int?,
     /** The last known limit, without a network call (the player guard runs on every play). */
     private val storedLimit: (providerId: Long) -> Int?,
-    private val activeProviderId: () -> Long?,
     private val startService: (Long) -> Unit,
     private val stopService: (Long) -> Unit,
     private val stopPlayer: () -> Unit,
-    /** The player is showing a provider stream (not a recording). */
-    private val watching: () -> Boolean,
+    /** The actual player owner, independent of the selected playlist. */
+    private val playbackOwner: () -> PlaybackOwner?,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Returns only once that session's provider connection has been released. */
+    private val stopPreview: suspend (PreviewSessionId) -> Unit = {},
 ) {
+    // Only in-memory decisions under this lock. Provider/Room/player work always runs outside it.
+    private val connectionLock = Any()
+    private val previews = mutableMapOf<PreviewSessionId, PreviewPermit>()
+    private val recordingIntents = mutableMapOf<Long, Int>()
+
+    suspend fun acquirePreview(providerId: Long, sessionId: PreviewSessionId): PreviewPermit? {
+        val permit = synchronized(connectionLock) {
+            if (recordingIntents.containsKey(providerId) || previews.isNotEmpty()) return null
+            PreviewPermit(providerId, sessionId).also { previews[sessionId] = it }
+        }
+        var granted = false
+        try {
+            val limit = limitFor(providerId) ?: return null
+            return synchronized(connectionLock) {
+                if (!permit.isValid || previews[sessionId] !== permit || recordingIntents.containsKey(providerId) ||
+                    gate(limit, runningOn(providerId).size + watchingOn(providerId), 0) != Gate.GO) null
+                else permit.also { granted = true }
+            }
+        } finally {
+            if (!granted) synchronized(connectionLock) {
+                permit.isValid = false
+                if (previews[sessionId] === permit) previews.remove(sessionId)
+            }
+        }
+    }
+
+    fun releasePreview(sessionId: PreviewSessionId) {
+        synchronized(connectionLock) { previews.remove(sessionId)?.isValid = false }
+    }
+
+    private suspend fun <T> recordingPriority(providerId: Long, action: suspend () -> T): T {
+        val revoked = synchronized(connectionLock) {
+            recordingIntents[providerId] = (recordingIntents[providerId] ?: 0) + 1
+            previews.values.filter { it.providerId == providerId }.onEach { it.isValid = false }
+        }
+        try {
+            // Never open the recording connection before the main-thread stop has completed.
+            revoked.forEach { stopPreview(it.sessionId); releasePreview(it.sessionId) }
+            return action()
+        } finally {
+            synchronized(connectionLock) {
+                val count = recordingIntents.getValue(providerId) - 1
+                if (count == 0) recordingIntents.remove(providerId) else recordingIntents[providerId] = count
+            }
+        }
+    }
     private val dao = db.recordingDao()
     val prompt = MutableStateFlow<Prompt?>(null)
     private var declined = false
@@ -60,6 +111,10 @@ class RecordingRepository(
 
     /** From now to the end of [current] (plus End late), or 4 hours without a guide. */
     suspend fun recordNow(ch: ChannelEntity, displayName: String, current: GuideProgramme?) {
+        recordingPriority(ch.providerId) { recordNowInternal(ch, displayName, current) }
+    }
+
+    private suspend fun recordNowInternal(ch: ChannelEntity, displayName: String, current: GuideProgramme?) {
         val s = settings()
         val t = now()
         val r = row(ch, displayName, s, current?.title ?: "Live recording", current?.desc, t,
@@ -111,7 +166,10 @@ class RecordingRepository(
 
     // Connection limits are per login, so only recordings and the player on the same playlist count.
     private fun runningOn(providerId: Long) = running.value.values.filter { it.providerId == providerId }
-    private fun watchingOn(providerId: Long) = if (watching() && activeProviderId() == providerId) 1 else 0
+    private fun watchingOn(providerId: Long): Int {
+        val owner = playbackOwner() ?: return 0
+        return if (owner.providerId == providerId && owner.purpose == PlaybackPurpose.NORMAL) 1 else 0
+    }
 
     /** The provider's limit, or the last known one when it doesn't answer in time (an alarm must start promptly). */
     private suspend fun limitFor(providerId: Long) = withTimeoutOrNull(LIMIT_WAIT) { limitOf(providerId) } ?: storedLimit(providerId)
@@ -138,6 +196,11 @@ class RecordingRepository(
 
     /** A scheduled start: record, skip or fail, by the answer at the warning and the connection limit. */
     suspend fun onStart(id: Long) {
+        val r = dao.get(id) ?: return
+        recordingPriority(r.providerId) { onStartInternal(id) }
+    }
+
+    private suspend fun onStartInternal(id: Long) {
         if (id in running.value) return // the alarm and the app's start-up re-arm can both start it
         val r = dao.get(id)?.takeIf { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING && it.scheduledEnd > now() } ?: return
         if (r.status == RecStatus.RECORDING) { started(r); return }
@@ -159,6 +222,10 @@ class RecordingRepository(
 
     /** Counted as running at once, so a second start in the same moment sees the connection taken. False = it couldn't start. */
     private suspend fun started(r: RecordingEntity): Boolean {
+        return recordingPriority(r.providerId) { startReserved(r) }
+    }
+
+    private suspend fun startReserved(r: RecordingEntity): Boolean {
         running.update { it + (r.id to r.copy(status = RecStatus.RECORDING, actualStart = now())) }
         return try { startService(r.id); true } catch (e: Exception) { // e.g. Android refusing a foreground service start
             running.update { it - r.id }
@@ -168,11 +235,11 @@ class RecordingRepository(
     }
 
     /** The player's guard (decision 9): true = don't start this stream now. */
-    fun blocksWatching(retry: () -> Unit): Boolean {
+    fun blocksWatching(providerId: Long?, retry: () -> Unit): Boolean {
         if (running.value.isEmpty()) declined = false
-        val rec = activeProviderId()?.let(::runningOn).orEmpty()
+        val rec = providerId?.let(::runningOn).orEmpty()
         if (rec.isEmpty()) return false
-        if (gate(activeProviderId()?.let(storedLimit), rec.size, rec.size) == Gate.GO) return false
+        if (gate(providerId?.let(storedLimit), rec.size, rec.size) == Gate.GO) return false
         val newest = rec.maxBy { it.actualStart ?: it.scheduledStart }
         prompt.value = if (declined) Prompt.Notice("Recording ${newest.title} is using your only connection", res = R.string.vod_rec_notice_only_connection, args = listOf(newest.title))
             else Prompt.StopRecordingToWatch(newest.title) {

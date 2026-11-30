@@ -1,0 +1,7 @@
+<resources>
+    <string name="set_a_vod_preview">Video-Vorschau</string>
+    <string name="set_a_vod_preview_expl">Vorschau in der Standardübersicht für Filme &amp; Serien abspielen, solange ein Poster fokussiert ist.</string>
+    <string name="set_a_vod_preview_off">Aus</string>
+    <string name="set_a_vod_preview_muted">Stumm</string>
+    <string name="set_a_vod_preview_sound">Mit Ton</string>
+</resources>

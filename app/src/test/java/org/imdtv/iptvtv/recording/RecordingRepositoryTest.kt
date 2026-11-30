@@ -44,9 +44,9 @@ class RecordingRepositoryTest {
     private fun TestScope.repo() = RecordingRepository(
         db, settings = { settings }, arm = { armed += it.id }, disarm = { disarmed += it },
         limitOf = { if (limitHangs) kotlinx.coroutines.awaitCancellation() else limit }, storedLimit = { limit },
-        activeProviderId = { activeProvider },
         startService = { if (startFails) throw IllegalStateException("not allowed"); started += it }, stopService = { stopped += it }, stopPlayer = { playerStops++ },
-        watching = { watching }, scope = this, now = { now },
+        playbackOwner = { if (watching) org.imdtv.iptvtv.player.PlaybackOwner(activeProvider, org.imdtv.iptvtv.player.PlaybackPurpose.NORMAL) else null },
+        scope = this, now = { now },
     )
 
     private suspend fun channel(): ChannelEntity {
@@ -148,24 +148,24 @@ class RecordingRepositoryTest {
         r.running.value = mapOf(5L to RecordingEntity(id = 5, providerId = 1, channelId = 1, channelName = "C", channelLogo = null,
             title = "Match", description = null, scheduledStart = 0, scheduledEnd = 1, programmeStart = null))
         var retried = 0
-        assertTrue(r.blocksWatching { retried++ })
+        assertTrue(r.blocksWatching(activeProvider) { retried++ })
         val ask = r.prompt.value as Prompt.StopRecordingToWatch
         assertEquals("Match", ask.title)
         r.keepRecording()
-        assertTrue(r.blocksWatching { retried++ })
+        assertTrue(r.blocksWatching(activeProvider) { retried++ })
         assertEquals("Recording Match is using your only connection", (r.prompt.value as Prompt.Notice).text)
         ask.onStop()
         assertEquals(listOf(5L), stopped); assertEquals(0, retried) // the recording still holds the connection
         r.running.value = emptyMap()
         advanceUntilIdle(); assertEquals(1, retried)
-        assertEquals(false, r.blocksWatching { })
+        assertEquals(false, r.blocksWatching(activeProvider) { })
     }
 
     @Test fun watchingWithFreeConnectionIsNotBlocked() = runTest {
         limit = 2
         val r = repo(); r.running.value = mapOf(5L to RecordingEntity(id = 5, providerId = 1, channelId = 1, channelName = "C",
             channelLogo = null, title = "M", description = null, scheduledStart = 0, scheduledEnd = 1, programmeStart = null))
-        assertEquals(false, r.blocksWatching { })
+        assertEquals(false, r.blocksWatching(activeProvider) { })
     }
 
     @Test fun turnOffCancelsScheduledAndStopsRunning() = runTest {
@@ -216,7 +216,7 @@ class RecordingRepositoryTest {
         r.running.value = mapOf(5L to RecordingEntity(id = 5, providerId = 1, channelId = 1, channelName = "C", channelLogo = null,
             title = "Match", description = null, scheduledStart = 0, scheduledEnd = 1, programmeStart = null))
         var retried = 0
-        r.blocksWatching { retried++ }
+        r.blocksWatching(activeProvider) { retried++ }
         (r.prompt.value as Prompt.StopRecordingToWatch).onStop()
         advanceTimeBy(4_000); assertEquals(0, retried)
         advanceUntilIdle(); assertEquals(1, retried)
@@ -226,7 +226,7 @@ class RecordingRepositoryTest {
         limit = 1; activeProvider = 2L
         val r = repo(); r.running.value = mapOf(5L to RecordingEntity(id = 5, providerId = 1, channelId = 1, channelName = "C",
             channelLogo = null, title = "M", description = null, scheduledStart = 0, scheduledEnd = 1, programmeStart = null))
-        assertEquals(false, r.blocksWatching { })
+        assertEquals(false, r.blocksWatching(activeProvider) { })
     }
 
     @Test fun recordNowIgnoresRecordingsAndPlayerOnAnotherPlaylist() = runTest {

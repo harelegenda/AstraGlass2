@@ -54,6 +54,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val mergeAcross = booleanPreferencesKey("merge_across")
     private val mergeBy = stringPreferencesKey("merge_by")
     private val vodTwoRows = booleanPreferencesKey("vod_two_rows")
+    private val vodPreviewMode = stringPreferencesKey("vod_preview_mode")
     private val autoTranslateDescriptions = booleanPreferencesKey("auto_translate_descriptions")
     private val cacheMetadataLocally = booleanPreferencesKey("cache_metadata_locally")
     private val tmdbEnabled = booleanPreferencesKey("tmdb_enabled")
@@ -170,6 +171,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             mergeAcross = this[mergeAcross] ?: d.mergeAcross,
             mergeBy = MergeBy.entries.find { it.name == this[mergeBy] } ?: d.mergeBy,
             vodTwoRows = this[vodTwoRows] ?: d.vodTwoRows,
+            vodPreviewMode = VodPreviewMode.entries.find { it.name == this[vodPreviewMode] } ?: VodPreviewMode.OFF,
             tvmazeImages = this[tvmazeImages] ?: d.tvmazeImages,
             autoTranslateDescriptions = this[autoTranslateDescriptions] ?: true,
             cacheMetadataLocally = this[cacheMetadataLocally] ?: true,
@@ -268,6 +270,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[mergeAcross] = s.mergeAcross
         this[mergeBy] = s.mergeBy.name
         this[vodTwoRows] = s.vodTwoRows
+        this[vodPreviewMode] = s.vodPreviewMode.name
         this[tvmazeImages] = s.tvmazeImages
         this[autoTranslateDescriptions] = s.autoTranslateDescriptions
         this[cacheMetadataLocally] = s.cacheMetadataLocally

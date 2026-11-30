@@ -103,8 +103,8 @@ class RecordingTest {
         val stopped = mutableListOf<Long>()
         var retries = 0
         val repo = RecordingRepository(db, settings = { org.imdtv.iptvtv.data.settings.AppSettings(recordingOn = true) },
-            arm = {}, disarm = {}, limitOf = { 1 }, storedLimit = { 1 }, activeProviderId = { row.providerId },
-            startService = {}, stopService = { stopped += it }, stopPlayer = {}, watching = { false }, scope = this)
+            arm = {}, disarm = {}, limitOf = { 1 }, storedLimit = { 1 },
+            startService = {}, stopService = { stopped += it }, stopPlayer = {}, playbackOwner = { null }, scope = this)
         repo.running.value = mapOf(id to row)
         // The live player skips the advisory preflight even when limit = 1.
         assertFalse(liveRecordingConflict(true, true, false))
@@ -128,8 +128,8 @@ class RecordingTest {
         val row = db.recordingDao().get(id)!!
         var retries = 0
         val repo = RecordingRepository(db, settings = { org.imdtv.iptvtv.data.settings.AppSettings() },
-            arm = {}, disarm = {}, limitOf = { 1 }, storedLimit = { 1 }, activeProviderId = { row.providerId },
-            startService = {}, stopService = {}, stopPlayer = {}, watching = { false }, scope = this)
+            arm = {}, disarm = {}, limitOf = { 1 }, storedLimit = { 1 },
+            startService = {}, stopService = {}, stopPlayer = {}, playbackOwner = { null }, scope = this)
         repo.running.value = mapOf(id to row)
         assertFalse(repo.livePlaybackFailed(row.providerId + 1) { retries++ })
         repo.livePlaybackFailed(row.providerId) { retries++ }
@@ -147,8 +147,8 @@ class RecordingTest {
     private fun deletionRepo(scope: kotlinx.coroutines.CoroutineScope) = RecordingRepository(
         db, settings = { org.imdtv.iptvtv.data.settings.AppSettings() },
         arm = {}, disarm = {}, limitOf = { null }, storedLimit = { null },
-        activeProviderId = { null }, startService = {}, stopService = {}, stopPlayer = {},
-        watching = { false }, scope = scope)
+        startService = {}, stopService = {}, stopPlayer = {},
+        playbackOwner = { null }, scope = scope)
 
     private suspend fun finished(location: String): Long {
         val id = recording()

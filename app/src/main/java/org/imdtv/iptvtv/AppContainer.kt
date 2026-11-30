@@ -224,7 +224,9 @@ class AppContainer(context: Context) {
     private val player = lazy {
         PlayerManager(appContext).also { p ->
             p.onSubtitleFilesChanged = { onlineSubtitles.setActiveFiles(it) }
-            p.guard = { retry -> recordings.blocksWatching { main.post(retry) } }
+            p.providerGuard = { providerId, retry -> recordings.blocksWatching(providerId) { main.post(retry) } }
+            p.acquirePreview = { providerId, sessionId -> recordings.acquirePreview(providerId, sessionId) }
+            p.releasePreview = { sessionId -> recordings.releasePreview(sessionId) }
             p.liveFailure = { providerId, retry -> recordings.livePlaybackFailed(providerId) { main.post(retry) } }
             p.resolveLink = stalkerLinks::resolve
             p.smbSettings = { smbSettings(kotlinx.coroutines.runBlocking { settings.settings.first() }) } // on the player's loader thread
@@ -241,7 +243,6 @@ class AppContainer(context: Context) {
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     /** Last known stream limit per playlist (Xtream max_connections), for the player guard. */
     private val limits = java.util.concurrent.ConcurrentHashMap<Long, Int>()
-    @Volatile private var activeId: Long? = null
 
     val recordingScheduler: org.imdtv.iptvtv.recording.RecordingScheduler by lazy {
         org.imdtv.iptvtv.recording.RecordingScheduler(appContext, db.recordingDao(), startNow = { recordings.onStart(it) }) // through the gate, as the alarm would
@@ -250,15 +251,23 @@ class AppContainer(context: Context) {
     val recordings: org.imdtv.iptvtv.recording.RecordingRepository by lazy {
         background.launch {
             db.providerDao().all().forEach { p -> p.maxConnections?.let { limits[p.id] = it } }
-            providerRepository.activeProviderId.collect { activeId = it }
         }
         org.imdtv.iptvtv.recording.RecordingRepository(
             db, settings = { settings.settings.first() }, arm = recordingScheduler::arm, disarm = recordingScheduler::cancel,
-            limitOf = ::refreshLimit, storedLimit = { limits[it] }, activeProviderId = { activeId },
+            limitOf = ::refreshLimit, storedLimit = { limits[it] },
             startService = { org.imdtv.iptvtv.recording.RecordingService.start(appContext, it) },
             stopService = { org.imdtv.iptvtv.recording.RecordingService.stop(appContext, it) },
             stopPlayer = { main.post { if (player.isInitialized()) playerManager.stop() } },
-            watching = ::isWatching, scope = background,
+            scope = background,
+            playbackOwner = { if (player.isInitialized()) playerManager.playbackOwner.value else null },
+            stopPreview = { sessionId ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                    if (player.isInitialized()) {
+                        playerManager.stopVodPreview(sessionId)
+                        playerManager.awaitPreviewRelease()
+                    }
+                }
+            },
         )
     }
 

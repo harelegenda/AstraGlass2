@@ -81,6 +81,14 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
 @Composable
 fun AppearanceVodRows(vm: SettingsViewModel, first: FocusRequester) {
     val s by vm.settings.collectAsState()
+    ChoiceRow(stringResource(R.string.set_a_vod_preview), stringResource(R.string.set_a_vod_preview_expl),
+        org.imdtv.iptvtv.data.settings.VodPreviewMode.entries, s.vodPreviewMode,
+        { stringResource(when (it) {
+            org.imdtv.iptvtv.data.settings.VodPreviewMode.OFF -> R.string.set_a_vod_preview_off
+            org.imdtv.iptvtv.data.settings.VodPreviewMode.MUTED -> R.string.set_a_vod_preview_muted
+            org.imdtv.iptvtv.data.settings.VodPreviewMode.SOUND -> R.string.set_a_vod_preview_sound
+        }) }, default = org.imdtv.iptvtv.data.settings.VodPreviewMode.OFF,
+        onPick = { mode -> vm.update { it.copy(vodPreviewMode = mode) } })
     ChoiceRow(stringResource(R.string.set_a_vod_rows), stringResource(R.string.set_a_vod_rows_expl), listOf(false, true), s.vodTwoRows, { if (it) stringResource(R.string.set_a_vod_rows_2) else stringResource(R.string.set_a_vod_rows_1) }, Modifier.focusRequester(first), default = AppSettings().vodTwoRows, onPick = { v -> vm.update { it.copy(vodTwoRows = v) } })
     ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_vod_expl), TitleSize.entries, s.vodTitleSize, { stringResource(it.labelRes) }, default = AppSettings().vodTitleSize, onPick = { v -> vm.update { it.copy(vodTitleSize = v) } })
 }

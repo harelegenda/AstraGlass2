@@ -143,6 +143,9 @@ private fun activeTarget(coordinator: VodFocusCoordinator, row: Any, index: Int,
 
 private val leftKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft }
 
+private val posterInstances = java.util.concurrent.atomic.AtomicLong()
+private val LocalPosterPreviewFocus = androidx.compose.runtime.staticCompositionLocalOf<(PosterFocusEvent) -> Unit> { {} }
+
 /** Movies/Series home (mockup 02 screen 1): backdrop + hero for the focused item, rows per category, ← opens the rail. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -150,6 +153,15 @@ private val leftKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { it.
  *  playlist was picked in the rail; switch to that playlist. */
 fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodItem) -> Unit, twoRows: Boolean = false,
                   onUsePlaylist: (CategoryEntity) -> Unit = {}) {
+    val screenInstance = remember { java.util.UUID.randomUUID().toString() }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(vm, lifecycle, screenInstance) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.cancelPreview()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); vm.previewController.cancelScreen(screenInstance) }
+    }
     val kind by vm.kind.collectAsState()
     val cats by vm.categories.collectAsState()
     val favs by vm.favourites.collectAsState()
@@ -185,14 +197,17 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
     val rowsState = remember(kind, gridCat?.id) { androidx.compose.foundation.lazy.LazyListState(returning?.listIndex ?: back?.listIndex ?: 0, returning?.listOffset ?: back?.listOffset ?: 0) }
     val gridState = remember(kind, gridCat?.id) { androidx.compose.foundation.lazy.grid.LazyGridState(back?.listIndex ?: 0, back?.listOffset ?: 0) }
     fun opened(row: Any?, index: Int, rows: Boolean) {
+        vm.cancelPreview()
         vm.reopen = if (rows) VodViewModel.Reopen(kind, null, row, index, rowsState.firstVisibleItemIndex, rowsState.firstVisibleItemScrollOffset)
             else VodViewModel.Reopen(kind, gridCat?.id, null, index, gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
     }
 
     fun pickCategory(cat: CategoryEntity?, origin: VodViewModel.CategoryReturn? = null) {
+        vm.cancelPreview()
         vm.categoryReturn = origin; vm.gridCategory.value = cat; railOpen = false
     }
     fun pickOther(cat: CategoryEntity, origin: VodViewModel.CategoryReturn? = null) {
+        vm.cancelPreview()
         vm.categoryReturn = origin; if (vm.openOther(cat)) onUsePlaylist(cat); railOpen = false
     }
     fun showCategory(cat: CategoryEntity, row: Any, index: Int, sideIndex: Int, sideOffset: Int, other: Boolean) {
@@ -249,12 +264,17 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         LaunchedEffect(Unit) { if (wantFirst.value) { withFrameNanos { }; runCatching { firstItem.requestFocus(); wantFirst.value = false; vm.reopen = null } } }
     }
 
+    LaunchedEffect(railOpen) { if (railOpen) vm.cancelPreview() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPosterPreviewFocus provides { event ->
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !railOpen)
+            vm.previewController.focus(if (event.areaId.isEmpty()) event.copy(areaId = "$kind:${gridCat?.id}:$query") else event, screenInstance)
+    }) {
     Box(Modifier.fillMaxSize().onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown && it.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)) coordinator.cancel()
         false
     }.themeBackground(LocalTheme.current.colors.vodBg)) {
-        Backdrop(focused?.let { details[it.id]?.backdrop ?: it.poster })
-        Box(Modifier.padding(start = 50.dp, top = 22.dp)) { nav() }
+        VodPreviewBackdrop(focused?.let { details[it.id]?.backdrop ?: it.poster }, vm, screenInstance)
+        Box(Modifier.padding(start = 50.dp, top = 22.dp).onFocusChanged { if (it.hasFocus) vm.cancelPreview() }) { nav() }
         // On the search bar's line: the nav's clock and ping take the top right.
         Row(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 50.dp), verticalAlignment = Alignment.CenterVertically) {
             if (vm.updating.collectAsState().value) {
@@ -271,12 +291,12 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         LaunchedEffect(kind) { vm.warmSearch(); vm.refreshResume() }
         org.imdtv.iptvtv.ui.search.SearchBar(query, { vm.query.value = it },
             stringResource(R.string.vod_search_in, gridCat?.name ?: stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series)),
-            Modifier.padding(start = 50.dp, top = 62.dp).width(410.dp),
+            Modifier.padding(start = 50.dp, top = 62.dp).width(410.dp).onFocusChanged { if (it.hasFocus) vm.cancelPreview() },
             // Right opens the category rail (#44): nothing to the bar's right takes focus, so Right went nowhere.
             onSide = { if (it > 0) railOpen = true else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left) })
         focused?.let { Hero(it, details[it.id], Modifier.padding(start = 50.dp, top = 100.dp).width(410.dp), titleLines = 1) }
 
-        val openRail = { railOpen = true }
+        val openRail = { vm.cancelPreview(); railOpen = true }
         val rowToTop = with(androidx.compose.ui.platform.LocalDensity.current) { remember { rowToTop(6.dp.toPx()) } }
         Box(Modifier.padding(start = 50.dp, top = 260.dp).fillMaxSize()) {
             val found = matches
@@ -288,7 +308,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                     // Back from detail refocuses the opened match (the screen's first-item focus lands here).
                     val home = found.indexOfFirst { it.id == focused?.id }.coerceAtLeast(0)
                     itemsIndexed(found, key = { _, it -> it.id }) { i, item ->
-                        Poster(item, Modifier.then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { if (i % 7 == 0 && leftKey(it)) { openRail(); true } else false }, onFocused = { vm.focused.value = item }, onClick = { onOpen(item) })
+                        Poster(item, Modifier.then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { if (i % 7 == 0 && leftKey(it)) { openRail(); true } else false }, onFocused = { vm.focused.value = item }, onClick = { vm.cancelPreview(); onOpen(item) })
                     }
                 } }
             } else if (gridCat != null) {
@@ -360,6 +380,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             onPickOther = { pickOther(it) },
             activeTitle = vm.activeProvider.collectAsState().value?.railTitle())
     }
+    }
 }
 
 private const val PLACEHOLDERS = 6
@@ -383,7 +404,12 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
                       category: ((Int, Int, Int) -> Unit)? = null, restore: VodViewModel.CategoryReturn? = null,
                       onRestored: () -> Unit = {}, onRowFocus: () -> Unit = {}, rowKey: Any = title,
                       coordinator: VodFocusCoordinator = remember { VodFocusCoordinator() }, restoreLocally: Boolean = true,
-                      rowActive: Boolean = true) {
+                      rowActive: Boolean = true, onPreviewFocus: (PosterFocusEvent) -> Unit = {}) {
+    val inheritedPreviewFocus = LocalPosterPreviewFocus.current
+    androidx.compose.runtime.CompositionLocalProvider(LocalPosterPreviewFocus provides { event ->
+        val scoped = event.copy(areaId = rowKey.toString())
+        inheritedPreviewFocus(scoped); onPreviewFocus(scoped)
+    }) {
     // Keep every remembered requester, poster index and scroll state in its category's scope.
     key(rowKey) {
     val openCategory by rememberUpdatedState(category)
@@ -441,7 +467,7 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
                 .onPreviewKeyEvent {
                     if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionDown) { down(); true }
                     else false
-                }, compact = true, onFocused = onRowFocus, buttonFocus = allFocus) {
+                }, compact = true, onFocused = { vm?.cancelPreview(); onRowFocus() }, buttonFocus = allFocus) {
                 openCategory?.invoke(lastPoster, rowState.firstVisibleItemIndex, rowState.firstVisibleItemScrollOffset)
             }
         }
@@ -475,15 +501,43 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
 
 }
 
+}
+
 /** [item] null = a placeholder card while its row loads. */
 @Composable
 /** [progress] 0–1 draws a watched-so-far bar along the bottom. */
 fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = false, progress: Float? = null,
-           height: androidx.compose.ui.unit.Dp = 165.dp, onFocused: () -> Unit, onClick: () -> Unit) {
+           height: androidx.compose.ui.unit.Dp = 165.dp, onFocused: () -> Unit,
+           onPosterFocusChanged: (Boolean) -> Unit = {}, onClick: () -> Unit) {
     val width = height * 2 / 3
-    FocusBox(onClick = onClick, onFocused = onFocused, modifier = modifier) { f -> Column(Modifier.width(width + 6.dp)) {
+    val instanceId = remember { posterInstances.incrementAndGet() }
+    val previewFocus by rememberUpdatedState(LocalPosterPreviewFocus.current)
+    val focusChanged by rememberUpdatedState(onPosterFocusChanged)
+    val currentItem by rememberUpdatedState(item)
+    var actualFocus by remember { mutableStateOf(false) }
+    var reportedItem by remember { mutableStateOf<VodItem?>(null) }
+    DisposableEffect(instanceId) {
+        onDispose {
+            if (actualFocus) { focusChanged(false); previewFocus(PosterFocusEvent(currentItem, instanceId, false)) }
+        }
+    }
+    FocusBox(onClick = onClick, modifier = modifier.onFocusChanged {
+        if (actualFocus != it.isFocused) {
+            actualFocus = it.isFocused
+            reportedItem = item
+            focusChanged(actualFocus)
+            previewFocus(PosterFocusEvent(item, instanceId, actualFocus))
+            if (actualFocus) onFocused()
+        }
+    }) { f -> Column(Modifier.width(width + 6.dp)) {
         // A placeholder that already has focus becomes this item without a focus change: report it now.
-        if (f && item != null) LaunchedEffect(item.id) { onFocused() }
+        LaunchedEffect(f, item) {
+            if (actualFocus && item != reportedItem) {
+                reportedItem = item
+                onFocused()
+                previewFocus(PosterFocusEvent(item, instanceId, true))
+            }
+        }
         Box(
             Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
                 .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
@@ -505,13 +559,75 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
 
 @Composable
 fun Backdrop(url: String?) {
-    val colors = LocalTheme.current.colors
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
         Box(Modifier.size(700.dp, 410.dp)) {
             if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to colors.vodBg, .22f to colors.vodBg.copy(alpha = if (colors.autumn) 1f else if (colors.opaque) .96f else .85f), .6f to colors.vodBg.copy(alpha = if (colors.autumn) 1f else if (colors.opaque) .7f else .2f), 1f to colors.vodBg.copy(alpha = if (colors.opaque) .3f else 0f))))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to colors.vodBg.copy(alpha = if (colors.opaque) .2f else 0f), .75f to colors.vodBg.copy(alpha = if (colors.opaque) .85f else .6f), 1f to colors.vodBg)))
+            BackdropFades()
         }
+    }
+}
+
+@Composable
+private fun BackdropFades() {
+    val colors = LocalTheme.current.colors
+    Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to colors.vodBg, .22f to colors.vodBg.copy(alpha = if (colors.autumn) 1f else if (colors.opaque) .96f else .85f), .6f to colors.vodBg.copy(alpha = if (colors.autumn) 1f else if (colors.opaque) .7f else .2f), 1f to colors.vodBg.copy(alpha = if (colors.opaque) .3f else 0f))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to colors.vodBg.copy(alpha = if (colors.opaque) .2f else 0f), .75f to colors.vodBg.copy(alpha = if (colors.opaque) .85f else .6f), 1f to colors.vodBg)))
+}
+
+/** Only the standard home owns this view. TextureView supports the fade on API 25. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String) {
+    val preview by vm.previewState.collectAsState()
+    val status by vm.player.previewStatus.collectAsState()
+    val state = preview?.takeIf { it.target.screenId == screenId }
+    val id = state?.sessionId
+    val ownsPlayer = id != null && status?.sessionId == id &&
+        state?.phase != VodPreviewPhase.FINISHED &&
+        status?.state in listOf(org.imdtv.iptvtv.player.PreviewPlaybackState.Loading, org.imdtv.iptvtv.player.PreviewPlaybackState.Playing)
+    val alpha by androidx.compose.animation.core.animateFloatAsState(
+        if (ownsPlayer && state?.firstFrameRendered == true) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(450), label = "vod-preview")
+    DisposableEffect(vm, id) {
+        var rendered = false
+        val listener = object : androidx.media3.common.Player.Listener {
+            fun publish() {
+                if (rendered && id != null && vm.player.player.playbackState == androidx.media3.common.Player.STATE_READY)
+                    vm.previewController.renderedFirstFrame(id)
+            }
+            override fun onRenderedFirstFrame() {
+                if (id != null && vm.player.previewStatus.value?.sessionId == id) { rendered = true; publish() }
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) { publish() }
+        }
+        vm.player.player.addListener(listener)
+        onDispose {
+            vm.player.player.removeListener(listener)
+            id?.let(vm.player::stopVodPreview)
+        }
+    }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.align(Alignment.TopEnd).size(700.dp, 410.dp)) {
+            if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            if (ownsPlayer) key(id) {
+                androidx.compose.ui.viewinterop.AndroidView(
+                    factory = { context ->
+                        (android.view.LayoutInflater.from(context).inflate(R.layout.vod_preview_player, null) as androidx.media3.ui.PlayerView).apply {
+                            useController = false
+                            isFocusable = false; isFocusableInTouchMode = false
+                            descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                            vm.player.attach(this)
+                        }
+                    },
+                    onRelease = { vm.player.detach(it) },
+                    modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
+                )
+            }
+            BackdropFades()
+        }
+        Box(Modifier.padding(top = 260.dp).fillMaxSize().background(LocalTheme.current.colors.vodBg.copy(alpha = 1f)))
     }
 }
 

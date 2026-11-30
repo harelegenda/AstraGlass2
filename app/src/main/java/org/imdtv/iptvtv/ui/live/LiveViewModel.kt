@@ -326,7 +326,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 val url = org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, p.start, p.stop, System.currentTimeMillis())
                 if (url != null) {
                     previewed.value = null
-                    player.play(url, prov.userAgent, prov.login(), vod = true, startMs = startMs, channelAudioDelayMs = channelAudioDelay(ch))
+                    player.play(url, prov.userAgent, prov.login(), vod = true, startMs = startMs, channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
                     openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
                     return@launch
                 }
@@ -339,7 +339,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             previewed.value = null
             // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
             player.play(urls[0], prov.userAgent, prov.login(), vod = true, startMs = startMs, fallbackUrl = urls[1], lengthMs = p.stop - p.start,
-                channelAudioDelayMs = channelAudioDelay(ch))
+                channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
             openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
         }
     }
@@ -401,7 +401,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login()) else ch
-            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.liveProviderId = ch.providerId; player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch)) }
+            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.liveProviderId = ch.providerId; player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId) }
             saveLast(ch, key)
         }
     }

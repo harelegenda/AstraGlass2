@@ -153,6 +153,8 @@ fun Map<String, Int>.encodeChannelDelays() = entries.joinToString("\n") { "${it.
 /** Settings › Movies & Series › Sort by: one order for every movie and series list (issue #11). */
 enum class VodSort(@StringRes val labelRes: Int) { PLAYLIST(R.string.set_b_vod_sort_playlist), AZ(R.string.set_b_vod_sort_az), ADDED(R.string.set_b_vod_sort_added) }
 
+enum class VodPreviewMode { OFF, MUTED, SOUND }
+
 data class AppSettings(
     val theme: ThemeId = ThemeId.ASTRA_CINEMA,
     val autoplayOnScroll: Boolean = false,
@@ -240,6 +242,7 @@ data class AppSettings(
     val mergeAcross: Boolean = false,
     val mergeBy: MergeBy = MergeBy.RESOLUTION,
     val vodTwoRows: Boolean = false,
+    val vodPreviewMode: VodPreviewMode = VodPreviewMode.OFF,
     val tvmazeImages: Boolean = true,
     val autoTranslateDescriptions: Boolean = true,
     val cacheMetadataLocally: Boolean = true,

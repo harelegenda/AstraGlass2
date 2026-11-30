@@ -4,6 +4,27 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Deferred
+
+sealed interface ProviderDetailResult {
+    data class Ready(val detail: VodDetail) : ProviderDetailResult
+    data object Empty : ProviderDetailResult
+    data class Failed(val cause: Exception) : ProviderDetailResult
+}
+
+/** ViewModel-owned IO: cancelling an awaiter never cancels another consumer's request. */
+internal class ProviderDetailRequests(private val scope: CoroutineScope) {
+    private val running = mutableMapOf<Triple<Long, org.imdtv.iptvtv.data.model.Kind, String>, Deferred<ProviderDetailResult>>()
+
+    suspend fun await(item: VodItem, fetch: suspend () -> ProviderDetailResult): ProviderDetailResult {
+        val key = Triple(item.providerId, item.kind, item.remoteId)
+        val request = running[key] ?: scope.async(start = CoroutineStart.LAZY) {
+            try { fetch() } finally { running.remove(key) }
+        }.also { running[key] = it; it.start() }
+        return request.await()
+    }
+}
 
 /** Main-thread confined. Invalidating also prevents late, non-cancellable IO from publishing. */
 internal class DetailRequests(private val scope: CoroutineScope) {

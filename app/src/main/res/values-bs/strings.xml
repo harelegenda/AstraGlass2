@@ -1,0 +1,7 @@
+<resources>
+    <string name="set_a_vod_preview">Video pregled</string>
+    <string name="set_a_vod_preview_expl">Reproduciraj pregled u standardnom prikazu filmova i serija dok je poster u fokusu.</string>
+    <string name="set_a_vod_preview_off">Isključeno</string>
+    <string name="set_a_vod_preview_muted">Bez zvuka</string>
+    <string name="set_a_vod_preview_sound">Sa zvukom</string>
+</resources>

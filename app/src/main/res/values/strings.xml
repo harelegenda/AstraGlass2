@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">AstraGlass2 IPTV</string>
+    <string name="set_a_vod_preview">Video preview</string>
+    <string name="set_a_vod_preview_expl">Play a preview in the standard Movies &amp; Series overview while a poster has focus.</string>
+    <string name="set_a_vod_preview_off">Off</string>
+    <string name="set_a_vod_preview_muted">Muted</string>
+    <string name="set_a_vod_preview_sound">With sound</string>
 </resources>

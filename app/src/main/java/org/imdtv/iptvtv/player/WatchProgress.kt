@@ -49,10 +49,16 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
     private var watching: Watching? = null
     private var ticker: Job? = null
 
-    init { player.beforeStop = ::save }
+    init {
+        player.beforeStop = ::save
+        player.beforePreview = { save(); clearWatching() }
+    }
+
+    private fun clearWatching() { watching = null; ticker?.cancel(); ticker = null }
 
     /** Call right after starting [url] (main thread). [episode]: the episode's remoteId, "" for a movie. */
     fun start(providerId: Long, kind: Kind, itemId: Long, episode: String, url: String) {
+        if (player.playbackOwner.value?.purpose == PlaybackPurpose.VOD_PREVIEW) { clearWatching(); return }
         watching = Watching(providerId, kind, itemId, episode, url)
         ticker?.cancel()
         ticker = scope.launch(Dispatchers.Main) { while (true) { delay(30_000); save() } }
@@ -60,6 +66,7 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
 
     /** Main thread (reads the player). */
     fun save() {
+        if (player.playbackOwner.value?.purpose == PlaybackPurpose.VOD_PREVIEW) { clearWatching(); return }
         val w = watching ?: return
         val now = player.playingUrl.value ?: return // stopped or in the background: nothing playing to read
         if (now != w.url) { watching = null; ticker?.cancel(); return } // something else plays now

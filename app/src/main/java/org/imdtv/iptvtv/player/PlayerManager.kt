@@ -74,6 +74,103 @@ internal fun readAheadFor(availRam: Long, maxHeap: Long): Long = minOf(availRam 
 /** The app's single ExoPlayer. Create and use on the main thread. */
 @OptIn(UnstableApi::class)
 class PlayerManager(private val context: Context) {
+    private val _playbackOwner = MutableStateFlow<PlaybackOwner?>(null)
+    val playbackOwner: StateFlow<PlaybackOwner?> = _playbackOwner
+    private val _previewStatus = MutableStateFlow<VodPreviewStatus?>(null)
+    val previewStatus: StateFlow<VodPreviewStatus?> = _previewStatus
+    private var previewSession: PreviewSessionId? = null
+    private var previewPermit: PreviewPermit? = null
+    private var previewConnections: PreviewConnections? = null
+    private var previewCleanup: kotlinx.coroutines.Job? = null
+    private var previewMuted = true
+    private var previewEpoch = 0L
+    private val purpose get() = _playbackOwner.value?.purpose ?: PlaybackPurpose.NORMAL
+    var acquirePreview: suspend (Long, PreviewSessionId) -> PreviewPermit? = { _, _ -> null }
+    var releasePreview: (PreviewSessionId) -> Unit = {}
+
+    /** Main dispatcher owns all player/session mutations, including after each suspension. */
+    suspend fun startVodPreview(request: VodPreviewRequest): PreviewStartResult =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+            if (previewSession?.let { request.sessionId.value <= it.value } == true)
+                return@withContext PreviewStartResult.Cancelled
+            if (resume != null || (url != null && purpose != PlaybackPurpose.VOD_PREVIEW) ||
+                (previewSession == null && (player.playbackState != Player.STATE_IDLE || timeshift != null || timeshiftTransition?.isActive == true)))
+                return@withContext PreviewStartResult.Skipped
+            previewSession?.let(::stopVodPreview)
+            val epoch = ++previewEpoch
+            previewSession = request.sessionId
+            previewMuted = request.muted
+            _previewStatus.value = VodPreviewStatus(request.sessionId, PreviewPlaybackState.Loading)
+            var started = false
+            try {
+                previewCleanup?.join()
+                timeshiftCleanup?.join()
+                timeshiftStartupCleanup?.join()
+                if (epoch != previewEpoch || previewSession != request.sessionId) return@withContext PreviewStartResult.Cancelled
+                val permit = acquirePreview(request.providerId, request.sessionId)
+                    ?: return@withContext if (epoch == previewEpoch) PreviewStartResult.Skipped else PreviewStartResult.Cancelled
+                if (epoch != previewEpoch || previewSession != request.sessionId || !permit.isValid || url != null || resume != null) {
+                    releasePreview(request.sessionId)
+                    return@withContext PreviewStartResult.Cancelled
+                }
+                previewPermit = permit
+                previewConnections = PreviewConnections()
+                sideSubs = emptyList(); fallback = null; clipMs = 0; parallel = false; channelDelayMs = null
+                beforePreview() // save and close a former progress context before preview ownership
+                _playbackOwner.value = PlaybackOwner(request.providerId, PlaybackPurpose.VOD_PREVIEW)
+                play(request.url, request.userAgent, request.login, true, null, guarded = false,
+                    startMs = request.startMs, providerId = request.providerId, purpose = PlaybackPurpose.VOD_PREVIEW)
+                if (previewSession != request.sessionId) {
+                    return@withContext if (_previewStatus.value == VodPreviewStatus(request.sessionId, PreviewPlaybackState.Failed))
+                        PreviewStartResult.Failed(IllegalStateException("Preview failed to load"))
+                    else PreviewStartResult.Cancelled
+                }
+                started = true
+                PreviewStartResult.Started
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (epoch == previewEpoch) finishPreview(PreviewPlaybackState.Failed)
+                PreviewStartResult.Failed(e)
+            } finally {
+                if (!started && epoch == previewEpoch && previewSession == request.sessionId) stopVodPreview(request.sessionId)
+            }
+        }
+
+    fun stopVodPreview(sessionId: PreviewSessionId) {
+        if (previewSession != sessionId) return
+        if (purpose == PlaybackPurpose.VOD_PREVIEW) stop()
+        else {
+            previewEpoch++; previewSession = null; previewPermit = null
+            disposePreviewConnections()
+            releasePreview(sessionId); player.volume = 1f
+        }
+        _previewStatus.value = null
+    }
+
+    /** Called on Main after stopVodPreview; no network/storage work is performed on Main. */
+    internal suspend fun awaitPreviewRelease() { previewCleanup?.join() }
+
+    private fun disposePreviewConnections() {
+        val connections = previewConnections ?: return
+        previewConnections = null
+        connections.stop()
+        val previousCleanup = previewCleanup
+        previewCleanup = scope.launch { previousCleanup?.join(); connections.awaitReleased() }
+    }
+
+    fun setVodPreviewMuted(sessionId: PreviewSessionId, muted: Boolean) {
+        if (previewSession != sessionId) return
+        previewMuted = muted
+        if (purpose == PlaybackPurpose.VOD_PREVIEW) player.volume = if (muted) 0f else 1f
+    }
+
+    private fun finishPreview(state: PreviewPlaybackState) {
+        val id = previewSession ?: return
+        stopVodPreview(id)
+        _previewStatus.value = VodPreviewStatus(id, state)
+    }
+
     /** The mode [player] was built with. A change waits until the player is idle (spec §4.4). */
     var audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE
         private set
@@ -131,7 +228,9 @@ class PlayerManager(private val context: Context) {
         if (player.playbackState != Player.STATE_IDLE || wantedDecoder == audioDecoder && wantedBufferSeconds == bufferSeconds) return
         // Idle with a stream (a failed one waiting to retry): the new player must load it again, or it stays empty.
         val u = url
-        if (u != null) { this.url = null; reload(u, userAgent, login, vod, drm, null) } else applyDecoder()
+        if (purpose == PlaybackPurpose.VOD_PREVIEW) {
+            applyDecoder(); player.volume = if (previewMuted) 0f else 1f
+        } else if (u != null) { this.url = null; reload(u, userAgent, login, vod, drm, null) } else applyDecoder()
     }
 
     /** Swaps in a player built for [wantedDecoder], keeping the listener and the attached view. */
@@ -299,6 +398,7 @@ class PlayerManager(private val context: Context) {
     private fun timeshiftNotice(id: Int) { android.widget.Toast.makeText(context, id, android.widget.Toast.LENGTH_LONG).show() }
     private fun disposeTimeshift(): kotlinx.coroutines.Job? {
         timeshiftGeneration++
+        val pendingTransition = timeshiftTransition
         val old = timeshift; timeshift = null
         old?.cancelNow()
         pausedTimeshiftPosition = null
@@ -313,6 +413,7 @@ class PlayerManager(private val context: Context) {
         val previousCleanup = timeshiftCleanup
         return scope.launch {
             previousCleanup?.join()
+            pendingTransition?.join()
             if (old != null) try { old.close() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) {
@@ -379,6 +480,11 @@ class PlayerManager(private val context: Context) {
                 Log.i(TAG, "state ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[state]} ${tail(url)}")
                 if (state == Player.STATE_READY) retries = 0
                 _buffering.value = state == Player.STATE_BUFFERING
+                if (purpose == PlaybackPurpose.VOD_PREVIEW) {
+                    val id = previewSession ?: return
+                    if (state == Player.STATE_READY) _previewStatus.value = VodPreviewStatus(id, PreviewPlaybackState.Playing)
+                    if (state == Player.STATE_ENDED) finishPreview(PreviewPlaybackState.Ended)
+                }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) = onPlayingChanged(isPlaying)
@@ -492,6 +598,7 @@ class PlayerManager(private val context: Context) {
     var liveFailure: ((Long?, () -> Unit) -> Boolean)? = null
 
     internal fun streamError(error: PlaybackException) {
+        if (purpose == PlaybackPurpose.VOD_PREVIEW) { finishPreview(PreviewPlaybackState.Failed); return }
         if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
             _timeshiftUiState.value = _timeshiftUiState.value.copy(bufferTrimmedNotice = true)
             timeshiftNotice(R.string.ts_trimmed)
@@ -517,7 +624,7 @@ class PlayerManager(private val context: Context) {
             val ua = userAgent; val credentials = login; val protection = drm
             val expectedGeneration = playbackGeneration + 1 // stop() below invalidates the failed attempt.
             if (liveFailure?.invoke(liveProviderId) {
-                    if (playbackGeneration == expectedGeneration) play(failedUrl, ua, credentials, false, protection)
+                    if (playbackGeneration == expectedGeneration) play(failedUrl, ua, credentials, false, protection, providerId = liveProviderId)
                 } == true) {
                 stop() // Only the failed live attempt; the recording owns its own HTTP connection.
                 return
@@ -525,7 +632,7 @@ class PlayerManager(private val context: Context) {
         }
 
         Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${retries + 1}/$MAX_RETRIES)", error)
-        fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false) }
+        fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false, providerId = playbackOwner.value?.providerId) }
         if (!scheduleRetry()) _errors.tryEmit(error)
     }
 
@@ -560,13 +667,17 @@ class PlayerManager(private val context: Context) {
     /** [lengthMs]: catch-up's programme length; the item is cut there (a server's .ts can claim ~25 h, and the bar showed it). */
     fun play(url: String, userAgent: String?, login: Login? = null, vod: Boolean = false, drm: Drm? = null, startMs: Long = 0,
              fallbackUrl: String? = null, parallel: Boolean = false, lengthMs: Long = 0,
-             subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null) {
+             subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
+             providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL) {
+        require(purpose == PlaybackPurpose.NORMAL) { "Use startVodPreview for preview playback" }
+        previewSession?.let(::stopVodPreview)
+        player.volume = 1f
         sideSubs = subtitles
         channelDelayMs = channelAudioDelayMs
         fallback = fallbackUrl
         clipMs = lengthMs
         this.parallel = parallel
-        play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext)
+        play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext, providerId, purpose)
     }
     private var fallback: String? = null
     /** #47: a media server's external subtitle files for the title passed to [play]. */
@@ -588,14 +699,20 @@ class PlayerManager(private val context: Context) {
         /** Asked before a provider stream starts (a recording may hold the login's only connection); true = not now. It
      *  gets a retry that plays without asking again. */
     var guard: ((retry: () -> Unit) -> Boolean)? = null
+    var providerGuard: ((Long?, () -> Unit) -> Boolean)? = null
 
-    private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null) {
-        if (url == this.url && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
+    private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
+                     providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL) {
+        if (purpose == PlaybackPurpose.NORMAL) previewSession?.let(::stopVodPreview)
+        if (url == this.url && purpose == this.purpose && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
         if (timeshift != null) {
             player.stop(); player.clearMediaItems()
         }
         if (timeshift != null || timeshiftTransition?.isActive == true) disposeTimeshift()
-        if (guarded && vod && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext) } == true) return
+        val retryPlay = { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext, providerId, purpose) }
+        if (guarded && vod && (providerGuard?.invoke(providerId, retryPlay) ?: guard?.invoke(retryPlay)) == true) return
+        _playbackOwner.value = PlaybackOwner(providerId, purpose)
+        if (!vod) liveProviderId = providerId
         playbackGeneration++
         clearOnlineSubtitle()
         _subtitleSearchContext.value = subtitleContext?.copy(generation = playbackGeneration)
@@ -603,6 +720,7 @@ class PlayerManager(private val context: Context) {
         handler.removeCallbacks(retry)
         retries = 0
         applyDecoder() // a new stream: a pending decoder change takes effect now, before playWhenReady is set on it
+        player.volume = if (purpose == PlaybackPurpose.VOD_PREVIEW && previewMuted) 0f else 1f
         player.playWhenReady = true
         this.vod = vod
         applySubtitles(player) // a new title follows the setting again, not the last title's subtitles-button choice
@@ -639,23 +757,34 @@ class PlayerManager(private val context: Context) {
     /** Loads the current [url]; a portal link is resolved first, and dropped if another stream was asked for meanwhile. */
     private fun start() {
         val url = url ?: return
+        val generation = playbackGeneration
         resolving?.cancel()
         if (!isStalkerLink(url)) return load(url)
         player.stop() // the last stream mustn't keep playing (or hold the connection) while the portal answers
         resolving = scope.launch {
             val real = try { resolveLink(url) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
+                if (generation != playbackGeneration) return@launch
                 Log.w(TAG, "link not resolved ${tail(url)}: $e")
                 // In a retry the portal may be down with the stream: keep retrying (asking it again) like any lost stream.
+                if (purpose == PlaybackPurpose.VOD_PREVIEW) {
+                    finishPreview(PreviewPlaybackState.Failed)
+                    return@launch
+                }
                 if (this@PlayerManager.url == url && (retries == 0 || !scheduleRetry()))
                     fail(e.message ?: context.getString(R.string.live_err_no_stream_link), e, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
                 return@launch
             }
-            if (this@PlayerManager.url == url) load(real)
+            if (generation == playbackGeneration && this@PlayerManager.url == url) load(real)
         }
     }
 
     /** [address]: the saved link, or what a portal link resolved to. */
-    private fun load(address: String) = loadTimeshift(address)
+    private fun load(address: String) {
+        if (purpose == PlaybackPurpose.VOD_PREVIEW) {
+            if (previewPermit?.isValid != true) { previewSession?.let(::stopVodPreview); return }
+            loadDirect(address)
+        } else loadTimeshift(address)
+    }
 
     private fun loadTimeshift(address: String, forceSingle: Boolean = false) {
         resolvedAddress = address
@@ -761,9 +890,13 @@ class PlayerManager(private val context: Context) {
             else -> http
         }
         // #50: a live .ts whose PMT declares no captions (IPTV restreams drop it) got no caption track; HLS already gets CC1.
-        val factory = if (vod) DefaultMediaSourceFactory(DefaultDataSource.Factory(context, upstream))
+        val dataSources = DefaultDataSource.Factory(context, upstream)
+        val factory = if (vod) DefaultMediaSourceFactory(previewConnections?.wrap(dataSources) ?: dataSources)
             else DefaultMediaSourceFactory(DefaultDataSource.Factory(context, upstream),
                 androidx.media3.extractor.DefaultExtractorsFactory().setTsSubtitleFormats(LIVE_CAPTIONS))
+        if (purpose == PlaybackPurpose.VOD_PREVIEW) factory.setLoadErrorHandlingPolicy(object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(0) {
+            override fun getRetryDelayMsFor(loadErrorInfo: androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy.LoadErrorInfo): Long = C.TIME_UNSET
+        })
         spec?.let { factory.setDrmSessionManagerProvider(drmSessions(it, http)) }
         // A stream format with no module in the app (e.g. Smooth Streaming) throws here: report it, don't crash.
         val source = try {
@@ -780,7 +913,9 @@ class PlayerManager(private val context: Context) {
 
     /** Ends the start of the current stream with [message] shown to the user (see [StreamProblem]). */
     private fun fail(message: String, cause: Throwable?, code: Int) {
+        if (purpose == PlaybackPurpose.VOD_PREVIEW) { finishPreview(PreviewPlaybackState.Failed); return }
         url = null
+        _playbackOwner.value = null
         player.stop(); player.clearMediaItems()
         _errors.tryEmit(PlaybackException(message, StreamProblem(message, cause), code))
     }
@@ -817,12 +952,15 @@ class PlayerManager(private val context: Context) {
 
     /** A recording (file path or smb://) from [startMs]; no guard: it uses no provider connection. */
     fun playRecording(location: String, startMs: Long) {
+        previewSession?.let(::stopVodPreview)
+        _playbackOwner.value = PlaybackOwner(null, PlaybackPurpose.NORMAL)
         playbackGeneration++; clearOnlineSubtitle()
         fallback = null; clipMs = 0; channelDelayMs = null
         handler.removeCallbacks(retry)
         resolving?.cancel()
         retries = 0
         applyDecoder()
+        player.volume = 1f
         player.playWhenReady = true
         this.vod = true
         applySubtitles(player)
@@ -840,9 +978,9 @@ class PlayerManager(private val context: Context) {
         if (startMs > 0) player.seekTo(startMs)
     }
 
-    private fun reload(u: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, positionMs: Long?) {
+    private fun reload(u: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, positionMs: Long?, providerId: Long? = playbackOwner.value?.providerId) {
         if (org.imdtv.iptvtv.recording.isRecordingLocation(u)) playRecording(u, positionMs ?: 0)
-        else play(u, userAgent, login, vod, drm, startMs = positionMs ?: 0)
+        else play(u, userAgent, login, vod, drm, startMs = positionMs ?: 0, providerId = providerId)
     }
 
     /** Moves the player to [view] without re-preparing, so playback continues uninterrupted. */
@@ -870,16 +1008,17 @@ class PlayerManager(private val context: Context) {
     /** The stream playing now, or the one [toForeground] will resume. */
     val currentUrl: String? get() = url ?: resume?.url
 
-    private data class Resume(val url: String, val userAgent: String?, val login: Login?, val positionMs: Long?, val vod: Boolean, val drm: Drm?)
+    private data class Resume(val url: String, val userAgent: String?, val login: Login?, val positionMs: Long?, val vod: Boolean, val drm: Drm?, val providerId: Long?)
     private var login: Login? = null
     private var drm: Drm? = null
     private var resume: Resume? = null
 
     /** Releases the provider connection (accounts allow only 1–2) when the app leaves the screen. */
     fun toBackground() {
+        if (previewSession != null) { previewSession?.let(::stopVodPreview); resume = null; return }
         val u = url ?: return
         val vod = this.vod && player.isCurrentMediaItemSeekable && player.duration != C.TIME_UNSET
-        resume = Resume(u, userAgent, login, if (vod) player.currentPosition else null, this.vod, drm)
+        resume = Resume(u, userAgent, login, if (vod) player.currentPosition else null, this.vod, drm, playbackOwner.value?.providerId)
         stop()
     }
 
@@ -887,17 +1026,23 @@ class PlayerManager(private val context: Context) {
     fun toForeground() {
         val r = resume ?: return
         resume = null
-        reload(r.url, r.userAgent, r.login, r.vod, r.drm, r.positionMs)
+        reload(r.url, r.userAgent, r.login, r.vod, r.drm, r.positionMs, r.providerId)
     }
 
     /** Called before every stop (Back, the app leaving the screen, a tab change) while the stream is still loaded. */
     var beforeStop: () -> Unit = {}
+    var beforePreview: () -> Unit = {}
 
     fun stop() {
         playbackGeneration++
         clearOnlineSubtitle()
         fallback = null; clipMs = 0
         beforeStop()
+        val preview = previewSession
+        disposePreviewConnections()
+        previewEpoch++; previewSession = null; previewPermit = null
+        _playbackOwner.value = null
+        _previewStatus.value = null
         handler.removeCallbacks(retry)
         handler.removeCallbacks(watchdog)
         resolving?.cancel()
@@ -908,6 +1053,8 @@ class PlayerManager(private val context: Context) {
         player.clearMediaItems()
         disposeTimeshift()
         applyDecoder()
+        player.volume = 1f
+        if (preview != null) releasePreview(preview)
     }
 
     private companion object {

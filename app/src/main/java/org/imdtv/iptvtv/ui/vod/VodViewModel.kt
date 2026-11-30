@@ -195,10 +195,85 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         gridCategory.value = null
     }
     val details = MutableStateFlow<Map<Long, VodDetail>>(emptyMap())
-    private val providerDetails = mutableMapOf<Long, VodDetail>()
+    private fun providerDetailKey(item: VodItem) = Triple(item.providerId, item.kind, item.remoteId)
+    private val providerDetails = mutableMapOf<Triple<Long, Kind, String>, VodDetail>()
+    private val providerDetailRequests = ProviderDetailRequests(viewModelScope)
     private val detailRequests = DetailRequests(viewModelScope)
 
+    val previewController = VodPreviewController(viewModelScope, player, ::resolvePreview)
+    val previewState get() = previewController.state
+    fun cancelPreview() = previewController.cancelPreview()
+
+    /** Provider IO is shared independently of both preview and translated detail generations. */
+    suspend fun ensureProviderDetail(item: VodItem): ProviderDetailResult {
+        fun result(d: VodDetail): ProviderDetailResult =
+            if (item.kind == Kind.SERIES && d.episodes.isEmpty()) ProviderDetailResult.Empty else ProviderDetailResult.Ready(d)
+        providerDetails[providerDetailKey(item)]?.let { return result(it) }
+        return providerDetailRequests.await(item) {
+            try {
+                val p = providerOf(item) ?: return@await ProviderDetailResult.Empty
+                val d = if (item.kind == Kind.MOVIE) {
+                    if (p.type != ProviderType.XTREAM && !p.type.mediaServer) return@await ProviderDetailResult.Empty
+                    source(p).movieDetail(item.remoteId).let {
+                        VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height, year = it.movie.year)
+                    }
+                } else source(p).seriesDetail(item.remoteId).let {
+                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster, year = it.series.year)
+                }
+                providerDetails[providerDetailKey(item)] = d
+                result(d)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                Log.w("IptvVod", "Provider details unavailable")
+                ProviderDetailResult.Failed(e)
+            }
+        }
+    }
+
+    private suspend fun resolvePreview(target: VodPreviewTarget, id: org.imdtv.iptvtv.player.PreviewSessionId,
+        mode: org.imdtv.iptvtv.data.settings.VodPreviewMode, current: () -> Boolean): org.imdtv.iptvtv.player.VodPreviewRequest? {
+        val item = target.item
+        val p = providerOf(item)
+        if (!current() || p?.type != ProviderType.XTREAM) return null
+        val settings = c.settings.settings.first()
+        if (!current() || settings.vodPreviewMode != mode) return null
+        val category = item.categoryId?.let { c.db.categoryDao().get(it) }
+        if (!current()) return null
+        val locked = settings.parentalOn && settings.parentalLocked(category?.parentalLock == true, null)
+        val allowed = c.parental.allow(locked, "v${item.kind}${item.id}", Long.MAX_VALUE, ask = false)
+        if (!current() || !allowed) return null
+        val url: String
+        val duration: Int?
+        if (item.kind == Kind.SERIES) {
+            val result = ensureProviderDetail(item)
+            if (!current()) return null
+            val episodes = (result as? ProviderDetailResult.Ready)?.detail?.episodes ?: return null
+            val ep = episodes.firstOrNull { it.season == 1 && it.number == 1 }
+                ?: episodes.filter { it.season > 0 && it.number > 0 }
+                    .minWithOrNull(compareBy<Episode> { it.season }.thenBy { it.number }) ?: return null
+            url = ep.streamUrl; duration = ep.durationSecs
+        } else {
+            url = item.streamUrl ?: return null
+            duration = providerDetails[providerDetailKey(item)]?.durationSecs ?: details.value[item.id]?.durationSecs
+        }
+        if (!current() || !(url.startsWith("http://", true) || url.startsWith("https://", true))) return null
+        // Re-read controls after network IO; previews never ask for a PIN.
+        val latest = c.settings.settings.first()
+        if (!current() || latest.vodPreviewMode != mode) return null
+        val latestCategory = item.categoryId?.let { c.db.categoryDao().get(it) }
+        if (!current()) return null
+        val stillAllowed = c.parental.allow(latest.parentalOn && latest.parentalLocked(latestCategory?.parentalLock == true, null),
+            "v${item.kind}${item.id}", Long.MAX_VALUE, ask = false)
+        if (!current() || !stillAllowed) return null
+        return org.imdtv.iptvtv.player.VodPreviewRequest(id, p.id, url, p.userAgent, p.login(),
+            startMs = if (duration != null && duration > 0 && duration < 240) 0L else 120_000L,
+            muted = mode == org.imdtv.iptvtv.data.settings.VodPreviewMode.MUTED)
+    }
+
     init {
+        viewModelScope.launch { c.settings.settings.map { it.vodPreviewMode }.distinctUntilChanged().collect(previewController::setMode) }
+        viewModelScope.launch { searchScope.drop(1).collect { cancelPreview() } }
+        viewModelScope.launch { providerId.drop(1).collect { cancelPreview() } }
         viewModelScope.launch { clearQueryOnScopeChange(searchScope, query) }
         // Leave a grid whose category vanished or belongs to a previously active provider.
         viewModelScope.launch {
@@ -212,6 +287,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun setKind(k: Kind) {
         if (kind.value == k) return
+        cancelPreview()
         categoryReturn = null
         kind.value = k
         gridCategory.value = null
@@ -287,7 +363,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     detailRequests.invalidate()
                     episodeRequests.cancel(); episodeGeneration++; episodeJob?.cancel(); translatedEpisodes.clear(); episodeOrigins.clear()
                     // Cached provider data is the stable base for each language, never an old translation.
-                    details.value = providerDetails.toMap()
+                    details.value = emptyMap()
                     lastDetailItem?.let(::loadDetail)
                 }
         }
@@ -299,27 +375,12 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         detailRequests.load(item.id) { isCurrent ->
             val foreground = c.metadataPrefetch.foreground()
             try {
-                val p = providerOf(item) ?: return@load
                 val settings = c.settings.settings.first()
                 val appLanguage = metadataAppLanguage.value
                 val empty = VodDetail(null, null, null, null, null, null)
-                val d = providerDetails[item.id] ?: try {
-                    if (item.kind == Kind.MOVIE) {
-                        // These providers have no movie-detail API; TMDB still supplies the description.
-                        if (p.type != ProviderType.XTREAM && !p.type.mediaServer) empty
-                        else source(p).movieDetail(item.remoteId).let {
-                            VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height, year = it.movie.year)
-                        }
-                    } else source(p).seriesDetail(item.remoteId).let {
-                        VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster, year = it.series.year)
-                    }
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) {
-                    Log.w("IptvVod", "Provider details unavailable")
-                    empty
-                }
+                val result = ensureProviderDetail(item)
+                val d = (result as? ProviderDetailResult.Ready)?.detail ?: providerDetails[providerDetailKey(item)] ?: empty
                 if (!isCurrent()) return@load
-                providerDetails[item.id] = d
                 details.value = details.value + (item.id to d)
                 try {
                     val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
@@ -392,6 +453,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
      * the picture height once known, and where it's left (see WatchProgress).
      */
     fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0) {
+        cancelPreview()
         viewModelScope.launch {
             val p = item?.let { providerOf(it) } ?: provider.value
             // Parental controls: a locked category's titles need the PIN. shortcut: no VOD age ratings (list APIs carry none), add them if a provider field proves reliable.
@@ -434,7 +496,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 meta?.imdbId ?: it.remoteId.takeIf { id -> Regex("tt\\d+").matches(id) },
                 it.year ?: details.value[it.id]?.year, ep?.season, ep?.number, currentAppLanguage(), meta?.originalTitle)
         }
-        player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs, subtitleContext = searchContext,
+        player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs, subtitleContext = searchContext, providerId = p?.id,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY)
         learn?.cancel()
         if (item == null) return
