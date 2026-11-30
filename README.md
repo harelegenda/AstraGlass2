@@ -6,13 +6,19 @@
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.0](#new-in-090) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
 AstraGlass2 IPTV plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
 > AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in 0.9.2
+
+- **Online subtitle search:** keyless lookup via TMDB → IMDb, with an optional OpenSubtitles API key entered via QR code; 23.976 ↔ 25 fps conversion, ±0.5s / ±5.0s delay adjustments and cue sync.
+- **Live TV timeshift:** pause, seek by ±10s or through the timeline, and return to live. A sliding-window buffer uses device storage, USB or SMB, with immediate cleanup on channel changes and dual-stream instant startup.
+- **Seamless EPG preview transition:** continue from the guide's live preview into full-screen playback without interruption.
 
 ## New in 0.9.1
 
@@ -84,7 +90,7 @@ Data comes from ESPN, OpenLigaDB (3. Liga), GOAL API (HNL/BiH), EuroLeague servi
 - Configure early starts, late finishes and keeping the box awake.
 - Recording runs in an Android foreground service while the app UI is in the background, with recovery of unfinished recordings when the service resumes.
 
-A provider must allow enough simultaneous connections for playback and recording. Deep standby or Android service restrictions can prevent a start or interrupt recording; recovery does not restore missing footage. DASH and encrypted streams cannot be recorded. Captures are saved as received as .ts files. Live pause and series recording are not available.
+A provider must allow enough simultaneous connections for playback and recording. Deep standby or Android service restrictions can prevent a start or interrupt recording; recovery does not restore missing footage. DASH and encrypted streams cannot be recorded. Captures are saved as received as .ts files. Live TV timeshift is available; series recording is not available.
 
 Local and USB recordings use the app's storage and are removed on uninstall; recordings saved on an SMB share remain there.
 
@@ -107,7 +113,7 @@ Media-server connections are excluded from backup files and must be added again 
 - Backup and restore using device storage, USB drives or SMB/NAS shares, without exporting playlist login credentials.
 - Master-/follower-sync between boxes on your home network, including playlists, credentials and settings after pairing.
 - Optional startup when the TV box starts.
-- Manual APK updates. Upstream update checks and in-app upstream APK installation are disabled.
+- Built-in GitHub in-app updater: check for releases and install APK updates from within the app.
 
 ### Themes
 
