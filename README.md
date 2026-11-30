@@ -405,6 +405,9 @@ Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or n
 - Media servers (Plex, Jellyfin, Emby, Stremio and SMB / NAS) aren't in backup files. After restoring a backup, add them again under Settings › Media servers.
 - The first add of a very large server downloads the whole library and can take 10 minutes or more on a busy shared
   server. Later updates fetch only what changed.
+- Skip intro works with Plex, Jellyfin and Emby, and only for episodes whose server says where the intro is. On Plex, a
+  chapter named as the intro counts too. Series from your IPTV provider, SMB / NAS and Stremio have no Skip intro: the app
+  doesn't read chapters inside video files.
 
 </details>
 
