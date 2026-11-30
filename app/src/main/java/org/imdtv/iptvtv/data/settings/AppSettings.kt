@@ -278,7 +278,7 @@ data class AppSettings(
     /** Followed leagues ("soccer/eng.1") and favourite teams ("soccer:362:Aston Villa"). */
     val sportsLeagues: Set<String> = emptySet(),
     val sportsTeams: Set<String> = emptySet(),
-    val sportsPreviewFade: Boolean = true,
+    val sportsPreviewFade: Boolean = false,
     /** A favourite team's finished game stays in the favourites box (off: it moves to the league list). */
     val sportsTeamResults: Boolean = false,
     /** A SportsHub card in focus for a moment switches the preview to its game; off: only the card menu's Preview does. */

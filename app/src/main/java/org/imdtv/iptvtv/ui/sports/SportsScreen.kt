@@ -408,16 +408,18 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
 
     // Favourites box: the whole width, the preview inside it on the right.
     val boxH = 212.dp
-    val previewH = boxH - 20.dp
-    val previewW = previewH * 16 / 9
+    val heroH = boxH - 20.dp
+    val previewH = 202.5.dp
+    val previewW = 360.dp
     Box(Modifier.padding(start = 24.dp, top = 136.dp, end = 24.dp).height(boxH).fillMaxWidth().panel()) {
+        // 912 - 12 - (360 + 10 gap + 10 right inset) = 520 dp for the hero.
         Box(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = previewW + 20.dp).fillMaxSize()) {
             when {
                 fetched == null && !failed -> Spinner(Modifier.align(Alignment.Center), 20.dp, colors.muted)
                 failed -> Text(stringResource(R.string.sports_unavailable), fontSize = 13.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center))
                 // Nothing followed on this day: the game being browsed below (the preview's), else one on now, as the big card.
                 heroes.isEmpty() -> (pane?.game ?: all.firstOrNull { it.state == GameState.IN } ?: all.firstOrNull())?.let { g ->
-                    Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(previewH).fillMaxWidth(),
+                    Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(heroH).fillMaxWidth(),
                         emptyList(), Modifier, onFocused = { heroFocused = it }) { onMatch(g) }
                 } ?: Text(stringResource(R.string.sports_no_favourites), fontSize = 12.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
                 // A favourite team playing fills the box; the followed leagues' other games are further down (scroll).
@@ -426,7 +428,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 else -> Column(Modifier.fillMaxSize().verticalScroll(favScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     heroes.forEach { g ->
                         androidx.compose.runtime.key("h" + g.id) {
-                            Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(previewH).fillMaxWidth(),
+                            Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(heroH).fillMaxWidth(),
                                 if (g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
                                 returnFocus.modifier(g.id),
                                 onFocused = { on ->
