@@ -364,11 +364,17 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         if (crashScreen) return
-        // Multi-Watch's tiles start again by themselves; the main player's stream waits until it closes.
-        if (app.stack.value.last() != Screen.MultiWatch) app.player.toForeground()
         // TV boxes keep the app alive for days: check on every return to it, at most once an hour.
         lifecycleScope.launch { (application as IptvApp).container.updater.check() }
         (application as IptvApp).container.sync.onForeground()
+    }
+
+    /** Not in onStart: the "Open with" list only pauses the app, and cancelling it must bring the channel back (#77). */
+    override fun onResume() {
+        super.onResume()
+        if (crashScreen) return
+        // Multi-Watch's tiles start again by themselves; the main player's stream waits until it closes.
+        if (app.stack.value.last() != Screen.MultiWatch) app.player.toForeground()
     }
 }
 
