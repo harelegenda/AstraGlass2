@@ -1,5 +1,24 @@
-package org.imdtv.iptvtv.ui
+﻿package org.imdtv.iptvtv.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import org.imdtv.iptvtv.ui.vod.VodViewModel
+import org.imdtv.iptvtv.ui.vod.SeriesOverlayState
+import org.imdtv.iptvtv.ui.vod.NextEpisodePrompt
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import kotlinx.coroutines.withTimeoutOrNull
@@ -72,14 +91,64 @@ private val OK = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 /** Full-screen playback. Live ([liveVm] set) adds the info overlay (OK opens, Back closes, 5s auto-hide) and Up/Down (or Left/Right) zapping. */
 @Composable
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
-                 aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}) {
+                 aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
     val searchContext by player.subtitleSearchContext.collectAsState()
     var onlineOpen by remember { mutableStateOf(false) }
+    DisposableEffect(player, vod, onlineOpen) {
+        player.seriesPromptsBlocked = onlineOpen
+        vod?.setDialogOpen(onlineOpen)
+        onDispose { player.seriesPromptsBlocked = false; vod?.setDialogOpen(false) }
+    }
     var returnOnlineFocus by remember { mutableStateOf(false) }
     var controller by remember { mutableStateOf<PlayerView?>(null) }
     var onlineButton by remember { mutableStateOf<android.widget.Button?>(null) }
+    val series = vod?.seriesOverlayState?.collectAsState()?.value ?: SeriesOverlayState()
+    var controlsVisible by remember { mutableStateOf(false) }
+    var pillFocused by remember { mutableStateOf(false) }
+    var introHidden by remember(searchContext?.generation) { mutableStateOf(false) }
+    var introInteraction by remember { mutableLongStateOf(0L) }
+    val pillFocus = remember { FocusRequester() }
+    val nextPrompt = series.nextEpisodePrompt
+    val pillVisible = !live && !onlineOpen && (nextPrompt != null || (series.introSkipPrompt && !introHidden))
+    // Native controller callbacks must always see the latest Compose focus/dialog state.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(vod, lifecycle) {
+        vod?.setSeriesPlayerVisible(true)
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) vod?.clearSeriesPlayback()
+            else if (event == androidx.lifecycle.Lifecycle.Event.ON_START) vod?.setSeriesPlayerVisible(true)
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            vod?.clearSeriesPlayback()
+        }
+    }
+    LaunchedEffect(series.introSkipPrompt) {
+        if (!series.introSkipPrompt) introHidden = false
+    }
+    LaunchedEffect(controlsVisible) {
+        if (controlsVisible && series.introSkipPrompt) { introHidden = false; introInteraction++ }
+    }
+    LaunchedEffect(pillVisible, pillFocused, nextPrompt != null, introInteraction) {
+        if (pillVisible && nextPrompt == null && !pillFocused) {
+            delay(10_000)
+            introHidden = true
+        }
+    }
+    LaunchedEffect(pillVisible, nextPrompt?.episode?.remoteId) {
+        if (vod != null && !live && !pillVisible && (pillFocused || controller?.hasFocus() == false)) {
+            pillFocused = false
+            if (!onlineOpen) controller?.requestFocus()
+        }
+    }
+    BackHandler(enabled = pillVisible && pillFocused) {
+        if (nextPrompt != null) vod?.dismissNextEpisode() else introHidden = true
+        pillFocused = false
+        controller?.requestFocus()
+    }
     val onlineTitle = stringResource(R.string.vod_os_title)
     val theme = LocalTheme.current.colors
     LaunchedEffect(searchContext?.generation) { onlineOpen = false }
@@ -126,6 +195,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .onPreviewKeyEvent { event ->
+                if (!live && !onlineOpen && !pillFocused && pillVisible &&
+                    (event.key == Key.DirectionDown || (!controlsVisible && event.key == Key.DirectionRight))) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        runCatching { pillFocus.requestFocus() }
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                if (pillFocused && event.type == KeyEventType.KeyDown) introInteraction++
                 lastKey = System.nanoTime()
                 val code = event.nativeKeyEvent.keyCode
                 if (live && (timeshift.isActive || timeshift.isPreparing) && code in setOf(
@@ -152,13 +229,15 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         AndroidView(
             factory = { ctx -> PlayerView(ctx).also {
                 it.useController = !live
-                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it) } // shown beside the cog only when the file has subtitles
+                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { pillFocused || onlineOpen }, onVisibilityChanged = { visible ->
+                    controlsVisible = visible
+                }) } // shown beside the cog only when the file has subtitles
                 controller = it
                 if (!live) {
                     val bar = it.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls)
                     onlineButton = android.widget.Button(ctx).apply {
                         text = onlineTitle; contentDescription = onlineTitle; isFocusable = true
-                        setOnClickListener { onlineOpen = true }
+                        setOnClickListener { vod?.setDialogOpen(true); onlineOpen = true }
                     }.also { button -> bar?.addView(button, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
                 }
                 player.attach(it)
@@ -181,6 +260,37 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             onRelease = { player.detach(it) },
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
+        if (vod != null && !live) {
+            val bottom by animateDpAsState(if (controlsVisible) 96.dp else 32.dp, tween(220), label = "seriesPillBottom")
+            AnimatedVisibility(
+                visible = pillVisible,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = bottom),
+                enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 4 },
+                exit = fadeOut(tween(140)) + slideOutVertically(tween(180)) { it / 4 },
+            ) {
+                // Retain the last label through the exit animation, without leaving an actionable ghost.
+                var displayedNext by remember { mutableStateOf(nextPrompt) }
+                if (nextPrompt != null) displayedNext = nextPrompt
+                SeriesHudPill(
+                    next = displayedNext.takeIf { nextPrompt != null || !pillVisible },
+                    enabled = pillVisible,
+                    modifier = Modifier.onFocusChanged { pillFocused = it.hasFocus }.focusGroup()
+                        .onPreviewKeyEvent { e ->
+                            if (e.key == Key.DirectionUp || e.key == Key.DirectionLeft && nextPrompt == null) {
+                                if (e.type == KeyEventType.KeyDown) {
+                                    pillFocused = false
+                                    controller?.showController()
+                                    controller?.requestFocus()
+                                }
+                                true
+                            } else false
+                        },
+                    focusRequester = pillFocus,
+                    onPlay = { if (nextPrompt != null) vod.playNextEpisode(autoCompleted = true) else vod.skipIntro() },
+                    onDismiss = vod::dismissNextEpisode,
+                )
+            }
+        }
         if (onlineOpen && searchContext != null) {
             OnlineSubtitleDialog(player, searchContext!!, onClose = ::closeOnline)
         }
@@ -267,6 +377,53 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
 }
 
+/** One compact surface for both series prompts; only its two actions participate in focus traversal. */
+@Composable
+private fun SeriesHudPill(
+    next: NextEpisodePrompt?, enabled: Boolean, modifier: Modifier, focusRequester: FocusRequester,
+    onPlay: () -> Unit, onDismiss: () -> Unit,
+) {
+    val colors = LocalTheme.current.colors
+    val shape = RoundedCornerShape(50)
+    var mainFocused by remember { mutableStateOf(false) }
+    var cancelFocused by remember { mutableStateOf(false) }
+    val skipLabel = stringResource(R.string.series_skip_intro_action)
+    val nextLabel = stringResource(R.string.series_next_episode_action)
+    val cancelLabel = stringResource(R.string.series_cancel_next_action)
+    val episodeLabel = next?.episode?.let { ep ->
+        String.format(java.util.Locale.ROOT, "S%02dE%02d", ep.season, ep.number) +
+            ep.title.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+    }
+    Box(modifier.widthIn(max = 420.dp).height(if (next == null) 34.dp else 38.dp)
+        .clip(shape).background(colors.panel.copy(alpha = .82f))
+        .border(1.dp, if (mainFocused || cancelFocused) colors.accent else colors.text.copy(alpha = .24f), shape)) {
+        Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f, fill = false).fillMaxHeight()
+                .focusRequester(focusRequester).onFocusChanged { mainFocused = it.isFocused }
+                .semantics { contentDescription = if (next == null) skipLabel else "$nextLabel, $episodeLabel, ${next.remainingSeconds}s" }
+                .background(if (mainFocused) colors.focus else Color.Transparent)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onPlay)
+                .padding(horizontal = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(episodeLabel ?: skipLabel, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (mainFocused) colors.onFocus else colors.text, modifier = Modifier.weight(1f, fill = false))
+                Text(next?.let { "${it.remainingSeconds}s" } ?: "›", fontSize = if (next == null) 19.sp else 12.sp,
+                    color = if (mainFocused) colors.onFocus else colors.accent)
+            }
+            if (next != null) {
+                Box(Modifier.width(34.dp).fillMaxHeight().onFocusChanged { cancelFocused = it.isFocused }
+                    .semantics { contentDescription = cancelLabel }
+                    .background(if (cancelFocused) colors.focus else Color.Transparent)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onDismiss),
+                    contentAlignment = Alignment.Center) {
+                    Text("✕", fontSize = 12.sp, color = if (cancelFocused) colors.onFocus else colors.muted)
+                }
+            }
+        }
+        if (next != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(next.progress.coerceIn(0f, 1f))
+            .height(2.dp).background(colors.accent))
+    }
+}
 /** Its own composable, so the minute tick recomposes only this Text. */
 @Composable
 private fun PlayerClock(modifier: Modifier) {
@@ -290,10 +447,12 @@ private fun insetControls(view: PlayerView) {
 
 /** When the controls hide with focus on one of their buttons (subtitles, cog), Android drops focus and the D-pad goes
  *  nowhere; hand it back to the player view so the next key shows the controls again. */
-fun keepFocusWhenControlsHide(view: PlayerView) {
+fun keepFocusWhenControlsHide(view: PlayerView, preserveFocus: () -> Boolean = { false }, onVisibilityChanged: (Boolean) -> Unit = {}) {
     view.isFocusable = true
     view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
-        if (v != android.view.View.VISIBLE && !view.isFocused) view.requestFocus()
+        val visible = v == android.view.View.VISIBLE
+        onVisibilityChanged(visible)
+        if (!visible && !view.isFocused && !preserveFocus()) view.requestFocus()
     })
 }
 
@@ -455,3 +614,6 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
         }
     }
 }
+
+
+

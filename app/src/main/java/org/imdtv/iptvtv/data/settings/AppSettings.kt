@@ -155,6 +155,8 @@ enum class VodSort(@StringRes val labelRes: Int) { PLAYLIST(R.string.set_b_vod_s
 
 enum class VodPreviewMode { OFF, MUTED, SOUND }
 
+enum class SeriesAutoNextMode { OFF, COUNTDOWN, AT_END }
+
 data class AppSettings(
     val theme: ThemeId = ThemeId.ASTRA_CINEMA,
     val autoplayOnScroll: Boolean = false,
@@ -243,6 +245,8 @@ data class AppSettings(
     val mergeBy: MergeBy = MergeBy.RESOLUTION,
     val vodTwoRows: Boolean = false,
     val vodPreviewMode: VodPreviewMode = VodPreviewMode.OFF,
+    val seriesAutoNextMode: SeriesAutoNextMode = SeriesAutoNextMode.COUNTDOWN,
+    val seriesIntroSkipButton: Boolean = true,
     val tvmazeImages: Boolean = true,
     val autoTranslateDescriptions: Boolean = true,
     val cacheMetadataLocally: Boolean = true,

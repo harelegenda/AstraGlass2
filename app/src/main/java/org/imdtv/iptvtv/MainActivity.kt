@@ -1,4 +1,4 @@
-package org.imdtv.iptvtv
+﻿package org.imdtv.iptvtv
 
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.SpanStyle
@@ -89,6 +89,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        vod.onPlayerTitleChanged = app::updatePlayerTitle
+        lifecycleScope.launch {
+            app.stack.collect { stack ->
+                val playerScreen = stack.lastOrNull() as? Screen.Player
+                vod.setSeriesPlayerVisible(playerScreen != null && !playerScreen.live && playerScreen.recordingId == null)
+            }
+        }
         // Phones and tablets (#60): Android 15 draws apps under the status bar, which sat over the top of every screen.
         // Full screen like a video app instead; a swipe from the edge shows the bars for a moment.
         if (!isTv(this)) runCatching { androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run {
@@ -299,11 +306,11 @@ class MainActivity : ComponentActivity() {
                             app.playFullScreen(title, live = false)
                         }, onOpen = app::open)
                         // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
-                        is Screen.Player -> androidx.compose.runtime.key(top) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
+                        is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
                             settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.LIVE && top.live, aspect = settings.videoAspect,
                             // Plus, Retro and Gamestation show their categories with the guide already.
                             onCategories = { if (themeId == ThemeId.ASTRA_AUTUMN || themeId == ThemeId.ASTRA_CINEMA || themeId == ThemeId.CELESTIAL_GLASS || themeId == ThemeId.LIQUID_GLASS || themeId == ThemeId.XCUBE_180) live.openRail = true; app.back() },
-                            onSettings = { app.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) }) }
+                            onSettings = { app.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) }, vod = vod.takeIf { !top.live && top.recordingId == null }) }
                     }
                     }
                     // Xcube 180: Live, Movies, Series and Settings are blades inside one frame (spec §6A.7).
@@ -363,3 +370,4 @@ class MainActivity : ComponentActivity() {
 
 internal fun isTv(c: android.content.Context) =
     (c.getSystemService(android.content.Context.UI_MODE_SERVICE) as? android.app.UiModeManager)?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+

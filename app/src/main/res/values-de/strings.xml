@@ -1,7 +1,19 @@
-<resources>
+﻿<resources>
     <string name="set_a_vod_preview">Video-Vorschau</string>
     <string name="set_a_vod_preview_expl">Vorschau in der Standardübersicht für Filme &amp; Serien abspielen, solange ein Poster fokussiert ist.</string>
     <string name="set_a_vod_preview_off">Aus</string>
     <string name="set_a_vod_preview_muted">Stumm</string>
     <string name="set_a_vod_preview_sound">Mit Ton</string>
+    <string name="series_settings">Serien</string>
+    <string name="series_auto_next">Nächste Episode automatisch starten</string>
+    <string name="series_auto_next_help">Ein Countdown von 10 Sekunden startet kurz vor oder nach dem Episodenende.</string>
+    <string name="series_auto_next_off">Aus</string>
+    <string name="series_auto_next_countdown">Countdown kurz vor dem Ende</string>
+    <string name="series_auto_next_at_end">Countdown nach dem Ende</string>
+    <string name="series_intro_skip">Vorspann überspringen</string>
+    <string name="series_intro_skip_help">Dezenten Button zum Vorspringen während des Vorspanns anzeigen.</string>
+    <string name="series_skip_intro_action">Vorspann überspringen</string>
+    <string name="series_next_episode_action">Nächste Episode</string>
+    <string name="series_cancel_next_action">Nächste Episode abbrechen</string>
 </resources>
+

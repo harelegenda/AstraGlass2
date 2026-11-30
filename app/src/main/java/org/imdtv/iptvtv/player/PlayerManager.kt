@@ -730,7 +730,9 @@ class PlayerManager(private val context: Context) {
     fun play(url: String, userAgent: String?, login: Login? = null, vod: Boolean = false, drm: Drm? = null, startMs: Long = 0,
              fallbackUrl: String? = null, parallel: Boolean = false, lengthMs: Long = 0,
              subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
-             providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL) {
+             providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL,
+             forceRestart: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null) {
+        if (!canStart()) return
         require(purpose == PlaybackPurpose.NORMAL) { "Use startVodPreview for preview playback" }
         previewSession?.let(::stopVodPreview)
         player.volume = 1f
@@ -739,7 +741,7 @@ class PlayerManager(private val context: Context) {
         fallback = fallbackUrl
         clipMs = lengthMs
         this.parallel = parallel
-        play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext, providerId, purpose)
+        play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext, providerId, purpose, forceRestart, canStart, onStarted)
     }
     private var fallback: String? = null
     /** #47: a media server's external subtitle files for the title passed to [play]. */
@@ -764,15 +766,21 @@ class PlayerManager(private val context: Context) {
     var providerGuard: ((Long?, () -> Unit) -> Boolean)? = null
 
     private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
-                     providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL) {
+                     providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL,
+                     forceRestart: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null) {
+        if (!canStart()) return
         if (purpose == PlaybackPurpose.NORMAL) previewSession?.let(::stopVodPreview)
         if (purpose == PlaybackPurpose.NORMAL) player.setSeekParameters(SeekParameters.DEFAULT)
-        if (url == this.url && purpose == this.purpose && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
+        if (!forceRestart && url == this.url && purpose == this.purpose && player.playbackState != Player.STATE_IDLE) {
+            player.playWhenReady = true
+            onStarted?.invoke()
+            return
+        }
         if (timeshift != null) {
             player.stop(); player.clearMediaItems()
         }
         if (timeshift != null || timeshiftTransition?.isActive == true) disposeTimeshift()
-        val retryPlay = { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext, providerId, purpose) }
+        val retryPlay = { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext, providerId, purpose, forceRestart, canStart, onStarted) }
         if (guarded && vod && (providerGuard?.invoke(providerId, retryPlay) ?: guard?.invoke(retryPlay)) == true) return
         _playbackOwner.value = PlaybackOwner(providerId, purpose)
         if (!vod) liveProviderId = providerId
@@ -799,6 +807,7 @@ class PlayerManager(private val context: Context) {
         stall.reset()
         handler.removeCallbacks(watchdog)
         if (!vod) handler.postDelayed(watchdog, WATCH_MS)
+        onStarted?.invoke()
     }
 
     private val stall = StallClock(START_STALL_MS, STALL_MS)
@@ -1096,6 +1105,10 @@ class PlayerManager(private val context: Context) {
     /** Called before every stop (Back, the app leaving the screen, a tab change) while the stream is still loaded. */
     var beforeStop: () -> Unit = {}
     var beforePreview: () -> Unit = {}
+
+    /** UI gates only; no series policy lives in PlayerManager. */
+    var seriesPromptsBlocked: Boolean = false
+    val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
         playbackGeneration++

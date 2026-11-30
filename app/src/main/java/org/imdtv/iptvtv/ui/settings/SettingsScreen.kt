@@ -299,6 +299,17 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         SwitchRow(stringResource(R.string.set_b_catch_up), stringResource(R.string.set_b_catch_up_expl), s.catchUpOn) { on -> vm.update { it.copy(catchUpOn = on) } }
                         val subs = ChannelPage.SUBTITLES
                         SettingRow(stringResource(subs.titleRes), stringResource(subs.explanationRes), "›", Modifier.focusRequester(openers.getValue(subs))) { park(); page = subs }
+                        Text(stringResource(R.string.series_settings), fontSize = 16.sp, color = LocalTheme.current.colors.muted)
+                        ChoiceRow(stringResource(R.string.series_auto_next), stringResource(R.string.series_auto_next_help),
+                            org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.entries, s.seriesAutoNextMode,
+                            { stringResource(when (it) {
+                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.OFF -> R.string.series_auto_next_off
+                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.COUNTDOWN -> R.string.series_auto_next_countdown
+                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.AT_END -> R.string.series_auto_next_at_end
+                            }) }, default = AppSettings().seriesAutoNextMode) { mode -> vm.update { it.copy(seriesAutoNextMode = mode) } }
+                        SwitchRow(stringResource(R.string.series_intro_skip), stringResource(R.string.series_intro_skip_help), s.seriesIntroSkipButton) {
+                            on -> vm.update { it.copy(seriesIntroSkipButton = on) }
+                        }
                     }
                     SettingsGroup.APPEARANCE -> PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD), vm, rowsFocus, openers) { park(); page = it }
                     SettingsGroup.BEHAVIOUR -> {

@@ -1,8 +1,20 @@
-<resources>
+﻿<resources>
     <string name="app_name">AstraGlass2 IPTV</string>
     <string name="set_a_vod_preview">Video preview</string>
     <string name="set_a_vod_preview_expl">Play a preview in the standard Movies &amp; Series overview while a poster has focus.</string>
     <string name="set_a_vod_preview_off">Off</string>
     <string name="set_a_vod_preview_muted">Muted</string>
     <string name="set_a_vod_preview_sound">With sound</string>
+    <string name="series_settings">Series</string>
+    <string name="series_auto_next">Start next episode automatically</string>
+    <string name="series_auto_next_help">A 10-second countdown starts near the end or after playback ends.</string>
+    <string name="series_auto_next_off">Off</string>
+    <string name="series_auto_next_countdown">Countdown near the end</string>
+    <string name="series_auto_next_at_end">Countdown after the end</string>
+    <string name="series_intro_skip">Skip intro button</string>
+    <string name="series_intro_skip_help">Show a discreet button to skip forward during the intro.</string>
+    <string name="series_skip_intro_action">Skip intro</string>
+    <string name="series_next_episode_action">Next episode</string>
+    <string name="series_cancel_next_action">Cancel next episode</string>
 </resources>
+

@@ -7,6 +7,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import org.imdtv.iptvtv.data.db.ProgressDao
 import org.imdtv.iptvtv.data.db.ProgressEntity
 import org.imdtv.iptvtv.data.model.Episode
@@ -48,6 +50,27 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
     private data class Watching(val providerId: Long, val kind: Kind, val itemId: Long, val episode: String, val url: String)
     private var watching: Watching? = null
     private var ticker: Job? = null
+    private var pendingWrite: Deferred<Unit>? = null
+
+    /** Queue both the local row and its server report, including older periodic saves. Main thread only. */
+    private fun enqueue(row: ProgressEntity): Deferred<Unit> {
+        val previous = pendingWrite
+        return scope.async<Unit> {
+            previous?.join()
+            dao.upsert(row)
+            try { report(row) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("WatchProgress", "Progress report failed", e) }
+        }.also { pendingWrite = it }
+    }
+
+    /** Snapshot and detach the old episode before suspending; start() cannot receive its late saves. */
+    suspend fun completeCurrentAndReset(): Boolean {
+        val row = snapshot(forceCompleted = true) ?: return false
+        clearWatching()
+        enqueue(row).await()
+        return true
+    }
 
     init {
         player.beforeStop = ::save
@@ -66,16 +89,20 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
 
     /** Main thread (reads the player). */
     fun save() {
-        if (player.playbackOwner.value?.purpose == PlaybackPurpose.VOD_PREVIEW) { clearWatching(); return }
-        val w = watching ?: return
-        val now = player.playingUrl.value ?: return // stopped or in the background: nothing playing to read
-        if (now != w.url) { watching = null; ticker?.cancel(); return } // something else plays now
+        snapshot()?.let { enqueue(it) }
+    }
+
+    /** Capture identity, position and duration together, before any asynchronous write or episode change. */
+    private fun snapshot(forceCompleted: Boolean = false): ProgressEntity? {
+        if (player.playbackOwner.value?.purpose == PlaybackPurpose.VOD_PREVIEW) { clearWatching(); return null }
+        val w = watching ?: return null
+        val now = player.playingUrl.value ?: return null // stopped or in the background
+        if (now != w.url) { clearWatching(); return null }
         val p = player.player
         val pos = p.currentPosition
         val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0
-        val done = p.playbackState == Player.STATE_ENDED || isWatched(pos, dur)
-        if (!done && pos < MIN_PROGRESS_MS) return
-        val row = ProgressEntity(w.providerId, w.kind, w.itemId, if (done) 0 else pos, dur, System.currentTimeMillis(), done, w.episode)
-        scope.launch { dao.upsert(row); report(row) }
+        val done = forceCompleted || p.playbackState == Player.STATE_ENDED || isWatched(pos, dur)
+        if (!done && pos < MIN_PROGRESS_MS) return null
+        return ProgressEntity(w.providerId, w.kind, w.itemId, if (done) 0 else pos, dur, System.currentTimeMillis(), done, w.episode)
     }
 }

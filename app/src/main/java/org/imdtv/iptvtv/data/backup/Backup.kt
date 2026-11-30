@@ -156,6 +156,8 @@ data class BSettings(
     val videoAspect: String? = null,
     val vodTwoRows: Boolean = AppSettings().vodTwoRows,
     val vodPreviewMode: String = "OFF",
+    val seriesAutoNextMode: String = AppSettings().seriesAutoNextMode.name,
+    val seriesIntroSkipButton: Boolean = AppSettings().seriesIntroSkipButton,
     val titleSize: String? = null,
     val vodTitleSize: String? = null,
     val epgTextSize: String? = null,
@@ -202,6 +204,9 @@ data class BSettings(
             vodTwoRows = vodTwoRows,
             vodPreviewMode = org.imdtv.iptvtv.data.settings.VodPreviewMode.entries.find { it.name == vodPreviewMode }
                 ?: org.imdtv.iptvtv.data.settings.VodPreviewMode.OFF,
+            seriesAutoNextMode = org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.entries.find { it.name == seriesAutoNextMode }
+                ?: d.seriesAutoNextMode,
+            seriesIntroSkipButton = seriesIntroSkipButton,
             titleSize = org.imdtv.iptvtv.data.settings.TitleSize.entries.find { it.name == titleSize } ?: org.imdtv.iptvtv.data.settings.TitleSize.LARGE,
             vodTitleSize = org.imdtv.iptvtv.data.settings.TitleSize.entries.find { it.name == vodTitleSize } ?: org.imdtv.iptvtv.data.settings.TitleSize.LARGE,
             epgTextSize = org.imdtv.iptvtv.data.settings.EpgTextSize.entries.find { it.name == epgTextSize } ?: org.imdtv.iptvtv.data.settings.EpgTextSize.MEDIUM,
@@ -253,6 +258,8 @@ data class BSettings(
             s.borrowSiblingGuide, s.hideHeaderChannels, s.showDateTime, s.showPing, s.subtitlesOn, s.subtitleLanguage,
             guideRows = s.guideRows, multiLineGuide = s.multiLineGuide,
             vodPreviewMode = s.vodPreviewMode.name,
+            seriesAutoNextMode = s.seriesAutoNextMode.name,
+            seriesIntroSkipButton = s.seriesIntroSkipButton,
             zapLeftRight = s.zapLeftRight, dpadKeys = s.dpadKeys, backToFullScreen = s.backToFullScreen, backToCategories = s.backToCategories, showChannelNumbers = s.showChannelNumbers, clock24h = s.clock24h,
             playerClockMode = s.playerClock.name, showDate = s.showDate, themeLooks = s.themeLooks, guidesOff = s.guidesOff.toList(), liveSubtitlesOn = s.liveSubtitlesOn, showRecent = s.showRecent, railHoldJump = s.railHoldJump, wideGuideNames = s.wideGuideNames, videoAspect = s.videoAspect.name, vodTwoRows = s.vodTwoRows, titleSize = s.titleSize.name, vodTitleSize = s.vodTitleSize.name, epgTextSize = s.epgTextSize.name, guideDisplay = s.guideDisplay.name, vodSort = s.vodSort.name, parentalOn = s.parentalOn, parentalPin = s.parentalPin, parentalWord = s.parentalWord, ageLimit = s.ageLimit.name, unlockFor = s.unlockFor.name, catchUpOn = s.catchUpOn, holdBackOther = s.holdBackOther, guideTimeoutMin = s.guideTimeoutMin, favouritesSortBy = s.favouritesSortBy?.name,
             headerSize = s.headerSize.name, previewFade = s.previewFade, themeDark = s.themeDark, guideKinds = s.guideOrder.map { it.name },

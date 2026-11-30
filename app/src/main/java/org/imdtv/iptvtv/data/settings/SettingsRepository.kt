@@ -55,6 +55,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val mergeBy = stringPreferencesKey("merge_by")
     private val vodTwoRows = booleanPreferencesKey("vod_two_rows")
     private val vodPreviewMode = stringPreferencesKey("vod_preview_mode")
+    private val seriesAutoNextMode = stringPreferencesKey("series_auto_next_mode")
+    private val seriesIntroSkipButton = booleanPreferencesKey("series_intro_skip_button")
     private val autoTranslateDescriptions = booleanPreferencesKey("auto_translate_descriptions")
     private val cacheMetadataLocally = booleanPreferencesKey("cache_metadata_locally")
     private val tmdbEnabled = booleanPreferencesKey("tmdb_enabled")
@@ -172,6 +174,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             mergeBy = MergeBy.entries.find { it.name == this[mergeBy] } ?: d.mergeBy,
             vodTwoRows = this[vodTwoRows] ?: d.vodTwoRows,
             vodPreviewMode = VodPreviewMode.entries.find { it.name == this[vodPreviewMode] } ?: VodPreviewMode.OFF,
+            seriesAutoNextMode = SeriesAutoNextMode.entries.find { it.name == this[seriesAutoNextMode] } ?: d.seriesAutoNextMode,
+            seriesIntroSkipButton = this[seriesIntroSkipButton] ?: d.seriesIntroSkipButton,
             tvmazeImages = this[tvmazeImages] ?: d.tvmazeImages,
             autoTranslateDescriptions = this[autoTranslateDescriptions] ?: true,
             cacheMetadataLocally = this[cacheMetadataLocally] ?: true,
@@ -271,6 +275,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[mergeBy] = s.mergeBy.name
         this[vodTwoRows] = s.vodTwoRows
         this[vodPreviewMode] = s.vodPreviewMode.name
+        this[seriesAutoNextMode] = s.seriesAutoNextMode.name
+        this[seriesIntroSkipButton] = s.seriesIntroSkipButton
         this[tvmazeImages] = s.tvmazeImages
         this[autoTranslateDescriptions] = s.autoTranslateDescriptions
         this[cacheMetadataLocally] = s.cacheMetadataLocally

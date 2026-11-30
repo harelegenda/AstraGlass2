@@ -8,6 +8,9 @@ import org.imdtv.iptvtv.ui.theme.glass
 import org.imdtv.iptvtv.data.settings.ThemeId
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +25,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +36,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -42,10 +51,15 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -213,17 +227,25 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
     val colors = LocalTheme.current.colors
     val timelineFocus = remember { FocusRequester() }
     val liveFocus = remember { FocusRequester() }
+    val shape = RoundedCornerShape(12.dp)
+    // Keep even light Autumn surfaces dark, with only a hint of the theme's tint.
+    val glass = lerp(lerp(Color(0xFF0E1118), colors.cell.copy(alpha = 1f), .08f),
+        colors.accent.copy(alpha = 1f), .04f).copy(alpha = .58f)
+    val muted = Color.White.copy(alpha = .68f)
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onFocus(false) } }
-    Column(Modifier.padding(horizontal = 48.dp, vertical = 6.dp).fillMaxWidth()
+    Column(Modifier.padding(horizontal = 48.dp, vertical = 2.dp).fillMaxWidth()
         .onFocusChanged { onFocus(it.hasFocus) }.focusGroup()
-        .background(colors.cell.copy(alpha = .9f), RoundedCornerShape(8.dp)).padding(8.dp)) {
-        Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TimeshiftButton(stringResource(if (state.isPaused) R.string.ts_resume else R.string.ts_pause), Modifier.width(96.dp)) { player.togglePause() }
-            TimeshiftButton(stringResource(R.string.ts_back10), Modifier.width(52.dp)) { player.seekRelativeMs(-10_000) }
+        .background(glass, shape).border(1.dp, Color.White.copy(alpha = .14f), shape)
+        .padding(horizontal = 10.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TimeshiftButton(stringResource(if (state.isPaused) R.string.ts_resume else R.string.ts_pause),
+                Modifier.width(38.dp), icon = if (state.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause) { player.togglePause() }
+            TimeshiftButton(stringResource(R.string.ts_back10), Modifier.width(44.dp)) { player.seekRelativeMs(-10_000) }
             val label = stringResource(R.string.ts_timeline)
             val fraction = (state.positionMs.toFloat() / state.bufferDurationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
-            FocusBox(onClick = { player.togglePause() }, modifier = Modifier.weight(1f).fillMaxHeight()
+            TimeshiftControl(onClick = { player.togglePause() }, timeline = true,
+                modifier = Modifier.weight(1f).fillMaxHeight()
                 .focusRequester(timelineFocus)
                 .focusProperties { up = liveFocus }
                 .semantics {
@@ -239,33 +261,66 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
                         true
                     } else false
                 }) { focused ->
-                Box(Modifier.fillMaxSize().border(if (focused) 2.dp else 1.dp, if (focused) colors.focus else colors.muted, RoundedCornerShape(6.dp)).padding(6.dp), contentAlignment = Alignment.CenterStart) {
-                    Box(Modifier.fillMaxWidth().height(5.dp).background(colors.muted))
-                    Box(Modifier.fillMaxWidth(fraction).height(5.dp).background(colors.focus))
+                Canvas(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
+                    val radius = (if (focused) 5.dp else 4.dp).toPx()
+                    val trackHeight = (if (focused) 4.dp else 3.dp).toPx()
+                    val start = Offset(radius, size.height / 2f)
+                    val end = Offset((size.width - radius).coerceAtLeast(radius), start.y)
+                    val thumb = Offset(start.x + (end.x - start.x) * fraction, start.y)
+                    drawLine(Color.White.copy(alpha = .22f), start, end, trackHeight, StrokeCap.Round)
+                    if (fraction > 0f) drawLine(colors.focus, start, thumb, trackHeight, StrokeCap.Round)
+                    drawCircle(colors.focus, radius, thumb)
                 }
             }
-            TimeshiftButton(stringResource(R.string.ts_forward10), Modifier.width(52.dp)) { player.seekRelativeMs(10_000) }
-            Text(if (state.isAtLiveEdge) stringResource(R.string.ts_live_badge) else org.imdtv.iptvtv.player.timeshift.delayLabel(state.liveOffsetMs),
-                color = colors.text, fontSize = 13.sp, modifier = Modifier.width(62.dp))
-            Text(stringResource(when (state.storageTarget) {
-                org.imdtv.iptvtv.data.settings.TimeshiftTarget.SMB -> R.string.ts_badge_smb
-                org.imdtv.iptvtv.data.settings.TimeshiftTarget.USB -> R.string.ts_badge_usb
-                else -> R.string.ts_badge_cache
-            }), color = colors.muted, fontSize = 11.sp, modifier = Modifier.width(46.dp))
-            TimeshiftButton(stringResource(R.string.ts_live), Modifier.width(132.dp)
+            TimeshiftButton(stringResource(R.string.ts_forward10), Modifier.width(44.dp)) { player.seekRelativeMs(10_000) }
+            Row(Modifier.wrapContentWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(if (state.isAtLiveEdge) stringResource(R.string.ts_live_badge) else org.imdtv.iptvtv.player.timeshift.delayLabel(state.liveOffsetMs),
+                    color = Color.White, fontSize = 11.5.sp, maxLines = 1)
+                Text(stringResource(when (state.storageTarget) {
+                    org.imdtv.iptvtv.data.settings.TimeshiftTarget.SMB -> R.string.ts_badge_smb
+                    org.imdtv.iptvtv.data.settings.TimeshiftTarget.USB -> R.string.ts_badge_usb
+                    else -> R.string.ts_badge_cache
+                }), color = muted, fontSize = 11.sp, maxLines = 1)
+            }
+            TimeshiftButton(stringResource(R.string.ts_live), Modifier.wrapContentWidth()
                 .focusRequester(liveFocus)
-                .focusProperties { down = timelineFocus }) { player.jumpToLive() }
+                .focusProperties { down = timelineFocus }, horizontalPadding = 12.dp) { player.jumpToLive() }
         }
-        if (state.isPreparing) Text(stringResource(R.string.ts_preparing), color = colors.muted, fontSize = 11.sp, maxLines = 1)
-        if (state.bufferTrimmedNotice) Text(stringResource(R.string.ts_trimmed), color = colors.muted, fontSize = 11.sp, maxLines = 1)
+        if (state.isPreparing) Text(stringResource(R.string.ts_preparing), color = muted, fontSize = 11.sp, maxLines = 1)
+        if (state.bufferTrimmedNotice) Text(stringResource(R.string.ts_trimmed), color = muted, fontSize = 11.sp, maxLines = 1)
     }
 }
+
+/** Local focus styling avoids FocusBox's additional theme-dependent outline. */
 @Composable
-private fun TimeshiftButton(label: String, modifier: Modifier, click: () -> Unit) {
+private fun TimeshiftControl(onClick: () -> Unit, modifier: Modifier, timeline: Boolean = false,
+    content: @Composable (Boolean) -> Unit) {
     val colors = LocalTheme.current.colors
-    FocusBox(onClick = click, modifier = modifier.fillMaxHeight()) { focused ->
-        Box(Modifier.fillMaxSize().background(if (focused) colors.focus else colors.cell, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-            Text(label, color = if (focused) colors.onFocus else colors.text, fontSize = 12.sp, maxLines = 1)
+    var focused by remember { mutableStateOf(false) }
+    val self = remember { FocusRequester() }
+    val shape = RoundedCornerShape(8.dp)
+    Box(modifier.height(32.dp)
+        .background(if (timeline) Color.Transparent else if (focused) colors.focus else Color.White.copy(alpha = .06f), shape)
+        .then(if (timeline && focused) Modifier.border(1.dp, colors.focus.copy(alpha = .68f), shape) else Modifier)
+        .focusRequester(self)
+        .onFocusChanged { focused = it.isFocused }
+        .clickable(remember { MutableInteractionSource() }, indication = null,
+            onClick = { runCatching { self.requestFocus() }; onClick() }),
+        contentAlignment = Alignment.Center) { content(focused) }
+}
+
+@Composable
+private fun TimeshiftButton(label: String, modifier: Modifier, icon: ImageVector? = null,
+    horizontalPadding: Dp = 4.dp, click: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    TimeshiftControl(onClick = click, modifier = modifier) { focused ->
+        val foreground = if (focused) colors.onFocus else Color.White
+        if (icon != null) {
+            androidx.tv.material3.Icon(icon, contentDescription = label, tint = foreground, modifier = Modifier.size(20.dp))
+        } else {
+            Text(label, color = foreground, fontSize = 11.5.sp, maxLines = 1,
+                modifier = Modifier.padding(horizontal = horizontalPadding))
         }
     }
 }

@@ -1,4 +1,4 @@
-package org.imdtv.iptvtv.ui.vod
+﻿package org.imdtv.iptvtv.ui.vod
 
 import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.R
@@ -83,6 +83,27 @@ fun progressFraction(item: VodItem, rows: List<ProgressEntity>): Float? =
 class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
     val player get() = c.playerManager
+    val seriesPlayback = SeriesPlaybackController(viewModelScope, player) { playNextEpisode(autoCompleted = true) }
+    val seriesOverlayState get() = seriesPlayback.state
+    var onPlayerTitleChanged: (String) -> Unit = {}
+    private var playRequestGeneration = 0L
+
+    fun setSeriesPlayerVisible(visible: Boolean) = seriesPlayback.setFullScreen(visible)
+    fun setDialogOpen(open: Boolean) = seriesPlayback.setDialogOpen(open)
+    fun clearSeriesPlayback() {
+        playRequestGeneration++
+        seriesPlayback.setFullScreen(false)
+        seriesPlayback.clear()
+    }
+    fun dismissNextEpisode() = seriesPlayback.dismissNextEpisode()
+    fun skipIntro() = seriesPlayback.skipIntro()
+    fun dismissIntro() = seriesPlayback.dismissIntro()
+
+    fun playNextEpisode(autoCompleted: Boolean) {
+        val session = seriesPlayback.beginNext() ?: return
+        val next = seriesPlayback.nextEpisode(session) ?: return
+        launchPlay(next.streamUrl, session.item, next.remoteId, 0L, session, autoCompleted)
+    }
 
     private val provider: StateFlow<ProviderEntity?> = c.providerRepository.activeProviderId
         .flatMapLatest { id -> id?.let { c.db.providerDao().observe(it) } ?: flowOf(null) } // an edit applies at once
@@ -275,6 +296,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        viewModelScope.launch { c.settings.settings.collect(seriesPlayback::setSettings) }
         viewModelScope.launch { c.settings.settings.map { it.vodPreviewMode }.distinctUntilChanged().collect(previewController::setMode) }
         viewModelScope.launch { searchScope.drop(1).collect { cancelPreview() } }
         viewModelScope.launch { providerId.drop(1).collect { cancelPreview() } }
@@ -457,23 +479,50 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
      * the picture height once known, and where it's left (see WatchProgress).
      */
     fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0) {
+        launchPlay(url, item, episode, startMs)
+    }
+
+    private fun launchPlay(url: String, item: VodItem?, episode: String, startMs: Long,
+                           transition: SeriesPlaybackController.Session? = null, autoCompleted: Boolean = false) {
+        val request = ++playRequestGeneration
+        val dismissal = seriesPlayback.dismissalGeneration
+        fun current() = request == playRequestGeneration && (transition == null ||
+            (seriesPlayback.canTransition(transition, autoCompleted) &&
+                (!autoCompleted || dismissal == seriesPlayback.dismissalGeneration)))
         cancelPreview()
         viewModelScope.launch {
-            val p = item?.let { providerOf(it) } ?: provider.value
-            // Parental controls: a locked category's titles need the PIN. shortcut: no VOD age ratings (list APIs carry none), add them if a provider field proves reliable.
-            val cat = item?.categoryId
-            if (cat != null) {
-                val locked = c.settings.settings.first().let { s -> s.parentalOn && s.parentalLocked(c.db.categoryDao().get(cat)?.parentalLock == true, null) }
-                if (!c.parental.allow(locked, "v${item.kind}${item.id}", Long.MAX_VALUE, ask = true)) return@launch
-            }
-            val real = if (url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) && p != null) {
-                runCatching { (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.stream(url) }.getOrNull()
-                    ?: return@launch run { android.widget.Toast.makeText(app, R.string.vod_stremio_no_stream, android.widget.Toast.LENGTH_LONG).show() }
-            } else url
-            // #47: Plex keeps sidecar subtitles as separate streams; a failed lookup just plays without them.
-            val subs = if (p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX && item != null)
-                runCatching { source(p).subtitles(episode.ifEmpty { item.remoteId }) }.getOrDefault(emptyList()) else emptyList()
-            startPlay(p, real, item, episode, startMs, subs)
+            try {
+                val p = if (item != null) providerOf(item) else provider.value
+                if (item != null && p == null) return@launch
+                if (!current()) return@launch
+                // Locked categories use the same parental check for manual and automatic playback.
+                val cat = item?.categoryId
+                if (cat != null) {
+                    val locked = c.settings.settings.first().let { s -> s.parentalOn && s.parentalLocked(c.db.categoryDao().get(cat)?.parentalLock == true, null) }
+                    if (!c.parental.allow(locked, "v${item.kind}${item.id}", Long.MAX_VALUE, ask = true)) return@launch
+                }
+                if (!current()) return@launch
+                val episodes = if (transition != null) transition.episodes else if (item?.kind == Kind.SERIES) {
+                    (ensureProviderDetail(item) as? ProviderDetailResult.Ready)?.detail?.episodes
+                        ?: details.value[item.id]?.episodes.orEmpty()
+                } else emptyList()
+                if (!current()) return@launch
+                val real = if (url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) && p != null) {
+                    runCatching { (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.stream(url) }.getOrNull()
+                        ?: return@launch run { android.widget.Toast.makeText(app, R.string.vod_stremio_no_stream, android.widget.Toast.LENGTH_LONG).show() }
+                } else url
+                // #47: Plex keeps sidecar subtitles as separate streams; a failed lookup just plays without them.
+                val subs = if (p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX && item != null)
+                    runCatching { source(p).subtitles(episode.ifEmpty { item.remoteId }) }.getOrDefault(emptyList()) else emptyList()
+                if (!current()) return@launch
+                if (transition != null && autoCompleted) {
+                    if (!c.watchProgress.completeCurrentAndReset()) return@launch
+                } else c.watchProgress.save()
+                if (!current()) return@launch
+                startPlay(p, real, item, episode, startMs, subs, episodes, transition != null, ::current)
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { Log.w("IptvVod", "Playback start failed", e) }
+            finally { transition?.let(seriesPlayback::finishNext) }
         }
     }
 
@@ -491,8 +540,10 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     private fun startPlay(p: ProviderEntity?, url: String, item: VodItem?, episode: String, startMs: Long,
-                          subs: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList()) {
-        val ep = details.value[item?.id]?.episodes?.find { it.remoteId == episode }
+                          subs: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(),
+                          episodes: List<Episode> = emptyList(), forceRestart: Boolean = false,
+                          canStart: () -> Boolean = { true }) {
+        val ep = episodes.find { it.remoteId == episode }
         val meta = subtitleMetadata[item?.id]
         val searchContext = item?.let {
             org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext(0, episode.isNotEmpty(), it.name,
@@ -501,10 +552,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 it.year ?: details.value[it.id]?.year, ep?.season, ep?.number, currentAppLanguage(), meta?.originalTitle)
         }
         player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs, subtitleContext = searchContext, providerId = p?.id,
-            parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY)
+            parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY,
+            forceRestart = forceRestart, canStart = canStart, onStarted = {
+                if (item?.kind == Kind.SERIES && ep != null && p != null) {
+                    seriesPlayback.start(p.id, item, ep, episodes, url)
+                    if (forceRestart) onPlayerTitleChanged(app.getString(R.string.vod_episode_title, item.name, ep.season, ep.number))
+                } else seriesPlayback.clear()
+                if (item != null && p != null) c.watchProgress.start(p.id, item.kind, item.id, episode, url)
+            })
         learn?.cancel()
         if (item == null) return
-        p?.let { c.watchProgress.start(it.id, item.kind, item.id, episode, url) }
         val key = heightKey(item)
         learn = viewModelScope.launch {
             // Only while this stream is still the one playing: a live channel tuned after a failed start mustn't count.
@@ -521,3 +578,4 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         const val CONTINUE_ID = -2L
     }
 }
+

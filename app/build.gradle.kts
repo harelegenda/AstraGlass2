@@ -101,6 +101,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
+    implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.tv.material)
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.runtime)

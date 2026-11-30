@@ -1,7 +1,19 @@
-<resources>
+﻿<resources>
     <string name="set_a_vod_preview">Video pregled</string>
     <string name="set_a_vod_preview_expl">Reproduciraj pregled u standardnom prikazu filmova i serija dok je poster u fokusu.</string>
     <string name="set_a_vod_preview_off">Isključeno</string>
     <string name="set_a_vod_preview_muted">Bez zvuka</string>
     <string name="set_a_vod_preview_sound">Sa zvukom</string>
+    <string name="series_settings">Serije</string>
+    <string name="series_auto_next">Automatski pokreni sljedeću epizodu</string>
+    <string name="series_auto_next_help">Odbrojavanje od 10 sekundi počinje pred kraj ili nakon završetka epizode.</string>
+    <string name="series_auto_next_off">Isključeno</string>
+    <string name="series_auto_next_countdown">Odbrojavanje pred kraj</string>
+    <string name="series_auto_next_at_end">Odbrojavanje nakon završetka</string>
+    <string name="series_intro_skip">Dugme za preskakanje uvoda</string>
+    <string name="series_intro_skip_help">Prikaži diskretno dugme za preskakanje uvoda.</string>
+    <string name="series_skip_intro_action">Preskoči uvod</string>
+    <string name="series_next_episode_action">Sljedeća epizoda</string>
+    <string name="series_cancel_next_action">Otkaži sljedeću epizodu</string>
 </resources>
+

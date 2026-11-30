@@ -145,6 +145,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live))
 
+    /** Replace the visible VOD title without adding a navigation entry. */
+    fun updatePlayerTitle(title: String) {
+        val current = stack.value
+        val top = current.lastOrNull() as? Screen.Player ?: return
+        if (!top.live && top.recordingId == null) stack.value = current.dropLast(1) + top.copy(title = title)
+    }
+
     fun openMatch(g: org.imdtv.iptvtv.data.sports.Game) = push(Screen.SportsMatch(g))
 
     /** A finished (or stopped) recording, from where it was left. */
