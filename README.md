@@ -434,7 +434,9 @@ Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or n
 - Recordings on the box or a USB drive are removed if you uninstall the app (they live in the app's own folder; on a
   USB drive that's `Android/data/org.imdtv.iptvtv/files/Recordings`). Network-share recordings stay.
 - DASH and encrypted streams can't be recorded. Recordings are saved as received (`.ts`), not converted.
-- No live pause and no series recording.
+- No series recording.
+- Live pause and rewind (off by default) keeps the channel on the device's storage: about 4 GB an hour in HD, less when storage is short.
+  MPEG-TS and HLS channels only; not DASH, DRM, or HLS with separate audio or subtitles. An HLS channel plays in one quality while it's on.
 
 </details>
 
