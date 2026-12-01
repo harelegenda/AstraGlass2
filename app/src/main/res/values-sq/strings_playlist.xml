@@ -60,4 +60,10 @@
     <string name="pl_other">Të tjera</string>
     <string name="pl_media_servers">Serverët e medias (Plex dhe të tjerë) nuk janë në kopje. Shtoji përsëri te cilësimet.</string>
     <string name="pl_nothing_added">Nuk u shtua asnjë listë</string>
+    <string name="pl_cancel_add_q">Të anulohet shtimi i listës?</string>
+    <string name="pl_cancel_restore_q">Të anulohet rikthimi?</string>
+    <string name="pl_cancel_copy_q">Të anulohet kopjimi?</string>
+    <string name="pl_cancel_expl">Ajo që është ngarkuar deri tani hiqet.</string>
+    <string name="pl_keep_loading">Vazhdo ngarkimin</string>
+    <string name="pl_yes_cancel">Po, anulo</string>
 </resources>

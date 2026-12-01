@@ -60,4 +60,10 @@
     <string name="pl_other">Diğer</string>
     <string name="pl_media_servers">Medya sunucuları (Plex ve diğerleri) yedekte bulunmaz. Ayarlardan yeniden ekleyin.</string>
     <string name="pl_nothing_added">Hiçbir liste eklenmedi</string>
+    <string name="pl_cancel_add_q">Liste ekleme iptal edilsin mi?</string>
+    <string name="pl_cancel_restore_q">Geri yükleme iptal edilsin mi?</string>
+    <string name="pl_cancel_copy_q">Kopyalama iptal edilsin mi?</string>
+    <string name="pl_cancel_expl">Şimdiye kadar yüklenenler kaldırılır.</string>
+    <string name="pl_keep_loading">Yüklemeye devam et</string>
+    <string name="pl_yes_cancel">Evet, iptal et</string>
 </resources>

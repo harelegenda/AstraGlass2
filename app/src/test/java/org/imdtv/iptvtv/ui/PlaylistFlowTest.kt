@@ -17,6 +17,7 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import org.imdtv.iptvtv.data.catalogue.PopularCountry
@@ -81,13 +82,27 @@ class PlaylistFlowTest {
         assertEquals(0, rule.onAllNodesWithText("GB ENTERTAINMENT 0").fetchSemanticsNodes().size)
     }
 
-    @Test fun loadingCancelsByOkOrBack() {
-        var left = 0
+    private fun loading(s: FormState, left: () -> Unit) {
         rule.mainClock.autoAdvance = false // the spinner and timer never idle
-        show { LoadingScreen(FormState(busy = true, load = LoadState.of().after(SyncStage.Connecting, 0))) { left++ } }
+        show { LoadingScreen(s, left) }
         rule.mainClock.advanceTimeBy(200)
-        focusedOn("Cancel")
-        back(); assertEquals(1, left)
+    }
+    private val adding = FormState(busy = true, load = LoadState.of().after(SyncStage.Connecting, 0))
+    /** Only asked: the answers are in their own window. */
+    private fun answer(text: String) { rule.mainClock.advanceTimeBy(300); rule.onNodeWithText(text).assertIsDisplayed(); rule.onNodeWithText(text).performClick(); rule.mainClock.advanceTimeBy(300) }
+
+    @Test fun cancelAsksFirst() {
+        var left = 0
+        loading(adding) { left++ }
+        focusedOn("Cancel"); press(Key.DirectionCenter)
+        answer("Keep loading"); assertEquals(0, left); rule.onNodeWithText("Yes, cancel").assertDoesNotExist()
+        back(); answer("Yes, cancel"); assertEquals(1, left)
+    }
+
+    @Test fun anEditGoesOnWithoutAsking() {
+        var left = 0
+        loading(adding.copy(job = FormJob.EDIT)) { left++ }
+        focusedOn("Continue in the background"); back(); assertEquals(1, left)
     }
 
     @Test fun welcomeStartsOnEnterWithTheRemote() {

@@ -60,4 +60,10 @@
     <string name="pl_other">Autre</string>
     <string name="pl_media_servers">Les serveurs multimédias (Plex et autres) ne sont pas dans une sauvegarde. Ajoutez-les à nouveau dans les paramètres.</string>
     <string name="pl_nothing_added">Aucune playlist n\'a été ajoutée</string>
+    <string name="pl_cancel_add_q">Annuler l\'ajout de la playlist ?</string>
+    <string name="pl_cancel_restore_q">Annuler la restauration ?</string>
+    <string name="pl_cancel_copy_q">Annuler la copie ?</string>
+    <string name="pl_cancel_expl">Ce qui a déjà été chargé est supprimé.</string>
+    <string name="pl_keep_loading">Continuer le chargement</string>
+    <string name="pl_yes_cancel">Oui, annuler</string>
 </resources>

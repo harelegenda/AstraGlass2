@@ -125,13 +125,23 @@ fun WelcomeScreen(phoneForm: @Composable (Modifier) -> Unit, onRemote: () -> Uni
     }
 }
 
-/** A playlist being added or imported again. Back is [onLeave] too. */
+/** A playlist being added or imported again. Back is as the button. */
 @Composable
 fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
     val load = state.load ?: return
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    BackHandler(onBack = onLeave)
+    // Cancel undoes the import, so one press only asks. Leaving an edit, or skipping the well-known channels, loses nothing.
+    val undoes = state.job != FormJob.EDIT && state.result == null
+    var asking by remember { mutableStateOf(false) }
+    val leave = { if (undoes) asking = true else onLeave() }
+    BackHandler(onBack = leave)
+    if (asking && undoes) MenuFrame(stringResource(when (state.job) { FormJob.RESTORE -> R.string.pl_cancel_restore_q; FormJob.FOLLOW -> R.string.pl_cancel_copy_q; else -> R.string.pl_cancel_add_q }),
+        onDismiss = { asking = false }) { f ->
+        Text(stringResource(R.string.pl_cancel_expl), fontSize = 14.sp, color = Color.White, modifier = Modifier.padding(bottom = 10.dp))
+        MenuItem(stringResource(R.string.pl_keep_loading), Modifier.focusRequester(f)) { asking = false }
+        MenuItem(stringResource(R.string.pl_yes_cancel), Modifier) { asking = false; onLeave() }
+    }
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(500); value = System.currentTimeMillis() } }
     // Where Settings has it.
     Box(Modifier.fillMaxSize()) { AppLogo(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp).size(64.dp)) }
@@ -162,7 +172,7 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
             }
             if (state.guide && !finding) LoadLine(stringResource(R.string.pl_guide), stringResource(R.string.pl_background), running = false, done = false)
         }
-        PillButton(stringResource(when { finding -> R.string.set_b_skip; state.job == FormJob.EDIT -> R.string.pl_continue_background; else -> R.string.set_b_cancel }), Modifier.focusRequester(first), onLeave)
+        PillButton(stringResource(when { finding -> R.string.set_b_skip; state.job == FormJob.EDIT -> R.string.pl_continue_background; else -> R.string.set_b_cancel }), Modifier.focusRequester(first), leave)
     }
 }
 

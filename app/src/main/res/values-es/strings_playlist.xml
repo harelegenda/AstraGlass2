@@ -60,4 +60,10 @@
     <string name="pl_other">Otros</string>
     <string name="pl_media_servers">Los servidores multimedia (Plex y otros) no están en la copia. Añádelos de nuevo en Ajustes.</string>
     <string name="pl_nothing_added">No se añadió ninguna lista</string>
+    <string name="pl_cancel_add_q">¿Cancelar la adición de la lista?</string>
+    <string name="pl_cancel_restore_q">¿Cancelar la restauración?</string>
+    <string name="pl_cancel_copy_q">¿Cancelar la copia?</string>
+    <string name="pl_cancel_expl">Se elimina lo que se ha cargado hasta ahora.</string>
+    <string name="pl_keep_loading">Seguir cargando</string>
+    <string name="pl_yes_cancel">Sí, cancelar</string>
 </resources>

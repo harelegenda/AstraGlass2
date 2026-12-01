@@ -60,4 +60,10 @@
     <string name="pl_other">Άλλα</string>
     <string name="pl_media_servers">Οι διακομιστές πολυμέσων (Plex και άλλοι) δεν περιέχονται σε αντίγραφο. Προσθέστε τους ξανά στις ρυθμίσεις.</string>
     <string name="pl_nothing_added">Δεν προστέθηκε καμία λίστα</string>
+    <string name="pl_cancel_add_q">Ακύρωση προσθήκης της λίστας;</string>
+    <string name="pl_cancel_restore_q">Ακύρωση επαναφοράς;</string>
+    <string name="pl_cancel_copy_q">Ακύρωση αντιγραφής;</string>
+    <string name="pl_cancel_expl">Ό,τι έχει φορτωθεί μέχρι τώρα αφαιρείται.</string>
+    <string name="pl_keep_loading">Συνέχεια φόρτωσης</string>
+    <string name="pl_yes_cancel">Ναι, ακύρωση</string>
 </resources>

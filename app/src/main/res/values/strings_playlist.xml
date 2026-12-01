@@ -61,4 +61,10 @@
     <string name="pl_other">Other</string>
     <string name="pl_media_servers">Media servers (Plex and others) are not in a backup. Add them again in Settings.</string>
     <string name="pl_nothing_added">No playlist was added</string>
+    <string name="pl_cancel_add_q">Cancel adding the playlist?</string>
+    <string name="pl_cancel_restore_q">Cancel the restore?</string>
+    <string name="pl_cancel_copy_q">Cancel copying?</string>
+    <string name="pl_cancel_expl">What has loaded so far is removed.</string>
+    <string name="pl_keep_loading">Keep loading</string>
+    <string name="pl_yes_cancel">Yes, cancel</string>
 </resources>

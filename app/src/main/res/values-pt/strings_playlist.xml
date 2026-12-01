@@ -60,4 +60,10 @@
     <string name="pl_other">Outros</string>
     <string name="pl_media_servers">Os servidores multimédia (Plex e outros) não estão na cópia. Adicione-os de novo nas definições.</string>
     <string name="pl_nothing_added">Nenhuma lista foi adicionada</string>
+    <string name="pl_cancel_add_q">Cancelar a adição da lista?</string>
+    <string name="pl_cancel_restore_q">Cancelar o restauro?</string>
+    <string name="pl_cancel_copy_q">Cancelar a cópia?</string>
+    <string name="pl_cancel_expl">O que já foi carregado é removido.</string>
+    <string name="pl_keep_loading">Continuar a carregar</string>
+    <string name="pl_yes_cancel">Sim, cancelar</string>
 </resources>
