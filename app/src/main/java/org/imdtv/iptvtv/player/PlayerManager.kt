@@ -388,6 +388,7 @@ class PlayerManager(private val context: Context) {
         // Live pause (#79) keeps HLS channels too, through a playlist of its own.
         val liveHls = !vod && spec == null && androidx.media3.common.util.Util.inferContentType(android.net.Uri.parse(req.url)) == C.CONTENT_TYPE_HLS
         val keepBytes = if ((liveTs || liveHls) && timeshiftMinutes > 0 && !shiftBroken) shiftRoom() else 0L
+        if ((liveTs || liveHls) && timeshiftMinutes > 0 && keepBytes == 0L && !shiftBroken) Log.i(TAG, "live pause: not enough free storage")
         val upstream = when {
             keepBytes > 0 && liveHls -> {
                 val meter = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(context)
