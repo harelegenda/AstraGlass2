@@ -132,6 +132,8 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     BackHandler(onBack = onLeave)
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(500); value = System.currentTimeMillis() } }
+    // Where Settings has it.
+    Box(Modifier.fillMaxSize()) { AppLogo(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp).size(64.dp)) }
     Column(Modifier.fillMaxSize().padding(EDGE).padding(top = 36.dp)) {
         Heading(if (state.adding) stringResource(R.string.pl_loading_title) else stringResource(R.string.pl_updating_title, state.name), stringResource(R.string.pl_loading_expl))
         Column(Modifier.padding(vertical = 26.dp).width(560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
