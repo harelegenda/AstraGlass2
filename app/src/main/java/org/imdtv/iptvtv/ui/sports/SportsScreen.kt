@@ -82,6 +82,7 @@ import org.imdtv.iptvtv.data.sports.favouriteKey
 import org.imdtv.iptvtv.data.sports.favouriteName
 import org.imdtv.iptvtv.data.sports.favouriteTeamKey
 import org.imdtv.iptvtv.data.sports.favouritesFirst
+import org.imdtv.iptvtv.data.sports.hasTeams
 import org.imdtv.iptvtv.data.sports.kicksOff
 import org.imdtv.iptvtv.data.sports.shortScore
 import org.imdtv.iptvtv.data.sports.smallLogo
@@ -630,13 +631,13 @@ private fun TeamsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
         }
         Column(Modifier.padding(start = 12.dp).fillMaxSize().panel().padding(12.dp)) {
             Text(stringResource(R.string.sports_your_teams), fontSize = 13.sp, color = Color.White, fontWeight = FontWeight.Medium)
-            if (mine.isEmpty()) Text(stringResource(R.string.sports_no_teams), fontSize = 12.sp, color = colors.muted, modifier = Modifier.padding(vertical = 6.dp))
-            else LazyRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (mine.isEmpty() && league?.let { hasTeams(it) } != false) Text(stringResource(R.string.sports_no_teams), fontSize = 12.sp, color = colors.muted, modifier = Modifier.padding(vertical = 6.dp))
+            else if (mine.isNotEmpty()) LazyRow(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(mine, key = { it }) { fav -> Pill("★ " + favouriteName(fav), selected = true) { vm.update { it.copy(sportsTeams = it.sportsTeams - fav) } } }
             }
             when (val list = teams) {
                 null -> Spinner(Modifier.padding(20.dp), 20.dp, colors.muted)
-                else -> if (list.isEmpty()) Text(stringResource(R.string.sports_unavailable), fontSize = 12.sp, color = colors.muted)
+                else -> if (list.isEmpty()) Text(stringResource(if (league?.let { hasTeams(it) } == false) R.string.sports_no_team_list else R.string.sports_unavailable), fontSize = 12.sp, color = colors.muted)
                 else LazyVerticalGrid(GridCells.Fixed(3), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(list.sortedBy { it.name }, key = { it.id }) { t ->
                         val key = favouriteKey(sport, t.id, t.name)
@@ -779,7 +780,8 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
                         }
                         items(table.rows, key = { table.name + it.team.id }) { r ->
                             FocusBox({}) { f ->
-                                TableLine(if (r.rank > 0) r.rank.toString() else "", r.team.logo, r.team.name, cols.map { r.stats[it].orEmpty() },
+                                TableLine(if (r.rank > 0) r.rank.toString() else "", r.team.logo, r.team.name, cols.map { c -> r.stats[c].orEmpty().let { if (c == "percentage") it.replace(Regex("(\\.\\d)\\d+$"), "$1") else it } }, // "137.200" is too wide
+                                   
                                     focused = f, fav = teamKey(sport, r.team.id) in favTeams, zone = r.zone?.let(::colour), form = if (football) form[r.team.id].orEmpty() else null, bold = bold)
                             }
                         }

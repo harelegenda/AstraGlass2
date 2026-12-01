@@ -92,4 +92,5 @@
     <string name="sports_sport_rugby_league">Ράγκμπι λιγκ</string>
     <string name="sports_sport_aussie_rules">Αυστραλιανό ποδόσφαιρο</string>
     <string name="sports_sport_tennis">Τένις</string>
+    <string name="sports_no_team_list">Αυτό το άθλημα δεν έχει ομάδες για παρακολούθηση.</string>
 </resources>
