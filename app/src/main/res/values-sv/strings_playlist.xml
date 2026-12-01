@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_welcome">Välkommen till IMD TV</string>
+    <string name="pl_welcome_expl">Lägg till din spellista för att börja titta. Skanna koden med telefonen eller skriv in uppgifterna med fjärrkontrollen.</string>
+    <string name="pl_enter_remote">Skriv in med fjärrkontrollen</string>
+    <string name="pl_loading_title">Läser in din spellista</string>
+    <string name="pl_updating_title">Uppdaterar %1$s</string>
+    <string name="pl_loading_expl">Stora spellistor kan ta några minuter. Tv-guiden läses sedan in i bakgrunden.</string>
+    <string name="pl_continue_background">Fortsätt i bakgrunden</string>
+    <string name="pl_connect">Ansluter till din leverantör</string>
+    <string name="pl_download">Laddar ner spellistan</string>
+    <string name="pl_channels">Läser in kanaler</string>
+    <string name="pl_movies">Läser in filmer</string>
+    <string name="pl_series">Läser in serier</string>
+    <string name="pl_popular">Letar efter kända kanaler</string>
+    <string name="pl_guide">Läser in tv-guiden</string>
+    <string name="pl_background">i bakgrunden</string>
+    <string name="pl_of">%1$s av %2$s</string>
+    <string name="pl_fav_title">Välj dina favoriter</string>
+    <string name="pl_fav_expl">Kända kanaler i din spellista. OK lägger till eller tar bort en. Du kan ändra dina favoriter när som helst.</string>
+    <string name="pl_kind_entertainment">Underhållning</string>
+    <string name="pl_kind_news">Nyheter</string>
+    <string name="pl_kind_kids">Barn</string>
+    <string name="pl_kind_documentaries">Dokumentärer</string>
+    <string name="pl_kind_music">Musik</string>
+    <string name="pl_continue">Fortsätt</string>
+    <string name="pl_selected">Valda: %1$d</string>
+    <string name="pl_done_title">Spellistan har lagts till</string>
+    <string name="pl_updated_title">Spellistan har uppdaterats</string>
+    <string name="pl_hidden">Kategorier som döljs av dina inställningar: %1$s</string>
+    <string name="pl_skipped">Poster som inte kunde läsas: %1$s</string>
+    <string name="pl_logos_expl">På eller av, och vilka länder de kommer från</string>
+    <string name="pl_logos_use">Använd logotyper med öppen källkod</string>
+    <string name="pl_logos_use_expl">Kanallogotyper från samlingen tv-logos. Varje logotyp laddas ner första gången den visas</string>
+    <string name="pl_logos_auto_expl">Länderna i dina spellistor och tv:ns land</string>
+    <string name="pl_logos_none_yet">Inte nerladdad</string>
+    <string name="pl_logos_count">Logotyper: %1$d</string>
+    <string name="pl_region_international">Internationellt</string>
+    <string name="pl_region_caribbean">Karibien</string>
+    <string name="pl_region_africa">Afrika (övriga länder)</string>
+    <string name="pl_region_asia">Asien (övriga länder)</string>
+    <string name="pl_region_europe">Europa (övriga länder)</string>
+    <string name="pl_region_latin_america">Latinamerika (övriga länder)</string>
+    <string name="pl_region_middle_east">Mellanöstern</string>
+</resources>

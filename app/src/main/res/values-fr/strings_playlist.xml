@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_welcome">Bienvenue sur IMD TV</string>
+    <string name="pl_welcome_expl">Ajoutez votre playlist pour commencer à regarder. Scannez le code avec votre téléphone ou saisissez les informations avec la télécommande.</string>
+    <string name="pl_enter_remote">Saisir avec la télécommande</string>
+    <string name="pl_loading_title">Chargement de votre playlist</string>
+    <string name="pl_updating_title">Mise à jour de %1$s</string>
+    <string name="pl_loading_expl">Les grandes playlists peuvent prendre quelques minutes. Le guide TV se charge ensuite en arrière-plan.</string>
+    <string name="pl_continue_background">Continuer en arrière-plan</string>
+    <string name="pl_connect">Connexion à votre fournisseur</string>
+    <string name="pl_download">Téléchargement de la playlist</string>
+    <string name="pl_channels">Chargement des chaînes</string>
+    <string name="pl_movies">Chargement des films</string>
+    <string name="pl_series">Chargement des séries</string>
+    <string name="pl_popular">Recherche des chaînes connues</string>
+    <string name="pl_guide">Chargement du guide TV</string>
+    <string name="pl_background">en arrière-plan</string>
+    <string name="pl_of">%1$s sur %2$s</string>
+    <string name="pl_fav_title">Choisissez vos favoris</string>
+    <string name="pl_fav_expl">Les chaînes connues de votre playlist. OK en ajoute ou en retire une. Vous pouvez modifier vos favoris à tout moment.</string>
+    <string name="pl_kind_entertainment">Divertissement</string>
+    <string name="pl_kind_news">Actualités</string>
+    <string name="pl_kind_kids">Enfants</string>
+    <string name="pl_kind_documentaries">Documentaires</string>
+    <string name="pl_kind_music">Musique</string>
+    <string name="pl_continue">Continuer</string>
+    <string name="pl_selected">Sélection : %1$d</string>
+    <string name="pl_done_title">Playlist ajoutée</string>
+    <string name="pl_updated_title">Playlist mise à jour</string>
+    <string name="pl_hidden">Catégories masquées par vos réglages : %1$s</string>
+    <string name="pl_skipped">Entrées illisibles : %1$s</string>
+    <string name="pl_logos_expl">Activer ou non, et de quels pays ils viennent</string>
+    <string name="pl_logos_use">Utiliser les logos open source</string>
+    <string name="pl_logos_use_expl">Logos de chaînes de la collection tv-logos. Chacun est téléchargé à son premier affichage</string>
+    <string name="pl_logos_auto_expl">Les pays de vos playlists et celui de votre TV</string>
+    <string name="pl_logos_none_yet">Non téléchargé</string>
+    <string name="pl_logos_count">Logos : %1$d</string>
+    <string name="pl_region_international">International</string>
+    <string name="pl_region_caribbean">Caraïbes</string>
+    <string name="pl_region_africa">Afrique (autres pays)</string>
+    <string name="pl_region_asia">Asie (autres pays)</string>
+    <string name="pl_region_europe">Europe (autres pays)</string>
+    <string name="pl_region_latin_america">Amérique latine (autres pays)</string>
+    <string name="pl_region_middle_east">Moyen-Orient</string>
+</resources>

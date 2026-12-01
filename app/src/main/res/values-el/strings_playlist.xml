@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_welcome">Καλώς ήρθατε στο IMD TV</string>
+    <string name="pl_welcome_expl">Προσθέστε τη λίστα σας για να ξεκινήσετε. Σαρώστε τον κωδικό με το τηλέφωνό σας ή εισαγάγετε τα στοιχεία με το τηλεχειριστήριο.</string>
+    <string name="pl_enter_remote">Εισαγωγή με το τηλεχειριστήριο</string>
+    <string name="pl_loading_title">Φόρτωση της λίστας σας</string>
+    <string name="pl_updating_title">Ενημέρωση: %1$s</string>
+    <string name="pl_loading_expl">Οι μεγάλες λίστες μπορεί να χρειαστούν λίγα λεπτά. Ο οδηγός TV φορτώνεται μετά στο παρασκήνιο.</string>
+    <string name="pl_continue_background">Συνέχεια στο παρασκήνιο</string>
+    <string name="pl_connect">Σύνδεση με τον πάροχο</string>
+    <string name="pl_download">Λήψη της λίστας</string>
+    <string name="pl_channels">Φόρτωση καναλιών</string>
+    <string name="pl_movies">Φόρτωση ταινιών</string>
+    <string name="pl_series">Φόρτωση σειρών</string>
+    <string name="pl_popular">Εύρεση γνωστών καναλιών</string>
+    <string name="pl_guide">Φόρτωση του οδηγού TV</string>
+    <string name="pl_background">στο παρασκήνιο</string>
+    <string name="pl_of">%1$s από %2$s</string>
+    <string name="pl_fav_title">Επιλέξτε αγαπημένα</string>
+    <string name="pl_fav_expl">Γνωστά κανάλια της λίστας σας. Το OK προσθέτει ή αφαιρεί ένα. Μπορείτε να αλλάξετε τα αγαπημένα οποτεδήποτε.</string>
+    <string name="pl_kind_entertainment">Ψυχαγωγία</string>
+    <string name="pl_kind_news">Ειδήσεις</string>
+    <string name="pl_kind_kids">Παιδικά</string>
+    <string name="pl_kind_documentaries">Ντοκιμαντέρ</string>
+    <string name="pl_kind_music">Μουσική</string>
+    <string name="pl_continue">Συνέχεια</string>
+    <string name="pl_selected">Επιλεγμένα: %1$d</string>
+    <string name="pl_done_title">Η λίστα προστέθηκε</string>
+    <string name="pl_updated_title">Η λίστα ενημερώθηκε</string>
+    <string name="pl_hidden">Κατηγορίες που κρύβουν οι ρυθμίσεις σας: %1$s</string>
+    <string name="pl_skipped">Εγγραφές που δεν διαβάστηκαν: %1$s</string>
+    <string name="pl_logos_expl">Ενεργά ή όχι, και από ποιες χώρες προέρχονται</string>
+    <string name="pl_logos_use">Χρήση λογοτύπων ανοιχτού κώδικα</string>
+    <string name="pl_logos_use_expl">Λογότυπα καναλιών από τη συλλογή tv-logos. Καθένα λαμβάνεται την πρώτη φορά που εμφανίζεται</string>
+    <string name="pl_logos_auto_expl">Οι χώρες στις λίστες σας και η χώρα της τηλεόρασης</string>
+    <string name="pl_logos_none_yet">Δεν έχει ληφθεί</string>
+    <string name="pl_logos_count">Λογότυπα: %1$d</string>
+    <string name="pl_region_international">Διεθνή</string>
+    <string name="pl_region_caribbean">Καραϊβική</string>
+    <string name="pl_region_africa">Αφρική (άλλες χώρες)</string>
+    <string name="pl_region_asia">Ασία (άλλες χώρες)</string>
+    <string name="pl_region_europe">Ευρώπη (άλλες χώρες)</string>
+    <string name="pl_region_latin_america">Λατινική Αμερική (άλλες χώρες)</string>
+    <string name="pl_region_middle_east">Μέση Ανατολή</string>
+</resources>

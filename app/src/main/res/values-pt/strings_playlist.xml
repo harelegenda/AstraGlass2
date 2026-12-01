@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_welcome">Bem-vindo ao IMD TV</string>
+    <string name="pl_welcome_expl">Adicione a sua lista de reprodução para começar a ver. Leia o código com o telemóvel ou introduza os dados com o comando.</string>
+    <string name="pl_enter_remote">Introduzir com o comando</string>
+    <string name="pl_loading_title">A carregar a sua lista de reprodução</string>
+    <string name="pl_updating_title">A atualizar %1$s</string>
+    <string name="pl_loading_expl">As listas grandes podem demorar alguns minutos. O guia de TV é carregado depois em segundo plano.</string>
+    <string name="pl_continue_background">Continuar em segundo plano</string>
+    <string name="pl_connect">A ligar ao fornecedor</string>
+    <string name="pl_download">A transferir a lista de reprodução</string>
+    <string name="pl_channels">A carregar canais</string>
+    <string name="pl_movies">A carregar filmes</string>
+    <string name="pl_series">A carregar séries</string>
+    <string name="pl_popular">A procurar canais conhecidos</string>
+    <string name="pl_guide">A carregar o guia de TV</string>
+    <string name="pl_background">em segundo plano</string>
+    <string name="pl_of">%1$s de %2$s</string>
+    <string name="pl_fav_title">Escolha os seus favoritos</string>
+    <string name="pl_fav_expl">Canais conhecidos da sua lista. OK adiciona ou remove um. Pode alterar os favoritos a qualquer momento.</string>
+    <string name="pl_kind_entertainment">Entretenimento</string>
+    <string name="pl_kind_news">Notícias</string>
+    <string name="pl_kind_kids">Infantil</string>
+    <string name="pl_kind_documentaries">Documentários</string>
+    <string name="pl_kind_music">Música</string>
+    <string name="pl_continue">Continuar</string>
+    <string name="pl_selected">Selecionados: %1$d</string>
+    <string name="pl_done_title">Lista de reprodução adicionada</string>
+    <string name="pl_updated_title">Lista de reprodução atualizada</string>
+    <string name="pl_hidden">Categorias ocultas pelas suas definições: %1$s</string>
+    <string name="pl_skipped">Entradas que não foi possível ler: %1$s</string>
+    <string name="pl_logos_expl">Ativar ou não, e de que países são</string>
+    <string name="pl_logos_use">Usar logótipos de código aberto</string>
+    <string name="pl_logos_use_expl">Logótipos de canais da coleção tv-logos. Cada um é transferido quando é mostrado pela primeira vez</string>
+    <string name="pl_logos_auto_expl">Os países das suas listas e o da sua TV</string>
+    <string name="pl_logos_none_yet">Não transferido</string>
+    <string name="pl_logos_count">Logótipos: %1$d</string>
+    <string name="pl_region_international">Internacional</string>
+    <string name="pl_region_caribbean">Caraíbas</string>
+    <string name="pl_region_africa">África (outros países)</string>
+    <string name="pl_region_asia">Ásia (outros países)</string>
+    <string name="pl_region_europe">Europa (outros países)</string>
+    <string name="pl_region_latin_america">América Latina (outros países)</string>
+    <string name="pl_region_middle_east">Médio Oriente</string>
+</resources>

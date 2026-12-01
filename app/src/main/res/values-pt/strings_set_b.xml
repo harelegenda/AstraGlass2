@@ -232,7 +232,6 @@
     <string name="set_b_save">Guardar</string>
     <string name="set_b_watch">Ver</string>
     <string name="set_b_finish">Concluir</string>
-    <string name="set_b_loading_playlist">A carregar lista de reprodução…</string>
     <string name="set_b_pair_again">Emparelhar novamente com o principal</string>
     <string name="set_b_unreachable">%1$s não está acessível: está ligado, com o IMD TV aberto?</string>
     <string name="set_b_not_copied">Não copiado: %1$s</string>

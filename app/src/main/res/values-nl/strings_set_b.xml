@@ -232,7 +232,6 @@
     <string name="set_b_save">Opslaan</string>
     <string name="set_b_watch">Kijken</string>
     <string name="set_b_finish">Voltooien</string>
-    <string name="set_b_loading_playlist">Playlist laden…</string>
     <string name="set_b_pair_again">Opnieuw koppelen met de master</string>
     <string name="set_b_unreachable">%1$s is niet bereikbaar: staat hij aan met IMD TV open?</string>
     <string name="set_b_not_copied">Niet gekopieerd: %1$s</string>

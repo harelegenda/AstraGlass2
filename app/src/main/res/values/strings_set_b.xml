@@ -265,7 +265,6 @@
     <string name="set_b_save">Save</string>
     <string name="set_b_watch">Watch</string>
     <string name="set_b_finish">Finish</string>
-    <string name="set_b_loading_playlist">Loading playlist…</string>
     <string name="set_b_pair_again">Pair with the master again</string>
     <string name="set_b_unreachable">%1$s isn\'t reachable: is it on with IMD TV open?</string>
     <string name="set_b_not_copied">Not copied: %1$s</string>

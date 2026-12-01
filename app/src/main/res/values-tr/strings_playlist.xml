@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_welcome">IMD TV\'ye hoş geldiniz</string>
+    <string name="pl_welcome_expl">İzlemeye başlamak için oynatma listenizi ekleyin. Kodu telefonunuzla tarayın veya bilgileri kumandayla girin.</string>
+    <string name="pl_enter_remote">Kumandayla gir</string>
+    <string name="pl_loading_title">Oynatma listeniz yükleniyor</string>
+    <string name="pl_updating_title">%1$s güncelleniyor</string>
+    <string name="pl_loading_expl">Büyük listeler birkaç dakika sürebilir. TV rehberi daha sonra arka planda yüklenir.</string>
+    <string name="pl_continue_background">Arka planda devam et</string>
+    <string name="pl_connect">Sağlayıcınıza bağlanılıyor</string>
+    <string name="pl_download">Oynatma listesi indiriliyor</string>
+    <string name="pl_channels">Kanallar yükleniyor</string>
+    <string name="pl_movies">Filmler yükleniyor</string>
+    <string name="pl_series">Diziler yükleniyor</string>
+    <string name="pl_popular">Bilinen kanallar aranıyor</string>
+    <string name="pl_guide">TV rehberi yükleniyor</string>
+    <string name="pl_background">arka planda</string>
+    <string name="pl_of">%1$s / %2$s</string>
+    <string name="pl_fav_title">Favorilerinizi seçin</string>
+    <string name="pl_fav_expl">Oynatma listenizdeki bilinen kanallar. OK ile ekleyin veya çıkarın. Favorilerinizi istediğiniz zaman değiştirebilirsiniz.</string>
+    <string name="pl_kind_entertainment">Eğlence</string>
+    <string name="pl_kind_news">Haber</string>
+    <string name="pl_kind_kids">Çocuk</string>
+    <string name="pl_kind_documentaries">Belgesel</string>
+    <string name="pl_kind_music">Müzik</string>
+    <string name="pl_continue">Devam</string>
+    <string name="pl_selected">Seçilen: %1$d</string>
+    <string name="pl_done_title">Oynatma listesi eklendi</string>
+    <string name="pl_updated_title">Oynatma listesi güncellendi</string>
+    <string name="pl_hidden">Ayarlarınızın gizlediği kategoriler: %1$s</string>
+    <string name="pl_skipped">Okunamayan kayıtlar: %1$s</string>
+    <string name="pl_logos_expl">Açık veya kapalı, ve hangi ülkelerden geldikleri</string>
+    <string name="pl_logos_use">Açık kaynak logoları kullan</string>
+    <string name="pl_logos_use_expl">tv-logos koleksiyonundan kanal logoları. Her biri ilk gösterildiğinde indirilir</string>
+    <string name="pl_logos_auto_expl">Oynatma listelerinizdeki ülkeler ve TV\'nizin ülkesi</string>
+    <string name="pl_logos_none_yet">İndirilmedi</string>
+    <string name="pl_logos_count">Logolar: %1$d</string>
+    <string name="pl_region_international">Uluslararası</string>
+    <string name="pl_region_caribbean">Karayipler</string>
+    <string name="pl_region_africa">Afrika (diğer ülkeler)</string>
+    <string name="pl_region_asia">Asya (diğer ülkeler)</string>
+    <string name="pl_region_europe">Avrupa (diğer ülkeler)</string>
+    <string name="pl_region_latin_america">Latin Amerika (diğer ülkeler)</string>
+    <string name="pl_region_middle_east">Orta Doğu</string>
+</resources>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_welcome">Mirë se vini në IMD TV</string>
+    <string name="pl_welcome_expl">Shtoni listën tuaj për të filluar. Skanoni kodin me telefon ose shkruani të dhënat me telekomandë.</string>
+    <string name="pl_enter_remote">Shkruaj me telekomandë</string>
+    <string name="pl_loading_title">Po ngarkohet lista juaj</string>
+    <string name="pl_updating_title">Po përditësohet %1$s</string>
+    <string name="pl_loading_expl">Listat e mëdha mund të zgjasin disa minuta. Guida TV ngarkohet më pas në sfond.</string>
+    <string name="pl_continue_background">Vazhdo në sfond</string>
+    <string name="pl_connect">Po lidhet me ofruesin</string>
+    <string name="pl_download">Po shkarkohet lista</string>
+    <string name="pl_channels">Po ngarkohen kanalet</string>
+    <string name="pl_movies">Po ngarkohen filmat</string>
+    <string name="pl_series">Po ngarkohen serialet</string>
+    <string name="pl_popular">Po kërkohen kanalet e njohura</string>
+    <string name="pl_guide">Po ngarkohet guida TV</string>
+    <string name="pl_background">në sfond</string>
+    <string name="pl_of">%1$s nga %2$s</string>
+    <string name="pl_fav_title">Zgjidhni të preferuarat</string>
+    <string name="pl_fav_expl">Kanale të njohura në listën tuaj. OK shton ose heq një kanal. Mund t\'i ndryshoni të preferuarat në çdo kohë.</string>
+    <string name="pl_kind_entertainment">Argëtim</string>
+    <string name="pl_kind_news">Lajme</string>
+    <string name="pl_kind_kids">Fëmijë</string>
+    <string name="pl_kind_documentaries">Dokumentarë</string>
+    <string name="pl_kind_music">Muzikë</string>
+    <string name="pl_continue">Vazhdo</string>
+    <string name="pl_selected">Të zgjedhura: %1$d</string>
+    <string name="pl_done_title">Lista u shtua</string>
+    <string name="pl_updated_title">Lista u përditësua</string>
+    <string name="pl_hidden">Kategori të fshehura nga cilësimet tuaja: %1$s</string>
+    <string name="pl_skipped">Zëra që nuk u lexuan dot: %1$s</string>
+    <string name="pl_logos_expl">Aktive ose jo, dhe nga cilat vende vijnë</string>
+    <string name="pl_logos_use">Përdor logo me burim të hapur</string>
+    <string name="pl_logos_use_expl">Logo kanalesh nga koleksioni tv-logos. Secila shkarkohet herën e parë që shfaqet</string>
+    <string name="pl_logos_auto_expl">Vendet në listat tuaja dhe vendi i televizorit</string>
+    <string name="pl_logos_none_yet">Nuk është shkarkuar</string>
+    <string name="pl_logos_count">Logo: %1$d</string>
+    <string name="pl_region_international">Ndërkombëtare</string>
+    <string name="pl_region_caribbean">Karaibe</string>
+    <string name="pl_region_africa">Afrikë (vende të tjera)</string>
+    <string name="pl_region_asia">Azi (vende të tjera)</string>
+    <string name="pl_region_europe">Evropë (vende të tjera)</string>
+    <string name="pl_region_latin_america">Amerika Latine (vende të tjera)</string>
+    <string name="pl_region_middle_east">Lindja e Mesme</string>
+</resources>

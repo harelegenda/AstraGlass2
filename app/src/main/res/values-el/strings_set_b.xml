@@ -232,7 +232,6 @@
     <string name="set_b_save">Αποθήκευση</string>
     <string name="set_b_watch">Προβολή</string>
     <string name="set_b_finish">Ολοκλήρωση</string>
-    <string name="set_b_loading_playlist">Φόρτωση λίστας…</string>
     <string name="set_b_pair_again">Νέα σύζευξη με την κύρια</string>
     <string name="set_b_unreachable">Το %1$s δεν είναι προσβάσιμο: είναι ανοιχτό με το IMD TV ανοιχτό;</string>
     <string name="set_b_not_copied">Δεν αντιγράφηκε: %1$s</string>

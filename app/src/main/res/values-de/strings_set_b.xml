@@ -232,7 +232,6 @@
     <string name="set_b_save">Speichern</string>
     <string name="set_b_watch">Ansehen</string>
     <string name="set_b_finish">Fertig</string>
-    <string name="set_b_loading_playlist">Playlist wird geladen…</string>
     <string name="set_b_pair_again">Erneut mit dem Master koppeln</string>
     <string name="set_b_unreachable">%1$s ist nicht erreichbar: Ist es an, mit geöffnetem IMD TV?</string>
     <string name="set_b_not_copied">Nicht kopiert: %1$s</string>

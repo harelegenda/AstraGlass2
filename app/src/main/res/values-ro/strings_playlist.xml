@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pl_welcome">Bun venit la IMD TV</string>
+    <string name="pl_welcome_expl">Adaugă playlistul pentru a începe. Scanează codul cu telefonul sau introdu datele cu telecomanda.</string>
+    <string name="pl_enter_remote">Introdu cu telecomanda</string>
+    <string name="pl_loading_title">Se încarcă playlistul</string>
+    <string name="pl_updating_title">Se actualizează %1$s</string>
+    <string name="pl_loading_expl">Playlisturile mari pot dura câteva minute. Ghidul TV se încarcă apoi în fundal.</string>
+    <string name="pl_continue_background">Continuă în fundal</string>
+    <string name="pl_connect">Conectare la furnizor</string>
+    <string name="pl_download">Se descarcă playlistul</string>
+    <string name="pl_channels">Se încarcă canalele</string>
+    <string name="pl_movies">Se încarcă filmele</string>
+    <string name="pl_series">Se încarcă serialele</string>
+    <string name="pl_popular">Se caută canalele cunoscute</string>
+    <string name="pl_guide">Se încarcă ghidul TV</string>
+    <string name="pl_background">în fundal</string>
+    <string name="pl_of">%1$s din %2$s</string>
+    <string name="pl_fav_title">Alege favoritele</string>
+    <string name="pl_fav_expl">Canale cunoscute din playlistul tău. OK adaugă sau elimină unul. Poți schimba favoritele oricând.</string>
+    <string name="pl_kind_entertainment">Divertisment</string>
+    <string name="pl_kind_news">Știri</string>
+    <string name="pl_kind_kids">Copii</string>
+    <string name="pl_kind_documentaries">Documentare</string>
+    <string name="pl_kind_music">Muzică</string>
+    <string name="pl_continue">Continuă</string>
+    <string name="pl_selected">Selectate: %1$d</string>
+    <string name="pl_done_title">Playlist adăugat</string>
+    <string name="pl_updated_title">Playlist actualizat</string>
+    <string name="pl_hidden">Categorii ascunse de setările tale: %1$s</string>
+    <string name="pl_skipped">Intrări care nu au putut fi citite: %1$s</string>
+    <string name="pl_logos_expl">Pornite sau oprite și din ce țări provin</string>
+    <string name="pl_logos_use">Folosește logouri open-source</string>
+    <string name="pl_logos_use_expl">Logouri de canale din colecția tv-logos. Fiecare se descarcă la prima afișare</string>
+    <string name="pl_logos_auto_expl">Țările din playlisturile tale și țara televizorului</string>
+    <string name="pl_logos_none_yet">Nedescărcat</string>
+    <string name="pl_logos_count">Logouri: %1$d</string>
+    <string name="pl_region_international">Internațional</string>
+    <string name="pl_region_caribbean">Caraibe</string>
+    <string name="pl_region_africa">Africa (alte țări)</string>
+    <string name="pl_region_asia">Asia (alte țări)</string>
+    <string name="pl_region_europe">Europa (alte țări)</string>
+    <string name="pl_region_latin_america">America Latină (alte țări)</string>
+    <string name="pl_region_middle_east">Orientul Mijlociu</string>
+</resources>

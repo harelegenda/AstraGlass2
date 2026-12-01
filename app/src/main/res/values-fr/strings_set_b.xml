@@ -232,7 +232,6 @@
     <string name="set_b_save">Enregistrer</string>
     <string name="set_b_watch">Regarder</string>
     <string name="set_b_finish">Terminer</string>
-    <string name="set_b_loading_playlist">Chargement de la playlist…</string>
     <string name="set_b_pair_again">Associer de nouveau au maître</string>
     <string name="set_b_unreachable">%1$s est injoignable : est-il allumé avec IMD TV ouvert ?</string>
     <string name="set_b_not_copied">Non copié : %1$s</string>

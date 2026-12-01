@@ -232,7 +232,6 @@
     <string name="set_b_save">Salvează</string>
     <string name="set_b_watch">Vizionează</string>
     <string name="set_b_finish">Finalizează</string>
-    <string name="set_b_loading_playlist">Se încarcă playlistul…</string>
     <string name="set_b_pair_again">Asociază din nou cu master-ul</string>
     <string name="set_b_unreachable">%1$s nu poate fi contactat: este pornit, cu IMD TV deschis?</string>
     <string name="set_b_not_copied">Necopiat: %1$s</string>

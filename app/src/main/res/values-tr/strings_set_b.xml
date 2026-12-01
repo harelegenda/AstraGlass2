@@ -232,7 +232,6 @@
     <string name="set_b_save">Kaydet</string>
     <string name="set_b_watch">İzle</string>
     <string name="set_b_finish">Bitir</string>
-    <string name="set_b_loading_playlist">Oynatma listesi yükleniyor…</string>
     <string name="set_b_pair_again">Ana kutuyla yeniden eşleştir</string>
     <string name="set_b_unreachable">%1$s kutusuna ulaşılamıyor: açık ve IMD TV çalışıyor mu?</string>
     <string name="set_b_not_copied">Kopyalanmadı: %1$s</string>
