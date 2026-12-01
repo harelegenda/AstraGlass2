@@ -308,7 +308,7 @@
     <string name="set_b_vod_sort_az">Αλφαβητικά</string>
     <string name="set_b_vod_sort_added">Προστέθηκαν πρόσφατα</string>
     <string name="set_b_use_phone">Χρήση του τηλεφώνου σας</string>
-    <string name="set_b_phone_scan">Σαρώστε με το τηλέφωνό σας για να συμπληρώσετε εκεί αυτή τη φόρμα.\nΉ εισαγάγετε χειροκίνητα αυτή τη διεύθυνση:\n%1$s\nΤο τηλέφωνο πρέπει να είναι στο ίδιο δίκτυο με την τηλεόραση.</string>
+    <string name="set_b_phone_scan">Σαρώστε με το τηλέφωνό σας για να συμπληρώσετε εκεί τη φόρμα.\nΉ εισαγάγετε χειροκίνητα αυτή τη διεύθυνση:\n%1$s\nΤο τηλέφωνο πρέπει να είναι στο ίδιο δίκτυο με την τηλεόραση.</string>
     <string name="set_b_phone_send">Αποστολή στην τηλεόραση</string>
     <string name="set_b_phone_done">Εστάλη. Στην τηλεόραση, ελέγξτε τα στοιχεία και πατήστε Αποθήκευση.</string>
     <string name="set_b_phone_blank_keeps">αφήστε κενό για να παραμείνει</string>

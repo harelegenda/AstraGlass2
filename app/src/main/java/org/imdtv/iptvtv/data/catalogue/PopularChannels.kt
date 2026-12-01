@@ -36,11 +36,13 @@ fun findPopular(rows: List<PopularRow>, table: List<PopularChannel>, tvCountry: 
         // Short names ("5", "Max") mean too many things elsewhere.
         ?: key.takeIf { it.length >= 4 }?.let { k -> byCountry.values.mapNotNull { it[k] }.singleOrNull() }
     val best = HashMap<PopularChannel, Pair<Int, Long>>() // rank, channel
-    for (r in rows) {
-        if (isHeaderChannel(r.name)) continue
-        val country = iso(detectCountry(r.name)) ?: iso(r.country)
-        if (country != null && country !in byCountry) continue
-        val k = logoKey(r.name) ?: continue
+    // The names on every core (47k take 20 s on one of a Chromecast's); the choosing below in the playlist's order.
+    val named = rows.parallelStream().map<Triple<PopularRow, String?, org.imdtv.iptvtv.data.logos.LogoKey>?> { r ->
+        val country = if (isHeaderChannel(r.name)) return@map null else iso(detectCountry(r.name)) ?: iso(r.country)
+        if (country != null && country !in byCountry) null else logoKey(r.name)?.let { Triple(r, country, it) }
+    }.collect(java.util.stream.Collectors.toList())
+    for (n in named) {
+        val (r, country, k) = n ?: continue
         val key = k.key.replace("-", "")
         val hit = (if (country != null) byCountry[country]?.get(key) else unplaced(key)) ?: continue
         // HD first: 4K copies are the ones a small box can't play.
