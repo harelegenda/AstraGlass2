@@ -110,13 +110,16 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
             checkLineups(heroes)
             val now = System.currentTimeMillis()
             val nextKickOff = list.filter { it.state == GameState.PRE && it.start > now }.minOfOrNull { it.start }
-            delay(when {
+            val wait = when {
                 got == null -> 60_000L // offline: try again soon
                 list.any { it.state == GameState.IN } -> 60_000L
                 heroes.any { !it.league.sdb && it.state == GameState.PRE && now >= it.start - 90 * 60_000 && lineupsOut.value[it.id] != true } -> minOf(5 * 60_000L, nextKickOff?.let { (it - now + 30_000).coerceAtLeast(60_000L) } ?: 5 * 60_000L)
                 nextKickOff != null -> (nextKickOff - now + 30_000).coerceIn(60_000L, 15 * 60_000L)
                 else -> 15 * 60_000L
-            })
+            }
+            // Leagues TheSportsDB's limit left out: as soon as it allows.
+            val limited = espn.limitedUntil - System.currentTimeMillis()
+            delay(if (limited > 0 && leagues.any { it.sdb }) minOf(wait, limited + 500) else wait)
         }
     }
 

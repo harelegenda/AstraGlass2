@@ -612,9 +612,33 @@ fun gameMatch(text: String, home: Side, away: Side): Int? {
 // --- Network + cache. ---
 
 private val DAY = DateTimeFormatter.BASIC_ISO_DATE
+private const val SDB = "https://www.thesportsdb.com/api/v1/json/123"
 private val USER_AGENT = "IMD TV/${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} (Android; +https://github.com/majorleeevil/imd-tv)"
 
+/**
+ * TheSportsDB's free key: 30 requests a minute by its docs, the 12th refused on 1 Dec 2026, then everything for two minutes. All sports asks for 17 leagues a
+ * day, so flicking through the days reached it. [until]: nothing is asked before then.
+ */
+internal class RequestLimit(private val max: Int = 8, private val windowMs: Long = 60_000) {
+    private val asked = ArrayDeque<Long>()
+    @Volatile var until = 0L
+        private set
+
+    @Synchronized fun take(now: Long): Boolean {
+        while (asked.isNotEmpty() && asked.first() <= now - windowMs) asked.removeFirst()
+        if (now < until) return false
+        if (asked.size >= max) { until = asked.first() + windowMs + 1; return false }
+        asked.addLast(now)
+        return true
+    }
+
+    @Synchronized fun refused(now: Long, seconds: Long) { until = maxOf(until, now + seconds * 1000) }
+}
+
 class EspnClient(private val http: OkHttpClient, private val json: Json, private val cacheDir: File) {
+    private val sdbLimit = RequestLimit()
+    /** When the leagues left out by TheSportsDB's limit can be asked for; in the past = none were. */
+    val limitedUntil: Long get() = sdbLimit.until
     private val site = "https://site.api.espn.com/apis/site/v2/sports"
 
     /** The URL's body, cached per URL; on failure the last good copy (stale), else the error. */
@@ -626,8 +650,11 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             if (cacheOnly) throw java.io.IOException("cache only")
             val saved = file.lastModified()
             if (saved > 0 && System.currentTimeMillis() - saved < maxAgeMs) return@withContext Fetched(json.parseToJsonElement(file.readText()), saved, false)
+            val sdb = url.startsWith(SDB)
+            if (sdb && !sdbLimit.take(System.currentTimeMillis())) throw java.io.IOException("request limit")
             // #58: say who is asking, honestly, rather than pass as a browser.
             val body = http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use { r ->
+                if (sdb && r.code == 429) sdbLimit.refused(System.currentTimeMillis(), r.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 600) ?: 120)
                 if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
                 r.body!!.string()
             }
@@ -658,8 +685,8 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
                     } else if (l.sport == Sport.F1) get("$site/${l.sport.path}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge(l)).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
                         Fetched(parseRacing(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
-                    // Half an hour: its free key allows 30 requests a minute, and it has no live scores to hurry for.
-                    } else if (l.sdb) get("https://www.thesportsdb.com/api/v1/json/123/eventsday.php?d=$day&l=${l.slug}", cacheOnly, maxOf(past, 30 * 60_000L)).let { f ->
+                    // Half an hour: its free key allows few requests a minute, and it has no live scores to hurry for.
+                    } else if (l.sdb) get("$SDB/eventsday.php?d=$day&l=${l.slug}", cacheOnly, maxOf(past, 30 * 60_000L)).let { f ->
                         Fetched(parseSportsDb(f.value, l), f.updatedAt, f.stale)
                     } else get("$site/${l.sport.path}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge(l)).let {
                         Fetched(when (l.sport) { Sport.GOLF, Sport.NASCAR -> parseGolf(it.value, l); Sport.MMA -> parseFights(it.value, l); else -> parseScoreboard(it.value, l) }, it.updatedAt, it.stale)

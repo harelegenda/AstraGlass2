@@ -276,4 +276,17 @@ class EspnTest {
         assertFalse(on(GameState.IN, day.plusDays(4), day.plusDays(3))) // not tomorrow
         assertFalse(on(GameState.POST, day.plusDays(3), day.plusDays(3)))
     }
+
+    @Test fun theSportsDbLimit() {
+        val l = RequestLimit(max = 3, windowMs = 60_000)
+        assertTrue((0..2).all { l.take(1_000L * it) })
+        assertFalse(l.take(3_000))
+        assertEquals(60_001, l.until)
+        assertFalse(l.take(59_000))
+        assertTrue(l.take(60_500)) // the first is a minute old
+        assertFalse(l.take(60_600))
+        l.refused(100_000, 120)
+        assertFalse(l.take(219_000))
+        assertTrue(l.take(220_000))
+    }
 }
