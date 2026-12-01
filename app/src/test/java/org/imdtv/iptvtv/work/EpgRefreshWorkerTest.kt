@@ -37,4 +37,28 @@ class EpgRefreshWorkerTest {
         assertFalse(EpgRefreshWorker.importedThisRun(start - 60_000, start))  // an earlier run did: the stopped one never got here
         assertFalse(EpgRefreshWorker.importedThisRun(null, start))            // never imported
     }
+
+    @Test
+    fun onlyAGuideOlderThanItsIntervalIsOverdue() {
+        val now = 100 * 3_600_000L
+        fun hoursAgo(h: Int) = now - h * 3_600_000L
+        assertTrue(EpgRefreshWorker.overdue(hoursAgo(14), now, 12))
+        assertFalse(EpgRefreshWorker.overdue(hoursAgo(12), now, 12)) // the periodic run is about to: not twice
+        assertFalse(EpgRefreshWorker.overdue(hoursAgo(1), now, 12))  // back from a short standby, or another guide is the dead one
+        assertTrue(EpgRefreshWorker.overdue(null, now, 12))
+    }
+
+    @Test
+    fun anOverdueRunGivesUpOnADeadFeed() {
+        assertTrue(EpgRefreshWorker.retryOverdue(failed = 1, attempt = 0)) // one of several is enough: the others aren't overdue any more
+        assertFalse(EpgRefreshWorker.retryOverdue(failed = 0, attempt = 0))
+        assertFalse(EpgRefreshWorker.retryOverdue(failed = 1, attempt = 4))
+    }
+
+    @Test
+    fun anOverdueRunInItsBackoffStartsAgainButARunningOneIsLeft() {
+        assertEquals(ExistingWorkPolicy.KEEP, EpgRefreshWorker.overduePolicy(listOf(WorkInfo.State.RUNNING)))
+        assertEquals(ExistingWorkPolicy.REPLACE, EpgRefreshWorker.overduePolicy(listOf(WorkInfo.State.ENQUEUED)))
+        assertEquals(ExistingWorkPolicy.REPLACE, EpgRefreshWorker.overduePolicy(emptyList()))
+    }
 }

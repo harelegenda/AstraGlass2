@@ -386,6 +386,7 @@ class MainActivity : ComponentActivity() {
         // TV boxes keep the app alive for days: check on every return to it, at most once an hour.
         lifecycleScope.launch { (application as IptvApp).container.updater.check() }
         (application as IptvApp).container.sync.onForeground()
+        org.imdtv.iptvtv.work.EpgRefreshWorker.runOverdue(this)
     }
 
     /** Not in onStart: the "Open with" list only pauses the app, and cancelling it must bring the channel back (#77). */
