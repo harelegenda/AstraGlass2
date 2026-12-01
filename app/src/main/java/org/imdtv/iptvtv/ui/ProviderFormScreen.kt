@@ -133,6 +133,10 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
                 if (page == SetupPage.WELCOME) { toSave = true; page = SetupPage.FORM } else runCatching { save.requestFocus() } // one OK on Save from here
             }, mod)
     }
+    val scroll = rememberScrollState()
+    val flow = state.busy || state.countries != null || state.popular != null || state.result != null
+    // Every page but Welcome, which has its own; not over a form scrolled under it.
+    if (flow || when (page) { SetupPage.WELCOME -> false; SetupPage.FORM -> scroll.value == 0; else -> true }) SetupLogo()
     when {
         state.busy -> {
             toSave = true // cancelled or failed: what was typed is still here
@@ -163,8 +167,8 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (toSave) save else start).requestFocus() } }
     // One 1080p screen (960×540 dp): labels sit beside the fields, the phone code on the right.
     // Scrolls only when the Name box is open on the tallest (Stalker) form.
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = Color.White)
+    Column(Modifier.verticalScroll(scroll).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = Color.White, modifier = Modifier.padding(end = LOGO_ROOM))
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -206,7 +210,7 @@ private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.setti
                     FormButton(stringResource(R.string.set_b_send_logs), Modifier.fillMaxWidth().padding(top = 4.dp)) { sendLogs = true }
                 }
             }
-            Column(Modifier.width(240.dp).padding(top = if (editing == null) 56.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+            Column(Modifier.width(240.dp).padding(top = 56.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                 phoneForm(Modifier.fillMaxWidth())
             }

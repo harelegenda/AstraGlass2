@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -99,10 +100,19 @@ data class LoadState(val steps: List<LoadStep>) {
 
 private val EDGE = PaddingValues(horizontal = 48.dp, vertical = 28.dp)
 
+/** What a heading leaves free on its right for [SetupLogo]. */
+internal val LOGO_ROOM = 80.dp
+
+/** Where Settings has it. */
+@Composable
+internal fun SetupLogo() = Box(Modifier.fillMaxSize()) { AppLogo(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp).size(64.dp)) }
+
 @Composable
 internal fun Heading(title: String, text: String) {
-    Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
-    if (text.isNotEmpty()) Text(text, fontSize = 14.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.widthIn(max = 800.dp).padding(top = 4.dp))
+    Column(Modifier.padding(end = LOGO_ROOM)) {
+        Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
+        if (text.isNotEmpty()) Text(text, fontSize = 14.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.widthIn(max = 800.dp).padding(top = 4.dp))
+    }
 }
 
 /** First run: the phone's QR code, or on with the remote; or a backup (#37), or another box, instead. */
@@ -143,8 +153,6 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
         MenuItem(stringResource(R.string.pl_yes_cancel), Modifier) { asking = false; onLeave() }
     }
     val now by produceState(System.currentTimeMillis()) { while (true) { delay(500); value = System.currentTimeMillis() } }
-    // Where Settings has it.
-    Box(Modifier.fillMaxSize()) { AppLogo(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp).size(64.dp)) }
     Column(Modifier.fillMaxSize().padding(EDGE).padding(top = 36.dp)) {
         val finding = state.result != null // the playlist is added
         Heading(when {
@@ -215,7 +223,8 @@ fun FavouritesScreen(state: FormState, onDone: (List<Long>) -> Unit) {
     BackHandler { if (onNext) onDone(chosen()) else runCatching { next.requestFocus() } }
     val locale = LocalConfiguration.current.locales[0]
     Column(Modifier.fillMaxSize().padding(vertical = 24.dp)) {
-        Column(Modifier.padding(horizontal = 48.dp)) { Heading(stringResource(R.string.pl_fav_title), stringResource(R.string.pl_fav_expl)) }
+        // As tall as the logo at any text size: the chips below run to the edge.
+        Column(Modifier.padding(horizontal = 48.dp).heightIn(min = 64.dp)) { Heading(stringResource(R.string.pl_fav_title), stringResource(R.string.pl_fav_expl)) }
         // Up from the cards lands on the chosen country (not the nearest one); scrolled out of the lazy row it can't be focused.
         if (countries.size > 1) LazyRow(Modifier.padding(top = 12.dp).focusProperties {
             enter = { if (chips.layoutInfo.visibleItemsInfo.any { it.key == country.country }) chosenChip else FocusRequester.Default }
