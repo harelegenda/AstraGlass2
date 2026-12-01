@@ -728,5 +728,5 @@ private class StreamAspectVideoRenderer(
     private companion object { const val SAR_W = "sar-width"; const val SAR_H = "sar-height" }
 }
 
-/** Live pause (#79): half the [free] space (400 MB always left: an 8 GB Chromecast has ~640 MB), 0 when that is too little to be worth it. */
-internal fun shiftRoom(free: Long): Long = minOf(free / 2, free - (400L shl 20)).takeIf { it >= 128L shl 20 } ?: 0L
+/** Live pause (#79): half the [free] space (250 MB always left: an 8 GB Chromecast has 500–640 MB), 0 when that is too little to be worth it. */
+internal fun shiftRoom(free: Long): Long = minOf(free / 2, free - (250L shl 20)).takeIf { it >= 128L shl 20 } ?: 0L

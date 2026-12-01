@@ -96,8 +96,8 @@ class TimeshiftTest {
     }
 
     @Test fun room() {
-        assertEquals(242L shl 20, shiftRoom(642L shl 20))
-        assertEquals(0L, shiftRoom(500L shl 20))
+        assertEquals(321L shl 20, shiftRoom(642L shl 20))
+        assertEquals(0L, shiftRoom(370L shl 20))
         assertEquals(4L shl 30, shiftRoom(8L shl 30))
     }
 
