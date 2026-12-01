@@ -118,8 +118,8 @@ class PlaylistFlowTest {
 
     @Test fun languagesSwitchTheirCountries() {
         var done: Set<String?>? = null
-        show { CountriesScreen(countries) { done = it } }
-        focusedOn("English  1,600"); press(Key.DirectionCenter); focusedOn("English  1,600")
+        show { CountriesScreen(countries) { s, m -> done = s; assertEquals(false, m) } }
+        press(Key.DirectionDown); focusedOn("English  1,600"); press(Key.DirectionCenter); focusedOn("English  1,600")
         rule.onNodeWithText("Selected: 2").assertIsDisplayed() // Germany and Other; France was hidden
         back(); focusedOn("Continue"); assertEquals(null, done)
         press(Key.DirectionCenter); assertEquals(setOf("DE", null), done)
@@ -127,16 +127,37 @@ class PlaylistFlowTest {
 
     @Test fun nothingSelectedDoesNotContinue() {
         var done: Set<String?>? = null; var calls = 0
-        show { CountriesScreen(countries) { done = it; calls++ } }
+        show { CountriesScreen(countries) { s, _ -> done = s; calls++ } }
         back(); press(Key.DirectionRight, 2); focusedOn("Select none"); press(Key.DirectionCenter)
         rule.onNodeWithText("Choose at least one").assertIsDisplayed()
         press(Key.DirectionLeft, 2); focusedOn("Continue"); press(Key.DirectionCenter); assertEquals(0, calls)
         back(); assertEquals(1, calls); assertEquals(null, done) // as they were
     }
 
-    @Test fun downFromTheChipsReachesContinue() {
-        show { CountriesScreen(countries) {} }
-        press(Key.DirectionDown); press(Key.DirectionDown); focusedOn("Continue")
+    @Test fun upFromTheChipsReachesContinue() {
+        show { CountriesScreen(countries) { _, _ -> } }
+        press(Key.DirectionDown, 2); press(Key.DirectionUp, 2); focusedOn("Continue")
+    }
+
+    /** OK twice: only the TV's language (and what has none), and the setting. */
+    @Test fun matchTvLanguageThenContinue() {
+        var done: Pair<Set<String?>?, Boolean>? = null
+        show { CountriesScreen(countries) { s, m -> done = s to m } }
+        focusedOn("Match TV language (English)"); press(Key.DirectionCenter); focusedOn("Continue"); assertEquals(null, done)
+        press(Key.DirectionCenter); assertEquals(setOf("GB", "US", null) to true, done)
+    }
+
+    @Test fun chipsChangedAfterMatchingAreNotTheSetting() {
+        var done: Pair<Set<String?>?, Boolean>? = null
+        show { CountriesScreen(countries) { s, m -> done = s to m } }
+        press(Key.DirectionCenter); rule.onNodeWithText("Germany  500").performClick(); back(); press(Key.DirectionCenter)
+        assertEquals(setOf("GB", "US", "DE", null) to false, done)
+    }
+
+    /** A playlist with nothing in the TV's language. */
+    @Test fun nothingToMatchStartsOnContinue() {
+        show { CountriesScreen(FormState(countries = listOf(CountryCount("DE", 5, false), CountryCount("FR", 5, false)))) { _, _ -> } }
+        focusedOn("Continue"); rule.onNodeWithText("Match TV language (English)").assertDoesNotExist()
     }
 
     @Test fun findingChannelsCanBeSkipped() {

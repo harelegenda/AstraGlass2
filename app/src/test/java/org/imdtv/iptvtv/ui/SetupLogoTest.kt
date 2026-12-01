@@ -54,7 +54,7 @@ class SetupLogoTest {
 
     @Test fun nothingIsUnderTheLogo() {
         val pages = listOf<Pair<String, @androidx.compose.runtime.Composable () -> Unit>>(
-            "countries" to { CountriesScreen(countries) {} },
+            "countries" to { CountriesScreen(countries) { _, _ -> } },
             "favourites" to { FavouritesScreen(popular) {} },
             "restore" to heading(R.string.pl_restore_backup, R.string.pl_restore_expl, 28),
             "follower" to heading(R.string.pl_sync_follower, R.string.pl_follow_expl, 28),

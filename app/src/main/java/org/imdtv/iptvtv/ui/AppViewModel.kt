@@ -317,13 +317,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         form.value = if (form.value.result != null) form.value.copy(busy = false, load = null) else FormState(job = form.value.job)
     }
 
-    /** The new playlist's countries to show (null = as they are); then its well-known channels. Only changed ones are written, so a category hidden by a rule stays hidden. */
-    fun chooseCountries(shown: Set<String?>?) {
+    /** The new playlist's countries to show (null = as they are), [matchTv] = also the "Match TV language" setting, for categories added later; then its well-known channels. Only changed ones are written, so a category hidden by a rule stays hidden. */
+    fun chooseCountries(shown: Set<String?>?, matchTv: Boolean = false) {
         val s = form.value
         val id = s.providerId ?: return
         val changed = s.countries.orEmpty().filter { shown != null && it.hidden == it.country in shown }
         startImport(s.copy(countries = null, busy = true, load = LoadState.popular(System.currentTimeMillis()))) { show ->
             withContext(NonCancellable) {
+                if (matchTv) c.settings.update { it.copy(matchTvLanguage = true) }
                 for (hide in listOf(true, false)) {
                     val cs = changed.filter { it.hidden != hide }.map { it.country }
                     cs.filterNotNull().takeIf { it.isNotEmpty() }?.let { c.db.categoryDao().setHiddenForCountries(id, it, hide) }

@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -48,6 +49,7 @@ import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.backup.Backup
 import org.imdtv.iptvtv.data.catalogue.countryLabel
 import org.imdtv.iptvtv.data.catalogue.languageOf
+import org.imdtv.iptvtv.data.catalogue.matchesLanguage
 import org.imdtv.iptvtv.data.catalogue.tvLanguage
 import org.imdtv.iptvtv.data.db.CountryCount
 import org.imdtv.iptvtv.data.sync.FoundBox
@@ -79,10 +81,10 @@ internal fun toggled(selected: Set<String?>, countries: List<CountryCount>): Set
 private fun languageName(english: String, locale: Locale): String =
     Locale.getISOLanguages().firstOrNull { Locale(it).getDisplayLanguage(Locale.ENGLISH) == english }?.let { Locale(it).getDisplayLanguage(locale).replaceFirstChar { c -> c.titlecase(locale) } } ?: english
 
-/** A new playlist's languages and countries: the ones switched off are hidden. Back goes to Continue, then on. */
+/** A new playlist's languages and countries: the ones switched off are hidden. [onDone] also gets whether the TV's language was matched (the setting of that name). Back goes to Continue, then on. */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun CountriesScreen(state: FormState, onDone: (Set<String?>?) -> Unit) {
+fun CountriesScreen(state: FormState, onDone: (shown: Set<String?>?, matchTv: Boolean) -> Unit) {
     val countries = state.countries ?: return
     val colors = LocalTheme.current.colors
     val locale = LocalConfiguration.current.locales[0]
@@ -91,11 +93,15 @@ fun CountriesScreen(state: FormState, onDone: (Set<String?>?) -> Unit) {
     val languages = remember { languageOptions(countries, tvLanguage()) }
     val sorted = remember { countries.sortedByDescending { it.channels } }
     val names = remember(locale) { languages.associate { it.language to if (it.language == "Other") other else languageName(it.language, locale) } }
+    val tv = remember { countries.map { it.country }.filterTo(HashSet()) { matchesLanguage(it, tvLanguage()) } as Set<String?> }
+    var matched by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     val next = remember { FocusRequester() }
     var onNext by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
-    BackHandler { if (onNext) onDone(selected.ifEmpty { null }) else runCatching { next.requestFocus() } }
+    // Chips changed since: no longer the TV's language.
+    fun done() = onDone(selected.ifEmpty { null }, matched && selected == tv)
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (tv.isEmpty()) next else first).requestFocus() } }
+    BackHandler { if (onNext) done() else runCatching { next.requestFocus() } }
 
     @Composable fun Chip(text: String, n: Int, on: Boolean, part: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) = FocusBox(onClick, modifier) { f ->
         val fg = if (f) Color.Black else if (on) Color.White else colors.muted
@@ -110,12 +116,20 @@ fun CountriesScreen(state: FormState, onDone: (Set<String?>?) -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
         Heading(stringResource(R.string.pl_countries_title), stringResource(R.string.pl_countries_expl))
+        // Above the chips, so a long list never has to be crossed. Up from any chip lands on Continue.
+        FlowRow(Modifier.focusProperties { enter = { if (it == FocusDirection.Up) next else FocusRequester.Default } }.focusGroup().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (tv.isNotEmpty()) PillButton(stringResource(R.string.set_a_match_tv_language) + " (" + languageName(tvLanguage(), locale) + ")", Modifier.focusRequester(first)) { selected = tv; matched = true; runCatching { next.requestFocus() } }
+            PillButton(stringResource(R.string.pl_continue), Modifier.focusRequester(next).onFocusChanged { onNext = it.isFocused }) { if (selected.isNotEmpty()) done() }
+            PillButton(stringResource(R.string.pl_select_all)) { selected = countries.mapTo(HashSet()) { it.country } }
+            PillButton(stringResource(R.string.pl_select_none)) { selected = emptySet() }
+            Text(if (selected.isEmpty()) stringResource(R.string.pl_choose_one) else stringResource(R.string.pl_selected, selected.size), fontSize = 14.sp, color = colors.muted, modifier = Modifier.align(Alignment.CenterVertically))
+        }
         Column(Modifier.weight(1f).padding(top = 10.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Title(R.string.pl_languages)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                languages.forEachIndexed { i, l ->
+                languages.forEach { l ->
                     val on = l.countries.count { it.country in selected }
-                    Chip(names.getValue(l.language), l.channels, on == l.countries.size, on > 0, if (i == 0) Modifier.focusRequester(first) else Modifier) { selected = toggled(selected, l.countries) }
+                    Chip(names.getValue(l.language), l.channels, on == l.countries.size, on > 0) { selected = toggled(selected, l.countries) }
                 }
             }
             Title(R.string.pl_countries)
@@ -127,13 +141,6 @@ fun CountriesScreen(state: FormState, onDone: (Set<String?>?) -> Unit) {
                     Chip(name, o.channels, code in selected) { selected = toggled(selected, listOf(o)) }
                 }
             }
-        }
-        // Down from any chip lands on Continue.
-        Row(Modifier.focusProperties { enter = { next } }.focusGroup().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PillButton(stringResource(R.string.pl_continue), Modifier.focusRequester(next).onFocusChanged { onNext = it.isFocused }) { if (selected.isNotEmpty()) onDone(selected) }
-            PillButton(stringResource(R.string.pl_select_all)) { selected = countries.mapTo(HashSet()) { it.country } }
-            PillButton(stringResource(R.string.pl_select_none)) { selected = emptySet() }
-            Text(if (selected.isEmpty()) stringResource(R.string.pl_choose_one) else stringResource(R.string.pl_selected, selected.size), fontSize = 14.sp, color = colors.muted)
         }
     }
 }
