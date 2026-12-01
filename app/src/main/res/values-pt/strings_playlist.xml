@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (outros países)</string>
     <string name="pl_region_latin_america">América Latina (outros países)</string>
     <string name="pl_region_middle_east">Médio Oriente</string>
+    <string name="pl_restore_backup">Restaurar cópia</string>
+    <string name="pl_sync_follower">Sincronizar como seguidor</string>
+    <string name="pl_restore_expl">Escolha uma cópia de segurança. Os dados de acesso nunca são guardados nela, por isso ser-lhe-ão pedidos.</string>
+    <string name="pl_follow_expl">No dispositivo a copiar, abra Definições › Cópia e sincronização › Sincronização e defina a função como Mestre. Depois escolha-o aqui.</string>
+    <string name="pl_restoring_title">A restaurar %1$s</string>
+    <string name="pl_copying_title">A copiar %1$s</string>
+    <string name="pl_restored_title">Cópia restaurada</string>
+    <string name="pl_following_title">Este dispositivo é agora um seguidor</string>
+    <string name="pl_countries_title">Idiomas e países</string>
+    <string name="pl_countries_expl">Escolha o que mostrar. O resto fica oculto; pode alterar isto a qualquer momento nas definições.</string>
+    <string name="pl_languages">Idiomas</string>
+    <string name="pl_countries">Países</string>
+    <string name="pl_select_all">Selecionar tudo</string>
+    <string name="pl_select_none">Não selecionar nada</string>
+    <string name="pl_choose_one">Escolha pelo menos um</string>
+    <string name="pl_other">Outros</string>
+    <string name="pl_media_servers">Os servidores multimédia (Plex e outros) não estão na cópia. Adicione-os de novo nas definições.</string>
+    <string name="pl_nothing_added">Nenhuma lista foi adicionada</string>
 </resources>

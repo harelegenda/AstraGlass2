@@ -96,6 +96,10 @@ abstract class CategoryDao {
     abstract suspend fun setHiddenForCountries(providerId: Long, countries: List<String>, hidden: Boolean)
     @Query("UPDATE category SET hidden = :hidden WHERE providerId = :providerId AND country IS NULL")
     abstract suspend fun setHiddenForNoCountry(providerId: Long, hidden: Boolean)
+    /** The countries a playlist's categories are from, each with its live channels; hidden = all its categories are. */
+    @Query("""SELECT c.country AS country, COUNT(ch.id) AS channels, MIN(c.hidden) AS hidden FROM category c LEFT JOIN channel ch ON ch.categoryId = c.id
+           WHERE c.providerId = :providerId GROUP BY c.country""")
+    abstract suspend fun countryCounts(providerId: Long): List<CountryCount>
     /** Countries of every playlist's live categories. */
     @Query("SELECT DISTINCT country FROM category WHERE kind = 'LIVE' AND country IS NOT NULL AND (:includeHidden OR hidden = 0)")
     abstract suspend fun liveCountries(includeHidden: Boolean): List<String>
@@ -120,6 +124,9 @@ data class MergeCount(val id: Long, val n: Int)
 
 /** A name to search; [number] is the shown channel number (custom first). */
 data class SearchRow(val id: Long, val name: String, val customName: String?, val number: Int?, val categoryId: Long?)
+
+/** [country] as detectCountry gives it, null = none detected. */
+data class CountryCount(val country: String?, val channels: Int, val hidden: Boolean)
 
 /** A channel for [org.imdtv.iptvtv.data.catalogue.findPopular]; [country] is its category's. */
 data class PopularRow(val id: Long, val name: String, val country: String?)

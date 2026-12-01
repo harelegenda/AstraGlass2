@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (övriga länder)</string>
     <string name="pl_region_latin_america">Latinamerika (övriga länder)</string>
     <string name="pl_region_middle_east">Mellanöstern</string>
+    <string name="pl_restore_backup">Återställ säkerhetskopia</string>
+    <string name="pl_sync_follower">Synka som följare</string>
+    <string name="pl_restore_expl">Välj en säkerhetskopia. Inloggningar sparas aldrig i den, så du får ange dem.</string>
+    <string name="pl_follow_expl">På enheten som ska kopieras: öppna Inställningar › Säkerhetskopia och synk › Synk och sätt rollen till Master. Välj den sedan här.</string>
+    <string name="pl_restoring_title">Återställer %1$s</string>
+    <string name="pl_copying_title">Kopierar %1$s</string>
+    <string name="pl_restored_title">Säkerhetskopian är återställd</string>
+    <string name="pl_following_title">Den här enheten är nu en följare</string>
+    <string name="pl_countries_title">Språk och länder</string>
+    <string name="pl_countries_expl">Välj vad som visas. Resten döljs; du kan ändra det när som helst i inställningarna.</string>
+    <string name="pl_languages">Språk</string>
+    <string name="pl_countries">Länder</string>
+    <string name="pl_select_all">Markera alla</string>
+    <string name="pl_select_none">Markera inga</string>
+    <string name="pl_choose_one">Välj minst en</string>
+    <string name="pl_other">Övrigt</string>
+    <string name="pl_media_servers">Medieservrar (Plex med flera) finns inte i en säkerhetskopia. Lägg till dem igen i inställningarna.</string>
+    <string name="pl_nothing_added">Ingen spellista lades till</string>
 </resources>

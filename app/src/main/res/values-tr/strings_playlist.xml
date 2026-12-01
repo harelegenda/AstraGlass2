@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Avrupa (diğer ülkeler)</string>
     <string name="pl_region_latin_america">Latin Amerika (diğer ülkeler)</string>
     <string name="pl_region_middle_east">Orta Doğu</string>
+    <string name="pl_restore_backup">Yedeği geri yükle</string>
+    <string name="pl_sync_follower">Takipçi olarak eşitle</string>
+    <string name="pl_restore_expl">Bir yedek seçin. Giriş bilgileri yedeğe asla kaydedilmez, bu yüzden sizden istenir.</string>
+    <string name="pl_follow_expl">Kopyalanacak cihazda Ayarlar › Yedekleme ve eşitleme › Eşitleme bölümünü açın ve rolü Ana cihaz yapın. Sonra burada seçin.</string>
+    <string name="pl_restoring_title">%1$s geri yükleniyor</string>
+    <string name="pl_copying_title">%1$s kopyalanıyor</string>
+    <string name="pl_restored_title">Yedek geri yüklendi</string>
+    <string name="pl_following_title">Bu cihaz artık takipçi</string>
+    <string name="pl_countries_title">Diller ve ülkeler</string>
+    <string name="pl_countries_expl">Neyin gösterileceğini seçin. Gerisi gizlenir; bunu istediğiniz zaman ayarlardan değiştirebilirsiniz.</string>
+    <string name="pl_languages">Diller</string>
+    <string name="pl_countries">Ülkeler</string>
+    <string name="pl_select_all">Tümünü seç</string>
+    <string name="pl_select_none">Hiçbirini seçme</string>
+    <string name="pl_choose_one">En az birini seçin</string>
+    <string name="pl_other">Diğer</string>
+    <string name="pl_media_servers">Medya sunucuları (Plex ve diğerleri) yedekte bulunmaz. Ayarlardan yeniden ekleyin.</string>
+    <string name="pl_nothing_added">Hiçbir liste eklenmedi</string>
 </resources>

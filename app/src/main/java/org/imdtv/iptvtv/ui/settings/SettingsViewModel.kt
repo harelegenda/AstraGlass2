@@ -35,6 +35,7 @@ import org.imdtv.iptvtv.data.backup.BackupException
 import org.imdtv.iptvtv.data.backup.decodeBackup
 import org.imdtv.iptvtv.data.backup.encodeBackup
 import org.imdtv.iptvtv.data.backup.listBackups
+import org.imdtv.iptvtv.data.backup.needsLogin
 import org.imdtv.iptvtv.data.backup.readBackup
 import org.imdtv.iptvtv.data.backup.writeBackup
 import org.imdtv.iptvtv.data.catalogue.countryLabel
@@ -428,7 +429,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val text = readBackup(getApplication(), f.uri)
-                pendingRestore.value = kotlinx.coroutines.withContext(Dispatchers.Default) { decodeBackup(text) }
+                val backup = kotlinx.coroutines.withContext(Dispatchers.Default) { decodeBackup(text) }
+                restoreLogins.clear()
+                pendingRestore.value = backup
                 backupStatus.value = null
             } catch (e: BackupException) {
                 backupStatus.value = e.localized(getApplication())
@@ -447,7 +450,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun cancelRestore() { if (!restoreRunning.value) pendingRestore.value = null }
+    fun restoreMessage(e: Exception) = (e as? BackupException)?.localized(getApplication()) ?: e.message ?: e::class.simpleName.orEmpty()
+
+    /** Typed so far, by playlist index: kept when a restore fails or is cancelled, so it isn't typed again. Memory only. */
+    val restoreLogins = androidx.compose.runtime.mutableStateMapOf<Int, Pair<String, String>>()
+
+    fun cancelRestore() { if (!restoreRunning.value) { pendingRestore.value = null; restoreLogins.clear() } }
 
     /** [logins] by playlist index; a playlist that needs a login and has none here was skipped by the user. */
     fun restore(b: Backup, logins: Map<Int, Pair<String, String>>) {
@@ -455,26 +463,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         restoreRunning.value = true
         viewModelScope.launch {
           try {
-            var applied = 0
-            var skipped = 0
-            val failed = mutableListOf<String>()
-            b.playlists.forEachIndexed { i, pl ->
-                val login = logins[i]
-                if (needsLogin(pl) && login == null && !hasSavedLogin(pl)) return@forEachIndexed
-                backupStatus.value = str(R.string.set_b_restoring, pl.name)
-                try {
-                    val r = c.backup.restorePlaylist(pl, login?.first, login?.second) { backupStatus.value = str(R.string.set_b_playlist_progress, pl.name, it) }
-                    c.db.providerDao().all().find { it.url == pl.url && it.type.name == pl.type }?.let { c.epgMatcher.rematch(it.id) }
-                    applied += r.applied; skipped += r.skipped
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    failed += "${pl.name} (${(e as? BackupException)?.localized(getApplication()) ?: e.message ?: e::class.simpleName})"
-                }
-            }
-            c.backup.restoreSettings(b.settings)
+            val r = c.backup.restore(b, logins, ::hasSavedLogin, ::restoreMessage, onPlaylist = { backupStatus.value = str(R.string.set_b_restoring, it.name) },
+                onProgress = { pl, step -> backupStatus.value = str(R.string.set_b_playlist_progress, pl.name, step) }, after = { c.epgMatcher.rematch(it) })
             EpgRefreshWorker.runNow(getApplication())
-            backupStatus.value = if (failed.isEmpty()) str(R.string.set_b_restored, applied, skipped)
-                else str(R.string.set_b_restored_failed, applied, skipped, failed.joinToString())
+            backupStatus.value = if (r.failed.isEmpty()) str(R.string.set_b_restored, r.applied, r.skipped)
+                else str(R.string.set_b_restored_failed, r.applied, r.skipped, r.failed.joinToString())
             pendingRestore.value = null
           } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -485,7 +478,3 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
-
-/** Xtream and Stalker (MAC) always; M3U when its backed-up address had its login taken out. */
-fun needsLogin(p: BPlaylist) = p.type == org.imdtv.iptvtv.data.db.ProviderType.XTREAM.name || p.type == org.imdtv.iptvtv.data.db.ProviderType.STALKER.name ||
-    (p.type == org.imdtv.iptvtv.data.db.ProviderType.M3U.name && org.imdtv.iptvtv.data.security.hasLoginPlaceholders(p.url))

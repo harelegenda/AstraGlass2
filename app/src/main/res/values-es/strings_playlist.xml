@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (otros países)</string>
     <string name="pl_region_latin_america">Latinoamérica (otros países)</string>
     <string name="pl_region_middle_east">Oriente Medio</string>
+    <string name="pl_restore_backup">Restaurar copia</string>
+    <string name="pl_sync_follower">Sincronizar como seguidor</string>
+    <string name="pl_restore_expl">Elige una copia de seguridad. Nunca guarda los datos de acceso, así que se te pedirán.</string>
+    <string name="pl_follow_expl">En el dispositivo que quieres copiar, abre Ajustes › Copia y sincronización › Sincronización y pon el rol en Maestro. Después elígelo aquí.</string>
+    <string name="pl_restoring_title">Restaurando %1$s</string>
+    <string name="pl_copying_title">Copiando %1$s</string>
+    <string name="pl_restored_title">Copia restaurada</string>
+    <string name="pl_following_title">Este dispositivo ahora es un seguidor</string>
+    <string name="pl_countries_title">Idiomas y países</string>
+    <string name="pl_countries_expl">Elige qué mostrar. El resto se oculta; puedes cambiarlo cuando quieras en Ajustes.</string>
+    <string name="pl_languages">Idiomas</string>
+    <string name="pl_countries">Países</string>
+    <string name="pl_select_all">Seleccionar todo</string>
+    <string name="pl_select_none">No seleccionar nada</string>
+    <string name="pl_choose_one">Elige al menos uno</string>
+    <string name="pl_other">Otros</string>
+    <string name="pl_media_servers">Los servidores multimedia (Plex y otros) no están en la copia. Añádelos de nuevo en Ajustes.</string>
+    <string name="pl_nothing_added">No se añadió ninguna lista</string>
 </resources>

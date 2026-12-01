@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europe (autres pays)</string>
     <string name="pl_region_latin_america">Amérique latine (autres pays)</string>
     <string name="pl_region_middle_east">Moyen-Orient</string>
+    <string name="pl_restore_backup">Restaurer une sauvegarde</string>
+    <string name="pl_sync_follower">Synchroniser comme suiveur</string>
+    <string name="pl_restore_expl">Choisissez une sauvegarde. Les identifiants n\'y sont jamais enregistrés, ils vous seront demandés.</string>
+    <string name="pl_follow_expl">Sur le boîtier à copier, ouvrez Paramètres › Sauvegarde et synchro › Synchro et mettez le rôle sur Maître. Choisissez-le ensuite ici.</string>
+    <string name="pl_restoring_title">Restauration de %1$s</string>
+    <string name="pl_copying_title">Copie de %1$s</string>
+    <string name="pl_restored_title">Sauvegarde restaurée</string>
+    <string name="pl_following_title">Ce boîtier est maintenant un suiveur</string>
+    <string name="pl_countries_title">Langues et pays</string>
+    <string name="pl_countries_expl">Choisissez ce qui est affiché. Le reste est masqué ; vous pouvez changer cela à tout moment dans les paramètres.</string>
+    <string name="pl_languages">Langues</string>
+    <string name="pl_countries">Pays</string>
+    <string name="pl_select_all">Tout sélectionner</string>
+    <string name="pl_select_none">Ne rien sélectionner</string>
+    <string name="pl_choose_one">Choisissez-en au moins un</string>
+    <string name="pl_other">Autre</string>
+    <string name="pl_media_servers">Les serveurs multimédias (Plex et autres) ne sont pas dans une sauvegarde. Ajoutez-les à nouveau dans les paramètres.</string>
+    <string name="pl_nothing_added">Aucune playlist n\'a été ajoutée</string>
 </resources>

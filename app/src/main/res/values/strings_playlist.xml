@@ -43,4 +43,22 @@
     <string name="pl_region_europe">Europe (other countries)</string>
     <string name="pl_region_latin_america">Latin America (other countries)</string>
     <string name="pl_region_middle_east">Middle East</string>
+    <string name="pl_restore_backup">Restore backup</string>
+    <string name="pl_sync_follower">Sync as follower</string>
+    <string name="pl_restore_expl">Choose a backup. Logins are never saved in one, so you are asked for them.</string>
+    <string name="pl_follow_expl">On the box to copy, open Settings › Backup &amp; sync › Sync and set Role to Master. Then choose it here.</string>
+    <string name="pl_restoring_title">Restoring %1$s</string>
+    <string name="pl_copying_title">Copying %1$s</string>
+    <string name="pl_restored_title">Backup restored</string>
+    <string name="pl_following_title">This box is now a follower</string>
+    <string name="pl_countries_title">Languages and countries</string>
+    <string name="pl_countries_expl">Choose what to show. The rest is hidden; you can change this at any time in Settings.</string>
+    <string name="pl_languages">Languages</string>
+    <string name="pl_countries">Countries</string>
+    <string name="pl_select_all">Select all</string>
+    <string name="pl_select_none">Select none</string>
+    <string name="pl_choose_one">Choose at least one</string>
+    <string name="pl_other">Other</string>
+    <string name="pl_media_servers">Media servers (Plex and others) are not in a backup. Add them again in Settings.</string>
+    <string name="pl_nothing_added">No playlist was added</string>
 </resources>

@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (andere landen)</string>
     <string name="pl_region_latin_america">Latijns-Amerika (andere landen)</string>
     <string name="pl_region_middle_east">Midden-Oosten</string>
+    <string name="pl_restore_backup">Back-up terugzetten</string>
+    <string name="pl_sync_follower">Synchroniseren als volger</string>
+    <string name="pl_restore_expl">Kies een back-up. Inloggegevens worden daarin nooit bewaard, dus er wordt om gevraagd.</string>
+    <string name="pl_follow_expl">Open op het te kopiëren apparaat Instellingen › Back-up en synchronisatie › Synchronisatie en zet de rol op Master. Kies het daarna hier.</string>
+    <string name="pl_restoring_title">%1$s terugzetten</string>
+    <string name="pl_copying_title">%1$s kopiëren</string>
+    <string name="pl_restored_title">Back-up teruggezet</string>
+    <string name="pl_following_title">Dit apparaat is nu een volger</string>
+    <string name="pl_countries_title">Talen en landen</string>
+    <string name="pl_countries_expl">Kies wat je wilt zien. De rest wordt verborgen; je kunt dit altijd wijzigen in de instellingen.</string>
+    <string name="pl_languages">Talen</string>
+    <string name="pl_countries">Landen</string>
+    <string name="pl_select_all">Alles selecteren</string>
+    <string name="pl_select_none">Niets selecteren</string>
+    <string name="pl_choose_one">Kies er minstens één</string>
+    <string name="pl_other">Overig</string>
+    <string name="pl_media_servers">Mediaservers (Plex en andere) zitten niet in een back-up. Voeg ze opnieuw toe in de instellingen.</string>
+    <string name="pl_nothing_added">Er is geen playlist toegevoegd</string>
 </resources>

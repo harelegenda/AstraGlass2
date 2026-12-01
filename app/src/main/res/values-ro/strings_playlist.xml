@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (alte țări)</string>
     <string name="pl_region_latin_america">America Latină (alte țări)</string>
     <string name="pl_region_middle_east">Orientul Mijlociu</string>
+    <string name="pl_restore_backup">Restaurează copia</string>
+    <string name="pl_sync_follower">Sincronizează ca urmăritor</string>
+    <string name="pl_restore_expl">Alege o copie de rezervă. Datele de conectare nu sunt salvate niciodată în ea, așa că ți se vor cere.</string>
+    <string name="pl_follow_expl">Pe dispozitivul de copiat, deschide Setări › Copie și sincronizare › Sincronizare și setează rolul Master. Apoi alege-l aici.</string>
+    <string name="pl_restoring_title">Se restaurează %1$s</string>
+    <string name="pl_copying_title">Se copiază %1$s</string>
+    <string name="pl_restored_title">Copie restaurată</string>
+    <string name="pl_following_title">Acest dispozitiv este acum un urmăritor</string>
+    <string name="pl_countries_title">Limbi și țări</string>
+    <string name="pl_countries_expl">Alege ce se afișează. Restul este ascuns; poți schimba asta oricând în setări.</string>
+    <string name="pl_languages">Limbi</string>
+    <string name="pl_countries">Țări</string>
+    <string name="pl_select_all">Selectează tot</string>
+    <string name="pl_select_none">Nu selecta nimic</string>
+    <string name="pl_choose_one">Alege cel puțin una</string>
+    <string name="pl_other">Altele</string>
+    <string name="pl_media_servers">Serverele media (Plex și altele) nu sunt în copie. Adaugă-le din nou în setări.</string>
+    <string name="pl_nothing_added">Nu a fost adăugată nicio listă</string>
 </resources>

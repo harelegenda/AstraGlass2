@@ -88,26 +88,26 @@ data class LoadState(val steps: List<LoadStep>) {
             else LoadState(steps.map { if (it.row == stage.kind.row) it.copy(finished = true, count = stage.items) else it })
     }
 
-    fun findingPopular(now: Long) = start(LoadRow.POPULAR, now)
-
     private val Kind.row get() = when (this) { Kind.LIVE -> LoadRow.CHANNELS; Kind.MOVIE -> LoadRow.MOVIES; Kind.SERIES -> LoadRow.SERIES }
 
     companion object {
-        fun of(adding: Boolean) = LoadState(LoadRow.entries.filter { adding || it != LoadRow.POPULAR }.map { LoadStep(it) })
+        fun of() = LoadState((LoadRow.entries - LoadRow.POPULAR).map { LoadStep(it) })
+        /** A playlist just added: looking for its well-known channels. */
+        fun popular(now: Long) = LoadState(listOf(LoadStep(LoadRow.POPULAR, startedAt = now)))
     }
 }
 
 private val EDGE = PaddingValues(horizontal = 48.dp, vertical = 28.dp)
 
 @Composable
-private fun Heading(title: String, text: String) {
+internal fun Heading(title: String, text: String) {
     Text(title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
-    Text(text, fontSize = 14.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.widthIn(max = 800.dp).padding(top = 4.dp))
+    if (text.isNotEmpty()) Text(text, fontSize = 14.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.widthIn(max = 800.dp).padding(top = 4.dp))
 }
 
-/** First run: the phone's QR code, or on with the remote; a backup can be restored instead (#37). */
+/** First run: the phone's QR code, or on with the remote; or a backup (#37), or another box, instead. */
 @Composable
-fun WelcomeScreen(phoneForm: @Composable (Modifier) -> Unit, onRemote: () -> Unit, onBackup: () -> Unit) {
+fun WelcomeScreen(phoneForm: @Composable (Modifier) -> Unit, onRemote: () -> Unit, onRestore: () -> Unit, onFollow: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     Row(Modifier.fillMaxSize().padding(horizontal = 72.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(56.dp)) {
@@ -115,9 +115,10 @@ fun WelcomeScreen(phoneForm: @Composable (Modifier) -> Unit, onRemote: () -> Uni
             AppLogo(Modifier.size(72.dp))
             Text(stringResource(R.string.pl_welcome), style = MaterialTheme.typography.headlineLarge, color = Color.White)
             Text(stringResource(R.string.pl_welcome_expl), fontSize = 16.sp, color = LocalTheme.current.colors.muted)
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 PillButton(stringResource(R.string.pl_enter_remote), Modifier.focusRequester(first), onRemote)
-                PillButton(stringResource(R.string.set_b_backup_restore_title), onClick = onBackup)
+                PillButton(stringResource(R.string.pl_restore_backup), onClick = onRestore)
+                PillButton(stringResource(R.string.pl_sync_follower), onClick = onFollow)
             }
         }
         phoneForm(Modifier.width(280.dp))
@@ -135,7 +136,13 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
     // Where Settings has it.
     Box(Modifier.fillMaxSize()) { AppLogo(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp).size(64.dp)) }
     Column(Modifier.fillMaxSize().padding(EDGE).padding(top = 36.dp)) {
-        Heading(if (state.adding) stringResource(R.string.pl_loading_title) else stringResource(R.string.pl_updating_title, state.name), stringResource(R.string.pl_loading_expl))
+        val finding = state.result != null // the playlist is added
+        Heading(when {
+            finding || state.job == FormJob.ADD -> stringResource(R.string.pl_loading_title)
+            state.job == FormJob.EDIT -> stringResource(R.string.pl_updating_title, state.name)
+            state.job == FormJob.RESTORE -> stringResource(R.string.pl_restoring_title, state.name)
+            else -> stringResource(R.string.pl_copying_title, state.name)
+        }.trim(), if (finding) state.name else stringResource(R.string.pl_loading_expl))
         Column(Modifier.padding(vertical = 26.dp).width(560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             load.steps.forEach { s ->
                 val value = when {
@@ -153,9 +160,9 @@ fun LoadingScreen(state: FormState, onLeave: () -> Unit) {
                     LoadRow.POPULAR -> R.string.pl_popular
                 }), value, running = s.startedAt != null && !s.finished, done = s.finished)
             }
-            if (state.guide) LoadLine(stringResource(R.string.pl_guide), stringResource(R.string.pl_background), running = false, done = false)
+            if (state.guide && !finding) LoadLine(stringResource(R.string.pl_guide), stringResource(R.string.pl_background), running = false, done = false)
         }
-        PillButton(stringResource(if (state.adding) R.string.set_b_cancel else R.string.pl_continue_background), Modifier.focusRequester(first), onLeave)
+        PillButton(stringResource(when { finding -> R.string.set_b_skip; state.job == FormJob.EDIT -> R.string.pl_continue_background; else -> R.string.set_b_cancel }), Modifier.focusRequester(first), onLeave)
     }
 }
 
@@ -278,7 +285,9 @@ fun PlaylistDoneScreen(state: FormState, onFinish: () -> Unit, onBack: (() -> Un
     val context = LocalContext.current
     val guide by remember { EpgRefreshWorker.updating(context) }.collectAsState(true)
     Column(Modifier.fillMaxSize().padding(EDGE).padding(top = 36.dp)) {
-        Heading(stringResource(if (state.adding) R.string.pl_done_title else R.string.pl_updated_title), state.name)
+        Heading(stringResource(when (state.job) {
+            FormJob.ADD -> R.string.pl_done_title; FormJob.EDIT -> R.string.pl_updated_title; FormJob.RESTORE -> R.string.pl_restored_title; FormJob.FOLLOW -> R.string.pl_following_title
+        }), if (state.job == FormJob.ADD || state.job == FormJob.EDIT) state.name else "")
         Row(Modifier.padding(vertical = 28.dp), horizontalArrangement = Arrangement.spacedBy(48.dp)) {
             listOf(R.string.set_a_page_channels to r.channels, R.string.live_tab_movies to r.movies, R.string.live_tab_series to r.series, R.string.set_a_favourites to state.favourites)
                 .filter { it.second > 0 }.forEach { (label, n) ->
@@ -288,12 +297,13 @@ fun PlaylistDoneScreen(state: FormState, onFinish: () -> Unit, onBack: (() -> Un
                     }
                 }
         }
+        state.notice?.let { Text(it, fontSize = 14.sp, color = c.muted, modifier = Modifier.widthIn(max = 800.dp)) }
         if (r.newlyHidden > 0) Text(stringResource(R.string.pl_hidden, count(r.newlyHidden)), fontSize = 14.sp, color = c.muted)
         if (r.skipped > 0) Text(stringResource(R.string.pl_skipped, count(r.skipped)), fontSize = 14.sp, color = c.muted)
         if (state.guide && guide) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
             Spinner(size = 16.dp)
             Text(stringResource(R.string.set_b_guide_loading).trim(), fontSize = 14.sp, color = c.muted)
         }
-        PillButton(stringResource(if (state.adding) R.string.set_b_watch else R.string.set_b_finish), Modifier.padding(top = 22.dp).focusRequester(first), onFinish)
+        PillButton(stringResource(if (state.job != FormJob.EDIT) R.string.set_b_watch else R.string.set_b_finish), Modifier.padding(top = 22.dp).focusRequester(first), onFinish)
     }
 }

@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Ευρώπη (άλλες χώρες)</string>
     <string name="pl_region_latin_america">Λατινική Αμερική (άλλες χώρες)</string>
     <string name="pl_region_middle_east">Μέση Ανατολή</string>
+    <string name="pl_restore_backup">Επαναφορά αντιγράφου</string>
+    <string name="pl_sync_follower">Συγχρονισμός ως ακόλουθος</string>
+    <string name="pl_restore_expl">Επιλέξτε ένα αντίγραφο. Τα στοιχεία σύνδεσης δεν αποθηκεύονται ποτέ σε αυτό, οπότε θα σας ζητηθούν.</string>
+    <string name="pl_follow_expl">Στη συσκευή που θα αντιγραφεί, ανοίξτε Ρυθμίσεις › Αντίγραφα και συγχρονισμός › Συγχρονισμός και ορίστε τον ρόλο σε Κύρια. Μετά επιλέξτε την εδώ.</string>
+    <string name="pl_restoring_title">Επαναφορά: %1$s</string>
+    <string name="pl_copying_title">Αντιγραφή: %1$s</string>
+    <string name="pl_restored_title">Το αντίγραφο επαναφέρθηκε</string>
+    <string name="pl_following_title">Αυτή η συσκευή είναι πλέον ακόλουθος</string>
+    <string name="pl_countries_title">Γλώσσες και χώρες</string>
+    <string name="pl_countries_expl">Επιλέξτε τι θα εμφανίζεται. Τα υπόλοιπα κρύβονται· μπορείτε να το αλλάξετε οποτεδήποτε στις ρυθμίσεις.</string>
+    <string name="pl_languages">Γλώσσες</string>
+    <string name="pl_countries">Χώρες</string>
+    <string name="pl_select_all">Επιλογή όλων</string>
+    <string name="pl_select_none">Καμία επιλογή</string>
+    <string name="pl_choose_one">Επιλέξτε τουλάχιστον ένα</string>
+    <string name="pl_other">Άλλα</string>
+    <string name="pl_media_servers">Οι διακομιστές πολυμέσων (Plex και άλλοι) δεν περιέχονται σε αντίγραφο. Προσθέστε τους ξανά στις ρυθμίσεις.</string>
+    <string name="pl_nothing_added">Δεν προστέθηκε καμία λίστα</string>
 </resources>

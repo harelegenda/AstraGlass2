@@ -22,6 +22,7 @@ import androidx.compose.ui.test.pressKey
 import org.imdtv.iptvtv.data.catalogue.PopularCountry
 import org.imdtv.iptvtv.data.catalogue.PopularKind
 import org.imdtv.iptvtv.data.catalogue.PopularPick
+import org.imdtv.iptvtv.data.db.CountryCount
 import org.imdtv.iptvtv.data.repo.SyncStage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -83,16 +84,51 @@ class PlaylistFlowTest {
     @Test fun loadingCancelsByOkOrBack() {
         var left = 0
         rule.mainClock.autoAdvance = false // the spinner and timer never idle
-        show { LoadingScreen(FormState(busy = true, load = LoadState.of(true).after(SyncStage.Connecting, 0))) { left++ } }
+        show { LoadingScreen(FormState(busy = true, load = LoadState.of().after(SyncStage.Connecting, 0))) { left++ } }
         rule.mainClock.advanceTimeBy(200)
         focusedOn("Cancel")
         back(); assertEquals(1, left)
     }
 
     @Test fun welcomeStartsOnEnterWithTheRemote() {
-        var remote = 0; var backup = 0
-        show { WelcomeScreen({}, { remote++ }, { backup++ }) }
-        focusedOn("Enter with the remote"); press(Key.DirectionCenter); assertEquals(1, remote)
-        press(Key.DirectionRight); focusedOn("Backup & restore"); press(Key.DirectionCenter); assertEquals(1, backup)
+        val pressed = mutableListOf<String>()
+        show { WelcomeScreen({}, { pressed += "remote" }, { pressed += "restore" }, { pressed += "follow" }) }
+        focusedOn("Enter with the remote"); press(Key.DirectionCenter)
+        press(Key.DirectionDown); focusedOn("Restore backup"); press(Key.DirectionCenter)
+        press(Key.DirectionDown); focusedOn("Sync as follower"); press(Key.DirectionCenter)
+        assertEquals(listOf("remote", "restore", "follow"), pressed)
+    }
+
+    private val countries = FormState(countries = listOf(CountryCount("GB", 900, false), CountryCount("US", 700, false), CountryCount("DE", 500, false), CountryCount("FR", 100, true), CountryCount(null, 20, false)))
+
+    @Test fun languagesSwitchTheirCountries() {
+        var done: Set<String?>? = null
+        show { CountriesScreen(countries) { done = it } }
+        focusedOn("English  1,600"); press(Key.DirectionCenter); focusedOn("English  1,600")
+        rule.onNodeWithText("Selected: 2").assertIsDisplayed() // Germany and Other; France was hidden
+        back(); focusedOn("Continue"); assertEquals(null, done)
+        press(Key.DirectionCenter); assertEquals(setOf("DE", null), done)
+    }
+
+    @Test fun nothingSelectedDoesNotContinue() {
+        var done: Set<String?>? = null; var calls = 0
+        show { CountriesScreen(countries) { done = it; calls++ } }
+        back(); press(Key.DirectionRight, 2); focusedOn("Select none"); press(Key.DirectionCenter)
+        rule.onNodeWithText("Choose at least one").assertIsDisplayed()
+        press(Key.DirectionLeft, 2); focusedOn("Continue"); press(Key.DirectionCenter); assertEquals(0, calls)
+        back(); assertEquals(1, calls); assertEquals(null, done) // as they were
+    }
+
+    @Test fun downFromTheChipsReachesContinue() {
+        show { CountriesScreen(countries) {} }
+        press(Key.DirectionDown); press(Key.DirectionDown); focusedOn("Continue")
+    }
+
+    @Test fun findingChannelsCanBeSkipped() {
+        var left = 0
+        rule.mainClock.autoAdvance = false
+        show { LoadingScreen(FormState(busy = true, load = LoadState.popular(0), result = org.imdtv.iptvtv.data.repo.SyncResult(0, 1, 0, 0, 0, 0))) { left++ } }
+        rule.mainClock.advanceTimeBy(200)
+        focusedOn("Skip"); back(); assertEquals(1, left)
     }
 }

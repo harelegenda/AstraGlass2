@@ -72,14 +72,18 @@ fun startStack(hasProvider: Boolean, s: AppSettings, lastChannelExists: Boolean)
     else -> listOf(Screen.Live)
 }
 
+/** What the loading screen is for. */
+enum class FormJob { ADD, EDIT, RESTORE, FOLLOW }
+
 /**
- * The add / edit playlist form: [load] while it imports ([busy]), then [popular] channels to pick favourites from (adding),
+ * The add / edit playlist form: [load] while it imports ([busy]), then [countries] to show and [popular] channels to pick favourites from (adding),
  * then [result]. These say what is being imported themselves: the form may have been left and opened for another playlist.
  */
 data class FormState(
     val busy: Boolean = false, val error: String? = null, val load: LoadState? = null, val result: org.imdtv.iptvtv.data.repo.SyncResult? = null,
+    val countries: List<org.imdtv.iptvtv.data.db.CountryCount>? = null,
     val popular: List<org.imdtv.iptvtv.data.catalogue.PopularCountry>? = null, val favourites: Int = 0,
-    val adding: Boolean = true, val name: String = "", val m3u: Boolean = false, val guide: Boolean = true, val providerId: Long? = null,
+    val job: FormJob = FormJob.ADD, val notice: String? = null, val name: String = "", val m3u: Boolean = false, val guide: Boolean = true, val providerId: Long? = null,
 )
 
 /** Navigation stack, provider setup form and the shared player. */
@@ -269,18 +273,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             epgOverrideUrls = epgUrls.split('\n', ',', ' ').map { it.trim() }.filter { it.isNotEmpty() },
             lastSync = null,
         )
-        startImport(FormState(busy = true, load = LoadState.of(adding = true), name = entity.name, m3u = type == ProviderType.M3U)) { show ->
+        startImport(FormState(busy = true, load = LoadState.of(), name = entity.name, m3u = type == ProviderType.M3U)) { show ->
             var id: Long? = null
             try {
                 id = withContext(NonCancellable) { c.providerRepository.add(entity) } // cancelled inside, it would be added with no id to undo
                 val r = c.providerRepository.syncNow(id, onStage = { s -> show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) } })
-                show { it.copy(load = it.load?.findingPopular(System.currentTimeMillis())) }
-                val popular = if (r.channels == 0) emptyList() else popularIn(id)
+                val countries = c.db.categoryDao().countryCounts(id)
                 currentCoroutineContext().ensureActive() // cancelled at the very end: removed, not half kept
                 c.providerRepository.setActive(id)
                 hasProvider = true
                 EpgRefreshWorker.runNow(getApplication())
-                show { it.copy(busy = false, load = null, result = r, popular = popular.ifEmpty { null }, providerId = id) }
+                show { it.copy(busy = false, load = null, result = r, countries = countries, providerId = id) }
+                if (countries.size < 2) chooseCountries(null)
             } catch (e: Exception) {
                 // Cancelled or failed: don't leave a half-added provider behind; the user will retry with corrected details.
                 withContext(NonCancellable) { id?.let { c.providerRepository.remove(it) } }
@@ -306,11 +310,75 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The loading screen's Cancel / Back: an add is undone; an edit goes on in the background. */
     fun leaveImport() {
-        if (!form.value.adding) { back(); return }
+        if (form.value.job == FormJob.EDIT) { back(); return }
         importRun++
         importJob?.cancel()
-        form.value = FormState()
+        // Already added, looking for well-known channels: only that is skipped.
+        form.value = if (form.value.result != null) form.value.copy(busy = false, load = null) else FormState(job = form.value.job)
     }
+
+    /** The new playlist's countries to show (null = as they are); then its well-known channels. Only changed ones are written, so a category hidden by a rule stays hidden. */
+    fun chooseCountries(shown: Set<String?>?) {
+        val s = form.value
+        val id = s.providerId ?: return
+        val changed = s.countries.orEmpty().filter { shown != null && it.hidden == it.country in shown }
+        startImport(s.copy(countries = null, busy = true, load = LoadState.popular(System.currentTimeMillis()))) { show ->
+            withContext(NonCancellable) {
+                for (hide in listOf(true, false)) {
+                    val cs = changed.filter { it.hidden != hide }.map { it.country }
+                    cs.filterNotNull().takeIf { it.isNotEmpty() }?.let { c.db.categoryDao().setHiddenForCountries(id, it, hide) }
+                    if (null in cs) c.db.categoryDao().setHiddenForNoCountry(id, hide)
+                }
+            }
+            val popular = if (s.result?.channels == 0) emptyList() else popularIn(id)
+            show { it.copy(busy = false, load = null, popular = popular.ifEmpty { null }) }
+        }
+    }
+
+    /** First run only (cancelling removes every playlist): restores [b] with the loading screen. */
+    fun restoreBackup(b: org.imdtv.iptvtv.data.backup.Backup, logins: Map<Int, Pair<String, String>>, message: (Exception) -> String) = firstRunImport(FormJob.RESTORE) { onPlaylist, onStage ->
+        val r = c.backup.restore(b, logins, { false }, message, onPlaylist, onStage, after = { c.epgMatcher.rematch(it) })
+        EpgRefreshWorker.runNow(getApplication())
+        val failed = r.failed.takeIf { it.isNotEmpty() }?.let { str(R.string.set_b_not_copied, it.joinToString()) }
+        listOfNotNull(failed, str(R.string.pl_media_servers)).joinToString("\n") to failed
+    }
+
+    /** First run only: this box was just paired; copies its master with the loading screen. */
+    fun followMaster() = firstRunImport(FormJob.FOLLOW) { onPlaylist, onStage ->
+        c.sync.pull(force = true, onPlaylist, onStage)
+        c.sync.problem.value.let { it to it }
+    }
+
+    /** [work] gives the summary's notice and, for when nothing was added, the error. */
+    private fun firstRunImport(job: FormJob, work: suspend (onPlaylist: (org.imdtv.iptvtv.data.backup.BPlaylist) -> Unit, onStage: (org.imdtv.iptvtv.data.repo.SyncStage) -> Unit) -> Pair<String?, String?>) =
+        startImport(FormState(busy = true, load = LoadState.of(), job = job)) { show ->
+            val counts = java.util.concurrent.ConcurrentHashMap<org.imdtv.iptvtv.data.model.Kind, Int>()
+            suspend fun undo() = withContext(NonCancellable) {
+                c.db.providerDao().ids().forEach { c.providerRepository.remove(it) }
+                if (job == FormJob.FOLLOW) c.sync.setRole(org.imdtv.iptvtv.data.sync.SyncRole.OFF)
+            }
+            try {
+                val (notice, error) = work({ p -> show { it.copy(name = p.name, m3u = p.type == ProviderType.M3U.name, load = LoadState.of()) } }, { s ->
+                    if (s is org.imdtv.iptvtv.data.repo.SyncStage.Loaded) counts.merge(s.kind, s.items ?: 0, Int::plus)
+                    show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) }
+                })
+                currentCoroutineContext().ensureActive()
+                if (counts.isEmpty()) { // no playlist loaded (a wrong login): back to the page, with nothing half added
+                    undo()
+                    show { FormState(error = error ?: str(R.string.pl_nothing_added), job = job) }
+                } else {
+                    hasProvider = true
+                    fun n(k: org.imdtv.iptvtv.data.model.Kind) = counts[k] ?: 0
+                    show { it.copy(busy = false, load = null, notice = notice, result = org.imdtv.iptvtv.data.repo.SyncResult(0, n(org.imdtv.iptvtv.data.model.Kind.LIVE),
+                        n(org.imdtv.iptvtv.data.model.Kind.MOVIE), n(org.imdtv.iptvtv.data.model.Kind.SERIES), 0, 0)) }
+                }
+            } catch (e: Exception) {
+                undo()
+                currentCoroutineContext().ensureActive()
+                android.util.Log.w("AppViewModel", "First run $job failed", e)
+                show { FormState(error = loadError(e), job = job) }
+            }
+        }
 
     /** Well-known channels of a new playlist; a failure only means nothing to pick from. */
     private suspend fun popularIn(providerId: Long) = try {
@@ -339,7 +407,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val guide = settings.value.epgUpdateOnPlaylistChange
-        startImport(FormState(busy = true, load = LoadState.of(adding = false), adding = false, name = new.name, m3u = new.type == ProviderType.M3U, guide = guide)) { show ->
+        startImport(FormState(busy = true, load = LoadState.of(), job = FormJob.EDIT, name = new.name, m3u = new.type == ProviderType.M3U, guide = guide)) { show ->
             c.providerRepository.update(new)
             try {
                 val r = c.providerRepository.syncNow(new.id, onStage = { s -> show { it.copy(load = it.load?.after(s, System.currentTimeMillis())) } })
@@ -352,7 +420,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 withContext(NonCancellable) { c.providerRepository.update(old) }
                 android.util.Log.w("AppViewModel", "Edit ${new.type.name} playlist failed", e)
-                show { FormState(error = loadError(e) + str(R.string.set_b_not_saved), adding = false) }
+                show { FormState(error = loadError(e) + str(R.string.set_b_not_saved), job = FormJob.EDIT) }
             }
         }
     }

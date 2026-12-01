@@ -60,15 +60,15 @@ import org.imdtv.iptvtv.data.db.ProviderType
 
 /** Add a playlist, or edit [editId]'s URL, login and user agent (its EPG sources are managed in Settings). */
 @Composable
-fun ProviderFormScreen(vm: AppViewModel, editId: Long? = null) {
+fun ProviderFormScreen(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.settings.SettingsViewModel, editId: Long? = null) {
     // Wait for the playlist being edited so the fields start filled in.
     val editing by produceState<ProviderEntity?>(null, editId) { value = editId?.let { vm.provider(it) } }
     if (editId != null && editing == null) return
-    key(editing?.id) { ProviderForm(vm, editing) }
+    key(editing?.id) { ProviderForm(vm, settingsVm, editing) }
 }
 
 @Composable
-private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
+private fun ProviderForm(vm: AppViewModel, settingsVm: org.imdtv.iptvtv.ui.settings.SettingsViewModel, editing: ProviderEntity?) {
     val state by vm.form.collectAsState()
     var type by rememberSaveable { mutableStateOf(editing?.type ?: ProviderType.XTREAM) }
     var url by rememberSaveable { mutableStateOf(editing?.url.orEmpty()) }
@@ -85,7 +85,7 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
     var name by rememberSaveable { mutableStateOf(editing?.name.orEmpty()) }
     var sendLogs by remember { mutableStateOf(false) }
     val firstRun = editing == null && vm.stack.collectAsState().value.size == 1
-    var welcome by rememberSaveable { mutableStateOf(firstRun) }
+    var page by rememberSaveable { mutableStateOf(if (firstRun) SetupPage.WELCOME else SetupPage.FORM) }
     // Where the form's focus starts: Save once there is something to send again or to correct, else its first row.
     var toSave by remember { mutableStateOf(false) }
     val start = remember { FocusRequester() }
@@ -130,7 +130,7 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
                         deviceId = secret("deviceId", deviceId); deviceId2 = secret("deviceId2", deviceId2); model = get("model") }
                 }
                 agent = get("agent"); name = get("name")
-                if (welcome) { toSave = true; welcome = false } else runCatching { save.requestFocus() } // one OK on Save from here
+                if (page == SetupPage.WELCOME) { toSave = true; page = SetupPage.FORM } else runCatching { save.requestFocus() } // one OK on Save from here
             }, mod)
     }
     when {
@@ -139,17 +139,27 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
             LoadingScreen(state, onLeave = vm::leaveImport)
             return
         }
+        state.countries != null -> { CountriesScreen(state, vm::chooseCountries); return }
         state.popular != null -> { FavouritesScreen(state, vm::pickFavourites); return }
         state.result != null -> {
-            PlaylistDoneScreen(state, onFinish = { if (state.adding) vm.done() else vm.back() }, onBack = if (firstRun) vm::done else null)
+            if (state.job == FormJob.RESTORE) LaunchedEffect(Unit) { settingsVm.cancelRestore() } // its logins are done with
+            PlaylistDoneScreen(state, onFinish = { if (state.job != FormJob.EDIT) vm.done() else vm.back() }, onBack = if (firstRun) vm::done else null)
             return
         }
-        welcome && firstRun && state.error == null -> {
-            WelcomeScreen(phoneForm, onRemote = { welcome = false }, onBackup = { vm.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.BACKUP) })
+        firstRun && page == SetupPage.WELCOME -> {
+            WelcomeScreen(phoneForm, onRemote = { page = SetupPage.FORM }, onRestore = { page = SetupPage.RESTORE }, onFollow = { page = SetupPage.FOLLOWER })
+            return
+        }
+        firstRun && page == SetupPage.RESTORE -> {
+            RestorePage(settingsVm, state.error, onRestore = { b, logins -> vm.restoreBackup(b, logins, settingsVm::restoreMessage) }) { settingsVm.cancelRestore(); page = SetupPage.WELCOME; vm.clearError() }
+            return
+        }
+        firstRun && page == SetupPage.FOLLOWER -> {
+            FollowerPage(settingsVm.sync, state.error, onPaired = vm::followMaster) { page = SetupPage.WELCOME; vm.clearError() }
             return
         }
     }
-    if (firstRun) BackHandler { toSave = false; welcome = true; vm.clearError() }
+    if (firstRun) BackHandler { toSave = false; page = SetupPage.WELCOME; vm.clearError() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (toSave) save else start).requestFocus() } }
     // One 1080p screen (960×540 dp): labels sit beside the fields, the phone code on the right.
     // Scrolls only when the Name box is open on the tallest (Stalker) form.
@@ -270,6 +280,9 @@ fun Field(
 }
 
 private fun typeName(t: ProviderType) = if (t == ProviderType.M3U) t.name else t.name.lowercase().replaceFirstChar { it.uppercase() }
+
+/** First run's pages. */
+private enum class SetupPage { WELCOME, FORM, RESTORE, FOLLOWER }
 
 /** The types this form adds (Plex and Jellyfin are added under Settings › Media servers). */
 private val FORM_TYPES = listOf(ProviderType.XTREAM, ProviderType.M3U, ProviderType.STALKER)

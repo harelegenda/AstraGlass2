@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (altri paesi)</string>
     <string name="pl_region_latin_america">America Latina (altri paesi)</string>
     <string name="pl_region_middle_east">Medio Oriente</string>
+    <string name="pl_restore_backup">Ripristina backup</string>
+    <string name="pl_sync_follower">Sincronizza come follower</string>
+    <string name="pl_restore_expl">Scegli un backup. I dati di accesso non vengono mai salvati, quindi ti saranno chiesti.</string>
+    <string name="pl_follow_expl">Sul dispositivo da copiare apri Impostazioni › Backup e sincronizzazione › Sincronizzazione e imposta il ruolo su Master. Poi sceglilo qui.</string>
+    <string name="pl_restoring_title">Ripristino di %1$s</string>
+    <string name="pl_copying_title">Copia di %1$s</string>
+    <string name="pl_restored_title">Backup ripristinato</string>
+    <string name="pl_following_title">Questo dispositivo ora è un follower</string>
+    <string name="pl_countries_title">Lingue e paesi</string>
+    <string name="pl_countries_expl">Scegli cosa mostrare. Il resto viene nascosto; puoi cambiarlo in qualsiasi momento nelle impostazioni.</string>
+    <string name="pl_languages">Lingue</string>
+    <string name="pl_countries">Paesi</string>
+    <string name="pl_select_all">Seleziona tutto</string>
+    <string name="pl_select_none">Deseleziona tutto</string>
+    <string name="pl_choose_one">Scegline almeno uno</string>
+    <string name="pl_other">Altro</string>
+    <string name="pl_media_servers">I server multimediali (Plex e altri) non sono nel backup. Aggiungili di nuovo nelle impostazioni.</string>
+    <string name="pl_nothing_added">Nessuna playlist aggiunta</string>
 </resources>

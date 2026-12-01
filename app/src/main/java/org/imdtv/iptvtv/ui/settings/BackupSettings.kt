@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.backup.Backup
+import org.imdtv.iptvtv.data.backup.needsLogin
 import org.imdtv.iptvtv.data.settings.themeIdOf
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
@@ -66,7 +66,7 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
     val b = pending
     when {
         running -> Unit
-        b != null -> RestoreForm(b, vm, park = { backToRestore() }) { backToRestore(); vm.cancelRestore() }
+        b != null -> RestoreForm(b, vm, park = { backToRestore() }, onRestore = { vm.restore(b, it) }) { backToRestore(); vm.cancelRestore() }
         listing -> {
             files.forEach { f -> SettingRow(f.name, f.volume, null) { backToRestore(); listing = false; vm.openBackup(f) } }
             if (files.isEmpty()) Text(stringResource(R.string.set_b_no_backups), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
@@ -87,11 +87,11 @@ fun BackupPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester,
 }
 
 @Composable
-private fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onCancel: () -> Unit) {
+internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onRestore: (Map<Int, Pair<String, String>>) -> Unit, onCancel: () -> Unit) {
     BackHandler(onBack = onCancel)
     val asks = remember(b) { b.playlists.indices.filter { needsLogin(b.playlists[it]) && !vm.hasSavedLogin(b.playlists[it]) } }
     var step by remember(b) { mutableStateOf(0) }
-    val logins = remember(b) { mutableStateMapOf<Int, Pair<String, String>>() }
+    val logins = vm.restoreLogins
     val firstRow = remember { FocusRequester() }
     LaunchedEffect(step) { withFrameNanos { }; runCatching { firstRow.requestFocus() } }
 
@@ -101,8 +101,8 @@ private fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onCa
     if (step < asks.size) {
         val i = asks[step]
         val p = b.playlists[i]
-        var user by remember(step) { mutableStateOf("") }
-        var pass by remember(step) { mutableStateOf("") }
+        var user by remember(step) { mutableStateOf(logins[i]?.first.orEmpty()) }
+        var pass by remember(step) { mutableStateOf(logins[i]?.second.orEmpty()) }
         // Stalker: the MAC in the username slot, the optional serial in the password slot (as the playlist form saves them).
         val portal = p.type == org.imdtv.iptvtv.data.db.ProviderType.STALKER.name
         val ready = if (portal) org.imdtv.iptvtv.data.source.isValidMac(user) else user.isNotBlank() && pass.isNotBlank()
@@ -122,7 +122,7 @@ private fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onCa
     } else {
         val left = asks.filter { it !in logins }.map { b.playlists[it].name }
         SettingRow(stringResource(R.string.set_b_restore_now), if (left.isEmpty()) stringResource(R.string.set_b_restore_now_expl)
-            else stringResource(R.string.set_b_leaving_out, left.joinToString()), null, Modifier.focusRequester(firstRow)) { park(); vm.restore(b, logins.toMap()) }
+            else stringResource(R.string.set_b_leaving_out, left.joinToString()), null, Modifier.focusRequester(firstRow)) { park(); onRestore(logins.toMap()) }
         SettingRow(stringResource(R.string.set_b_cancel), stringResource(R.string.set_b_change_nothing), null) { onCancel() }
     }
 }
@@ -134,7 +134,7 @@ enum class BrowseMode { SAVE, RESTORE }
  * backups; RESTORE picks a .json file. Needs all files access; without it, says so and offers the grant screen.
  */
 @Composable
-private fun FolderBrowser(mode: BrowseMode, park: () -> Unit, onClose: () -> Unit, onFolder: (String?) -> Unit, onFile: (org.imdtv.iptvtv.data.files.SharedFile) -> Unit) {
+internal fun FolderBrowser(mode: BrowseMode, park: () -> Unit, onClose: () -> Unit, onFolder: (String?) -> Unit, onFile: (org.imdtv.iptvtv.data.files.SharedFile) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var access by remember { mutableStateOf(org.imdtv.iptvtv.data.files.hasAllFilesAccess()) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { access = org.imdtv.iptvtv.data.files.hasAllFilesAccess(); onPauseOrDispose { } }

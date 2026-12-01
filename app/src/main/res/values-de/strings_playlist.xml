@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (andere Länder)</string>
     <string name="pl_region_latin_america">Lateinamerika (andere Länder)</string>
     <string name="pl_region_middle_east">Naher Osten</string>
+    <string name="pl_restore_backup">Backup wiederherstellen</string>
+    <string name="pl_sync_follower">Als Follower synchronisieren</string>
+    <string name="pl_restore_expl">Wähle ein Backup. Zugangsdaten werden darin nie gespeichert, daher wirst du danach gefragt.</string>
+    <string name="pl_follow_expl">Öffne auf der zu kopierenden Box Einstellungen › Backup &amp; Sync › Sync und stelle die Rolle auf Master. Wähle sie dann hier aus.</string>
+    <string name="pl_restoring_title">%1$s wird wiederhergestellt</string>
+    <string name="pl_copying_title">%1$s wird kopiert</string>
+    <string name="pl_restored_title">Backup wiederhergestellt</string>
+    <string name="pl_following_title">Diese Box ist jetzt ein Follower</string>
+    <string name="pl_countries_title">Sprachen und Länder</string>
+    <string name="pl_countries_expl">Wähle, was angezeigt wird. Der Rest wird ausgeblendet; du kannst das jederzeit in den Einstellungen ändern.</string>
+    <string name="pl_languages">Sprachen</string>
+    <string name="pl_countries">Länder</string>
+    <string name="pl_select_all">Alle auswählen</string>
+    <string name="pl_select_none">Keine auswählen</string>
+    <string name="pl_choose_one">Wähle mindestens eins</string>
+    <string name="pl_other">Andere</string>
+    <string name="pl_media_servers">Medienserver (Plex und andere) sind nicht im Backup. Füge sie in den Einstellungen wieder hinzu.</string>
+    <string name="pl_nothing_added">Es wurde keine Playlist hinzugefügt</string>
 </resources>

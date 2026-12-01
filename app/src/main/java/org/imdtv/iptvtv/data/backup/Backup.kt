@@ -304,3 +304,7 @@ fun decodeBackup(s: String): Backup {
         throw BackupException("Not a readable backup file", R.string.set_b_backup_unreadable)
     }
 }
+
+/** Xtream and Stalker (MAC) always; M3U when its backed-up address had its login taken out. */
+fun needsLogin(p: BPlaylist) = p.type == org.imdtv.iptvtv.data.db.ProviderType.XTREAM.name || p.type == org.imdtv.iptvtv.data.db.ProviderType.STALKER.name ||
+    (p.type == org.imdtv.iptvtv.data.db.ProviderType.M3U.name && org.imdtv.iptvtv.data.security.hasLoginPlaceholders(p.url))

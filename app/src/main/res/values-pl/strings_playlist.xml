@@ -42,4 +42,22 @@
     <string name="pl_region_europe">Europa (inne kraje)</string>
     <string name="pl_region_latin_america">Ameryka Łacińska (inne kraje)</string>
     <string name="pl_region_middle_east">Bliski Wschód</string>
+    <string name="pl_restore_backup">Przywróć kopię</string>
+    <string name="pl_sync_follower">Synchronizuj jako podrzędne</string>
+    <string name="pl_restore_expl">Wybierz kopię zapasową. Dane logowania nigdy nie są w niej zapisywane, więc trzeba je podać.</string>
+    <string name="pl_follow_expl">Na urządzeniu do skopiowania otwórz Ustawienia › Kopia i synchronizacja › Synchronizacja i ustaw rolę nadrzędną. Potem wybierz je tutaj.</string>
+    <string name="pl_restoring_title">Przywracanie: %1$s</string>
+    <string name="pl_copying_title">Kopiowanie: %1$s</string>
+    <string name="pl_restored_title">Kopia przywrócona</string>
+    <string name="pl_following_title">To urządzenie jest teraz podrzędne</string>
+    <string name="pl_countries_title">Języki i kraje</string>
+    <string name="pl_countries_expl">Wybierz, co pokazywać. Reszta zostanie ukryta; możesz to zmienić w każdej chwili w ustawieniach.</string>
+    <string name="pl_languages">Języki</string>
+    <string name="pl_countries">Kraje</string>
+    <string name="pl_select_all">Zaznacz wszystko</string>
+    <string name="pl_select_none">Odznacz wszystko</string>
+    <string name="pl_choose_one">Wybierz co najmniej jedno</string>
+    <string name="pl_other">Inne</string>
+    <string name="pl_media_servers">Serwerów multimediów (Plex i innych) nie ma w kopii. Dodaj je ponownie w ustawieniach.</string>
+    <string name="pl_nothing_added">Nie dodano żadnej playlisty</string>
 </resources>
