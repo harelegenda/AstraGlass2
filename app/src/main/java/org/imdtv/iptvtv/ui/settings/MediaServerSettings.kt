@@ -390,7 +390,7 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
     when (s) {
         is ServerStep.Servers -> s.list.forEach { srv -> SettingRow(srv.name, "", null) { stay { (flow as PlexAddFlow).pick(srv) } } }
         // Save closes the box (focus back on its row) first; a frame later focus goes to the top row before the box's row goes.
-        ServerStep.Address -> EditRow(stringResource(R.string.set_b_jf_address_row), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
+        ServerStep.Address -> EditRow(stringResource(if (flow is StremioAddFlow) flow.addressRes else R.string.set_b_jf_address_row), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
             scope.launch { withFrameNanos { }; stay { (flow as AddressFirst).connect(typed) } }
         }
         is ServerStep.Addons -> {
