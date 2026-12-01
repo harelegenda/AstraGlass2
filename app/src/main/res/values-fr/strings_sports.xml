@@ -12,7 +12,6 @@
     <string name="sports_favourites_title">Vos équipes et compétitions</string>
     <string name="sports_no_favourites">Aucun match de vos équipes ou compétitions ce jour-là. Choisissez-les dans Équipes favorites et Compétitions favorites.</string>
     <string name="sports_no_games">Aucun match ce jour-là.</string>
-    <string name="sports_no_other_games">Aucun autre match ce jour-là.</string>
     <string name="sports_stats">Stats / Tous les flux</string>
     <string name="sports_preview">Aperçu</string>
     <string name="sports_updated">Mis à jour %1$s</string>

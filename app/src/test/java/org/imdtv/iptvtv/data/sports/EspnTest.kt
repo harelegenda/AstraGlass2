@@ -311,7 +311,8 @@ class EspnTest {
         fun day(vararg rounds: String) = js("""{"events":[${rounds.joinToString(",") { """{"intRound":"$it","strSeason":"2026"}""" }}]}""")
         assertEquals(listOf("15" to "2026"), sdbRounds(day("15", "15", "15")))
         assertEquals(emptyList<Any>(), sdbRounds(day("15", "15")))           // not full
-        assertEquals(emptyList<Any>(), sdbRounds(day("121", "122", "123")))  // boxing: a round per card
+        assertTrue(roundPerEvent(sdbRounds(day("121", "122", "123"))))       // boxing: a round per card
+        assertFalse(roundPerEvent(sdbRounds(day("15", "15", "15"))))
         assertEquals(emptyList<Any>(), sdbRounds(day("0", "0", "0")))
         assertEquals(emptyList<Any>(), sdbRounds(js("""{"events":null}""")))
     }
@@ -349,7 +350,19 @@ class EspnTest {
 
     @Test fun leaguesAreUniqueAndEveryRegionHasAName() {
         assertEquals(LEAGUES.size, LEAGUES.map { it.id }.toSet().size)
+        // The team picker and the tables list them without their country.
+        assertEquals(emptyList<String>(), LEAGUES.groupBy { it.sport to it.name }.filter { it.value.size > 1 }.map { it.key.second })
         val named = setOf(Region.NONE, Region.ENGLAND, Region.SCOTLAND, Region.EUROPE, Region.ASIA, Region.INTERNATIONAL)
         assertTrue(Region.entries.all { it in named || it.country != null })
     }
+
+    @Test fun cricketPanelLeavesYouthAndClubsOut() {
+        val games = parseCricketPanel(fx("cricket-panel.json"), leagueById("cricket/header")!!)
+        assertEquals(listOf("Namibia", "South Africa", "Baroda"), games.map { it.home.name }) // internationals first
+        assertEquals("21320", games.first().series)
+        assertEquals("ICC Cricket World Cup Qualifier Play-off", games.first().leagueName)
+    }
+
+    @Test fun onlySomeSportsKickOff() =
+        assertEquals(listOf(Sport.FOOTBALL, Sport.AMERICAN_FOOTBALL, Sport.RUGBY, Sport.RUGBY_LEAGUE), Sport.entries.filter(::kicksOff))
 }

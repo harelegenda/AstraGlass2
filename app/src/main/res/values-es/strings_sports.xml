@@ -12,7 +12,6 @@
     <string name="sports_favourites_title">Tus equipos y competiciones</string>
     <string name="sports_no_favourites">No hay partidos de tus equipos o competiciones este día. Elígelos en Equipos favoritos y Competiciones favoritas.</string>
     <string name="sports_no_games">No hay partidos este día.</string>
-    <string name="sports_no_other_games">No hay otros partidos este día.</string>
     <string name="sports_stats">Estadísticas / Todas las emisiones</string>
     <string name="sports_preview">Previa</string>
     <string name="sports_updated">Actualizado %1$s</string>

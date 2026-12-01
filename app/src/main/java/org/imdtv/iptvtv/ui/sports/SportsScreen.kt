@@ -82,6 +82,7 @@ import org.imdtv.iptvtv.data.sports.favouriteKey
 import org.imdtv.iptvtv.data.sports.favouriteName
 import org.imdtv.iptvtv.data.sports.favouriteTeamKey
 import org.imdtv.iptvtv.data.sports.favouritesFirst
+import org.imdtv.iptvtv.data.sports.kicksOff
 import org.imdtv.iptvtv.data.sports.shortScore
 import org.imdtv.iptvtv.data.sports.smallLogo
 import org.imdtv.iptvtv.data.sports.teamKey
@@ -177,12 +178,17 @@ internal fun startTime(g: Game) = if (g.timed) clockTime(g.start) else dayDate(g
 /** "19:45" before kick-off, ESPN's "63'" / "FT" after. */
 @Composable
 internal fun status(g: Game, day: java.time.LocalDate? = null): String {
+    // Five sets don't fit a card: the set being played (the sets won are by the names).
+    if (g.league.sport == Sport.TENNIS && g.state != GameState.PRE) return if (g.state == GameState.IN) g.detail.substringAfterLast(' ') else "Final"
     if (g.state != GameState.PRE) return g.detail
     if (!g.timed) return dayDate(g.start).substringBefore(' ')
     // ESPN's day is the US one: a game on another local day says which ("Wed 00:00").
     val local = java.time.Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     return if (day != null && local != day) dayDate(g.start).substringBefore(' ') + " " + clockTime(g.start) else clockTime(g.start)
 }
+
+/** A favourite's card in the box, for Back: the game's card below has its plain id. */
+private fun heroKey(g: Game) = "h" + g.id
 
 /** A league's row: live games first, then those still to kick off (soonest first), full time last (user, 26 Nov). */
 internal fun liveFirst(games: List<Game>) = games.sortedWith(compareBy({ when (it.state) { GameState.IN -> 0; GameState.PRE -> 1; GameState.POST -> 2 } }, { it.start }))
@@ -306,9 +312,8 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
         }
     }
     val all = fetched?.value.orEmpty()
-    // Top box: favourite teams' games only. Every other game is below, favourite leagues first (★) (user, 26 Nov).
+    // Top box: favourite teams' games. Every game, theirs too, is below, favourite leagues first (★) (user, 26 Nov and 1 Dec).
     val heroes = remember(all, s.sportsTeams, s.sportsTeamResults) { vm.heroes(all, s) }
-    val rest = remember(all, heroes) { all.filter { it !in heroes } }
     val favTeams = remember(s.sportsTeams) { s.sportsTeams.map(::favouriteTeamKey).toSet() }
     val back = remember { FocusRequester() }
     val paneFocus = remember { FocusRequester() }
@@ -316,13 +321,16 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     // The card OK was pressed on (no followed games): Down from Watch full screen returns to it.
     val fromCard = remember { FocusRequester() }
     var cameFrom by remember { mutableStateOf<String?>(null) }
+    val boxH = 212.dp
     val favScroll = rememberScrollState()
     var heroFocused by remember { mutableStateOf(false) }
     // A game moved onto (or previewed) joins the box under the favourites: Up from its card reaches its Stats, Up again the favourite.
     val box = remember(heroes, pane, vm.paneManual) { if (heroes.isEmpty()) heroes else boxGames(heroes, pane?.game.takeIf { vm.paneManual }) }
     val browsed = box.lastOrNull()?.takeIf { box.size > heroes.size }?.id
-    // maxValue: the scroll range grows a frame after the card joins.
-    LaunchedEffect(browsed, favScroll.maxValue) { if (browsed != null && !heroFocused) favScroll.scrollTo(favScroll.maxValue) }
+    // The picked game's card is the one showing, a favourite's too. maxValue: the scroll range grows a frame after a card joins.
+    val picked = if (vm.paneManual) box.indexOfFirst { it.id == pane?.game?.id } else -1
+    val cardStep = with(androidx.compose.ui.platform.LocalDensity.current) { (boxH - 20.dp + 8.dp).toPx() }
+    LaunchedEffect(picked, favScroll.maxValue) { if (picked >= 0 && !heroFocused) favScroll.scrollTo((picked * cardStep).toInt()) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A card held in focus for a moment previews its game if a channel shows it now (no Preview buttons).
     var dwell by remember { mutableStateOf<Game?>(null) }
@@ -355,7 +363,6 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
         }
 
     // Favourites box: the whole width, the preview inside it on the right.
-    val boxH = 212.dp
     val previewH = boxH - 20.dp
     val previewW = previewH * 16 / 9
     Box(Modifier.padding(start = 24.dp, top = 136.dp, end = 24.dp).height(boxH).fillMaxWidth().panel()) {
@@ -378,18 +385,20 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                             LaunchedEffect(g.id, g.state, g.start) { vm.watchLineups(g) }
                             Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(previewH).fillMaxWidth(),
                                 if (g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
-                                if (g.id == vm.lastFocusedGame && g.id != browsed) Modifier.focusRequester(back) else Modifier, // the browsed one's card has it
+                                if (heroKey(g) == vm.lastFocusedGame) Modifier.focusRequester(back) else Modifier,
                                 onFocused = { on ->
                                     heroFocused = on
-                                    if (on) { vm.lastFocusedGame = g.id; dwell = null; if (s.sportsFocusPreview && g.id != browsed) vm.focusHero(g, strip) }
+                                    if (on) { vm.lastFocusedGame = heroKey(g); dwell = null; if (s.sportsFocusPreview && g.id != browsed) vm.focusHero(g, strip) }
                                 }) { onMatch(g) }
                         }
                     }
                 }
             }
-            // More games below: only while the favourite team's card has focus.
-            if (heroFocused && box.size > 1) Text("▾", fontSize = 16.sp, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).offset(y = 9.dp)
+            // Cards above (the favourite, from a game browsed below) always show their arrow; those below only while a card has focus.
+            @Composable fun Arrow(text: String, m: Modifier) = Text(text, fontSize = 16.sp, color = Color.White, modifier = m
                 .clip(RoundedCornerShape(8.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 14.dp))
+            if (box.size > 1 && favScroll.canScrollBackward) Arrow("▴", Modifier.align(Alignment.TopCenter).offset(y = (-9).dp))
+            if (box.size > 1 && heroFocused && favScroll.canScrollForward) Arrow("▾", Modifier.align(Alignment.BottomCenter).offset(y = 9.dp))
         }
         // Preview pane: the channel showing the game, else its score card. OK = full screen.
         val tv = pane?.tv?.takeIf { it.liveAt(System.currentTimeMillis()) }
@@ -430,9 +439,9 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
 
     // All matches: league sections; only this part scrolls, so the preview stays put.
     Box(Modifier.padding(start = 24.dp, top = 356.dp, end = 24.dp, bottom = 12.dp).fillMaxSize().panel().padding(horizontal = 12.dp, vertical = 6.dp)) {
-        if (fetched != null && rest.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.sports_no_games else R.string.sports_no_other_games), fontSize = 12.sp,
+        if (fetched != null && all.isEmpty()) Text(stringResource(R.string.sports_no_games), fontSize = 12.sp,
             color = colors.muted, modifier = Modifier.align(Alignment.Center))
-        val sections = remember(rest, s.sportsLeagues) { rest.groupBy { it.league.sport.key + it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
+        val sections = remember(all, s.sportsLeagues) { all.groupBy { it.league.sport.key + it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
             .sortedBy { it.second.first().league.id !in s.sportsLeagues } }
         // Each league is exactly 76 dp (16 heading + 4 + 56 cards) and two plus their gap fill the panel, so no row is cut off at the bottom.
         // Exactly four cards across: with scroll-only-if-needed, moving along shifts by whole cards, none half off the edge.
@@ -557,7 +566,7 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
             when (g.state) {
                 GameState.PRE -> if (!g.timed) Text(startTime(g), style = big, color = Color.White)
                 else if (g.race != null) Countdown(g.start, R.string.sports_starts_in, big, Color.White) else {
-                    Countdown(g.start, R.string.sports_kickoff_in, big, Color.White)
+                    Countdown(g.start, if (kicksOff(g.league.sport)) R.string.sports_kickoff_in else R.string.sports_starts_in, big, Color.White)
                     when {
                         g.league.sport != Sport.FOOTBALL || g.league.sdb -> Unit   // only ESPN's football has lineups
                         lineupsOut -> Text(stringResource(R.string.sports_lineups_out), style = small, color = colors.accent)
@@ -632,7 +641,9 @@ private fun TeamsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
                     items(list.sortedBy { it.name }, key = { it.id }) { t ->
                         val key = favouriteKey(sport, t.id, t.name)
                         val on = s.sportsTeams.any { favouriteTeamKey(it) == teamKey(sport, t.id) }
-                        FocusBox({ vm.update { st -> st.copy(sportsTeams = if (on) st.sportsTeams.filterNot { favouriteTeamKey(it) == teamKey(sport, t.id) }.toSet() else st.sportsTeams + key) } }) { f ->
+                        FocusBox({ vm.update { st -> st.copy(sportsTeams = if (on) st.sportsTeams.filterNot { favouriteTeamKey(it) == teamKey(sport, t.id) }.toSet() else st.sportsTeams + key,
+                            // A followed-only competition has no games to show until it's followed.
+                            sportsLeagues = league?.takeIf { !on && it.optIn }?.let { st.sportsLeagues + it.id } ?: st.sportsLeagues) } }) { f ->
                             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else colors.cell).padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 Badge(t.logo, 20.dp)

@@ -109,7 +109,9 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
             val soon = System.currentTimeMillis() + 90_000
             val quiet = if (sports.size == 1 || games.value?.stale != false) emptySet() else
                 leagues.toSet() - games.value!!.value.filter { it.state == GameState.IN || it.state == GameState.PRE && it.start < soon }.map { it.league }.toSet()
+            val asked = System.currentTimeMillis()
             val got = espn.day(leagues, LocalDate.now().plusDays(offset.toLong()), quiet = quiet)
+            android.util.Log.i("SportsHub", "day +$offset: ${leagues.size} leagues, ${got?.value?.size} games in ${System.currentTimeMillis() - asked} ms")
             if (got != null) games.value = got
             failed.value = got == null && games.value == null
             autoPane(strip)
@@ -117,7 +119,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
             val now = System.currentTimeMillis()
             val nextKickOff = list.filter { it.state == GameState.PRE && it.start > now }.minOfOrNull { it.start }
             val wait = when {
-                got == null -> 60_000L // offline: try again soon
+                got == null || got.stale -> 60_000L // offline, or some league refused: try again soon
                 list.any { it.state == GameState.IN } -> 60_000L
                 nextKickOff != null -> (nextKickOff - now + 30_000).coerceIn(60_000L, 15 * 60_000L)
                 else -> 15 * 60_000L

@@ -91,12 +91,12 @@ val LEAGUES = listOf(
     extra("eng.w.1", "Women's Super League", Region.ENGLAND), extra("esp.2", "LaLiga 2", Region.SPAIN), extra("ger.2", "2. Bundesliga", Region.GERMANY),
     extra("ita.2", "Serie B", Region.ITALY), extra("fra.2", "Ligue 2", Region.FRANCE),
     extra("ned.1", "Eredivisie", Region.NETHERLANDS), extra("por.1", "Primeira Liga", Region.PORTUGAL), extra("por.taca.portugal", "Taça de Portugal", Region.PORTUGAL, cup = true),
-    extra("bel.1", "Pro League", Region.BELGIUM), extra("tur.1", "Süper Lig", Region.TURKEY), extra("gre.1", "Super League", Region.GREECE),
-    extra("aut.1", "Bundesliga", Region.AUSTRIA), extra("den.1", "Superliga", Region.DENMARK), extra("nor.1", "Eliteserien", Region.NORWAY), extra("swe.1", "Allsvenskan", Region.SWEDEN),
+    extra("bel.1", "Belgian Pro League", Region.BELGIUM), extra("tur.1", "Süper Lig", Region.TURKEY), extra("gre.1", "Greek Super League", Region.GREECE),
+    extra("aut.1", "Austrian Bundesliga", Region.AUSTRIA), extra("den.1", "Danish Superliga", Region.DENMARK), extra("nor.1", "Eliteserien", Region.NORWAY), extra("swe.1", "Allsvenskan", Region.SWEDEN),
     extra("usa.1", "MLS", Region.USA), extra("usa.nwsl", "NWSL", Region.USA), extra("mex.1", "Liga MX", Region.MEXICO),
-    extra("bra.1", "Brasileirão", Region.BRAZIL), extra("arg.1", "Liga Profesional", Region.ARGENTINA),
-    extra("aus.1", "A-League Men", Region.AUSTRALIA), extra("jpn.1", "J.League", Region.JAPAN), extra("chn.1", "Super League", Region.CHINA),
-    extra("ind.1", "Indian Super League", Region.INDIA), extra("rsa.1", "Premiership", Region.SOUTH_AFRICA),
+    extra("bra.1", "Brasileirão", Region.BRAZIL), extra("arg.1", "Argentine Liga Profesional", Region.ARGENTINA),
+    extra("aus.1", "A-League Men", Region.AUSTRALIA), extra("jpn.1", "J.League", Region.JAPAN), extra("chn.1", "Chinese Super League", Region.CHINA),
+    extra("ind.1", "Indian Super League", Region.INDIA), extra("rsa.1", "South African Premiership", Region.SOUTH_AFRICA),
     extra("uefa.wchampions", "Women's Champions League", Region.EUROPE, cup = true, table = true), extra("uefa.super_cup", "UEFA Super Cup", Region.EUROPE, cup = true),
     extra("conmebol.libertadores", "Copa Libertadores", Region.INTERNATIONAL, cup = true, table = true), extra("conmebol.sudamericana", "Copa Sudamericana", Region.INTERNATIONAL, cup = true, table = true),
     extra("concacaf.champions", "CONCACAF Champions Cup", Region.INTERNATIONAL, cup = true), extra("caf.champions", "CAF Champions League", Region.INTERNATIONAL, cup = true, table = true),
@@ -222,6 +222,9 @@ fun tableColumns(s: Sport): List<String> = when (s) {
 /** [abbr]: ESPN's short heading for each stat name ("winPercent" → "PCT"). */
 data class Table(val name: String, val rows: List<TableRow>, val abbr: Map<String, String> = emptyMap())
 
+/** The sports that start with a kick-off; the others just start. */
+fun kicksOff(s: Sport) = s == Sport.FOOTBALL || s == Sport.AMERICAN_FOOTBALL || s == Sport.RUGBY || s == Sport.RUGBY_LEAGUE
+
 /** A cached or fresh answer; [stale] = the network failed and this is the last good copy from [updatedAt]. */
 data class Fetched<T>(val value: T, val updatedAt: Long, val stale: Boolean)
 
@@ -261,7 +264,7 @@ private fun side(c: JsonElement): Side? {
 /** One scoreboard response → its games; a game that doesn't parse is skipped. */
 fun parseScoreboard(root: JsonElement, league: League): List<Game> {
     val l = root.first("leagues")
-    val leagueName = l.s("name") ?: league.name
+    val leagueName = l.s("name")?.takeIf { league.sport != Sport.RUGBY_LEAGUE } ?: league.name // ESPN calls the NRL "Rugby League"
     val leagueLogo = l.first("logos").s("href")
     return root.a("events").mapNotNull { e -> runCatching { game(e, e.first("competitions"), league, leagueName, leagueLogo) }.getOrNull() }
 }
@@ -515,19 +518,41 @@ internal fun sdbMayPlay(next: JsonElement, day: LocalDate): Boolean =
     next.a("events").any { e -> e.s("dateEvent")?.let { d -> runCatching { LocalDate.parse(d) <= day.plusDays(3) }.getOrDefault(true) } ?: true }
 
 /** The free key gives at most [SDB_CAP] events a day, but a round whole: the rounds (number, season) a full day's events are in. */
-// shortcut: boxing numbers every card as a round of its own, so a day's fourth card isn't shown; ask for the next numbers if that happens
 internal fun sdbRounds(day: JsonElement): List<Pair<String, String>> = day.a("events").takeIf { it.size >= SDB_CAP }.orEmpty().mapNotNull { e ->
     val r = e.s("intRound")?.takeIf { it.isNotEmpty() && it != "0" }; val s = e.s("strSeason")?.takeIf { it.isNotEmpty() }
     if (r == null || s == null) null else r to s
-}.distinct().takeIf { it.size < SDB_CAP }.orEmpty()
+}.distinct()
+
+/** Every event in a round of its own (boxing: the season's cards in number order): the full day's others have the numbers either side. */
+internal fun roundPerEvent(rounds: List<Pair<String, String>>) = rounds.size >= SDB_CAP
 
 private const val SDB_CAP = 3
+/** More cards than this either side of the three known ones: not looked for. */
+private const val SDB_MORE_CARDS = 4
 
 /** Cricket's header feed: every current series at once. */
 fun parseCricket(root: JsonElement, league: League): List<Game> = root.first("sports").a("leagues").flatMap { l ->
     val name = l.s("name") ?: return@flatMap emptyList()
     l.a("events").mapNotNull { e -> runCatching { game(e, e, league, name, null) }.getOrNull()?.copy(series = l.s("id")) }
 }
+
+private val YOUTH = Regex("\\b(Under-?\\d+|U-?\\d\\d)", RegexOption.IGNORE_CASE)
+
+/** One date of ESPN's cricket panel: every series, so youth, club and unclassed matches and undrawn teams are left out; internationals first. */
+fun parseCricketPanel(root: JsonElement, league: League): List<Game> = root.a("scores").flatMap { s ->
+    val l = s.first("leagues")
+    val name = l.s("name") ?: return@flatMap emptyList()
+    s.a("events").mapNotNull { e ->
+        runCatching {
+            val c = e.first("competitions")
+            val cls = c.o("class")
+            val teams = c.a("competitors").map { it.o("team").s("displayName").orEmpty() }
+            if (YOUTH.containsMatchIn(name) || teams.any { YOUTH.containsMatchIn(it) || it == "TBA" || it == "TBC" || it.endsWith(" Club") } ||
+                cls.s("generalClassCard").orEmpty().startsWith("Other")) return@runCatching null
+            game(e, c, league, name, null)?.copy(series = l.s("id"))?.let { ((cls.s("internationalClassId")?.toIntOrNull() ?: 0) > 0) to it }
+        }.getOrNull()
+    }
+}.sortedBy { !it.first }.map { it.second }
 
 /** A match is on its first day and, as a Test lasts five, on [today] while it's being played (#68). */
 internal fun cricketOn(g: Game, day: LocalDate, today: LocalDate, zone: java.time.ZoneId) =
@@ -728,6 +753,11 @@ internal class RequestLimit(private val max: Int = 8, private val windowMs: Long
 }
 
 class EspnClient(private val http: OkHttpClient, private val json: Json, private val cacheDir: File) {
+    /** All sports asks for over 50 leagues at once: too many answers to hold and parse together on a small box. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val few = Dispatchers.IO.limitedParallelism(6)
+    /** Games after midnight, by the day before's URL: when read, and those on the day shown. Kept so a busy day's answer isn't read again every minute. */
+    private val spills = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Game>>>()
     private val sdbLimit = RequestLimit()
     /** ESPN states no limit; only its own "slow down" (429, or 403 as a block looks) pauses it. */
     private val espnLimit = RequestLimit(max = Int.MAX_VALUE)
@@ -738,7 +768,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     /** The URL's body, cached per URL; on failure the last good copy (stale), else the error. */
     /** [cacheOnly]: the last saved answer (stale), no network; throws when there is none. */
     /** [maxAgeMs]: a saved answer younger than this is used as it is, without asking ESPN again (#58: fewer requests, faster pages). */
-    private suspend fun get(url: String, cacheOnly: Boolean = false, maxAgeMs: Long = 0): Fetched<JsonElement> = withContext(Dispatchers.IO) {
+    private suspend fun get(url: String, cacheOnly: Boolean = false, maxAgeMs: Long = 0): Fetched<JsonElement> = withContext(few) {
         val file = File(cacheDir, "%08x".format(url.hashCode()) + ".json")
         try {
             if (cacheOnly) throw java.io.IOException("cache only")
@@ -766,7 +796,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     /** One day's games of [leagues], fetched in parallel; a league that fails (and has no cache) is left out. Null = all failed. */
     /** [cacheOnly]: the last saved answers only, to show at once while the network answers. */
     /** [quiet]: leagues with nothing on now, asked again only once their saved answer is 10 min old. */
-    suspend fun day(leagues: List<League>, day: LocalDate, cacheOnly: Boolean = false, quiet: Set<League> = emptySet()): Fetched<List<Game>>? = coroutineScope {
+    suspend fun day(leagues: List<League>, day: LocalDate, cacheOnly: Boolean = false, quiet: Set<League> = emptySet()): Fetched<List<Game>>? = withContext(Dispatchers.Default) {
         // Results from before yesterday don't change (the standings' form reads up to four weeks of days); ESPN's day is US time.
         // Golf: a tournament runs for days, and its match page asks for its first day.
         val past = if (day < LocalDate.now().minusDays(1)) Long.MAX_VALUE else 0L
@@ -778,7 +808,11 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
         val parts = leagues.map { l ->
             async {
                 runCatching {
-                    if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge(l)).let { f ->
+                    // Days ahead: the panel of every series (its days are each ground's own, so the ones either side too).
+                    if (l.sport == Sport.CRICKET && day > LocalDate.now()) (-1L..1L).mapNotNull { d ->
+                        runCatching { get("https://site.web.api.espn.com/apis/site/v2/sports/cricket/scorepanel?dates=${DAY.format(day.plusDays(d))}", cacheOnly, 30 * 60_000L) }.getOrNull()
+                    }.let { fs -> Fetched(fs.flatMap { parseCricketPanel(it.value, l) }.filter { localDay(it.start, zone) == day }.distinctBy { it.id }, fs.minOf { it.updatedAt }, fs.any { it.stale }) }
+                    else if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge(l)).let { f ->
                         Fetched(parseCricket(f.value, l).filter { cricketOn(it, day, LocalDate.now(), java.time.ZoneId.systemDefault()) }, f.updatedAt, f.stale)
                     } else if (l.sport == Sport.F1) get("$site/${l.sport.path}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge(l)).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
@@ -791,9 +825,14 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
                         fun spill(root: JsonElement) = games(root).filter { g -> localDay(g.start, zone) == day }
                         val before = if (day < LocalDate.now() || !startsTheDayBefore(l, offset)) emptyList() else runCatching {
                             val url = board(l, day.minusDays(1))
-                            val saved = runCatching { get(url, cacheOnly = true) }.getOrNull()
-                            val age = saved?.let { s -> spillMaxAge(spill(s.value), System.currentTimeMillis()) } ?: 0L
-                            spill(get(url, cacheOnly, age).value)
+                            val now = System.currentTimeMillis()
+                            val kept = spills["$day $url"]?.takeIf { (read, list) -> now - read < spillMaxAge(list, now) }?.second
+                            kept ?: run {
+                                val saved = runCatching { get(url, cacheOnly = true) }.getOrNull()?.let { s -> Fetched(spill(s.value), s.updatedAt, s.stale) }
+                                if (saved != null && (cacheOnly || now - saved.updatedAt < spillMaxAge(saved.value, now))) saved.also { s -> spills["$day $url"] = s.updatedAt to s.value }.value
+                                else if (cacheOnly) emptyList()
+                                else get(url).let { f2 -> spill(f2.value).also { s -> spills["$day $url"] = f2.updatedAt to s } }
+                            }
                         }.getOrDefault(emptyList())
                         Fetched((games(it.value) + before).distinctBy { g -> g.id }, it.updatedAt, it.stale)
                     }
@@ -813,8 +852,21 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             ?.let { if (!it.stale && !sdbMayPlay(it.value, day)) return Fetched(emptyList(), it.updatedAt, false) }
         val age = sdbMaxAge(saved, day, today)
         val f = get(url, cacheOnly, age)
-        val rounds = sdbRounds(f.value).mapNotNull { (r, s) -> runCatching { get("$SDB/eventsround.php?id=${l.slug}&r=$r&s=$s", cacheOnly, age) }.getOrNull() }
-            .flatMap { it.value.a("events") }.filter { it.s("dateEvent") == day.toString() }
+        suspend fun round(r: Any, s: String) = runCatching { get("$SDB/eventsround.php?id=${l.slug}&r=$r&s=$s", cacheOnly, age) }.getOrNull()
+            ?.value.a("events").filter { it.s("dateEvent") == day.toString() }
+        val full = sdbRounds(f.value)
+        val rounds = if (!roundPerEvent(full)) full.flatMap { (r, s) -> round(r, s) } else {
+            val known = full.mapNotNull { it.first.toIntOrNull() }
+            // The numbers between, then outwards until one is another day's.
+            fun numbers(from: Int, step: Int) = generateSequence(from + step) { it + step }.take(SDB_MORE_CARDS)
+            val found = ((known.min()..known.max()) - known.toSet()).take(SDB_MORE_CARDS).flatMap { round(it, full[0].second) }.toMutableList()
+            for (way in listOf(numbers(known.max(), 1), numbers(known.min(), -1))) for (n in way) {
+                val cards = if (n > 0) round(n, full[0].second) else emptyList()
+                if (cards.isEmpty()) break
+                found += cards
+            }
+            found
+        }
         return Fetched(parseSportsDb(JsonObject(mapOf("events" to JsonArray(f.value.a("events") + rounds))), l).distinctBy { it.id }, f.updatedAt, f.stale)
     }
 

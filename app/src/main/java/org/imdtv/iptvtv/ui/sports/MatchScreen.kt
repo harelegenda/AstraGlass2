@@ -166,7 +166,7 @@ private fun TeamsPanel(g: Game, teams: List<TeamSheet>, staleSince: Long?, modif
                     }
                     if (g.state != GameState.PRE && !below) Score(Alignment.End, Modifier.padding(start = 6.dp))
                 }
-                Text(stringResource(R.string.sports_recent_form), fontSize = 11.sp, color = colors.muted, modifier = Modifier.padding(top = 6.dp, bottom = 3.dp))
+                if (t.form.isNotEmpty()) Text(stringResource(R.string.sports_recent_form), fontSize = 11.sp, color = colors.muted, modifier = Modifier.padding(top = 6.dp, bottom = 3.dp))
                 t.form.take(5).forEach { f ->
                     Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(f.result, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
