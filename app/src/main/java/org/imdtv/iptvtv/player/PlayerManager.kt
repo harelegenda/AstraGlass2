@@ -340,7 +340,7 @@ class PlayerManager(private val context: Context) {
             if (url == null || vod) return
             handler.postDelayed(this, WATCH_MS)
             // Paused for as long as is kept: goes on from there, before the picture's place is dropped.
-            if (shift != null && !player.playWhenReady) shiftState()?.let { (behind, most) -> if (behind >= most - 5_000 && most > 60_000) { shiftTo(0); player.playWhenReady = true } }
+            if (shift != null && !player.playWhenReady) shiftState()?.let { (behind, most) -> if (behind >= most - 5_000 && most > 60_000) { if (shift is Timeshift) shiftTo(0); player.playWhenReady = true } }
             // IDLE = a retry is pending; not playing = paused on purpose.
             if (player.playbackState == Player.STATE_IDLE || !player.playWhenReady) return stall.reset()
             if (stall.update(player.currentPosition, android.os.SystemClock.elapsedRealtime())) {
@@ -385,8 +385,19 @@ class PlayerManager(private val context: Context) {
         // A live .ts stream reconnects by itself when the provider ends or stalls the connection (LiveTsDataSource).
         val liveTs = !vod && spec == null && android.net.Uri.parse(req.url).lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
         closeShift()
-        val keepBytes = if (liveTs && timeshiftMinutes > 0 && !shiftBroken) shiftRoom() else 0L
+        // Live pause (#79) keeps HLS channels too, through a playlist of its own.
+        val liveHls = !vod && spec == null && androidx.media3.common.util.Util.inferContentType(android.net.Uri.parse(req.url)) == C.CONTENT_TYPE_HLS
+        val keepBytes = if ((liveTs || liveHls) && timeshiftMinutes > 0 && !shiftBroken) shiftRoom() else 0L
         val upstream = when {
+            keepBytes > 0 && liveHls -> {
+                val meter = androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(context)
+                http.setTransferListener(meter)
+                lateinit var hls: HlsShift
+                hls = HlsShift(java.io.File(shiftDir, "${System.nanoTime()}"), http, android.net.Uri.parse(req.url), timeshiftMinutes * 60_000L, keepBytes,
+                    { meter.bitrateEstimate }, { handler.post { if (shift === hls) { Log.i(TAG, "live pause: not on this stream"); start() } } })
+                shift = hls.start()
+                androidx.media3.datasource.DataSource.Factory { hls.source() }
+            }
             keepBytes > 0 -> {
                 val ts = Timeshift(java.io.File(shiftDir, "${System.nanoTime()}"), LiveTsDataSource(http.createDataSource()),
                     androidx.media3.datasource.DataSpec(android.net.Uri.parse(req.url)), timeshiftMinutes * 60_000L, keepBytes).start()
@@ -408,12 +419,12 @@ class PlayerManager(private val context: Context) {
         spec?.let { factory.setDrmSessionManagerProvider(drmSessions(it, http)) }
         // A stream format with no module in the app (e.g. Smooth Streaming) throws here: report it, don't crash.
         val source = try {
-            factory.createMediaSource(mediaItem(req.url, spec))
+            factory.createMediaSource(mediaItem(if (shift is HlsShift) "${HlsShift.ROOT}/index.m3u8" else req.url, spec))
         } catch (e: IllegalStateException) {
             Log.w(TAG, "unsupported stream format ${tail(url)}", e)
             return fail(context.getString(R.string.live_err_unsupported_format), e, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)
         }
-        if (shift != null) shiftSource = { factory.createMediaSource(mediaItem(req.url, spec)) }
+        if (shift is Timeshift) shiftSource = { factory.createMediaSource(mediaItem(req.url, spec)) }
         val at = startAt; startAt = 0 // once: a later reload of this stream (retry) is not a resume
         if (at > 0) player.setMediaSource(source, at) else player.setMediaSource(source)
         player.prepare()
@@ -423,7 +434,7 @@ class PlayerManager(private val context: Context) {
     /** #79 Live pause: minutes of the live channel kept on disk, 0 = off. Applies from the next stream. */
     var timeshiftMinutes = 0
     private val shiftDir = java.io.File(context.cacheDir, "timeshift")
-    private var shift: Timeshift? = null
+    private var shift: LiveBuffer? = null
         set(v) { field = v; _shifting.value = v != null }
     private val _shifting = MutableStateFlow(false)
     /** The channel playing can be paused and rewound. */
@@ -434,21 +445,26 @@ class PlayerManager(private val context: Context) {
     private var shiftBase: Long? = null
     private var shiftSource: (() -> androidx.media3.exoplayer.source.MediaSource)? = null
 
-    /** Half the free space (1 GB always left), 0 when that is too little to be worth it. */
-    private fun shiftRoom(): Long = context.cacheDir.usableSpace.let { minOf(it / 2, it - (1L shl 30)) }.takeIf { it >= 256L shl 20 } ?: 0L
+    private fun shiftRoom(): Long = shiftRoom(context.cacheDir.usableSpace)
 
     private fun closeShift() {
-        shift?.let { if (it.diskFailed) { Log.w(TAG, "live pause: storage failed, playing without it"); shiftBroken = true }; it.close() }
+        shift?.let { if (it.broken) { Log.w(TAG, "live pause: can't be kept, playing without it"); shiftBroken = true }; it.close() }
         shift = null; shiftSource = null; shiftBase = null; shiftFrom = 0
     }
 
     /** When what is on screen arrived. */
-    private fun shiftPlayhead(): Long? = (shiftBase ?: shift?.began)?.plus(player.currentPosition)
+    private fun shiftPlayhead(): Long? = (shiftBase ?: (shift as? Timeshift)?.began)?.plus(player.currentPosition)
 
     /** How far behind live the picture is, and how far back it can go (both ms behind now); null = no live pause here. */
     fun shiftState(now: Long = System.currentTimeMillis()): Pair<Long, Long>? {
+        (shift as? HlsShift)?.let { s ->
+            val w = hlsWindow() ?: return null
+            // The player's normal place is three segments from the end, and the end is up to one old.
+            val most = w.durationMs + (now - s.edgeAt) - 4 * s.targetMs
+            return (most - player.currentPosition).coerceAtLeast(0) to most.coerceAtLeast(0)
+        }
         val at = shiftPlayhead() ?: return null
-        return (now - at).coerceAtLeast(0) to (now - (shift?.oldest ?: return null))
+        return (now - at).coerceAtLeast(0) to (now - ((shift as? Timeshift)?.oldest ?: return null))
     }
 
     fun shiftPause(on: Boolean) {
@@ -458,11 +474,26 @@ class PlayerManager(private val context: Context) {
     }
 
     /** Moves the picture by [ms] (- = back), within what is kept; forward at most to live. */
-    fun shiftBy(ms: Long) { shiftPlayhead()?.let { shiftTo(it + ms) } }
-    fun shiftToLive() { shiftTo(Long.MAX_VALUE); player.playWhenReady = true }
+    fun shiftBy(ms: Long) {
+        if (shift is HlsShift) return hlsSeek(player.currentPosition + ms)
+        shiftPlayhead()?.let { shiftTo(it + ms) } }
+    fun shiftToLive() { if (shift is HlsShift) hlsSeek(Long.MAX_VALUE) else shiftTo(Long.MAX_VALUE); player.playWhenReady = true }
+
+    /** The live window the player has of an HLS channel: everything kept. */
+    private fun hlsWindow(): androidx.media3.common.Timeline.Window? =
+        player.currentTimeline.takeIf { !it.isEmpty }?.getWindow(0, androidx.media3.common.Timeline.Window())?.takeIf { it.isLive && it.durationMs != C.TIME_UNSET }
+
+    private fun hlsSeek(to: Long) {
+        val w = hlsWindow() ?: return
+        // Not the very oldest segment: it may be dropped before it is read.
+        val oldest = (shift as HlsShift).targetMs
+        if (to >= w.defaultPositionMs) player.seekToDefaultPosition() else player.seekTo(to.coerceAtLeast(minOf(oldest, w.defaultPositionMs)))
+        stall.reset()
+        Log.i(TAG, "live pause: ${(shiftState()?.first ?: 0) / 1000} s behind ${tail(url)}")
+    }
 
     private fun shiftTo(time: Long) {
-        val s = shift ?: return
+        val s = shift as? Timeshift ?: return
         val live = System.currentTimeMillis() - LIVE_MS // enough data to start at once
         val (offset, at) = s.at(time.coerceAtMost(live)) ?: return
         shiftFrom = offset; shiftBase = at
@@ -697,3 +728,5 @@ private class StreamAspectVideoRenderer(
     private companion object { const val SAR_W = "sar-width"; const val SAR_H = "sar-height" }
 }
 
+/** Live pause (#79): half the [free] space (400 MB always left: an 8 GB Chromecast has ~640 MB), 0 when that is too little to be worth it. */
+internal fun shiftRoom(free: Long): Long = minOf(free / 2, free - (400L shl 20)).takeIf { it >= 128L shl 20 } ?: 0L

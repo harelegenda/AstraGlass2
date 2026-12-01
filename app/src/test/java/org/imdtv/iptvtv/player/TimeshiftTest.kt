@@ -95,6 +95,12 @@ class TimeshiftTest {
         t.close()
     }
 
+    @Test fun room() {
+        assertEquals(242L shl 20, shiftRoom(642L shl 20))
+        assertEquals(0L, shiftRoom(500L shl 20))
+        assertEquals(4L shl 30, shiftRoom(8L shl 30))
+    }
+
     @Test fun labels() {
         assertEquals("-2:35", org.imdtv.iptvtv.ui.shiftLabel(155_000))
         assertEquals("-1:02:05", org.imdtv.iptvtv.ui.shiftLabel(3_725_000))

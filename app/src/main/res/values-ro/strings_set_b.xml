@@ -373,7 +373,7 @@
     <string name="set_b_external_player">Player extern</string>
     <string name="set_b_external_player_expl">Deschide filmele și serialele în altă aplicație video. Canale live: ține apăsat OK › Player extern. Poziția nu se salvează</string>
     <string name="set_b_timeshift">Pauză și derulare în direct</string>
-    <string name="set_b_timeshift_expl">Păstrează canalul urmărit în memoria acestui dispozitiv (circa 4 GB pe oră în HD), ca să poți pune pauză și să revii. Funcționează cu canale MPEG-TS (.ts), de la următorul canal deschis</string>
+    <string name="set_b_timeshift_expl">Păstrează canalul urmărit în memoria acestui dispozitiv (circa 4 GB pe oră în HD), ca să poți pune pauză și să revii. Funcționează cu canale MPEG-TS (.ts) și HLS (.m3u8), de la următorul canal deschis. Păstrează mai puțin sau nimic când spațiul e aproape plin.</string>
     <string name="set_b_timeshift_min">%1$d min</string>
     <string name="set_b_stremio_addon_add">Adaugă extensii prin URL</string>
     <string name="set_b_stremio_addon_add_expl">Pentru Nuvio și alți utilizatori de extensii Stremio: fără cont</string>

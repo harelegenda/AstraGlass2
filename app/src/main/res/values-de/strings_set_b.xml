@@ -373,7 +373,7 @@
     <string name="set_b_external_player">Externer Player</string>
     <string name="set_b_external_player_expl">Filme und Serien in einer anderen Player-App öffnen. Live-Sender: OK halten › Externer Player. Die Position wird nicht gespeichert</string>
     <string name="set_b_timeshift">Live-Pause und Zurückspulen</string>
-    <string name="set_b_timeshift_expl">Speichert den laufenden Sender auf diesem Gerät (etwa 4 GB pro Stunde in HD), damit du pausieren und zurückspulen kannst. Für MPEG-TS-Sender (.ts), ab dem nächsten geöffneten Sender</string>
+    <string name="set_b_timeshift_expl">Speichert den laufenden Sender auf diesem Gerät (etwa 4 GB pro Stunde in HD), damit du pausieren und zurückspulen kannst. Für MPEG-TS- (.ts) und HLS-Sender (.m3u8), ab dem nächsten geöffneten Sender. Bei fast vollem Speicher wird weniger oder nichts gespeichert.</string>
     <string name="set_b_timeshift_min">%1$d Minuten</string>
     <string name="set_b_stremio_addon_add">Add-ons per URL hinzufügen</string>
     <string name="set_b_stremio_addon_add_expl">Für Nuvio und andere Nutzer von Stremio-Add-ons: ohne Konto</string>

@@ -373,7 +373,7 @@
     <string name="set_b_external_player">Lettore esterno</string>
     <string name="set_b_external_player_expl">Apri film e serie in un’altra app video. Canali in diretta: tieni premuto OK › Lettore esterno. La posizione non viene salvata</string>
     <string name="set_b_timeshift">Pausa e riavvolgimento in diretta</string>
-    <string name="set_b_timeshift_expl">Conserva il canale che guardi nella memoria di questo dispositivo (circa 4 GB l\'ora in HD) per mettere in pausa e tornare indietro. Funziona con i canali MPEG-TS (.ts), dal prossimo canale aperto</string>
+    <string name="set_b_timeshift_expl">Conserva il canale che guardi nella memoria di questo dispositivo (circa 4 GB l\'ora in HD) per mettere in pausa e tornare indietro. Funziona con i canali MPEG-TS (.ts) e HLS (.m3u8), dal prossimo canale aperto. Conserva meno, o nulla, se lo spazio è quasi esaurito.</string>
     <string name="set_b_timeshift_min">%1$d minuti</string>
     <string name="set_b_stremio_addon_add">Aggiungi componenti tramite URL</string>
     <string name="set_b_stremio_addon_add_expl">Per Nuvio e altri utenti di componenti Stremio: senza account</string>

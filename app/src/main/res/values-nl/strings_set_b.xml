@@ -373,7 +373,7 @@
     <string name="set_b_external_player">Externe speler</string>
     <string name="set_b_external_player_expl">Open films en series in een andere video-app. Live zenders: houd OK ingedrukt › Externe speler. Waar je was wordt niet bewaard</string>
     <string name="set_b_timeshift">Live pauzeren en terugspoelen</string>
-    <string name="set_b_timeshift_expl">Bewaart de zender die je bekijkt op de opslag van dit apparaat (ongeveer 4 GB per uur in HD), zodat je kunt pauzeren en teruggaan. Werkt met MPEG-TS-zenders (.ts), vanaf de volgende zender die je opent</string>
+    <string name="set_b_timeshift_expl">Bewaart de zender die je bekijkt op de opslag van dit apparaat (ongeveer 4 GB per uur in HD), zodat je kunt pauzeren en teruggaan. Werkt met MPEG-TS- (.ts) en HLS-zenders (.m3u8), vanaf de volgende zender die je opent. Bewaart minder, of niets, als de opslag bijna vol is.</string>
     <string name="set_b_timeshift_min">%1$d minuten</string>
     <string name="set_b_stremio_addon_add">Add-ons via URL toevoegen</string>
     <string name="set_b_stremio_addon_add_expl">Voor Nuvio en andere gebruikers van Stremio-add-ons: geen account nodig</string>

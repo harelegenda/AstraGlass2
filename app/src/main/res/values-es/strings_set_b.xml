@@ -373,7 +373,7 @@
     <string name="set_b_external_player">Reproductor externo</string>
     <string name="set_b_external_player_expl">Abre películas y series en otra app de vídeo. Canales en directo: mantén OK › Reproductor externo. No se guarda por dónde ibas</string>
     <string name="set_b_timeshift">Pausar y rebobinar en directo</string>
-    <string name="set_b_timeshift_expl">Guarda el canal que ves en el almacenamiento de este dispositivo (unos 4 GB por hora en HD) para poder pausar y volver atrás. Funciona con canales MPEG-TS (.ts), desde el próximo canal que abras</string>
+    <string name="set_b_timeshift_expl">Guarda el canal que ves en el almacenamiento de este dispositivo (unos 4 GB por hora en HD) para poder pausar y volver atrás. Funciona con canales MPEG-TS (.ts) y HLS (.m3u8), desde el próximo canal que abras. Guarda menos, o nada, si casi no queda espacio.</string>
     <string name="set_b_timeshift_min">%1$d minutos</string>
     <string name="set_b_stremio_addon_add">Añadir complementos por URL</string>
     <string name="set_b_stremio_addon_add_expl">Para Nuvio y otros usuarios de complementos de Stremio: sin cuenta</string>

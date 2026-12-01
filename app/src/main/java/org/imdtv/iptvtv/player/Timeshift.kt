@@ -20,7 +20,7 @@ import java.io.RandomAccessFile
  */
 @OptIn(UnstableApi::class)
 class Timeshift(private val dir: File, private val upstream: DataSource, private val spec: DataSpec, private val maxMs: Long, private val maxBytes: Long,
-                private val segmentBytes: Long = 8L shl 20, private val clock: () -> Long = System::currentTimeMillis) {
+                private val segmentBytes: Long = 8L shl 20, private val clock: () -> Long = System::currentTimeMillis) : LiveBuffer {
     private class Mark(val time: Long, val offset: Long)
     private val lock = Object()
     /** When the first byte arrived. */
@@ -30,8 +30,8 @@ class Timeshift(private val dir: File, private val upstream: DataSource, private
     private var start = 0L // the oldest byte kept, a multiple of segmentBytes
     private var end = 0L
     private var failure: IOException? = null
-    /** Saving failed (storage full): the stream must be played without it. */
-    @Volatile var diskFailed = false
+    /** Saving failed (storage full). */
+    @Volatile override var broken = false
         private set
     @Volatile private var closed = false
 
@@ -53,7 +53,7 @@ class Timeshift(private val dir: File, private val upstream: DataSource, private
                     try {
                         if (out == null || at == 0L) { out?.close(); dir.mkdirs(); out = RandomAccessFile(file(end), "rw") }
                         out.write(buf, done, take)
-                    } catch (e: IOException) { diskFailed = true; throw e }
+                    } catch (e: IOException) { broken = true; throw e }
                     done += take
                     synchronized(lock) {
                         val now = clock()
@@ -116,7 +116,7 @@ class Timeshift(private val dir: File, private val upstream: DataSource, private
     /** An error the player doesn't retry by itself: its retry would play the buffer again from where this source began. */
     private fun gone(cause: IOException?) = DataSourceException(cause, PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
 
-    fun close() {
+    override fun close() {
         closed = true
         synchronized(lock) { lock.notifyAll() }
         pump.interrupt()

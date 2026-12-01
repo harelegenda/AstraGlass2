@@ -373,7 +373,7 @@
     <string name="set_b_external_player">Leitor externo</string>
     <string name="set_b_external_player_expl">Abrir filmes e séries noutra aplicação de vídeo. Canais em direto: mantenha OK › Leitor externo. O ponto onde ficou não é guardado</string>
     <string name="set_b_timeshift">Pausar e recuar em direto</string>
-    <string name="set_b_timeshift_expl">Guarda o canal que está a ver no armazenamento deste dispositivo (cerca de 4 GB por hora em HD), para poder pausar e voltar atrás. Funciona com canais MPEG-TS (.ts), a partir do próximo canal aberto</string>
+    <string name="set_b_timeshift_expl">Guarda o canal que está a ver no armazenamento deste dispositivo (cerca de 4 GB por hora em HD), para poder pausar e voltar atrás. Funciona com canais MPEG-TS (.ts) e HLS (.m3u8), a partir do próximo canal aberto. Guarda menos, ou nada, se o armazenamento estiver quase cheio.</string>
     <string name="set_b_timeshift_min">%1$d minutos</string>
     <string name="set_b_stremio_addon_add">Adicionar extensões por URL</string>
     <string name="set_b_stremio_addon_add_expl">Para Nuvio e outros utilizadores de extensões Stremio: sem conta</string>
