@@ -88,4 +88,8 @@
     <string name="sports_sport_darts">Dart</string>
     <string name="sports_sport_handball">Hentbol</string>
     <string name="sports_sport_gaelic">Gal sporları</string>
+    <string name="sports_sport_baseball">Beyzbol</string>
+    <string name="sports_sport_rugby_league">Rugby ligi</string>
+    <string name="sports_sport_aussie_rules">Avustralya futbolu</string>
+    <string name="sports_sport_tennis">Tenis</string>
 </resources>

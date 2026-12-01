@@ -88,4 +88,8 @@
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handbal</string>
     <string name="sports_sport_gaelic">Gaelic games</string>
+    <string name="sports_sport_baseball">Honkbal</string>
+    <string name="sports_sport_rugby_league">Rugby league</string>
+    <string name="sports_sport_aussie_rules">Australian football</string>
+    <string name="sports_sport_tennis">Tennis</string>
 </resources>

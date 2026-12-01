@@ -88,4 +88,8 @@
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handbal</string>
     <string name="sports_sport_gaelic">Sporturi gaelice</string>
+    <string name="sports_sport_baseball">Baseball</string>
+    <string name="sports_sport_rugby_league">Rugby în 13</string>
+    <string name="sports_sport_aussie_rules">Fotbal australian</string>
+    <string name="sports_sport_tennis">Tenis</string>
 </resources>

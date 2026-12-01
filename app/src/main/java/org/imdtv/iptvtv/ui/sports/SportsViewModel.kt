@@ -204,9 +204,10 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         val golf = g.league.sport == org.imdtv.iptvtv.data.sports.Sport.GOLF
         // Golf: programmes naming golf, the tournament's own first.
         val nascar = g.league.sport == org.imdtv.iptvtv.data.sports.Sport.NASCAR
+        val tennis = g.league.sport == org.imdtv.iptvtv.data.sports.Sport.TENNIS
         val sdb = g.league.sdbWords?.takeIf { race != null }
-        val names = when { sdb != null -> sdb.toSet(); nascar -> listOf("nascar"); golf -> listOf("golf") + race!!.place; race != null -> listOf("formula 1", "f1", "grand prix"); else -> teamNames(g.home) }
-        fun strength(text: String) = when { sdb != null -> org.imdtv.iptvtv.data.sports.sdbMatch(text, g); nascar -> org.imdtv.iptvtv.data.sports.nascarMatch(text, race!!); golf -> org.imdtv.iptvtv.data.sports.golfMatch(text, race!!); race != null -> org.imdtv.iptvtv.data.sports.raceMatch(text, race); else -> gameMatch(text, g.home, g.away) }
+        val names = when { sdb != null -> sdb.toSet(); nascar -> listOf("nascar"); tennis -> teamNames(g.home) + "tennis"; golf -> listOf("golf") + race!!.place; race != null -> listOf("formula 1", "f1", "grand prix"); else -> teamNames(g.home) }
+        fun strength(text: String) = when { sdb != null -> org.imdtv.iptvtv.data.sports.sdbMatch(text, g); nascar -> org.imdtv.iptvtv.data.sports.nascarMatch(text, race!!); tennis -> org.imdtv.iptvtv.data.sports.tennisMatch(text, g); golf -> org.imdtv.iptvtv.data.sports.golfMatch(text, race!!); race != null -> org.imdtv.iptvtv.data.sports.raceMatch(text, race); else -> gameMatch(text, g.home, g.away) }
         for (q in names) {
             // From kick-off (not now), so earlier mentions of a common word ("Villa") can't use up the cap before the game.
             searchOrEmpty { c.search.guide(pid, strip, q, at, cap = 300, inDesc = true, startsBy = at + 10 * 60_000) }
@@ -291,9 +292,9 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun pollMatch(g: Game) {
         match.value = null; matchFailed.value = false
         while (true) {
-            // F1, golf, UFC and TheSportsDB have no summary: the session, tournament or fight comes back with its day.
+            // F1, golf, tennis, UFC and TheSportsDB have no summary: the session, tournament, match or fight comes back with its day.
             val m = runCatching {
-                if (g.race == null && g.league.sport != org.imdtv.iptvtv.data.sports.Sport.MMA && !g.league.sdb) espn.match(g)
+                if (g.race == null && g.league.sport != org.imdtv.iptvtv.data.sports.Sport.MMA && g.league.sport != org.imdtv.iptvtv.data.sports.Sport.TENNIS && !g.league.sdb) espn.match(g)
                 else espn.day(listOf(g.league), java.time.Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
                     ?.let { f -> f.value.find { it.id == g.id }?.let { Fetched(org.imdtv.iptvtv.data.sports.Match(it, emptyList(), emptyList(), null), f.updatedAt, f.stale) } }
             }.getOrNull()

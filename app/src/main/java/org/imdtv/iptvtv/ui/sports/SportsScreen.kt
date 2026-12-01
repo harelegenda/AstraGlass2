@@ -106,6 +106,7 @@ fun sportName(s: Sport) = stringResource(when (s) {
     Sport.RUGBY -> R.string.sports_sport_rugby; Sport.CRICKET -> R.string.sports_sport_cricket
     Sport.F1 -> R.string.sports_sport_f1; Sport.GOLF -> R.string.sports_sport_golf; Sport.MMA -> R.string.sports_sport_mma; Sport.NASCAR -> R.string.sports_sport_nascar; Sport.MOTORSPORT -> R.string.sports_sport_motorsport
     Sport.BOXING -> R.string.sports_sport_boxing; Sport.DARTS -> R.string.sports_sport_darts; Sport.HANDBALL -> R.string.sports_sport_handball; Sport.GAELIC -> R.string.sports_sport_gaelic
+    Sport.BASEBALL -> R.string.sports_sport_baseball; Sport.RUGBY_LEAGUE -> R.string.sports_sport_rugby_league; Sport.AUSSIE_RULES -> R.string.sports_sport_aussie_rules; Sport.TENNIS -> R.string.sports_sport_tennis
 })
 
 @Composable
@@ -115,14 +116,9 @@ private fun regionName(r: org.imdtv.iptvtv.data.sports.Region) = when (r) {
     org.imdtv.iptvtv.data.sports.Region.SCOTLAND -> stringResource(R.string.sports_region_scotland)
     org.imdtv.iptvtv.data.sports.Region.EUROPE -> stringResource(R.string.sports_region_europe)
     org.imdtv.iptvtv.data.sports.Region.INTERNATIONAL -> stringResource(R.string.sports_region_international)
-    // Real countries: the system's own name for them, in the app's language.
-    org.imdtv.iptvtv.data.sports.Region.SPAIN -> country("ES")
-    org.imdtv.iptvtv.data.sports.Region.GERMANY -> country("DE")
-    org.imdtv.iptvtv.data.sports.Region.ITALY -> country("IT")
-    org.imdtv.iptvtv.data.sports.Region.FRANCE -> country("FR")
-    org.imdtv.iptvtv.data.sports.Region.IRELAND -> country("IE")
-    org.imdtv.iptvtv.data.sports.Region.SAUDI_ARABIA -> country("SA")
     org.imdtv.iptvtv.data.sports.Region.ASIA -> stringResource(R.string.sports_region_asia)
+    // Real countries: the system's own name for them, in the app's language.
+    else -> country(r.country!!)
 }
 
 @Composable

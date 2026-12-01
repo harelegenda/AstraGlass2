@@ -89,4 +89,8 @@
     <string name="sports_sport_darts">Βελάκια</string>
     <string name="sports_sport_handball">Χάντμπολ</string>
     <string name="sports_sport_gaelic">Γαελικά αθλήματα</string>
+    <string name="sports_sport_baseball">Μπέιζμπολ</string>
+    <string name="sports_sport_rugby_league">Ράγκμπι λιγκ</string>
+    <string name="sports_sport_aussie_rules">Αυστραλιανό ποδόσφαιρο</string>
+    <string name="sports_sport_tennis">Τένις</string>
 </resources>

@@ -88,4 +88,8 @@
     <string name="sports_sport_darts">Dardos</string>
     <string name="sports_sport_handball">Balonmano</string>
     <string name="sports_sport_gaelic">Deportes gaélicos</string>
+    <string name="sports_sport_baseball">Béisbol</string>
+    <string name="sports_sport_rugby_league">Rugby league</string>
+    <string name="sports_sport_aussie_rules">Fútbol australiano</string>
+    <string name="sports_sport_tennis">Tenis</string>
 </resources>

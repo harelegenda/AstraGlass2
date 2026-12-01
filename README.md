@@ -85,7 +85,7 @@ Posters, seasons and episodes, **resume** where you left off. Your **Plex**, **J
 
 ### SportsHub
 
-**Live scores**, fixtures, line-ups and tables, and **which of your channels is showing each game**. Football, NFL, NBA, NHL, rugby union, cricket, F1, golf, UFC and US college sports.
+**Live scores**, fixtures, line-ups and tables, and **which of your channels is showing each game**. Football, NFL, NBA, NHL, MLB, rugby union and league, Australian rules, cricket, tennis, F1, golf, UFC, PFL and US college sports.
 
 </td>
 <td width="50%" valign="top">

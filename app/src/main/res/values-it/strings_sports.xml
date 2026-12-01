@@ -88,4 +88,8 @@
     <string name="sports_sport_darts">Freccette</string>
     <string name="sports_sport_handball">Pallamano</string>
     <string name="sports_sport_gaelic">Sport gaelici</string>
+    <string name="sports_sport_baseball">Baseball</string>
+    <string name="sports_sport_rugby_league">Rugby a 13</string>
+    <string name="sports_sport_aussie_rules">Football australiano</string>
+    <string name="sports_sport_tennis">Tennis</string>
 </resources>

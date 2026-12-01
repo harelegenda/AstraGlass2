@@ -289,4 +289,67 @@ class EspnTest {
         assertFalse(l.take(219_000))
         assertTrue(l.take(220_000))
     }
+
+    private fun js(s: String) = Json.parseToJsonElement(s)
+    private fun at(iso: String, state: GameState = GameState.PRE, detail: String = "") = Side("1", "A", "A", "A", null, null)
+        .let { Game(iso, leagueById("handball/4533")!!, "X", null, java.time.Instant.parse(iso).toEpochMilli(), state, detail, it, it, emptyList()) }
+
+    @Test fun tennisIsTheToursSinglesOfTheDay() {
+        val utc = java.time.ZoneOffset.UTC; val d = java.time.LocalDate.of(2026, 9, 1)
+        val men = parseTennis(fx("scoreboard-tennis.json"), leagueById("tennis/atp")!!, d, utc)
+        val women = parseTennis(fx("scoreboard-tennis.json"), leagueById("tennis/wta")!!, d, utc)
+        assertEquals(3, men.size); assertEquals(3, women.size)
+        assertTrue(men.none { m -> women.any { it.id == m.id } })
+        assertTrue(men.all { it.state == GameState.POST && it.home.logo != null && it.detail.matches(Regex("(\\d+-\\d+ ?)+")) && maxOf(it.home.score!!.toInt(), it.away.score!!.toInt()) >= 2 })
+        assertEquals("US Open · ATP", men.first().leagueName)
+        assertEquals(emptyList<Game>(), parseTennis(fx("scoreboard-tennis.json"), leagueById("tennis/atp")!!, d.plusDays(1), utc))
+        assertEquals(0, tennisMatch("${men[0].home.name} v ${men[0].away.name}", men[0]))
+        assertEquals(1, tennisMatch("Live Tennis: US Open", men[0])); assertEquals(null, tennisMatch("US Open golf", men[0]))
+    }
+
+    @Test fun aFullSportsDbDayAsksForItsRounds() {
+        fun day(vararg rounds: String) = js("""{"events":[${rounds.joinToString(",") { """{"intRound":"$it","strSeason":"2026"}""" }}]}""")
+        assertEquals(listOf("15" to "2026"), sdbRounds(day("15", "15", "15")))
+        assertEquals(emptyList<Any>(), sdbRounds(day("15", "15")))           // not full
+        assertEquals(emptyList<Any>(), sdbRounds(day("121", "122", "123")))  // boxing: a round per card
+        assertEquals(emptyList<Any>(), sdbRounds(day("0", "0", "0")))
+        assertEquals(emptyList<Any>(), sdbRounds(js("""{"events":null}""")))
+    }
+
+    @Test fun sportsDbNextEventRulesDaysOut() {
+        val d = java.time.LocalDate.of(2026, 12, 5)
+        assertFalse(sdbMayPlay(js("""{"events":null}"""), d))
+        assertFalse(sdbMayPlay(js("""{"events":[{"dateEvent":"2027-03-06"}]}"""), d))
+        assertTrue(sdbMayPlay(js("""{"events":[{"dateEvent":"2026-12-07"}]}"""), d)) // its practice may be on the 5th
+        assertTrue(sdbMayPlay(js("""{"events":[{"dateEvent":"2026-12-03"}]}"""), d))
+        assertTrue(sdbMayPlay(js("""{"events":[{"dateEvent":null}]}"""), d))
+    }
+
+    @Test fun sportsDbDaysKeepUnlessAScoreIsToCome() {
+        val t = java.time.LocalDate.of(2026, 12, 5); val h = 3_600_000L
+        assertEquals(0L, sdbMaxAge(null, t, t))
+        assertEquals(6 * h, sdbMaxAge(emptyList(), t, t))
+        assertEquals(h / 2, sdbMaxAge(listOf(at("2026-12-05T15:00:00Z")), t, t))
+        assertEquals(h / 2, sdbMaxAge(listOf(at("2026-12-05T15:00:00Z", GameState.POST)), t, t)) // over by the clock, no result yet
+        assertEquals(6 * h, sdbMaxAge(listOf(at("2026-12-05T15:00:00Z", GameState.POST, "FT")), t, t))
+        assertEquals(6 * h, sdbMaxAge(listOf(at("2026-12-06T15:00:00Z")), t.plusDays(1), t))
+        assertEquals(Long.MAX_VALUE, sdbMaxAge(emptyList(), t.minusDays(2), t))
+    }
+
+    @Test fun gamesAfterMidnightAreInEspnsDayBefore() {
+        assertTrue(startsTheDayBefore(leagueById("basketball/nba")!!, 0)); assertTrue(startsTheDayBefore(leagueById("soccer/usa.1")!!, 0))
+        assertFalse(startsTheDayBefore(leagueById("soccer/eng.1")!!, 0)); assertTrue(startsTheDayBefore(leagueById("soccer/eng.1")!!, 10))
+        assertFalse(startsTheDayBefore(leagueById("tennis/atp")!!, 10)); assertFalse(startsTheDayBefore(leagueById("handball/4533")!!, 10))
+        val now = java.time.Instant.parse("2026-12-05T00:40:00Z").toEpochMilli()
+        assertEquals(0L, spillMaxAge(listOf(at("2026-12-05T00:30:00Z", GameState.IN)), now))
+        assertEquals(0L, spillMaxAge(listOf(at("2026-12-05T00:41:00Z")), now))
+        assertEquals(30 * 60_000L, spillMaxAge(listOf(at("2026-12-05T03:00:00Z")), now))
+        assertEquals(6 * 3_600_000L, spillMaxAge(listOf(at("2026-12-05T00:10:00Z", GameState.POST)), now))
+    }
+
+    @Test fun leaguesAreUniqueAndEveryRegionHasAName() {
+        assertEquals(LEAGUES.size, LEAGUES.map { it.id }.toSet().size)
+        val named = setOf(Region.NONE, Region.ENGLAND, Region.SCOTLAND, Region.EUROPE, Region.ASIA, Region.INTERNATIONAL)
+        assertTrue(Region.entries.all { it in named || it.country != null })
+    }
 }
