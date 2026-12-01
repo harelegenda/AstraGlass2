@@ -222,6 +222,9 @@ fun tableColumns(s: Sport): List<String> = when (s) {
 /** [abbr]: ESPN's short heading for each stat name ("winPercent" → "PCT"). */
 data class Table(val name: String, val rows: List<TableRow>, val abbr: Map<String, String> = emptyMap())
 
+/** Golfers, fighters, players and drivers aren't teams, and TheSportsDB's lists aren't read. */
+fun hasTeams(l: League) = l.sport != Sport.GOLF && l.sport != Sport.TENNIS && l.sport != Sport.MMA && l.sport != Sport.NASCAR && !l.sdb
+
 /** The sports that start with a kick-off; the others just start. */
 fun kicksOff(s: Sport) = s == Sport.FOOTBALL || s == Sport.AMERICAN_FOOTBALL || s == Sport.RUGBY || s == Sport.RUGBY_LEAGUE
 
@@ -877,7 +880,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
 
     suspend fun teams(l: League): List<Side> =
         // shortcut: golfers and fighters can't be favourites yet (no ESPN team list); add an athlete picker if asked for.
-        if (l.sport == Sport.CRICKET) CRICKET_NATIONS else if (l.sport == Sport.GOLF || l.sport == Sport.TENNIS || l.sport == Sport.MMA || l.sport == Sport.NASCAR || l.sdb) emptyList() else parseTeams(get("$site/${l.sport.path}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
+        if (l.sport == Sport.CRICKET) CRICKET_NATIONS else if (!hasTeams(l)) emptyList() else parseTeams(get("$site/${l.sport.path}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
 
     /** F1 drivers' teams (Jolpica, the open Ergast successor), cached like the rest. */
     suspend fun driverTeams(): List<DriverTeam> = parseDriverTeams(get("https://api.jolpi.ca/ergast/f1/current/driverStandings.json", maxAgeMs = 12 * 3_600_000L).value)

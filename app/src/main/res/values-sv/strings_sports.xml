@@ -91,4 +91,5 @@
     <string name="sports_sport_rugby_league">Rugby league</string>
     <string name="sports_sport_aussie_rules">Australisk fotboll</string>
     <string name="sports_sport_tennis">Tennis</string>
+    <string name="sports_no_team_list">Den här sporten har inga lag att följa.</string>
 </resources>
