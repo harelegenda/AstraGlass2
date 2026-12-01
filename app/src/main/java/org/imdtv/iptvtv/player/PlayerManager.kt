@@ -400,7 +400,7 @@ class PlayerManager(private val context: Context) {
                 androidx.media3.datasource.DataSource.Factory { hls.source() }
             }
             keepBytes > 0 -> {
-                val ts = Timeshift(java.io.File(shiftDir, "${System.nanoTime()}"), LiveTsDataSource(http.createDataSource()),
+                val ts = Timeshift(java.io.File(shiftDir, "${System.nanoTime()}"), LiveTsDataSource(http.createDataSource(), retries = 8),
                     androidx.media3.datasource.DataSpec(android.net.Uri.parse(req.url)), timeshiftMinutes * 60_000L, keepBytes).start()
                 shift = ts
                 shiftBase = null
@@ -446,7 +446,8 @@ class PlayerManager(private val context: Context) {
     private var shiftBase: Long? = null
     private var shiftSource: (() -> androidx.media3.exoplayer.source.MediaSource)? = null
 
-    private fun shiftRoom(): Long = shiftRoom(context.cacheDir.usableSpace)
+    /** The last channel's files are still being deleted after a zap: they count as free. */
+    private fun shiftRoom(): Long = shiftRoom(context.cacheDir.usableSpace + shiftDir.walkBottomUp().sumOf { it.takeIf(java.io.File::isFile)?.length() ?: 0L })
 
     private fun closeShift() {
         shift?.let { if (it.broken) { Log.w(TAG, "live pause: can't be kept, playing without it"); shiftBroken = true }; it.close() }

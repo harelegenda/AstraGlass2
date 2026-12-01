@@ -18,9 +18,10 @@ import java.io.IOException
  *
  * Here a closed or stalled connection is reopened at once, and the new one's start, which repeats video already passed
  * on, is skipped by finding the last bytes passed on in it. If they aren't found, the new data is passed on as it comes.
+ * [retries]: in a row with nothing new. Live pause reads faster than it plays, so it catches up with the provider and waits more.
  */
 @OptIn(UnstableApi::class)
-class LiveTsDataSource(private val upstream: DataSource, private val log: (String) -> Unit = { Log.i(TAG, it) }) : DataSource {
+class LiveTsDataSource(private val upstream: DataSource, private val retries: Int = 4, private val log: (String) -> Unit = { Log.i(TAG, it) }) : DataSource {
     private var spec: DataSpec? = null
     private val tail = ByteArray(TAIL)
     private var tailLen = 0
@@ -69,13 +70,14 @@ class LiveTsDataSource(private val upstream: DataSource, private val log: (Strin
         val needle = tail.copyOf(tailLen)
         while (true) {
             if (closed) throw IOException("closed")
-            if (++failures > MAX_FAILURES) throw cause ?: IOException("live stream ended")
+            if (++failures > retries) throw cause ?: IOException("live stream ended")
             runCatching { upstream.close() }
-            if (failures > 1) Thread.sleep(500L * (failures - 1))
+            if (failures > 1) Thread.sleep((500L * (failures - 1)).coerceAtMost(3_000L))
             try {
                 upstream.open(spec.buildUpon().setPosition(0).setLength(C.LENGTH_UNSET.toLong()).build())
+                val attempt = failures
                 pending = align(needle); pendingPos = 0
-                log("reconnected after ${cause?.javaClass?.simpleName ?: "end of stream"} (attempt $failures)")
+                log("reconnected after ${cause?.javaClass?.simpleName ?: "end of stream"} (attempt $attempt, ${pending.size} new)")
                 return
             } catch (e: IOException) {
                 if (closed) throw e
@@ -109,6 +111,7 @@ class LiveTsDataSource(private val upstream: DataSource, private val log: (Strin
                 while (matched > 0 && got[i] != needle[matched]) matched = fail[matched - 1]
                 if (got[i] == needle[matched]) matched++
                 if (matched == needle.size) {
+                    if (i + 1 < size + n) failures = 0 // it went on from where it stopped
                     log("joined: skipped ${i + 1} bytes already played")
                     return got.copyOfRange(i + 1, size + n)
                 }
@@ -140,7 +143,6 @@ class LiveTsDataSource(private val upstream: DataSource, private val log: (Strin
         const val TAG = "IptvPlayer"
         private const val TAIL = 188 * 16 // 16 TS packets: unique enough to find in the repeated video
         private const val MIN_NEEDLE = 188 * 4
-        private const val MAX_FAILURES = 4
         private const val CHUNK = 64 * 1024
         private const val WINDOW = 48 shl 20
         private const val WINDOW_MS = 6_000L
