@@ -96,6 +96,9 @@ abstract class CategoryDao {
     abstract suspend fun setHiddenForCountries(providerId: Long, countries: List<String>, hidden: Boolean)
     @Query("UPDATE category SET hidden = :hidden WHERE providerId = :providerId AND country IS NULL")
     abstract suspend fun setHiddenForNoCountry(providerId: Long, hidden: Boolean)
+    /** Countries of every playlist's live categories. */
+    @Query("SELECT DISTINCT country FROM category WHERE kind = 'LIVE' AND country IS NOT NULL AND (:includeHidden OR hidden = 0)")
+    abstract suspend fun liveCountries(includeHidden: Boolean): List<String>
     @Query("SELECT DISTINCT country FROM category WHERE providerId = :providerId")
     abstract suspend fun countries(providerId: Long): List<String?>
 
@@ -117,6 +120,9 @@ data class MergeCount(val id: Long, val n: Int)
 
 /** A name to search; [number] is the shown channel number (custom first). */
 data class SearchRow(val id: Long, val name: String, val customName: String?, val number: Int?, val categoryId: Long?)
+
+/** A channel for [org.imdtv.iptvtv.data.catalogue.findPopular]; [country] is its category's. */
+data class PopularRow(val id: Long, val name: String, val country: String?)
 
 @Dao
 abstract class ChannelDao {
@@ -156,6 +162,14 @@ abstract class ChannelDao {
            LEFT JOIN category c ON c.id = ch.categoryId WHERE ch.providerId = :providerId AND ch.hidden = 0 AND ch.mergedInto IS NULL AND coalesce(c.hidden, 0) = 0"""
     )
     abstract suspend fun searchable(providerId: Long): List<SearchRow>
+
+    /** Visible channels in visible (or no) categories, in the playlist's order. */
+    @Query(
+        """SELECT ch.id, ch.name, c.country FROM channel ch LEFT JOIN category c ON c.id = ch.categoryId
+           WHERE ch.providerId = :providerId AND ch.hidden = 0 AND ch.mergedInto IS NULL AND coalesce(c.hidden, 0) = 0
+           ORDER BY c.sortOrder, ch.id"""
+    )
+    abstract suspend fun popularRows(providerId: Long): List<PopularRow>
 
     /** Visible channels whose displayed number is [n]; a custom number comes before a provider number. */
     @Query("""SELECT ch.* FROM channel ch LEFT JOIN category cat ON cat.id = ch.categoryId
@@ -495,6 +509,7 @@ abstract class ProgressDao {
 @Dao
 abstract class FavouriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun add(f: FavouriteEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun addAll(f: List<FavouriteEntity>)
     @Query("DELETE FROM favourite WHERE providerId = :providerId") abstract suspend fun deleteForProvider(providerId: Long)
     @Query("SELECT * FROM favourite WHERE providerId = :providerId AND kind = :kind ORDER BY sortOrder, addedAt DESC")
     abstract suspend fun list(providerId: Long, kind: Kind): List<FavouriteEntity>
