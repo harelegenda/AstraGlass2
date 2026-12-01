@@ -5,6 +5,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,6 +47,9 @@ internal fun sameCountry(a: String?, b: String?) = a == null || b == null || a =
 /** The preview pane: a game, and the channel playing it (null = the score card). */
 data class Pane(val game: Game, val tv: OnTv?, val looked: Boolean)
 
+/** The box's big cards: the favourite teams' games, then the game [picked] below them. */
+internal fun boxGames(heroes: List<Game>, picked: Game?) = if (picked == null || heroes.any { it.id == picked.id }) heroes else heroes + picked
+
 class SportsViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
     private val espn by lazy { EspnClient(c.http, c.json, java.io.File(app.cacheDir, "espn")) }
@@ -62,7 +67,8 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     val failed = MutableStateFlow(false)
     val pane = MutableStateFlow<Pane?>(null)
     /** True once the user picked a preview: auto-play then leaves the pane alone until the day or sport changes. */
-    private var paneManual = false
+    var paneManual by androidx.compose.runtime.mutableStateOf(false)
+        private set
     private var shownKey: Pair<List<Sport>, Int>? = null
 
     fun sport(s: AppSettings = settings.value): Sport =
@@ -88,6 +94,8 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun poll(sports: List<Sport>, offset: Int, strip: List<String>) {
         // Same sport and day as last time (back from a match page or full screen): keep what's shown, refresh in place.
         if (shownKey != sports to offset) { games.value = null; failed.value = false; paneManual = false; pane.value = null }
+        // SportsHub opened again: a favourite team's game comes first, not the last game browsed.
+        else if (!returning && heroes(games.value?.value.orEmpty()).isNotEmpty()) paneManual = false
         shownKey = sports to offset
         // Nothing shown yet: the last saved games at once ("Updated hh:mm"), and the preview's channel lookup starts from them
         // (teams and kick-off don't change) while ESPN answers.
@@ -255,12 +263,12 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A card held in focus: its score card in the preview at once, then its channel if one shows it now. */
-    suspend fun focusPreview(g: Game, strip: List<String>) {
-        if (pane.value?.game?.id == g.id) return
+    fun focusPreview(g: Game, strip: List<String>) {
         paneManual = true
+        if (pane.value?.game?.id == g.id) return
         pane.value = Pane(g, null, false)
-        val tv = onTv(g, strip)
-        if (pane.value?.game?.id == g.id) pane.value = Pane(g, tv, true)
+        // Not the caller's: moving from the card up to the box must not stop the lookup.
+        viewModelScope.launch { onTv(g, strip).let { if (pane.value?.game?.id == g.id) pane.value = Pane(g, it, true) } }
     }
 
     /** Top card's game: whether ESPN has its lineups yet. */

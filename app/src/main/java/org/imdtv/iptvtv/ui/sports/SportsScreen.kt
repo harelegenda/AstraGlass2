@@ -322,6 +322,11 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
     var cameFrom by remember { mutableStateOf<String?>(null) }
     val favScroll = rememberScrollState()
     var heroFocused by remember { mutableStateOf(false) }
+    // A game moved onto (or previewed) joins the box under the favourites: Up from its card reaches its Stats, Up again the favourite.
+    val box = remember(heroes, pane, vm.paneManual) { if (heroes.isEmpty()) heroes else boxGames(heroes, pane?.game.takeIf { vm.paneManual }) }
+    val browsed = box.lastOrNull()?.takeIf { box.size > heroes.size }?.id
+    // maxValue: the scroll range grows a frame after the card joins.
+    LaunchedEffect(browsed, favScroll.maxValue) { if (browsed != null && !heroFocused) favScroll.scrollTo(favScroll.maxValue) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A card held in focus for a moment previews its game if a channel shows it now (no Preview buttons).
     var dwell by remember { mutableStateOf<Game?>(null) }
@@ -372,22 +377,22 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 // A plain scrolling column, not a lazy one: everything stays composed, so focus moving back up to a hero
                 // can't land on an item that's being disposed (it jumped on to the Sport pill).
                 else -> Column(Modifier.fillMaxSize().verticalScroll(favScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    heroes.forEach { g ->
+                    box.forEach { g ->
                         androidx.compose.runtime.key("h" + g.id) {
                             LaunchedEffect(g.id, g.state, g.start) { vm.watchLineups(g) }
                             Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(previewH).fillMaxWidth(),
                                 if (g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
-                                if (g.id == vm.lastFocusedGame) Modifier.focusRequester(back) else Modifier,
+                                if (g.id == vm.lastFocusedGame && g.id != browsed) Modifier.focusRequester(back) else Modifier, // the browsed one's card has it
                                 onFocused = { on ->
                                     heroFocused = on
-                                    if (on) { vm.lastFocusedGame = g.id; dwell = null; if (s.sportsFocusPreview) vm.focusHero(g, strip) }
+                                    if (on) { vm.lastFocusedGame = g.id; dwell = null; if (s.sportsFocusPreview && g.id != browsed) vm.focusHero(g, strip) }
                                 }) { onMatch(g) }
                         }
                     }
                 }
             }
             // More games below: only while the favourite team's card has focus.
-            if (heroFocused && heroes.size > 1) Text("▾", fontSize = 16.sp, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).offset(y = 9.dp)
+            if (heroFocused && box.size > 1) Text("▾", fontSize = 16.sp, color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).offset(y = 9.dp)
                 .clip(RoundedCornerShape(8.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 14.dp))
         }
         // Preview pane: the channel showing the game, else its score card. OK = full screen.
