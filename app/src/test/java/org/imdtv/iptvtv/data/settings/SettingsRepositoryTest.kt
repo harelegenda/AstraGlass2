@@ -114,6 +114,13 @@ class SettingsRepositoryTest {
         assertEquals(listOf(GuideKind.OPEN_SOURCE, GuideKind.PLAYLIST), s.guideOrder); assertFalse(s.borrowSiblingGuide)
     }
 
+    @Test fun logoCountriesRoundTripAndGoBackToAutomatic() = runTest {
+        assertNull(repo.settings.first().logoCountries)
+        repo.update { it.copy(logoCountries = setOf("spain")) }; assertEquals(setOf("spain"), repo.settings.first().logoCountries)
+        repo.update { it.copy(logoCountries = emptySet()) }; assertEquals(emptySet<String>(), repo.settings.first().logoCountries)
+        repo.update { it.copy(logoCountries = null) }; assertNull(repo.settings.first().logoCountries)
+    }
+
     @Test fun defaultsArePlaylistUserThenOpenSource() = runTest {
         assertEquals(listOf(LogoKind.PLAYLIST, LogoKind.OPEN_SOURCE), repo.settings.first().logoOrder)
         assertEquals(listOf(GuideKind.PLAYLIST, GuideKind.USER, GuideKind.OPEN_SOURCE), repo.settings.first().guideOrder)

@@ -80,6 +80,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val lastEntry = stringPreferencesKey("last_live_entry_key")
     private val matchLanguage = booleanPreferencesKey("match_tv_language")
     private val logoOrder = stringPreferencesKey("logo_order")
+    private val logoCountries = androidx.datastore.preferences.core.stringSetPreferencesKey("logo_countries")
     private val guideOrder = stringPreferencesKey("guide_order")
     /** Since "Your EPG sources" became a kind: an order here may leave it out on purpose; one under [guideOrder] predates it. */
     private val guideKinds = stringPreferencesKey("guide_kinds")
@@ -183,6 +184,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             lastLiveEntryKey = this[lastEntry],
             matchTvLanguage = this[matchLanguage] ?: d.matchTvLanguage,
             logoOrder = order(this[logoOrder] ?: this[oldLogoSource]?.let(OLD_LOGO::get), LogoKind.entries) ?: d.logoOrder,
+            logoCountries = this[logoCountries],
             guideOrder = order(this[guideKinds], GuideKind.entries)
                 ?: order(this[guideOrder] ?: this[oldGuideSource]?.let(OLD_GUIDE::get), GuideKind.entries)?.let(::withUserGuides)
                 ?: d.guideOrder,
@@ -272,6 +274,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[pastDays] = s.epgPastDays
         this[matchLanguage] = s.matchTvLanguage
         this[logoOrder] = s.logoOrder.joinToString(",") { it.name }
+        s.logoCountries?.let { this[logoCountries] = it } ?: this.remove(logoCountries)
         this[guideKinds] = s.guideOrder.joinToString(",") { it.name }
         this[borrowSibling] = s.borrowSiblingGuide
         this[hideHeaders] = s.hideHeaderChannels

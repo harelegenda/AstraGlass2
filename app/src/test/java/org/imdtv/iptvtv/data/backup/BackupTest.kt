@@ -245,9 +245,9 @@ class BackupTest {
     }
 
     @Test fun guideSettingsSurviveBackup() {
-        val s = org.imdtv.iptvtv.data.settings.AppSettings(guideRows = 7, multiLineGuide = true)
+        val s = org.imdtv.iptvtv.data.settings.AppSettings(guideRows = 7, multiLineGuide = true, logoCountries = setOf("spain"))
         val back = decodeBackup(encodeBackup(Backup(playlists = emptyList(), settings = BSettings.of(s)))).settings.toAppSettings(null)
-        assertEquals(7, back.guideRows); assertTrue(back.multiLineGuide)
+        assertEquals(7, back.guideRows); assertTrue(back.multiLineGuide); assertEquals(setOf("spain"), back.logoCountries)
     }
 
     @Test fun guideOrderWithoutUserSourcesSurvivesBackup() {

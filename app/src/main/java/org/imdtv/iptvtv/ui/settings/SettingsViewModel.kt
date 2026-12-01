@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -270,10 +271,39 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         val had = LogoKind.OPEN_SOURCE in settings.value.logoOrder
         update { it.copy(logoOrder = order) }
         // builtinLogo doesn't depend on the order: match only when open-source logos are newly in use.
-        if (LogoKind.OPEN_SOURCE in order && !had && logoMatch?.isActive != true) logoMatch = viewModelScope.launch {
-            logoMatching.value = true
-            try { providerId.filterNotNull().first().let { c.logos.refreshBuiltin(it) } } finally { logoMatching.value = false }
+        if (LogoKind.OPEN_SOURCE in order && !had && logoMatch?.isActive != true) matchLogos()
+    }
+
+    fun setOpenLogos(on: Boolean) = settings.value.logoOrder.let { o ->
+        setLogoOrder(if (on) (o + LogoKind.OPEN_SOURCE).distinct() else (o - LogoKind.OPEN_SOURCE).ifEmpty { listOf(LogoKind.PLAYLIST) })
+    }
+
+    /** Null = Automatic; switching Automatic off starts from what it covered. */
+    fun setLogoCountries(change: (Set<String>) -> Set<String>?) {
+        viewModelScope.launch {
+            val now = c.logos.folders()
+            c.settings.update { it.copy(logoCountries = change(it.logoCountries ?: now)) }
+            matchLogos(wait = 1_500) // several in a row are one download and one match
         }
+    }
+
+    private fun matchLogos(wait: Long = 0) {
+        logoMatch?.cancel()
+        logoMatch = viewModelScope.launch {
+            logoMatching.value = true
+            try {
+                kotlinx.coroutines.delay(wait)
+                val active = providerId.filterNotNull().first()
+                c.db.providerDao().ids().sortedBy { it != active }.forEach { c.logos.refreshBuiltin(it) }
+            } finally { if (logoMatch == kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]) logoMatching.value = false }
+        }
+    }
+
+    /** The folders in use and how many logos each list downloaded so far has. */
+    data class OpenLogos(val folders: Set<String>, val counts: Map<String, Int>)
+    val openLogos: StateFlow<OpenLogos?> by lazy {
+        combine(c.settings.settings.map { it.logoCountries }.distinctUntilChanged(), logoMatching) { _, _ -> OpenLogos(c.logos.folders(), c.logos.counts()) }
+            .stateIn(viewModelScope, SharingStarted.Lazily, null)
     }
 
     // Logo pack (Task 21)

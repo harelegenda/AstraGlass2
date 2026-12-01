@@ -156,6 +156,8 @@ data class AppSettings(
     val lastLiveChannelId: Long? = null,
     val matchTvLanguage: Boolean = false,
     val logoOrder: List<LogoKind> = DEFAULT_LOGO_ORDER,
+    /** Open-source logos' countries (tv-logos folders, data.logos.LOGO_FOLDERS); null = Automatic. */
+    val logoCountries: Set<String>? = null,
     val guideOrder: List<GuideKind> = DEFAULT_GUIDE_ORDER,
     val borrowSiblingGuide: Boolean = true,
     val hideHeaderChannels: Boolean = false,

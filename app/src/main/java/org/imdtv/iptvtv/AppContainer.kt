@@ -99,7 +99,7 @@ class AppContainer(context: Context) {
     val background = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     /** tv-logos list, packs in `<providerId>/` and hand-picked logos in `custom/` share this folder. */
     private val logoDir by lazy { java.io.File(appContext.filesDir, "logos") }
-    val logos: LogoRepository by lazy { LogoRepository(db, http, logoDir) }
+    val logos: LogoRepository by lazy { LogoRepository(db, http, logoDir, tvCountry = { org.imdtv.iptvtv.data.catalogue.tvCountry() }, chosen = { settings.settings.first().logoCountries }) }
     val logoPack: LogoPackRepository by lazy { LogoPackRepository(db, logoDir) }
     val settings: SettingsRepository by lazy { SettingsRepository(prefs) }
     val parental by lazy { org.imdtv.iptvtv.data.parental.ParentalGate(settings) }
