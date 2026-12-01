@@ -122,7 +122,8 @@ class ProviderRepository(
             db.seriesDao().deleteForProvider(id)
             db.providerDao().get(id)?.let { db.providerDao().delete(it) }
         }
-        val next = db.providerDao().all().firstOrNull()?.id
+        // One that is switched on, a playlist before a media server (as switching the one in use off does).
+        val next = db.providerDao().all().let { all -> (all.filter { it.enabled }.minByOrNull { it.type.mediaServer } ?: all.firstOrNull())?.id }
         prefs.edit { if (it[activeKey] == id) { if (next != null) it[activeKey] = next else it.remove(activeKey) } }
     }
 

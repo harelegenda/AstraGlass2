@@ -1,6 +1,7 @@
 package org.imdtv.iptvtv.ui
 
 import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.ui.theme.LocalTheme
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -52,7 +53,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.db.ProviderEntity
@@ -159,7 +159,11 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FORM_TYPES.forEach { t ->
-                        FormButton(onClick = { type = t }, if (t == FORM_TYPES.first()) Modifier.focusRequester(start) else Modifier) { Text((if (t == type) "● " else "○ ") + t.name) }
+                        org.imdtv.iptvtv.ui.FocusBox({ type = t }, if (t == FORM_TYPES.first()) Modifier.focusRequester(start) else Modifier) { f ->
+                            Text(typeName(t), fontSize = 15.sp, fontWeight = if (t == type) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Normal,
+                                color = if (f) Color.Black else if (t == type) Color.White else LocalTheme.current.colors.muted,
+                                modifier = Modifier.background(if (f) Color.White else if (t == type) Color(0x33FFFFFF) else Color(0x14FFFFFF), RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 8.dp))
+                        }
                     }
                 }
                 FormField(stringResource(when (type) { ProviderType.XTREAM -> R.string.set_b_server_url; ProviderType.M3U -> R.string.set_b_playlist_url; ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> R.string.set_b_server_url; ProviderType.STALKER -> R.string.set_b_portal_url }),
@@ -182,18 +186,14 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
                     // Down goes to Save: the nearest-below search picked "Refresh guide now".
                     modifier = Modifier.focusProperties { down = save },
                     value = name.ifBlank { stringResource(R.string.set_b_automatic) }, initial = name, saveLabel = stringResource(R.string.set_b_confirm)) { name = it } // "Save" here read as the form's Save (user, 2026-11-15)
-                FormButton(onClick = {
+                FormButton(stringResource(R.string.set_b_save), Modifier.fillMaxWidth().focusRequester(save)) {
                     val secret = if (type == ProviderType.STALKER) org.imdtv.iptvtv.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
                     vm.save(type, url, user, secret, epg, agent, editing, name)
-                }, Modifier.fillMaxWidth().focusRequester(save)) {
-                    Text(stringResource(R.string.set_b_save), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 }
                 // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
                 state.error?.let {
                     Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3)
-                    FormButton(onClick = { sendLogs = true }, Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                        Text(stringResource(R.string.set_b_send_logs), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                    }
+                    FormButton(stringResource(R.string.set_b_send_logs), Modifier.fillMaxWidth().padding(top = 4.dp)) { sendLogs = true }
                 }
             }
             Column(Modifier.width(240.dp).padding(top = if (editing == null) 56.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -210,21 +210,23 @@ private fun FormField(label: String, value: String, keyboard: KeyboardType = Key
     // A secret gets Show / Hide on its right (Right from the field), so what's typed can be checked.
     var shown by remember { mutableStateOf(false) }
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(label, color = Color.LightGray, fontSize = 14.sp, modifier = Modifier.width(170.dp))
+        Text(label, color = LocalTheme.current.colors.muted, fontSize = 14.sp, modifier = Modifier.width(170.dp))
         Column(Modifier.weight(1f)) { Field("", value, keyboard, secret && !shown, modifier, openOnOk = true, onChange = onChange) }
         if (secret) org.imdtv.iptvtv.ui.FocusBox(onClick = { shown = !shown }, modifier = Modifier.padding(start = 10.dp)) { f ->
             Text(stringResource(if (shown) R.string.set_b_hide else R.string.set_b_show), fontSize = 14.sp, color = if (f) Color.Black else Color.White,
-                modifier = Modifier.width(90.dp).border(2.dp, if (f) Color.White else Color.Gray, RoundedCornerShape(8.dp))
-                    .background(if (f) Color.White else Color.Transparent, RoundedCornerShape(8.dp)).padding(vertical = 12.dp),
+                modifier = Modifier.width(90.dp)
+                    .background(if (f) Color.White else Color(0x14FFFFFF), RoundedCornerShape(12.dp)).padding(vertical = 12.dp),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
 
-/** The form's buttons: tv-material3 1.0's Button answers only the remote's OK, so a touch tap presses it too (#59). */
+/** A wide button as the other screens' pills. */
 @Composable
-internal fun FormButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
-    Button(onClick = onClick, modifier = modifier.onTouchTap { if (enabled) onClick() }, enabled = enabled, content = content)
+internal fun FormButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = org.imdtv.iptvtv.ui.FocusBox(onClick, modifier) { f ->
+    Text(label, fontSize = 16.sp, color = if (f) Color.Black else Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().background(if (f) Color.White else Color(0x29FFFFFF), RoundedCornerShape(16.dp)).padding(vertical = 11.dp))
+}
 
 @Composable
 fun Field(
@@ -260,11 +262,14 @@ fun Field(
                     else -> false
                 }
             }.onFocusChanged { if (openOnOk && !it.isFocused) editing = false }.fillMaxWidth()
-                .border(2.dp, if (focused) Color.White else Color.Gray, RoundedCornerShape(8.dp))
+                .background(Color(0x14FFFFFF), RoundedCornerShape(12.dp))
+                .border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(12.dp))
                 .padding(12.dp),
         )
     }
 }
+
+private fun typeName(t: ProviderType) = if (t == ProviderType.M3U) t.name else t.name.lowercase().replaceFirstChar { it.uppercase() }
 
 /** The types this form adds (Plex and Jellyfin are added under Settings › Media servers). */
 private val FORM_TYPES = listOf(ProviderType.XTREAM, ProviderType.M3U, ProviderType.STALKER)
