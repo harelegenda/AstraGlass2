@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -29,7 +28,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -83,8 +84,11 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
 
     var name by rememberSaveable { mutableStateOf(editing?.name.orEmpty()) }
     var sendLogs by remember { mutableStateOf(false) }
-    val ready = state.result != null
-    val next = remember { FocusRequester() }
+    val firstRun = editing == null && vm.stack.collectAsState().value.size == 1
+    var welcome by rememberSaveable { mutableStateOf(firstRun) }
+    // Where the form's focus starts: Save once there is something to send again or to correct, else its first row.
+    var toSave by remember { mutableStateOf(false) }
+    val start = remember { FocusRequester() }
     val save = remember { FocusRequester() }
     // What was typed may never have been saved (a failed add is removed), so the scrubber is given it directly.
     if (sendLogs) org.imdtv.iptvtv.ui.settings.SendLogsPage(listOf(user, pass, deviceId, deviceId2)) { sendLogs = false; runCatching { save.requestFocus() } }
@@ -126,26 +130,40 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
                         deviceId = secret("deviceId", deviceId); deviceId2 = secret("deviceId2", deviceId2); model = get("model") }
                 }
                 agent = get("agent"); name = get("name")
-                runCatching { save.requestFocus() } // one OK on Save from here
+                if (welcome) { toSave = true; welcome = false } else runCatching { save.requestFocus() } // one OK on Save from here
             }, mod)
     }
-    LaunchedEffect(ready) { if (ready) runCatching { next.requestFocus() } } // Save has gone: focus Watch/Done, not the top
-    // One 1080p screen (960×540 dp): labels sit beside the fields, progress and Watch on the right.
+    when {
+        state.busy -> {
+            toSave = true // cancelled or failed: what was typed is still here
+            LoadingScreen(state, onLeave = vm::leaveImport)
+            return
+        }
+        state.popular != null -> { FavouritesScreen(state, vm::pickFavourites); return }
+        state.result != null -> {
+            PlaylistDoneScreen(state, onFinish = { if (state.adding) vm.done() else vm.back() }, onBack = if (firstRun) vm::done else null)
+            return
+        }
+        welcome && firstRun && state.error == null -> {
+            WelcomeScreen(phoneForm, onRemote = { welcome = false }, onBackup = { vm.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.BACKUP) })
+            return
+        }
+    }
+    if (firstRun) BackHandler { toSave = false; welcome = true; vm.clearError() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { (if (toSave) save else start).requestFocus() } }
+    // One 1080p screen (960×540 dp): labels sit beside the fields, the phone code on the right.
     // Scrolls only when the Name box is open on the tallest (Stalker) form.
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 48.dp, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name), style = MaterialTheme.typography.headlineSmall, color = Color.White)
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-            // Loading: every field, type button, Name and Save ignore OK (editing mid-load could crash), dimmed to show it.
-            Column(Modifier.width(560.dp).alpha(if (state.busy) .45f else 1f).onPreviewKeyEvent { e ->
-                state.busy && e.key in setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
-            }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FORM_TYPES.forEach { t ->
-                        FormButton(onClick = { type = t }) { Text((if (t == type) "● " else "○ ") + t.name) }
+                        FormButton(onClick = { type = t }, if (t == FORM_TYPES.first()) Modifier.focusRequester(start) else Modifier) { Text((if (t == type) "● " else "○ ") + t.name) }
                     }
                 }
                 FormField(stringResource(when (type) { ProviderType.XTREAM -> R.string.set_b_server_url; ProviderType.M3U -> R.string.set_b_playlist_url; ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> R.string.set_b_server_url; ProviderType.STALKER -> R.string.set_b_portal_url }),
-                    url, KeyboardType.Uri) { url = it }
+                    url, KeyboardType.Uri, modifier = if (editing != null) Modifier.focusRequester(start) else Modifier) { url = it }
                 if (type == ProviderType.STALKER) {
                     FormField(stringResource(R.string.set_b_mac_form), user, KeyboardType.Password) { user = it }
                     FormField(stringResource(R.string.set_b_serial_optional), pass, KeyboardType.Password) { pass = it }
@@ -162,42 +180,25 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
                 FormField(stringResource(R.string.set_b_user_agent), agent) { agent = it }
                 org.imdtv.iptvtv.ui.settings.EditRow(stringResource(R.string.set_b_name_optional), stringResource(R.string.set_b_name_expl),
                     // Down goes to Save: the nearest-below search picked "Refresh guide now".
-                    modifier = Modifier.focusProperties { if (!ready) down = save },
+                    modifier = Modifier.focusProperties { down = save },
                     value = name.ifBlank { stringResource(R.string.set_b_automatic) }, initial = name, saveLabel = stringResource(R.string.set_b_confirm)) { name = it } // "Save" here read as the form's Save (user, 2026-11-15)
-                if (!ready) {
-                    // The buttons stay while busy: if Save left the screen, focus fell to the top and the error showed off screen.
-                    FormButton(onClick = {
-                        if (state.busy) return@FormButton
-                        val secret = if (type == ProviderType.STALKER) org.imdtv.iptvtv.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
-                        vm.save(type, url, user, secret, epg, agent, editing, name)
-                    }, Modifier.fillMaxWidth().focusRequester(save)) {
-                        Text(stringResource(R.string.set_b_save), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                    }
-                    // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
-                    if (!state.busy) state.error?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3) }
-                    // First run (#37): set up from a backup instead, e.g. copying another TV's config.
-                    if (editing == null && vm.stack.collectAsState().value.size == 1) FormButton(onClick = { if (!state.busy) vm.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.BACKUP) }, Modifier.fillMaxWidth()) {
-                        Text(stringResource(R.string.set_b_backup_restore_title), fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
-                    }
+                FormButton(onClick = {
+                    val secret = if (type == ProviderType.STALKER) org.imdtv.iptvtv.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
+                    vm.save(type, url, user, secret, epg, agent, editing, name)
+                }, Modifier.fillMaxWidth().focusRequester(save)) {
+                    Text(stringResource(R.string.set_b_save), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
                 }
-                // Greyed out (not pressable) until the playlist has loaded; Back still leaves. "Finish", not "Done": beside Save, Done read as saving.
-                // A failed add / edit: the same button sends the logs instead (Watch / Finish would be greyed out anyway).
-                val failed = !ready && !state.busy && state.error != null
-                FormButton(onClick = { if (failed) sendLogs = true else if (editing == null) vm.done() else vm.back() },
-                    Modifier.fillMaxWidth().padding(top = 4.dp).focusRequester(next), enabled = ready || failed) {
-                    Text(when { failed -> stringResource(R.string.set_b_send_logs); editing == null -> stringResource(R.string.set_b_watch); else -> stringResource(R.string.set_b_finish) }, fontSize = 18.sp,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                // Below Save, not above it: a line above pushed Save off the bottom of the Stalker form.
+                state.error?.let {
+                    Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp, maxLines = 3)
+                    FormButton(onClick = { sendLogs = true }, Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        Text(stringResource(R.string.set_b_send_logs), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
+                    }
                 }
             }
             Column(Modifier.width(240.dp).padding(top = if (editing == null) 56.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-                // Not once loaded: nothing left to fill in.
-                if (!ready) phoneForm(Modifier.fillMaxWidth())
-                if (state.busy) {
-                    Spinner(size = 32.dp)
-                    Text(state.progress ?: stringResource(R.string.set_b_loading_playlist), color = Color.White, fontSize = 14.sp)
-                }
-                state.result?.let { Text(it, color = Color.White, fontSize = 14.sp) }
+                phoneForm(Modifier.fillMaxWidth())
             }
         }
     }
@@ -205,12 +206,12 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
 
 /** A [Field] with its label on the left, so the form fits one screen. */
 @Composable
-private fun FormField(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false, onChange: (String) -> Unit) {
+private fun FormField(label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
     // A secret gets Show / Hide on its right (Right from the field), so what's typed can be checked.
     var shown by remember { mutableStateOf(false) }
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text(label, color = Color.LightGray, fontSize = 14.sp, modifier = Modifier.width(170.dp))
-        Column(Modifier.weight(1f)) { Field("", value, keyboard, secret && !shown, openOnOk = true, onChange = onChange) }
+        Column(Modifier.weight(1f)) { Field("", value, keyboard, secret && !shown, modifier, openOnOk = true, onChange = onChange) }
         if (secret) org.imdtv.iptvtv.ui.FocusBox(onClick = { shown = !shown }, modifier = Modifier.padding(start = 10.dp)) { f ->
             Text(stringResource(if (shown) R.string.set_b_hide else R.string.set_b_show), fontSize = 14.sp, color = if (f) Color.Black else Color.White,
                 modifier = Modifier.width(90.dp).border(2.dp, if (f) Color.White else Color.Gray, RoundedCornerShape(8.dp))
