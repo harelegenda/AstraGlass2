@@ -168,7 +168,7 @@ class BackupRepository(
         db.providerDao().setContentOff(id, b.contentOff) // before the sync below, which follows it
         db.providerDao().setEnabled(id, b.enabled)
         restoreEpgSources(id, b.epgSources)
-        if (!mirror || existing?.lastSync == null || existing.contentOff != b.contentOff) providers.syncNow(id, onProgress)
+        if (!mirror || existing?.lastSync == null || existing.contentOff != b.contentOff) providers.syncNow(id, onProgress = onProgress)
         return id to db.withTransaction {
             if (mirror) {
                 db.favouriteDao().deleteForProvider(id)
