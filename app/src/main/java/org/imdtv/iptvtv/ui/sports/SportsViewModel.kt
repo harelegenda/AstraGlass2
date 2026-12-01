@@ -106,14 +106,11 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
             failed.value = got == null && games.value == null
             autoPane(strip)
             val list = games.value?.value.orEmpty()
-            val heroes = heroes(list)
-            checkLineups(heroes)
             val now = System.currentTimeMillis()
             val nextKickOff = list.filter { it.state == GameState.PRE && it.start > now }.minOfOrNull { it.start }
             val wait = when {
                 got == null -> 60_000L // offline: try again soon
                 list.any { it.state == GameState.IN } -> 60_000L
-                heroes.any { !it.league.sdb && it.state == GameState.PRE && now >= it.start - 90 * 60_000 && lineupsOut.value[it.id] != true } -> minOf(5 * 60_000L, nextKickOff?.let { (it - now + 30_000).coerceAtLeast(60_000L) } ?: 5 * 60_000L)
                 nextKickOff != null -> (nextKickOff - now + 30_000).coerceIn(60_000L, 15 * 60_000L)
                 else -> 15 * 60_000L
             }
@@ -266,14 +263,16 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         if (pane.value?.game?.id == g.id) pane.value = Pane(g, tv, true)
     }
 
-    /** Favourite team's game: whether ESPN has its lineups yet (checked from 90 min before kick-off). */
+    /** Top card's game: whether ESPN has its lineups yet. */
     val lineupsOut = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
-    private suspend fun checkLineups(heroes: List<Game>) {
-        val now = System.currentTimeMillis()
-        for (g in heroes.filter { it.race == null && !it.league.sdb && it.state == GameState.PRE && now >= it.start - 90 * 60_000 && lineupsOut.value[it.id] != true }) {
-            val out = runCatching { espn.match(g).value.teams.any { it.starters.isNotEmpty() } }.getOrNull() ?: continue
-            lineupsOut.value = lineupsOut.value + (g.id to out)
+    /** Asks until [g]'s lineups are out or it has kicked off. Runs while its card shows, followed or only browsed. */
+    suspend fun watchLineups(g: Game) {
+        while (lineupsOut.value[g.id] != true) {
+            delay(nextLineupCheck(g, System.currentTimeMillis()) ?: return)
+            val m = runCatching { espn.match(g) }.getOrNull()
+            if (m?.value?.teams?.any { it.starters.isNotEmpty() } == true) lineupsOut.value = lineupsOut.value + (g.id to true)
+            else delay(2 * 60_000L)
         }
     }
 
@@ -295,6 +294,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
             val shown = m?.value?.game ?: g
             delay(when {
                 shown.state == GameState.IN -> 60_000L
+                shown.state == GameState.PRE && m?.value?.teams?.any { it.starters.isNotEmpty() } != true && nextLineupCheck(shown, System.currentTimeMillis()) == LINEUP_SETTLE -> 2 * 60_000L
                 shown.state == GameState.PRE -> (shown.start - System.currentTimeMillis() + 30_000).coerceIn(60_000L, 15 * 60_000L) // wake at kick-off
                 else -> 15 * 60_000L
             })

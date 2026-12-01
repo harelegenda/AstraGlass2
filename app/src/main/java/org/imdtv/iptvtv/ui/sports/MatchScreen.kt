@@ -182,6 +182,7 @@ private fun TeamsPanel(g: Game, teams: List<TeamSheet>, staleSince: Long?, modif
 @Composable
 private fun TeamCard(t: TeamSheet, g: Game, stats: List<StatLine>, home: Boolean, modifier: Modifier, kit: Color?, side: androidx.compose.ui.unit.Dp) {
     val colors = LocalTheme.current.colors
+    val soon = if (System.currentTimeMillis() < lineupsAt(g)) R.string.sports_lineup_soon else R.string.sports_lineups_due
     Row(modifier.fillMaxWidth().panel().padding(12.dp)) {
         // Middle: the lineup on a pitch (football), else the stats.
         Box(Modifier.padding(end = 12.dp).weight(1f).fillMaxHeight()) {
@@ -189,9 +190,9 @@ private fun TeamCard(t: TeamSheet, g: Game, stats: List<StatLine>, home: Boolean
                 g.league.sport == Sport.FOOTBALL && t.starters.isNotEmpty() -> Pitch(lineup(t.formation, t.starters), t.formation, kit)
                 stats.isNotEmpty() -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) { StatBars(stats, home) }
-                    if (g.league.sport == Sport.FOOTBALL) Text(stringResource(R.string.sports_lineup_soon), fontSize = 11.sp, color = colors.muted)
+                    if (g.league.sport == Sport.FOOTBALL && g.state == GameState.PRE) Text(stringResource(soon), fontSize = 11.sp, color = colors.muted)
                 }
-                else -> Text(stringResource(if (g.league.sport == Sport.FOOTBALL) R.string.sports_lineup_soon else R.string.sports_no_stats), fontSize = 12.sp,
+                else -> Text(stringResource(if (g.league.sport == Sport.FOOTBALL && g.state == GameState.PRE) soon else R.string.sports_no_stats), fontSize = 12.sp,
                     color = colors.muted, modifier = Modifier.align(Alignment.Center))
             }
         }

@@ -364,6 +364,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 failed -> Text(stringResource(R.string.sports_unavailable), fontSize = 13.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center))
                 // Nothing followed on this day: the game being browsed below (the preview's), else one on now, as the big card.
                 heroes.isEmpty() -> (pane?.game ?: all.firstOrNull { it.state == GameState.IN } ?: all.firstOrNull())?.let { g ->
+                    LaunchedEffect(g.id, g.state, g.start) { vm.watchLineups(g) }
                     Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(previewH).fillMaxWidth(),
                         emptyList(), Modifier, onFocused = { heroFocused = it }) { onMatch(g) }
                 } ?: Text(stringResource(R.string.sports_no_favourites), fontSize = 12.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
@@ -373,6 +374,7 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
                 else -> Column(Modifier.fillMaxSize().verticalScroll(favScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     heroes.forEach { g ->
                         androidx.compose.runtime.key("h" + g.id) {
+                            LaunchedEffect(g.id, g.state, g.start) { vm.watchLineups(g) }
                             Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(previewH).fillMaxWidth(),
                                 if (g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
                                 if (g.id == vm.lastFocusedGame) Modifier.focusRequester(back) else Modifier,
@@ -488,6 +490,14 @@ private fun PanelFade(screen: Size) {
 /** When lineups come out: 75 min before kick-off in UEFA competitions, 60 elsewhere. */
 internal fun lineupsAt(g: Game) = g.start - (if (g.league.slug.startsWith("uefa.")) 75 else 60) * 60_000L
 
+/** Before the first check, so moving along the cards doesn't ask about each one passed. */
+internal const val LINEUP_SETTLE = 1_500L
+
+/** How long until [g]'s lineups are worth asking for (from 90 min before kick-off); null = never: only football has them on ESPN. */
+internal fun nextLineupCheck(g: Game, now: Long): Long? =
+    if (g.league.sport != Sport.FOOTBALL || g.league.sdb || !g.timed || g.state != GameState.PRE) null
+    else (g.start - 90 * 60_000 - now).coerceAtLeast(LINEUP_SETTLE)
+
 /** The countdown text, ticking once a second on its own (so the rest of the box doesn't recompose). */
 @Composable
 private fun Countdown(to: Long, @androidx.annotation.StringRes res: Int, style: androidx.compose.ui.text.TextStyle, color: Color) {
@@ -541,14 +551,16 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
             }
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
+            // The line changes when its countdown ends, not only when something else redraws the card.
+            val due by produceState(System.currentTimeMillis() >= lineupsAt(g), g.id, g.start) { kotlinx.coroutines.delay(lineupsAt(g) - System.currentTimeMillis()); value = true }
             when (g.state) {
                 GameState.PRE -> if (!g.timed) Text(startTime(g), style = big, color = Color.White)
                 else if (g.race != null) Countdown(g.start, R.string.sports_starts_in, big, Color.White) else {
                     Countdown(g.start, R.string.sports_kickoff_in, big, Color.White)
                     when {
-                        g.league.sdb -> Unit   // TheSportsDB has no lineups
+                        g.league.sport != Sport.FOOTBALL || g.league.sdb -> Unit   // only ESPN's football has lineups
                         lineupsOut -> Text(stringResource(R.string.sports_lineups_out), style = small, color = colors.accent)
-                        System.currentTimeMillis() < lineupsAt(g) -> Countdown(lineupsAt(g), R.string.sports_lineups_in, small, colors.muted)
+                        !due -> Countdown(lineupsAt(g), R.string.sports_lineups_in, small, colors.muted)
                         else -> Text(stringResource(R.string.sports_lineups_due), style = small, color = colors.muted)
                     }
                 }

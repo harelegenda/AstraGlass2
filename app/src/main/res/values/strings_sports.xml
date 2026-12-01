@@ -52,7 +52,7 @@
     <string name="sports_fav_remove">Remove %1$s from favourites</string>
     <string name="sports_kickoff_in">Kick-off in %1$s</string>
     <string name="sports_lineups_in">Lineups in %1$s</string>
-    <string name="sports_lineups_out">Lineups are out</string>
+    <string name="sports_lineups_out">Lineups announced</string>
     <string name="sports_lineups_due">Lineups due any minute</string>
     <string name="sports_more_from_leagues">More from your competitions</string>
     <string name="sports_live_now">Live now</string>
