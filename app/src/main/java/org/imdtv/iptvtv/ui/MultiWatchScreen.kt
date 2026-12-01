@@ -53,18 +53,12 @@ fun MultiWatchScreen(channels: List<ChannelEntity>, live: LiveViewModel, /** #81
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         // One box whatever the layout, so a tile keeps its player (and stream) when the layout changes.
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-            val focus = remember { HashMap<Long, FocusRequester>() }
-            fun of(ch: ChannelEntity?) = ch?.let { focus.getOrPut(it.id) { FocusRequester() } } ?: FocusRequester.Default
+            val of = remember { HashMap<Long, FocusRequester>().let { all -> { ch: ChannelEntity? -> ch?.let { all.getOrPut(it.id) { FocusRequester() } } ?: FocusRequester.Default } } }
             channels.forEachIndexed { i, ch ->
                 key(ch.id) {
                     val r = multiRect(i, channels.size, pip, maxWidth.value, maxHeight.value)
-                    // The corner tiles lie inside the main one, where the D-pad finds nothing by itself.
-                    val keys = if (!pip) Modifier else Modifier.focusProperties {
-                        if (i == 0) { right = of(channels.getOrNull(1)); down = of(channels.getOrNull(1)) }
-                        else { left = of(channels[0]); up = of(channels.getOrNull(i + 1)); down = of(channels.getOrNull(i - 1)) }
-                    }
                     Tile(ch, ch.displayName(strip), live, onScreen, sound = focusedId == ch.id,
-                        Modifier.offset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp).focusRequester(of(ch)).then(if (i == 0) Modifier.focusRequester(first) else Modifier).then(keys),
+                        Modifier.offset(r.x.dp, r.y.dp).size(r.w.dp, r.h.dp).focusRequester(of(ch)).then(if (i == 0) Modifier.focusRequester(first) else Modifier).then(if (pip) cornerKeys(i, channels, of) else Modifier),
                         onFocused = { focusedId = ch.id }, over = pip && i > 0, bare = pip && i == 0) { menuFor = ch }
                 }
             }
@@ -84,6 +78,15 @@ fun MultiWatchScreen(channels: List<ChannelEntity>, live: LiveViewModel, /** #81
             stringResource(R.string.multi_remove) to { menuFor = null; onRemove(ch) },
         ) + (if (channels.size < org.imdtv.iptvtv.ui.MULTI_MAX) listOf(stringResource(R.string.multi_add_channel) to { menuFor = null; onAdd() }) else emptyList())) { menuFor = null }
     }
+}
+
+/**
+ * The corner tiles lie inside the main one, where the D-pad finds nothing by itself. Not composable: written in the loop, its
+ * remembered lambda was a group that came and went with the layout, and every tile (and stream) started again.
+ */
+private fun cornerKeys(i: Int, channels: List<ChannelEntity>, of: (ChannelEntity?) -> FocusRequester): Modifier = Modifier.focusProperties {
+    if (i == 0) { right = of(channels.getOrNull(1)); down = of(channels.getOrNull(1)) }
+    else { left = of(channels[0]); up = of(channels.getOrNull(i + 1)); down = of(channels.getOrNull(i - 1)) }
 }
 
 internal class MultiRect(val x: Float, val y: Float, val w: Float, val h: Float)
