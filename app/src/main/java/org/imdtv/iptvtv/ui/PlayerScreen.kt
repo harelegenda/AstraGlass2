@@ -309,7 +309,8 @@ private class VodPlayerView(context: android.content.Context, private val skip: 
         val ok = event.keyCode == android.view.KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == android.view.KeyEvent.KEYCODE_ENTER || event.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
         if (ok && event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             swallowUp = false
-            if (!isControllerFullyVisible) skip()?.let { it(); swallowUp = true; return true }
+            // At the end the player shows its controls by itself (focus on replay): OK still takes the button.
+            if (!isControllerFullyVisible || player?.playbackState == androidx.media3.common.Player.STATE_ENDED) skip()?.let { it(); swallowUp = true; return true }
         }
         if (ok && swallowUp) { if (event.action == android.view.KeyEvent.ACTION_UP) swallowUp = false; return true }
         return super.dispatchKeyEvent(event)
