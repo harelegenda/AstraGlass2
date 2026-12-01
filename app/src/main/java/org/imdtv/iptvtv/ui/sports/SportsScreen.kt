@@ -542,9 +542,11 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
             when (g.state) {
-                GameState.PRE -> if (g.race != null) Countdown(g.start, R.string.sports_starts_in, big, Color.White) else {
+                GameState.PRE -> if (!g.timed) Text(startTime(g), style = big, color = Color.White)
+                else if (g.race != null) Countdown(g.start, R.string.sports_starts_in, big, Color.White) else {
                     Countdown(g.start, R.string.sports_kickoff_in, big, Color.White)
                     when {
+                        g.league.sdb -> Unit   // TheSportsDB has no lineups
                         lineupsOut -> Text(stringResource(R.string.sports_lineups_out), style = small, color = colors.accent)
                         System.currentTimeMillis() < lineupsAt(g) -> Countdown(lineupsAt(g), R.string.sports_lineups_in, small, colors.muted)
                         else -> Text(stringResource(R.string.sports_lineups_due), style = small, color = colors.muted)
