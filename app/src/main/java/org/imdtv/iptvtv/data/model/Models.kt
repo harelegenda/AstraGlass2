@@ -63,6 +63,7 @@ data class SeriesDetail(
     val plot: String?,
     val genre: String?,
     val episodes: List<Episode>,
+    val tmdbId: Int? = null,
 )
 
 data class MovieDetail(

@@ -123,6 +123,9 @@ data class XSeriesInfo(
 data class XSeriesInfoInfo(
     val name: LString = null,
     val cover: LString = null,
+    @SerialName("cover_big") val coverBig: LString = null,
+    val tmdb: LInt = null,
+    @SerialName("tmdb_id") val tmdbId: LInt = null,
     val plot: LString = null,
     val genre: LString = null,
     val releaseDate: LString = null,
@@ -138,6 +141,12 @@ data class XEpisode(
     val title: LString = null,
     @SerialName("container_extension") val containerExtension: LString = null,
     val season: LInt = null,
+    @SerialName("movie_image") val movieImage: LString = null,
+    val cover: LString = null,
+    @SerialName("cover_big") val coverBig: LString = null,
+    @SerialName("still_path") val stillPath: LString = null,
+    @SerialName("backdrop_path") val backdropPath: JsonElement? = null,
+    @SerialName("stream_icon") val streamIcon: LString = null,
     val info: JsonElement? = null,
 )
 
@@ -146,6 +155,11 @@ data class XEpisodeInfo(
     @SerialName("duration_secs") val durationSecs: LInt = null,
     val plot: LString = null,
     @SerialName("movie_image") val movieImage: LString = null,
+    val cover: LString = null,
+    @SerialName("cover_big") val coverBig: LString = null,
+    @SerialName("still_path") val stillPath: LString = null,
+    @SerialName("backdrop_path") val backdropPath: JsonElement? = null,
+    @SerialName("stream_icon") val streamIcon: LString = null,
 )
 
 @Serializable

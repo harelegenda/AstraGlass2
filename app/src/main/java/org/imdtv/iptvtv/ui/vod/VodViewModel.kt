@@ -54,6 +54,7 @@ data class VodDetail(
     val durationSecs: Int?, val episodes: List<Episode> = emptyList(), val height: Int? = null,
     val poster: String? = null,
     val year: Int? = null,
+    val tmdbId: Int? = null,
 )
 
 fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, year, rating, categoryId, streamUrl, providerId)
@@ -239,7 +240,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height, year = it.movie.year)
                     }
                 } else source(p).seriesDetail(item.remoteId).let {
-                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster, year = it.series.year)
+                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster, year = it.series.year, tmdbId = it.tmdbId)
                 }
                 providerDetails[providerDetailKey(item)] = d
                 result(d)
@@ -423,7 +424,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         tvmaze = settings.tvmazeImages)
                     val enriched = c.metadata.enrichDetail(item.kind, item.name, item.year,
                         item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
-                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = settings.autoTranslateDescriptions, detailYear = d.year, genre = d.genre,
+                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = settings.autoTranslateDescriptions, detailYear = d.year, genre = d.genre, providerTmdbId = d.tmdbId,
                         onPlot = { plot -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             if (isCurrent() && currentAppLanguage() == appLanguage)
                                 details.value = details.value + (item.id to (details.value[item.id] ?: d).copy(plot = plot))

@@ -108,7 +108,7 @@ class MetadataRepository(
     }
 
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false): MetadataResult =
+        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false, providerTmdbId: Int? = null): MetadataResult =
         withContext(Dispatchers.IO) {
             val requestContext = currentCoroutineContext()
             var result = MetadataResult(plot, episodes)
@@ -117,6 +117,7 @@ class MetadataRepository(
                     result = run {
                         tmdbAdapter()
                             .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options, detailYear, genre,
+                                providerTmdbId = providerTmdbId,
                                 onPlot = { value -> kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } },
                                 transformPlot = { selected ->
                                     if (!allowTranslation) selected else kotlinx.coroutines.runBlocking(requestContext) {

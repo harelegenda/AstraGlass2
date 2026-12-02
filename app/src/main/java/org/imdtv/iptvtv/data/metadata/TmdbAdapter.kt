@@ -223,9 +223,37 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             .filterNotNull().firstOrNull { it.matches(Regex("tt\\d+")) }
     }
 
+    /** Validate a provider identity before bypassing IMDb/title resolution. Reuse the normal caches. */
+    private fun providerSeriesId(providerTmdbId: Int?, episodes: List<Episode>, options: MetadataOptions): String? {
+        val id = providerTmdbId?.takeIf { it > 0 }?.toString() ?: return null
+        for (language in tmdbLanguageFallbacks(options.language)) {
+            try {
+                val data = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|detail|$language", {
+                    request("tv/$id", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
+                }, { !it.text("overview").isNullOrBlank() })
+                if (data.text("id") != id) continue
+                val seasons = episodes.map { it.season }.filter { it > 0 }.distinct()
+                if (seasons.isEmpty()) return id
+                for (season in seasons) {
+                    val seasonData = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|season|$season|$language", {
+                        request("tv/$id/season/$season", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
+                    }, { it.items("episodes").isNotEmpty() && it.items("episodes").all { ep ->
+                        !ep.text("overview").isNullOrBlank() && ep.text("still_path")?.startsWith("/") == true
+                    } })
+                    if ((seasonData["episodes"] as? JsonArray)?.any {
+                        (it as? JsonObject)?.text("episode_number")?.toIntOrNull()?.let { number -> number > 0 } == true
+                    } == true) return id
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: IOException) { /* Fall back to the existing identity resolution if unusable. */ }
+        }
+        return null
+    }
+
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }): MetadataResult {
-        val id = resolve(kind, title, year, imdbId, options, detailYear, genre) ?: return MetadataResult(plot, episodes)
+        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }, providerTmdbId: Int? = null): MetadataResult {
+        val id = (if (kind == Kind.SERIES) providerSeriesId(providerTmdbId, if (descriptionOnly) emptyList() else episodes, options) else null)
+            ?: resolve(kind, title, year, imdbId, options, detailYear, genre) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         var translatedPlot: String? = null
         var plotLanguage: String? = null

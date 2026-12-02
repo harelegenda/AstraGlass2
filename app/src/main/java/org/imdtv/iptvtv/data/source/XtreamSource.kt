@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.imdtv.iptvtv.data.security.PASS_TOKEN
 import org.imdtv.iptvtv.data.security.USER_TOKEN
 import okhttp3.OkHttpClient
@@ -216,12 +217,18 @@ class XtreamSource(
             Series(id, s.categoryId, s.name ?: id, s.cover, yearOf(s.releaseDate), s.rating, unixMs(s.lastModified))
         }
 
+    /** Try the next field when the provider sends an empty, sentinel or invalid image URL. */
+    private fun seriesImage(vararg candidates: String?): String? = candidates.firstNotNullOfOrNull { value ->
+        value?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) && it != "0" }
+            ?.let { relativeImageUrl(it, "$base/") }?.toHttpUrlOrNull()?.toString()
+    }
+
     override suspend fun seriesDetail(id: String): SeriesDetail {
         val r = call("get_series_info", XSeriesInfo.serializer(), "series_id" to id)
         val info = r.info.asObjectOrNull()?.let { json.decodeFromJsonElement(XSeriesInfoInfo.serializer(), it) }
         // `episodes` is normally {"1":[…],"2":[…]} but may be a flat array or [] when empty.
         val groups: List<Pair<Int?, JsonElement>> = when (val e = r.episodes) {
-            is JsonObject -> e.entries.map { (season, eps) -> season.toIntOrNull() to eps }
+            is JsonObject -> e.entries.map { (season, eps) -> season.trim().removePrefix("S").removePrefix("s").toIntOrNull() to eps }
             is JsonArray -> listOf(null to e)
             else -> emptyList()
         }
@@ -236,7 +243,13 @@ class XtreamSource(
                     number = ep.episodeNum ?: 0,
                     title = ep.title ?: "Episode ${ep.episodeNum ?: ""}".trim(),
                     plot = epInfo?.plot,
-                    thumb = relativeImageUrl(epInfo?.movieImage, "$base/"),
+                    thumb = seriesImage(
+                        epInfo?.movieImage, ep.movieImage,
+                        epInfo?.stillPath, ep.stillPath,
+                        epInfo?.coverBig, ep.coverBig,
+                        epInfo?.cover, ep.cover,
+                        epInfo?.streamIcon, ep.streamIcon,
+                        firstUrl(epInfo?.backdropPath), firstUrl(ep.backdropPath)),
                     durationSecs = epInfo?.durationSecs,
                     streamUrl = streamUrl("series", "$epId.${ep.containerExtension ?: "mp4"}"),
                 )
@@ -246,12 +259,13 @@ class XtreamSource(
             remoteId = id,
             categoryRemoteId = info?.categoryId,
             name = info?.name ?: id,
-            poster = relativeImageUrl(info?.cover, "$base/"),
+            poster = seriesImage(info?.cover, info?.coverBig),
             year = yearOf(info?.releaseDate),
             rating = info?.rating,
         )
         // Providers sometimes repeat an episode id; duplicate list keys crash the detail screen.
-        return SeriesDetail(series, relativeImageUrl(firstUrl(info?.backdropPath), "$base/"), info?.plot, info?.genre, episodes.distinctBy { it.remoteId })
+        return SeriesDetail(series, relativeImageUrl(firstUrl(info?.backdropPath), "$base/"), info?.plot, info?.genre,
+            episodes.distinctBy { it.remoteId }, tmdbId = info?.tmdb?.takeIf { it > 0 } ?: info?.tmdbId?.takeIf { it > 0 })
     }
 
     override fun epgUrls() = listOf(
