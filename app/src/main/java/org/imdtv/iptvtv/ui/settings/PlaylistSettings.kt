@@ -53,7 +53,7 @@ fun PlaylistGroupRows(vm: SettingsViewModel, first: Modifier, openers: MutableMa
     val activeId by vm.providerId.collectAsState()
     SettingRow(stringResource(R.string.set_a_add_playlist), stringResource(R.string.set_a_add_playlist_expl), null, first, onClick = onAdd)
     PlaylistUpdateRow(vm)
-    providers.forEach { p ->
+    providers.filter { it.type !in SERVER_TYPES }.forEach { p -> // media servers live under Media servers
         SettingRow(p.name, stringResource(if (p.id == activeId) R.string.set_a_playlist_row_in_use else R.string.set_a_playlist_row, p.typeLabel(), updatedLabel(p.lastSync)), "›",
             Modifier.focusRequester(openers.getOrPut(p.id) { FocusRequester() })) { onOpen(p.id) }
     }

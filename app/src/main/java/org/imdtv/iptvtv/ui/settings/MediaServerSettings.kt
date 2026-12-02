@@ -10,6 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
@@ -357,13 +362,21 @@ fun MediaServerPage(vm: SettingsViewModel, type: ProviderType, modifier: Modifie
 }
 
 @Composable
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: String, addExpl: String) {
     val step by flow.step.collectAsState()
     val scope = rememberCoroutineScope()
     DisposableEffect(flow) { onDispose { if (flow.step.value !is ServerStep.Adding) flow.cancel() } } // stop polling on leaving
-    // One top row for every step, so the focused row is never removed (focus would jump to the groups and leave).
-    fun stay(then: () -> Unit) { runCatching { top.requestFocus() }; then() }
+    // A focused row that is removed throws focus to the groups (and leaves), so focus always moves first to a row that stays:
+    // the top row (Add …) with no step; in every step the bottom row (Cancel, or OK once done), the top row being only its text.
+    val addRow = remember { FocusRequester() }
+    val bottom = remember { FocusRequester() }
+    var addFocused by remember { mutableStateOf(false) }
+    fun stay(then: () -> Unit) { runCatching { bottom.requestFocus() }; then() }
+    fun close() { flow.cancel(); runCatching { addRow.requestFocus() } } // step is null now, so the Add row takes focus again
     val s = step
+    // Add pressed: the focused row became the step's text; hand focus to the bottom row once it's there.
+    androidx.compose.runtime.LaunchedEffect(s != null) { if (s != null && addFocused) { withFrameNanos { }; runCatching { bottom.requestFocus() } } }
     val (title, expl) = when (s) {
         null -> addTitle to addExpl
         is ServerStep.Code -> stringResource(R.string.set_b_plex_code, s.code) to stringResource(s.expl)
@@ -377,13 +390,12 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
         is ServerStep.Done -> stringResource(R.string.set_b_plex_added) to s.text
         is ServerStep.Failed -> stringResource(R.string.set_b_plex_failed_title) to s.text
     }
-    SettingRow(title, expl, null, Modifier.focusRequester(top), busy = s is ServerStep.Working || s is ServerStep.Adding) {
-        when (s) {
-            null -> flow.start()
-            is ServerStep.Code, ServerStep.Address, is ServerStep.Addons, is ServerStep.SignIn, is ServerStep.Done, is ServerStep.Failed -> flow.cancel()
-            else -> Unit
-        }
-    }
+    // Entering these rows (opening the page, Up from a server below) lands on the Add row, or in a step on the bottom row.
+    androidx.compose.foundation.layout.Column(Modifier.focusRequester(top).focusProperties { enter = { if (flow.step.value == null) addRow else bottom } }.focusGroup(),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+    // Read live, not from composition: close() focuses it in the same call that clears the step. Stays focusable only while it still holds focus (the hand-off above).
+    SettingRow(title, expl, null, Modifier.focusRequester(addRow).onFocusChanged { addFocused = it.isFocused }.focusProperties { canFocus = flow.step.value == null || addFocused },
+        busy = s is ServerStep.Working || s is ServerStep.Adding, info = s != null) { if (s == null) flow.start() }
     if (s is ServerStep.Code && s.qr != null) androidx.compose.foundation.Image(qrImage(s.qr), contentDescription = s.qr,
         filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
         modifier = Modifier.padding(start = 16.dp, top = 4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(Color.White).padding(10.dp).size(150.dp))
@@ -414,6 +426,8 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
         }
         else -> Unit
     }
-    if (s != null && s !is ServerStep.Adding && s !is ServerStep.Done && s !is ServerStep.Failed)
-        SettingRow(stringResource(R.string.live_cancel), "", null, Modifier.padding(top = 4.dp)) { stay { flow.cancel() } }
+    // Greyed while adding: a half-added server can't be cancelled, but the row holds focus until Done.
+    if (s != null) SettingRow(stringResource(if (s is ServerStep.Done || s is ServerStep.Failed) R.string.set_b_ok else R.string.live_cancel), "", null,
+        Modifier.padding(top = 4.dp).focusRequester(bottom), enabled = s !is ServerStep.Adding) { close() }
+    }
 }

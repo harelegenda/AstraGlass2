@@ -128,7 +128,7 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             onDrawBehind { drawImage(left); drawImage(bottom) }
         })
         Row(
-            Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 45.dp).clip(RoundedCornerShape(10.dp))
+            Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 45.dp).clip(RoundedCornerShape(10.dp)) // below the menu row's Cloudflare ping (it sat over it)
                 .background(Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
