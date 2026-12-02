@@ -23,10 +23,13 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **Disk-spooled PVR & Timeshift:** local disk spools with backpressure prevent buffer overflows on SMB/NAS shares, complemented by MPEG-TS stream re-syncing, detailed recording diagnostics and a 5-minute (256 MiB) timeshift preset.
 - **Cleaner Live TV OSD:** `OK` opens a streamlined channel overlay with EPG details on top and a dedicated **Timeshift** button below; selecting it or using media rewind/fast-forward opens the standalone timeshift controls.
 - **New Astra Sage theme & Astra Autumn refinements:** added the pastel-green **Astra Sage** theme (with light/dark modes and custom accent colours) and unified **Astra Autumn** with full accent-colour focus support, a balanced light palette and clearer video previews.
+- **Consistent theme styling:** popups, context menus, dialogs and input fields follow the active theme's colours, while QR codes retain a white background.
 - **VOD auto-preview & episode thumbnails:** 35-second auto-previews on the home screen and series episodes, plus improved TMDB and Xtream episode artwork fallback.
 - **Ko-fi support in About:** open a QR-code popup to support AstraGlass2 development.
+- **Improved GuidePicker EPG search:** matching results appear directly while typing, including for queries such as "ARENA SPORT 5 HD SR".
 - **Smoother TV Guide scrolling** and a **fullscreen video surface fix**.
 - **More reliable EPG refresh after standby.**
+- **Corrected country detection:** BIH and EPG source tokens such as `bihepgiptv` are recognised as Bosnia and Herzegovina (BA), not Bahrain (BH).
 - **Expanded SportsHub:** added boxing, darts and handball.
 
 ## New in 0.9.2
