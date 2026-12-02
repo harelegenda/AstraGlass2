@@ -105,4 +105,13 @@ class TimeshiftTest {
         assertEquals("-2:35", org.imdtv.iptvtv.ui.shiftLabel(155_000))
         assertEquals("-1:02:05", org.imdtv.iptvtv.ui.shiftLabel(3_725_000))
     }
+
+    @Test fun badgeHidesWhenPlayingBehindLive() {
+        fun shown(p: Boolean, b: Long, s: Boolean, r: Boolean) = org.imdtv.iptvtv.ui.shiftBadgeShown(p, b, s, r)
+        assertEquals(true, shown(true, 0, false, false))       // paused
+        assertEquals(true, shown(false, 0, true, false))       // scanning
+        assertEquals(true, shown(false, 32_000, false, true))  // just after a key or the overlay
+        assertEquals(false, shown(false, 32_000, false, false)) // playing behind live, left alone (#79)
+        assertEquals(false, shown(false, 5_000, false, true))  // at live
+    }
 }

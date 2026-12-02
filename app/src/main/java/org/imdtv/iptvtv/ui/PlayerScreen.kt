@@ -226,7 +226,10 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             if (overlay) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onMenuOpen = { menuOpen = it })
         }
         if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
-        if (shifting && !overlay) ShiftBadge(player, Modifier.align(Alignment.TopStart).padding(top = 27.dp, start = 48.dp))
+        // Playing behind live, the badge shows only for a while after a key or the overlay (#79): the overlay's LIVE button still tells.
+        var recent by remember { mutableStateOf(true) }
+        LaunchedEffect(lastKey, overlay) { recent = true; delay(5_000); recent = false }
+        if (shifting && !overlay) ShiftBadge(player, recent, Modifier.align(Alignment.TopStart).padding(top = 27.dp, start = 48.dp))
         if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
         error?.let {
             Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(24.dp))
@@ -277,12 +280,15 @@ private fun shiftRead(player: PlayerManager) = player.shiftState()?.let { (behin
 /** "-2:35", "-1:02:35". */
 internal fun shiftLabel(ms: Long): String = (ms / 1000).let { s -> if (s >= 3600) "-%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "-%d:%02d".format(s / 60, s % 60) }
 
-/** Full screen while paused or behind live. */
+/** Paused, scanning, or behind live and [recent]. */
+internal fun shiftBadgeShown(paused: Boolean, behind: Long, scanning: Boolean, recent: Boolean) = paused || scanning || recent && behind >= SHIFT_LIVE
+
+/** Full screen while paused or scanning, and for a few seconds after a key while behind live. */
 @Composable
-private fun ShiftBadge(player: PlayerManager, modifier: Modifier) {
+private fun ShiftBadge(player: PlayerManager, recent: Boolean, modifier: Modifier) {
     val (paused, behind) = shiftNow(player) ?: return
     val scan = scanLabel(player.scan.collectAsState().value)
-    if (!paused && behind < SHIFT_LIVE && scan == null) return
+    if (!shiftBadgeShown(paused, behind, scan != null, recent)) return
     Text((scan?.let { "$it  " } ?: if (paused) androidx.compose.ui.res.stringResource(R.string.live_paused) + "  " else "") + shiftLabel(behind), fontSize = 14.sp, color = Color.White,
         modifier = modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 4.dp))
 }
