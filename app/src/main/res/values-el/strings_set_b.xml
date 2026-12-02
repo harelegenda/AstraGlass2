@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Σαρώστε με το τηλέφωνό σας για να συμπληρώσετε εκεί τη φόρμα.\nΉ εισαγάγετε χειροκίνητα αυτή τη διεύθυνση:\n%1$s\nΤο τηλέφωνο πρέπει να είναι στο ίδιο δίκτυο με την τηλεόραση.</string>
     <string name="set_b_phone_send">Αποστολή στην τηλεόραση</string>
     <string name="set_b_phone_done">Εστάλη. Στην τηλεόραση, ελέγξτε τα στοιχεία και πατήστε Αποθήκευση.</string>
+    <string name="set_b_phone_done_login">Εστάλη. Στην τηλεόραση, ελέγξτε τα στοιχεία σύνδεσης και συνεχίστε.</string>
     <string name="set_b_phone_blank_keeps">αφήστε κενό για να παραμείνει</string>
     <string name="set_b_group_media_servers">Διακομιστές πολυμέσων</string>
     <string name="set_b_plex_add">Προσθήκη διακομιστή Plex</string>

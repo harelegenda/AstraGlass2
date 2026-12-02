@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Skanoni me telefonin tuaj për ta plotësuar formularin aty.\nOse shkruajeni manualisht këtë adresë:\n%1$s\nTelefoni duhet të jetë në të njëjtin rrjet me televizorin.</string>
     <string name="set_b_phone_send">Dërgo te televizori</string>
     <string name="set_b_phone_done">U dërgua. Në televizor, kontrolloni të dhënat dhe shtypni Ruaj.</string>
+    <string name="set_b_phone_done_login">U dërgua. Në televizor, kontrolloni të dhënat e hyrjes dhe vazhdoni.</string>
     <string name="set_b_phone_blank_keeps">lëreni bosh për ta mbajtur</string>
     <string name="set_b_group_media_servers">Serverë mediash</string>
     <string name="set_b_plex_add">Shto server Plex</string>

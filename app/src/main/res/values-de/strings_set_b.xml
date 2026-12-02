@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Scanne mit deinem Smartphone, um das Formular dort auszufüllen.\nOder gib diese Adresse manuell ein:\n%1$s\nDas Smartphone muss im selben Netzwerk sein wie der Fernseher.</string>
     <string name="set_b_phone_send">An Fernseher senden</string>
     <string name="set_b_phone_done">Gesendet. Prüfe die Angaben am Fernseher und drücke auf Speichern.</string>
+    <string name="set_b_phone_done_login">Gesendet. Prüfe die Zugangsdaten am Fernseher und mach weiter.</string>
     <string name="set_b_phone_blank_keeps">leer lassen, um es zu behalten</string>
     <string name="set_b_group_media_servers">Medienserver</string>
     <string name="set_b_plex_add">Plex-Server hinzufügen</string>

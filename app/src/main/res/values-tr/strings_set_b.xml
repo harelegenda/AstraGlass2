@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Formu telefonunuzda doldurmak için telefonunuzla tarayın.\nVeya bu adresi elle girin:\n%1$s\nTelefon, TV ile aynı ağda olmalıdır.</string>
     <string name="set_b_phone_send">TV\'ye gönder</string>
     <string name="set_b_phone_done">Gönderildi. TV\'de bilgileri kontrol edin ve Kaydet\'e basın.</string>
+    <string name="set_b_phone_done_login">Gönderildi. TV\'de giriş bilgilerini kontrol edin ve devam edin.</string>
     <string name="set_b_phone_blank_keeps">korumak için boş bırakın</string>
     <string name="set_b_group_media_servers">Medya sunucuları</string>
     <string name="set_b_plex_add">Plex sunucusu ekle</string>

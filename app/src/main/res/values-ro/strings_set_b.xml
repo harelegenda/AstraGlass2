@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Scanează cu telefonul pentru a completa formularul de acolo.\nSau introdu manual această adresă:\n%1$s\nTelefonul trebuie să fie în aceeași rețea cu televizorul.</string>
     <string name="set_b_phone_send">Trimite la TV</string>
     <string name="set_b_phone_done">Trimis. Pe TV, verifică datele și apasă Salvează.</string>
+    <string name="set_b_phone_done_login">Trimis. Pe TV, verifică datele de conectare și continuă.</string>
     <string name="set_b_phone_blank_keeps">lasă gol pentru a nu modifica</string>
     <string name="set_b_group_media_servers">Servere media</string>
     <string name="set_b_plex_add">Adaugă server Plex</string>

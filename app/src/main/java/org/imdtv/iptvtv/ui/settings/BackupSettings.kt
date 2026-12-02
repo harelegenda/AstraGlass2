@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -93,6 +94,7 @@ internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onR
     var step by remember(b) { mutableStateOf(0) }
     val logins = vm.restoreLogins
     val firstRow = remember { FocusRequester() }
+    val next = remember { FocusRequester() }
     LaunchedEffect(step) { withFrameNanos { }; runCatching { firstRow.requestFocus() } }
 
     val names = b.playlists.joinToString { it.name }.ifEmpty { stringResource(R.string.set_b_none) }
@@ -107,6 +109,9 @@ internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onR
         val portal = p.type == org.imdtv.iptvtv.data.db.ProviderType.STALKER.name
         val ready = if (portal) org.imdtv.iptvtv.data.source.isValidMac(user) else user.isNotBlank() && pass.isNotBlank()
         Text(stringResource(R.string.set_b_login_for, p.name), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
+        // Or typed on the phone (user, 2 Dec): it fills these rows and focus goes to Next, as the playlist form's Save.
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
         // The password keyboard has the number row many providers' logins need (as the playlist form).
         EditRow(if (portal) stringResource(R.string.set_b_mac) else stringResource(R.string.set_b_username), if (portal) stringResource(R.string.set_b_mac_example) else stringResource(R.string.set_b_as_given),
             user.ifEmpty { stringResource(R.string.set_b_not_set) }, user, Modifier.focusRequester(firstRow),
@@ -114,11 +119,20 @@ internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onR
         EditRow(if (portal) stringResource(R.string.set_b_serial_optional) else stringResource(R.string.set_b_password), stringResource(R.string.set_b_as_given), if (pass.isEmpty()) stringResource(R.string.set_b_not_set) else "••••••", pass,
             keyboard = androidx.compose.ui.text.input.KeyboardType.Password, secret = true) { pass = it }
         SettingRow(if (step == asks.size - 1) stringResource(R.string.set_b_next_review) else stringResource(R.string.set_b_next_playlist),
-            if (!ready) (if (portal) stringResource(R.string.set_b_enter_mac) else stringResource(R.string.set_b_enter_user_pass)) else stringResource(R.string.set_b_use_login, p.name), null) {
+            if (!ready) (if (portal) stringResource(R.string.set_b_enter_mac) else stringResource(R.string.set_b_enter_user_pass)) else stringResource(R.string.set_b_use_login, p.name), null, Modifier.focusRequester(next)) {
             // The last step swaps these rows out: park focus first, or it falls to the group list (and switches group).
             if (ready) { logins[i] = user.trim() to pass; if (step == asks.size - 1) park(); step++ }
         }
         SettingRow(stringResource(R.string.set_b_skip), stringResource(R.string.set_b_leave_out, p.name), null) { logins.remove(i); if (step == asks.size - 1) park(); step++ }
+        }
+        androidx.compose.runtime.key(step) {
+            val fields = listOf(org.imdtv.iptvtv.data.support.PhoneField("user", if (portal) stringResource(R.string.set_b_mac) else stringResource(R.string.set_b_username)),
+                org.imdtv.iptvtv.data.support.PhoneField("pass", if (portal) stringResource(R.string.set_b_serial_optional) else stringResource(R.string.set_b_password), secret = true))
+            PhoneFormQr("restorelogin", stringResource(R.string.set_b_login_for, p.name), emptyList(), "", fields, onSubmit = { form ->
+                user = form["user"]?.trim().orEmpty(); pass = form["pass"].orEmpty(); runCatching { next.requestFocus() }
+            }, modifier = Modifier.width(220.dp), done = stringResource(R.string.set_b_phone_done_login))
+        }
+        }
     } else {
         val left = asks.filter { it !in logins }.map { b.playlists[it].name }
         SettingRow(stringResource(R.string.set_b_restore_now), if (left.isEmpty()) stringResource(R.string.set_b_restore_now_expl)

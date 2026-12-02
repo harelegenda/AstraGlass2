@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Zeskanuj telefonem, aby wypełnić formularz na telefonie.\nLub wpisz ten adres ręcznie:\n%1$s\nTelefon musi być w tej samej sieci co telewizor.</string>
     <string name="set_b_phone_send">Wyślij do telewizora</string>
     <string name="set_b_phone_done">Wysłano. Na telewizorze sprawdź dane i naciśnij Zapisz.</string>
+    <string name="set_b_phone_done_login">Wysłano. Na telewizorze sprawdź dane logowania i przejdź dalej.</string>
     <string name="set_b_phone_blank_keeps">zostaw puste, aby zachować</string>
     <string name="set_b_group_media_servers">Serwery multimediów</string>
     <string name="set_b_plex_add">Dodaj serwer Plex</string>

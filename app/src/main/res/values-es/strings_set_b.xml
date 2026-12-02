@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Escanea con tu teléfono para rellenar el formulario allí.\nO introduce esta dirección manualmente:\n%1$s\nEl teléfono debe estar en la misma red que el televisor.</string>
     <string name="set_b_phone_send">Enviar al televisor</string>
     <string name="set_b_phone_done">Enviado. En el televisor, revisa los datos y pulsa Guardar.</string>
+    <string name="set_b_phone_done_login">Enviado. En el televisor, revisa los datos de acceso y continúa.</string>
     <string name="set_b_phone_blank_keeps">déjalo vacío para no cambiar nada</string>
     <string name="set_b_group_media_servers">Servidores multimedia</string>
     <string name="set_b_plex_add">Añadir servidor Plex</string>

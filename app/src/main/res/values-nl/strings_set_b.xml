@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Scan met je telefoon om het formulier daar in te vullen.\nOf voer dit adres handmatig in:\n%1$s\nDe telefoon moet op hetzelfde netwerk zitten als de tv.</string>
     <string name="set_b_phone_send">Naar tv sturen</string>
     <string name="set_b_phone_done">Verzonden. Controleer de gegevens op de tv en druk op Opslaan.</string>
+    <string name="set_b_phone_done_login">Verzonden. Controleer de inloggegevens op de tv en ga verder.</string>
     <string name="set_b_phone_blank_keeps">laat leeg om te behouden</string>
     <string name="set_b_group_media_servers">Mediaservers</string>
     <string name="set_b_plex_add">Plex-server toevoegen</string>

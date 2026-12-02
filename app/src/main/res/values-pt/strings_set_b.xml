@@ -311,6 +311,7 @@
     <string name="set_b_phone_scan">Leia o código com o telemóvel para preencher o formulário nele.\nOu introduza manualmente este endereço:\n%1$s\nO telemóvel tem de estar na mesma rede que a TV.</string>
     <string name="set_b_phone_send">Enviar para a TV</string>
     <string name="set_b_phone_done">Enviado. Na TV, verifique os dados e prima Guardar.</string>
+    <string name="set_b_phone_done_login">Enviado. Na TV, verifique os dados de acesso e continue.</string>
     <string name="set_b_phone_blank_keeps">deixe em branco para não alterar</string>
     <string name="set_b_group_media_servers">Servidores de mídia</string>
     <string name="set_b_plex_add">Adicionar servidor Plex</string>
