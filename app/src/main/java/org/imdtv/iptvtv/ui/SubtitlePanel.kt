@@ -20,7 +20,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -46,8 +45,7 @@ internal fun SubtitlePanel(title: String, onClose: () -> Unit, wide: Boolean = f
     var armed by remember { mutableStateOf(false) }
     val height = (LocalConfiguration.current.screenHeightDp - 48).coerceAtLeast(200).dp
     val shape = RoundedCornerShape(12.dp)
-    val glass = lerp(lerp(Color(0xFF0E1118), colors.cell.copy(alpha = 1f), .08f),
-        colors.accent.copy(alpha = 1f), .04f).copy(alpha = .86f)
+    val panel = (if (translucent) colors.vodCard else colors.panel).copy(alpha = if (translucent) .96f else .98f)
     LaunchedEffect(Unit) { withFrameNanos { }; first.requestFocus() }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         if (translucent) {
@@ -60,11 +58,11 @@ internal fun SubtitlePanel(title: String, onClose: () -> Unit, wide: Boolean = f
             .heightIn(max = height).onPreviewKeyEvent { e ->
                 if (armed || e.key !in setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)) false
                 else if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) { armed = true; false } else true
-            }.clip(shape).background(glass).border(1.dp, Color.White.copy(alpha = .14f), shape).padding(16.dp),
+            }.clip(shape).background(panel).border(1.dp, colors.outline, shape).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                Text(title, color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 SubtitleAction(stringResource(R.string.vod_os_close), onClick = onClose)
             }
@@ -82,10 +80,10 @@ internal fun SubtitleAction(label: String, modifier: Modifier = Modifier, enable
     selected: Boolean, onClick: () -> Unit) {
     val colors = LocalTheme.current.colors
     var focused by remember { mutableStateOf(false) }
-    Text(label, color = if (focused && enabled) colors.onFocus else Color.White,
+    Text(label, color = if (focused && enabled) colors.onFocus else if (enabled) colors.text else colors.muted,
         fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
         modifier = modifier.alpha(if (enabled) 1f else .40f).clip(RoundedCornerShape(8.dp))
-            .background(if (focused && enabled) colors.focus else Color.White.copy(alpha = if (selected) .10f else .06f))
+            .background(if (focused && enabled) colors.focus else if (selected) colors.cellDim else Color.Transparent)
             .onFocusChanged { focused = it.isFocused }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
                 enabled = enabled, onClick = onClick)
@@ -103,7 +101,7 @@ internal fun SubtitleQuery(label: String, value: String, modifier: Modifier = Mo
     val interaction = remember { MutableInteractionSource() }
     OpenOnTap(interaction) { editing = true; keyboard?.show() }
     BasicTextField(value, onChange, singleLine = true, readOnly = !editing, interactionSource = interaction,
-        textStyle = TextStyle(color = Color.White, fontSize = 15.sp), cursorBrush = SolidColor(Color.White),
+        textStyle = TextStyle(color = colors.text, fontSize = 15.sp), cursorBrush = SolidColor(colors.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); editing = false; focus.moveFocus(FocusDirection.Down) }),
         modifier = modifier.height(40.dp).onPreviewKeyEvent { e ->
@@ -115,12 +113,12 @@ internal fun SubtitleQuery(label: String, value: String, modifier: Modifier = Mo
                 else -> false
             }
         }.onFocusChanged { focused = it.isFocused; if (!it.isFocused) editing = false }
-            .clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .08f))
-            .border(if (focused) 2.dp else 1.dp, if (focused) colors.focus else Color.White.copy(alpha = .22f), RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp)).background(colors.cellDim)
+            .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(8.dp))
             .padding(horizontal = 12.dp),
         decorationBox = { inner ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) Text(label, color = Color.White.copy(alpha = .68f), fontSize = 15.sp)
+                if (value.isEmpty()) Text(label, color = colors.muted, fontSize = 15.sp)
                 inner()
             }
         })

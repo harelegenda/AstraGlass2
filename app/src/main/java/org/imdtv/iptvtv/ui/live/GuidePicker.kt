@@ -13,7 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
@@ -24,6 +23,7 @@ import org.imdtv.iptvtv.data.epg.normaliseChannelName
 import org.imdtv.iptvtv.ui.MenuFrame
 import org.imdtv.iptvtv.ui.MenuItem
 import org.imdtv.iptvtv.ui.settings.EditRow
+import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 /** Use guide from… (spec §5.4): same-name channels first (playlist, then Your EPG sources), a search row, Use automatic guide when the link is manual, Remove guide (#54) when it has one. */
 @Composable
@@ -72,4 +72,4 @@ private fun choiceLabel(name: String, country: String?, source: String, currentP
     listOfNotNull(name, country?.let(::countryLabel), source, currentProgramme).joinToString(" · ")
 
 @Composable
-private fun Note(text: String) = Text(text, fontSize = 14.sp, color = Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+private fun Note(text: String) = Text(text, fontSize = 14.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))

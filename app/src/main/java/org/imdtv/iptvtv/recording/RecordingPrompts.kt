@@ -14,13 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import org.imdtv.iptvtv.ui.MenuFrame
 import org.imdtv.iptvtv.ui.MenuItem
+import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 /** Questions and notices about connections and recordings, shown by the activity's prompt host. */
 sealed interface Prompt {
@@ -39,6 +39,7 @@ sealed interface Prompt {
 @androidx.compose.runtime.Composable
 fun PromptHost(repo: RecordingRepository, onLeavePlayer: () -> Unit) {
     val p by repo.prompt.collectAsState()
+    val colors = LocalTheme.current.colors
     fun clear(q: Prompt) { if (repo.prompt.value == q) repo.prompt.value = null }
     when (val q = p) {
         null -> Unit
@@ -69,12 +70,12 @@ fun PromptHost(repo: RecordingRepository, onLeavePlayer: () -> Unit) {
         is Prompt.Notice -> {
             LaunchedEffect(q) { if (q.leavePlayer) onLeavePlayer(); delay(4_000); clear(q) }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                Text(if (q.res != 0) stringResource(q.res, *q.args.toTypedArray()) else q.text, fontSize = 14.sp, color = Color.White, modifier = Modifier.padding(bottom = 40.dp)
-                    .background(Color(0xCC1A1C24), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 9.dp))
+                Text(if (q.res != 0) stringResource(q.res, *q.args.toTypedArray()) else q.text, fontSize = 14.sp, color = colors.text, modifier = Modifier.padding(bottom = 40.dp)
+                    .background(colors.panel.copy(alpha = .96f), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 9.dp))
             }
         }
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun Body(text: String) = Text(text, fontSize = 15.sp, color = Color.White, modifier = Modifier.padding(bottom = 10.dp))
+private fun Body(text: String) = Text(text, fontSize = 15.sp, color = LocalTheme.current.colors.text, modifier = Modifier.padding(bottom = 10.dp))

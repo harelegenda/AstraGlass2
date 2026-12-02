@@ -7,6 +7,7 @@ import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -89,6 +90,7 @@ internal fun MenuFrame(title: String, onDismiss: () -> Unit, content: @Composabl
     // OK counts only from the first fresh press after opening.
     var armed by remember { mutableStateOf(false) }
     val anchor = LocalMenuAnchor.current
+    val colors = LocalTheme.current.colors
     val body = @Composable {
         Column(
             Modifier.onPreviewKeyEvent { e ->
@@ -97,11 +99,12 @@ internal fun MenuFrame(title: String, onDismiss: () -> Unit, content: @Composabl
             }.width(420.dp)
                 // A popup isn't kept on screen as a dialog is: a long list (catch-up) scrolls below the screen's top.
                 .then(if (anchor != null) Modifier.heightIn(max = 540.dp - with(androidx.compose.ui.platform.LocalDensity.current) { (-anchor.y).toDp() } - 24.dp) else Modifier)
-                .clip(RoundedCornerShape(12.dp)).background(Color(0xF2101A3A)).padding(20.dp)
+                .clip(RoundedCornerShape(12.dp)).background(colors.vodCard.copy(alpha = .96f))
+                .border(1.dp, colors.outline, RoundedCornerShape(12.dp)).padding(20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp), // compact: the channel menu's 13 items fit a 1080p screen unscrolled
         ) {
-            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = LocalTheme.current.colors.muted, maxLines = 2,
+            Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = colors.muted, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(bottom = 10.dp))
             content(first)
         }
@@ -115,12 +118,19 @@ internal fun MenuFrame(title: String, onDismiss: () -> Unit, content: @Composabl
 internal fun MenuItem(label: String, modifier: Modifier, enabled: Boolean = true, more: Boolean = false, onClick: () -> Unit) {
     // Disabled: still focusable so it reads as unavailable, greyed, OK does nothing.
     FocusBox(onClick = { if (enabled) onClick() }, modifier = modifier) { f ->
-        val fg = if (!enabled) Color(0x80FFFFFF).let { if (f) Color(0x99000000) else it } else if (f) Color.Black else Color.White
+        val colors = LocalTheme.current.colors
+        val fg = when {
+            f && enabled -> colors.onFocus
+            !enabled -> colors.muted
+            else -> colors.text
+        }
         // The menu's first focus lands before the dialog has its size, so a current choice far down a long list (Audio sync)
         // stayed below the edge: scroll to it once laid out.
         val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
         if (f) LaunchedEffect(Unit) { withFrameNanos { }; bring.bringIntoView() }
-        Row(Modifier.fillMaxWidth().bringIntoViewRequester(bring).clip(RoundedCornerShape(8.dp)).background(if (f) Color.White else Color.Transparent)
+        Row(Modifier.fillMaxWidth().bringIntoViewRequester(bring).clip(RoundedCornerShape(8.dp))
+            .background(if (f) colors.focus else Color.Transparent)
+            .border(1.dp, if (f) colors.focusBorder else Color.Transparent, RoundedCornerShape(8.dp))
             .padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 15.sp, color = fg, modifier = Modifier.weight(1f))
             if (more) Text("›", fontSize = 18.sp, color = fg, modifier = Modifier.padding(start = 12.dp))

@@ -51,7 +51,7 @@ private val COUNTRIES: Map<String, Country> = buildMap {
     more("French", "LU" to "Luxembourg", "SN" to "Senegal", "CI" to "Ivory Coast", "HT" to "Haiti")
     more("Greek", "CY" to "Cyprus")
     more("Albanian", "XK" to "Kosovo")
-    more("Serbian", "ME" to "Montenegro", "BA" to "Bosnia and Herzegovina")
+    more("Serbian", "ME" to "Montenegro", "BA" to "Bosnia & Herzegovina")
     more("Romanian", "MD" to "Moldova")
     more("Russian", "BY" to "Belarus", "KZ" to "Kazakhstan")
     more("Chinese", "HK" to "Hong Kong", "TW" to "Taiwan")
@@ -160,7 +160,10 @@ fun countryLabel(country: String?): String = when {
     country == null -> "Other"
     country.startsWith("script:") -> SCRIPT_BY_TAG[country.removePrefix("script:")]?.let { "${it.second} script" } ?: country
     country.startsWith("lang:") -> "Any country"
-    else -> COUNTRIES[country]?.label ?: country
+    else -> {
+        val upper = country.uppercase()
+        COUNTRIES[ALIASES[upper] ?: upper]?.label ?: country
+    }
 }
 
 /** The TV's language as an English name ("English", "Arabic"), the form [languageOf] returns. */

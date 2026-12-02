@@ -67,6 +67,13 @@ import org.imdtv.iptvtv.data.db.SortBy
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.settings.LogoKind
 
+private fun bosniaSourceHint(vararg values: String?): String? =
+    "BA".takeIf {
+        values.asSequence().filterNotNull()
+            .flatMap { value -> value.lowercase().split(Regex("[^a-z0-9]+")).asSequence() }
+            .any { token -> token.startsWith("bih") }
+    }
+
 data class RailCategory(val category: CategoryEntity, val count: Int)
 
 /** Where the guide list was scrolled when it was left, so coming back from full screen doesn't move it. */
@@ -651,14 +658,18 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 val link = pool.links[candidate.id] ?: return@mapNotNull null
                 val key = ProgrammeEntity.key(link.sourceId, link.xmltvId)
                 val guideName = pool.guideNames[link.sourceId to link.xmltvId] ?: candidate.name
+                val source = pool.sources[link.sourceId]
                 val country = normaliseChannelName(guideName).country
                     ?: candidate.categoryId?.let(pool.categoryCountries::get)?.let(::canonicalCountryCode)
+                    ?: source?.let { bosniaSourceHint(it.name, it.url, org.imdtv.iptvtv.ui.settings.sourceLabel(it)) }
                 GuideChoice.Channel(candidate, candidate.categoryId?.let(pool.cats::get), country,
                     pool.sources[link.sourceId]?.let { org.imdtv.iptvtv.ui.settings.sourceLabel(it) }.orEmpty(), guideName, current[key],
                     pool.sources[link.sourceId]?.priority ?: Int.MAX_VALUE)
             }
             val sourceChoices = sourceCandidates.map { candidate ->
+                val source = pool.sources[candidate.sourceId]
                 val country = normaliseChannelName(candidate.name).country
+                    ?: source?.let { bosniaSourceHint(candidate.source, it.name, it.url) }
                 GuideChoice.Source(candidate, country, candidate.name, current[ProgrammeEntity.key(candidate.sourceId, candidate.xmltvId)],
                     pool.sources[candidate.sourceId]?.priority ?: Int.MAX_VALUE)
             }

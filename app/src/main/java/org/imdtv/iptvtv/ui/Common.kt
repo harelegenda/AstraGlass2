@@ -279,8 +279,8 @@ fun AppLogo(modifier: Modifier = Modifier) =
 
 /** The small bottom information bar ("Press ↩ to exit application", "5 channels hidden"); the caller places and times it. */
 @Composable
-fun InfoBar(text: AnnotatedString, modifier: Modifier = Modifier) = Text(text, fontSize = 14.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
-    modifier = modifier.background(Color(0xCC1A1C24), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 9.dp))
+fun InfoBar(text: AnnotatedString, modifier: Modifier = Modifier) = Text(text, fontSize = 14.sp, color = LocalTheme.current.colors.text,
+    modifier = modifier.background(LocalTheme.current.colors.panel.copy(alpha = .96f), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 9.dp))
 
 @Composable
 fun InfoBar(text: String, modifier: Modifier = Modifier) = InfoBar(AnnotatedString(text), modifier)

@@ -750,6 +750,7 @@ private fun LeaguesPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
 @Composable
 private fun DropDown(label: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val colors = LocalTheme.current.colors
     val button = remember { FocusRequester() }
     // The list keeps focus in while open; on close it lets go first, so focus can move back to the button (the trap refused
     // it, and the closing list took focus away with it, to the top menu).
@@ -763,15 +764,31 @@ private fun DropDown(label: String, options: List<String>, selected: Int, modifi
             // Takes no room: drawn below the button, over the page.
             Column(Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                     layout(0, 0) { p.place(0, 38.dp.roundToPx()) } }
-                .width(280.dp).heightIn(max = 360.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xF21A1C24)).padding(6.dp)
+                .width(280.dp).heightIn(max = 360.dp).clip(RoundedCornerShape(14.dp))
+                .background(colors.panel.copy(alpha = .98f)).border(1.dp, colors.outline, RoundedCornerShape(14.dp)).padding(6.dp)
                 .focusProperties { exit = { if (leaving[0]) FocusRequester.Default else FocusRequester.Cancel } }.focusGroup().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 options.forEachIndexed { i, o ->
-                    Pill(o, (if (i == selected.coerceAtLeast(0)) Modifier.focusRequester(current) else Modifier).fillMaxWidth(), selected = i == selected) { close(); onPick(i) }
+                    DropDownOption(o, (if (i == selected.coerceAtLeast(0)) Modifier.focusRequester(current) else Modifier).fillMaxWidth(),
+                        selected = i == selected) { close(); onPick(i) }
                 }
             }
             LaunchedEffect(Unit) { leaving[0] = false; runCatching { current.requestFocus() } }
         }
+    }
+}
+
+@Composable
+private fun DropDownOption(label: String, modifier: Modifier, selected: Boolean, onClick: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    val shape = RoundedCornerShape(15.dp)
+    FocusBox(onClick, modifier) { focused ->
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
+            color = if (focused) colors.onFocus else if (selected) colors.text else colors.muted,
+            modifier = Modifier.fillMaxWidth().clip(shape)
+                .background(if (focused) colors.focus else if (selected) colors.cellDim else Color.Transparent)
+                .border(1.dp, if (focused) colors.focusBorder else Color.Transparent, shape)
+                .padding(horizontal = 14.dp, vertical = 6.dp))
     }
 }
 

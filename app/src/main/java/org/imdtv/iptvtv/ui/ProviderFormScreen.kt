@@ -56,6 +56,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.db.ProviderType
+import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 /** Add a playlist, or edit [editId]'s URL, login and user agent (its EPG sources are managed in Settings). */
 @Composable
@@ -233,6 +234,7 @@ fun Field(
     label: String, value: String, keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false,
     modifier: Modifier = Modifier, openOnOk: Boolean = false, onChange: (String) -> Unit,
 ) {
+    val colors = LocalTheme.current.colors
     // openOnOk: read-only until OK, so D-pad can pass through a form without a keyboard on every field.
     var editing by remember { mutableStateOf(!openOnOk) }
     val keyboardCtl = LocalSoftwareKeyboardController.current
@@ -241,15 +243,15 @@ fun Field(
     val focus = LocalFocusManager.current
     OpenOnTap(interaction) { if (!editing) { editing = true; keyboardCtl?.show() } }
     Column {
-        if (label.isNotEmpty()) Text(label, color = Color.LightGray)
+        if (label.isNotEmpty()) Text(label, color = colors.muted)
         BasicTextField(
             value = value, onValueChange = onChange, singleLine = !label.startsWith("EPG"), readOnly = !editing,
             interactionSource = interaction,
             keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-            textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = Color.White, fontSize = 20.sp)),
-            cursorBrush = SolidColor(Color.White),
+            textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = colors.text, fontSize = 20.sp)),
+            cursorBrush = SolidColor(colors.accent),
             // A text field keeps Up/Down as cursor moves, which traps a D-pad: use them to leave the field.
             modifier = modifier.onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -262,7 +264,7 @@ fun Field(
                     else -> false
                 }
             }.onFocusChanged { if (openOnOk && !it.isFocused) editing = false }.fillMaxWidth()
-                .border(2.dp, if (focused) Color.White else Color.Gray, RoundedCornerShape(8.dp))
+                .border(2.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(8.dp))
                 .padding(12.dp),
         )
     }

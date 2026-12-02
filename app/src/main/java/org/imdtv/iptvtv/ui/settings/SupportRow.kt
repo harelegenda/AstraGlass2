@@ -49,6 +49,7 @@ import org.imdtv.iptvtv.BuildConfig
 import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.ui.MenuFrame
 import org.imdtv.iptvtv.ui.MenuItem
+import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 const val SUPPORT_URL = "https://astraflow.stream"
 const val SUPPORT_LABEL = "astraflow.stream"
@@ -90,6 +91,7 @@ private fun VersionRow(first: Modifier) {
 /** A row whose OK shows a QR code for [label] (a TV has no browser) with the address written out. Never prompts. */
 @Composable
 private fun QrRow(title: String, explanation: String, value: String?, url: String, label: String, popupMessage: String? = null) {
+    val colors = LocalTheme.current.colors
     var open by remember { mutableStateOf(false) }
     SettingRow(title, explanation, value) { open = true }
     if (open) MenuFrame(title, onDismiss = { open = false }) { first ->
@@ -98,7 +100,7 @@ private fun QrRow(title: String, explanation: String, value: String?, url: Strin
             Image(remember(url) { qrImage(url) }, contentDescription = stringResource(R.string.set_b_qr_for, label), filterQuality = FilterQuality.None,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(12.dp).size(200.dp))
         }
-        Text(popupMessage?.let { "$it\n\n$url" } ?: stringResource(R.string.set_b_scan_visit, label), fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center,
+        Text(popupMessage?.let { "$it\n\n$url" } ?: stringResource(R.string.set_b_scan_visit, label), fontSize = 15.sp, color = colors.text, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         MenuItem(stringResource(R.string.set_b_close), Modifier.focusRequester(first)) { open = false }
     }
@@ -171,6 +173,7 @@ private fun SendLogsRow() {
 /** The Send logs page; [extraSecrets] are scrubbed too (e.g. a login typed into an add that failed, so never saved). */
 @Composable
 fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) {
+    val colors = LocalTheme.current.colors
     val ctx = LocalContext.current
     val app = ctx.applicationContext as IptvApp
     var server by remember { mutableStateOf<LogServer?>(null) }
@@ -209,7 +212,7 @@ fun SendLogsPage(extraSecrets: List<String> = emptyList(), onClose: () -> Unit) 
             img != null -> stringResource(R.string.set_b_log_ready, server?.url ?: "", CONTACT_EMAIL)
             failed -> stringResource(R.string.set_b_log_no_net)
             else -> stringResource(R.string.set_b_log_preparing)
-        }, fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+        }, fontSize = 15.sp, color = if (img != null) colors.text else colors.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         MenuItem(stringResource(R.string.set_b_close), Modifier.focusRequester(first)) { onClose() }
     }
 }
