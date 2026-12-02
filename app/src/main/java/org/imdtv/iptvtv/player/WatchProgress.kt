@@ -40,7 +40,7 @@ fun nextEpisode(episodes: List<Episode>, rows: List<ProgressEntity>): NextEpisod
 }
 
 /** The Next episode button shows this long before the end; nothing under [NEXT_MIN_MS] long gets one. */
-const val NEXT_MS = 15_000L
+const val NEXT_MS = 25_000L // user, 2 Dec
 private const val NEXT_MIN_MS = 120_000L
 
 /** How far across the Next episode button its shade is (0–1); null = not in the last [NEXT_MS]. Follows the position: a pause holds it, a seek back hides it. */
