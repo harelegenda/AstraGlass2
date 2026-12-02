@@ -111,6 +111,10 @@ h3 { font-size: 18px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 8
 
 /* Story */
 .story { max-width: 760px; }
+/* Beside Why I built it: the first run, adding a playlist (main.js plays it while it's in view). */
+.story-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 56px; align-items: center; }
+.story-video { margin: 0; border-radius: 18px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
+.story-video video { display: block; width: 100%; height: auto; }
 .story p { font-size: 19px; color: var(--text-2); line-height: 1.7; margin-top: 22px; }
 .story p:first-of-type { margin-top: 28px; }
 .story strong { color: #fff; font-weight: 600; }
@@ -192,6 +196,7 @@ footer a:hover { color: #fff; }
 
 /* Narrower screens */
 @media (max-width: 1100px) {
+  .story-row { grid-template-columns: 1fr; } .story-video { max-width: 720px; }
   .intro { grid-template-columns: 1fr; }
   .intro .hero-shot { transform: none; max-width: 720px; }
   .grid, .themes, .more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
