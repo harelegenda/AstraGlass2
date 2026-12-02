@@ -83,6 +83,12 @@ private val ALIASES = mapOf("UK" to "GB", "USA" to "US", "AR" to "SA", "ARAB" to
     "EXYU" to "RS", "YU" to "RS", "CYP" to "CY", "LAT" to "MX", "LATN" to "MX",
     "CG" to "ME", "SR" to "RS", "IRL" to "IE", "SRB" to "RS", "CRO" to "HR", "SLO" to "SI", "BIH" to "BA", "MKD" to "MK")
 
+/** Canonical country code for a standalone channel-name token, including provider aliases. */
+fun canonicalCountryCode(code: String): String? {
+    val upper = code.uppercase()
+    return ALIASES[upper] ?: upper.takeIf { it in COUNTRIES }
+}
+
 /** ISO 15924 tag → (script label, language). */
 private val SCRIPTS: Map<Character.UnicodeScript, Triple<String, String, String>> = mapOf(
     Character.UnicodeScript.ARABIC to Triple("Arab", "Arabic", "Arabic"),

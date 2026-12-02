@@ -56,6 +56,35 @@ class SiblingsTest {
         val withGuide = listOf(ch(5, "News"), ch(4, "Sky Sports"), ch(3, "Sport HD"), ch(2, "Sport"), target)
         assertEquals(listOf("Sport", "Sport HD"), guideDonors(target, withGuide, "").map { it.name })
         assertEquals(listOf("Sport", "Sport HD", "Sky Sports"), guideDonors(target, withGuide, "sky sp").map { it.name })
-        assertEquals(listOf("Sport", "Sport HD"), guideDonors(target, withGuide, "sport raw").map { it.name })
+        assertEquals(listOf("Sport", "Sport HD", "Sky Sports"), guideDonors(target, withGuide, "sport raw").map { it.name })
+    }
+
+    @Test fun initialNumberedSearchListsCountryVariants() {
+        val target = ch(1, "ARENA SPORT 5 HD SR")
+        val candidates = listOf(ch(4, "Arena Sport 5 HR"), ch(3, "Arena Sport 5 SR"), ch(2, "Arena Sport 5 BIH"))
+
+        assertEquals(listOf("Arena Sport 5 BIH", "Arena Sport 5 SR", "Arena Sport 5 HR"),
+            guideDonors(target, candidates, "arena sport 5").map { it.name })
+    }
+
+    @Test fun numberedSearchFallsBackToCoreName() {
+        val target = ch(1, "ARENA SPORT 5 HD SR")
+        val rows = listOf(
+            org.imdtv.iptvtv.data.db.EpgChannelEntity(1, "ba", "Arena Sport BIH", "", null),
+            org.imdtv.iptvtv.data.db.EpgChannelEntity(1, "rs", "Arena Sport SR", "", null),
+            org.imdtv.iptvtv.data.db.EpgChannelEntity(1, "hr", "Arena Sport HR", "", null),
+        )
+
+        assertEquals(listOf("Arena Sport BIH", "Arena Sport HR", "Arena Sport SR"),
+            sourceChannelChoices(target.name, rows, mapOf(1L to "EPG"), "arena sport 5").map { it.name })
+    }
+
+    @Test fun guideCountrySortPrefersExactThenConfiguredGroup() {
+        val countries = listOf("BA", "HR", "DE", "RS")
+        assertEquals(listOf("RS", "DE", "HR", "BA"), countries.sortedWith(compareBy<String>(
+            { guideCountrySortKey(it, "RS").first },
+            { guideCountrySortKey(it, "RS").second },
+        )))
+        assertEquals(guideCountrySortKey("BIH", "BA"), guideCountrySortKey("BA", "BA"))
     }
 }

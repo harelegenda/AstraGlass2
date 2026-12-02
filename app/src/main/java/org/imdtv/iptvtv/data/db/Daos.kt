@@ -22,6 +22,7 @@ data class GroupCount(val groupId: Long, val n: Int)
 data class RemoteRow(val id: Long, val remoteId: String)
 /** A stored title's remote id and its category's remote id (a media-server library). */
 data class CategoryItem(val cat: String, val remoteId: String)
+data class CurrentProgrammeTitle(val epgChannelKey: String, val title: String)
 
 @Dao
 abstract class ProviderDao {
@@ -345,6 +346,14 @@ abstract class ProgrammeDao {
            ORDER BY epgChannelKey, start"""
     )
     abstract suspend fun window(keys: List<String>, from: Long, to: Long): List<ProgrammeEntity>
+
+    @Query(
+        """SELECT epgChannelKey, title FROM programme p WHERE epgChannelKey IN (:keys)
+           AND start <= :now AND stop > :now
+           AND gen = (SELECT gen FROM epg_source WHERE id = p.sourceId)
+           ORDER BY start DESC"""
+    )
+    abstract suspend fun currentTitles(keys: List<String>, now: Long): List<CurrentProgrammeTitle>
 
     /** Search: programmes of [keys] still to end by [now] whose title is LIKE [pattern] (escape \), soonest first. */
     @Query(

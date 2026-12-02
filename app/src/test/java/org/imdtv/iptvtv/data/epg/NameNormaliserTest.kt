@@ -67,6 +67,16 @@ class NameNormaliserTest {
     }
 
     @Test
+    fun tokenCleanupPreservesNumberAndExtractsCanonicalCountry() {
+        val arena = normaliseChannelName("ARENA SPORT 5 HD SR")
+        assertEquals("arena sport 5", arena.name)
+        assertEquals("RS", arena.country)
+        assertEquals("arena sport 5", normaliseChannelName("ARENA SPORT 5 [VIP] (Backup) | BIH").name)
+        assertEquals("BA", normaliseChannelName("ARENA SPORT 5 [VIP] (Backup) | BIH").country)
+        assertEquals("arena sport", channelCoreName("ARENA SPORT 5 HD SR"))
+    }
+
+    @Test
     fun collapsesWhitespace() {
         assertEquals("bbc one", NameNormaliser(emptyList()).normalise("  BBC   One "))
     }

@@ -8,6 +8,7 @@ import org.imdtv.iptvtv.data.epg.SourceChannel
 import org.imdtv.iptvtv.data.db.ProgrammeEntity
 import org.imdtv.iptvtv.data.epg.sourceChannelChoices
 import org.imdtv.iptvtv.data.catalogue.displayName
+import org.imdtv.iptvtv.data.catalogue.canonicalCountryCode
 import org.imdtv.iptvtv.data.db.login
 
 import androidx.compose.runtime.setValue
@@ -49,6 +50,8 @@ import org.imdtv.iptvtv.data.db.EpgLinkEntity
 import org.imdtv.iptvtv.data.catalogue.isHeaderChannel
 import org.imdtv.iptvtv.data.epg.guideDonors
 import org.imdtv.iptvtv.data.epg.guideSiblings
+import org.imdtv.iptvtv.data.epg.normaliseChannelName
+import org.imdtv.iptvtv.data.epg.guideCountrySortKey
 import org.imdtv.iptvtv.data.db.CustomGroupEntity
 import org.imdtv.iptvtv.data.db.FavouriteEntity
 import org.imdtv.iptvtv.data.db.ProviderEntity
@@ -617,22 +620,68 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Only guides with programmes still to come, and not the one this channel already has: offering a linked channel
             // whose guide was empty (often the very same link) meant picking it changed nothing (#19).
             val live = c.db.programmeDao().liveKeys(System.currentTimeMillis()).toHashSet()
-            val keys = c.db.epgDao().links(ch.providerId).associate { it.channelId to ProgrammeEntity.key(it.sourceId, it.xmltvId) }
+            val linkRows = c.db.epgDao().links(ch.providerId)
+            val keys = linkRows.associate { it.channelId to ProgrammeEntity.key(it.sourceId, it.xmltvId) }
             val useful = { k: String? -> k != null && k != keys[ch.id] && k in live }
             val list = c.db.channelDao().withGuide(ch.providerId).filter { useful(keys[it.id]) }
             // Every guide of this playlist (its own, open-source, yours), so a name the matcher missed can be searched (#19).
             val sources = c.db.epgDao().sources(ch.providerId)
-            DonorPool(ch.id, list, guideSiblings(ch, list), c.db.categoryDao().allKinds(ch.providerId).associate { it.id to it.name },
-                sources.flatMap { c.db.epgDao().channels(it.id) }.filter { useful(ProgrammeEntity.key(it.sourceId, it.xmltvId)) },
-                sources.associate { it.id to org.imdtv.iptvtv.ui.settings.sourceLabel(it) })
+            val categories = c.db.categoryDao().allKinds(ch.providerId)
+            val sourceRows = sources.flatMap { c.db.epgDao().channels(it.id) }
+                .filter { useful(ProgrammeEntity.key(it.sourceId, it.xmltvId)) }
+            DonorPool(ch.id, list, guideSiblings(ch, list),
+                categories.associate { it.id to it.name }, categories.associate { it.id to it.country },
+                sourceRows, sourceRows.associate { (it.sourceId to it.xmltvId) to it.displayName },
+                sources.associateBy { it.id }, linkRows.associateBy { it.channelId })
         }.also { donorPool = it }
         return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            guideDonors(ch, pool.list, query, siblings = pool.siblings).map { GuideChoice.Channel(it, it.categoryId?.let(pool.cats::get)) } +
-                sourceChannelChoices(ch.name, pool.sourceRows, pool.sourceLabels, query).map { GuideChoice.Source(it) }
+            val channelCandidates = guideDonors(ch, pool.list, query, siblings = pool.siblings)
+            val sourceCandidates = sourceChannelChoices(ch.name, pool.sourceRows,
+                pool.sources.mapValues { org.imdtv.iptvtv.ui.settings.sourceLabel(it.value) }, query)
+            val candidateKeys = channelCandidates.mapNotNull { candidate ->
+                pool.links[candidate.id]?.let { ProgrammeEntity.key(it.sourceId, it.xmltvId) }
+            } + sourceCandidates.map { ProgrammeEntity.key(it.sourceId, it.xmltvId) }
+            val now = System.currentTimeMillis()
+            val current = if (candidateKeys.isEmpty()) emptyMap() else
+                c.db.programmeDao().currentTitles(candidateKeys.distinct(), now)
+                    .distinctBy { it.epgChannelKey }.associate { it.epgChannelKey to it.title }
+            val preferredCountry = normaliseChannelName(ch.name).country
+                ?: ch.categoryId?.let(pool.categoryCountries::get)?.let(::canonicalCountryCode)
+            val channelChoices = channelCandidates.mapNotNull { candidate ->
+                val link = pool.links[candidate.id] ?: return@mapNotNull null
+                val key = ProgrammeEntity.key(link.sourceId, link.xmltvId)
+                val guideName = pool.guideNames[link.sourceId to link.xmltvId] ?: candidate.name
+                val country = normaliseChannelName(guideName).country
+                    ?: candidate.categoryId?.let(pool.categoryCountries::get)?.let(::canonicalCountryCode)
+                GuideChoice.Channel(candidate, candidate.categoryId?.let(pool.cats::get), country,
+                    pool.sources[link.sourceId]?.let { org.imdtv.iptvtv.ui.settings.sourceLabel(it) }.orEmpty(), guideName, current[key],
+                    pool.sources[link.sourceId]?.priority ?: Int.MAX_VALUE)
+            }
+            val sourceChoices = sourceCandidates.map { candidate ->
+                val country = normaliseChannelName(candidate.name).country
+                GuideChoice.Source(candidate, country, candidate.name, current[ProgrammeEntity.key(candidate.sourceId, candidate.xmltvId)],
+                    pool.sources[candidate.sourceId]?.priority ?: Int.MAX_VALUE)
+            }
+            (channelChoices + sourceChoices).sortedWith(compareBy<GuideChoice>(
+                { guideCountrySortKey(it.country, preferredCountry).first },
+                { guideCountrySortKey(it.country, preferredCountry).second },
+                { it.sourcePriority },
+                { it.guideName.lowercase() },
+            ))
         }
     }
-    private class DonorPool(val channelId: Long, val list: List<ChannelEntity>, val siblings: List<ChannelEntity>, val cats: Map<Long, String>,
-                            val sourceRows: List<EpgChannelEntity>, val sourceLabels: Map<Long, String>)
+
+    private class DonorPool(
+        val channelId: Long,
+        val list: List<ChannelEntity>,
+        val siblings: List<ChannelEntity>,
+        val cats: Map<Long, String>,
+        val categoryCountries: Map<Long, String?>,
+        val sourceRows: List<EpgChannelEntity>,
+        val guideNames: Map<Pair<Long, String>, String>,
+        val sources: Map<Long, org.imdtv.iptvtv.data.db.EpgSourceEntity>,
+        val links: Map<Long, EpgLinkEntity>,
+    )
     private var donorPool: DonorPool? = null
     /** The picker closed: links may change before it opens again. */
     fun clearDonors() { donorPool = null }
@@ -827,8 +876,19 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
 /** A "Use guide from…" row: a playlist channel's guide, or a channel of one of Your EPG sources. */
 sealed interface GuideChoice {
-    data class Channel(val channel: ChannelEntity, val category: String?) : GuideChoice
-    data class Source(val channel: SourceChannel) : GuideChoice
+    val country: String?
+    val guideName: String
+    val currentProgramme: String?
+    val sourcePriority: Int
+    data class Channel(
+        val channel: ChannelEntity, val category: String?, override val country: String?,
+        val source: String, override val guideName: String, override val currentProgramme: String?,
+        override val sourcePriority: Int,
+    ) : GuideChoice
+    data class Source(
+        val channel: SourceChannel, override val country: String?, override val guideName: String,
+        override val currentProgramme: String?, override val sourcePriority: Int,
+    ) : GuideChoice
 }
 
 /** [all] with [item] moved [delta] steps among its [peer]s (others are stepped over); null when it can't move. */

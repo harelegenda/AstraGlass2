@@ -11,13 +11,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.catalogue.displayName
+import org.imdtv.iptvtv.data.catalogue.countryLabel
 import org.imdtv.iptvtv.data.db.ChannelEntity
+import org.imdtv.iptvtv.data.epg.normaliseChannelName
 import org.imdtv.iptvtv.ui.MenuFrame
 import org.imdtv.iptvtv.ui.MenuItem
 import org.imdtv.iptvtv.ui.settings.EditRow
@@ -25,12 +28,21 @@ import org.imdtv.iptvtv.ui.settings.EditRow
 /** Use guide from… (spec §5.4): same-name channels first (playlist, then Your EPG sources), a search row, Use automatic guide when the link is manual, Remove guide (#54) when it has one. */
 @Composable
 fun GuidePicker(vm: LiveViewModel, ch: ChannelEntity, strip: List<String>, onDismiss: () -> Unit) {
-    var query by remember { mutableStateOf("") }
+    var query by remember(ch.id) { mutableStateOf(normaliseChannelName(ch.name).name) }
     var donors by remember { mutableStateOf<List<GuideChoice>?>(null) }
     var link by remember { mutableStateOf<org.imdtv.iptvtv.data.db.EpgLinkEntity?>(null) }
+    val firstChoice = remember(ch.id) { FocusRequester() }
+    var focusInitialChoice by remember(ch.id) { mutableStateOf(true) }
     LaunchedEffect(ch.id) { link = vm.guideLink(ch) }
     val manual = link?.manual == true
     LaunchedEffect(ch.id, query) { donors = vm.donors(ch, query) }
+    LaunchedEffect(donors) {
+        if (focusInitialChoice && !donors.isNullOrEmpty()) {
+            androidx.compose.runtime.withFrameNanos { }
+            firstChoice.requestFocus()
+            focusInitialChoice = false
+        }
+    }
     androidx.compose.runtime.DisposableEffect(ch.id) { onDispose { vm.clearDonors() } }
     MenuFrame(stringResource(R.string.live_picker_title, ch.displayName(strip)), onDismiss) { first ->
         if (manual) MenuItem(stringResource(R.string.live_picker_automatic), Modifier.focusRequester(first)) { vm.useAutomaticGuide(ch); onDismiss() }
@@ -41,12 +53,13 @@ fun GuidePicker(vm: LiveViewModel, ch: ChannelEntity, strip: List<String>, onDis
         when (val d = donors) {
             null -> Note(stringResource(R.string.live_looking))
             emptyList<GuideChoice>() -> Note(if (query.isBlank()) stringResource(R.string.live_picker_none_same) else stringResource(R.string.live_picker_none_match))
-            else -> d.forEach { choice ->
+            else -> d.forEachIndexed { index, choice ->
+                val modifier = if (index == 0) Modifier.focusRequester(firstChoice) else Modifier
                 when (choice) {
-                    is GuideChoice.Channel -> MenuItem(choice.channel.displayName(strip) + (choice.category?.let { " · $it" }.orEmpty()), Modifier) {
+                    is GuideChoice.Channel -> MenuItem(choiceLabel(choice.guideName, choice.country, choice.source, choice.currentProgramme), modifier) {
                         vm.useGuideFrom(ch, choice.channel); onDismiss()
                     }
-                    is GuideChoice.Source -> MenuItem("${choice.channel.name} · ${choice.channel.source}", Modifier) {
+                    is GuideChoice.Source -> MenuItem(choiceLabel(choice.guideName, choice.country, choice.channel.source, choice.currentProgramme), modifier) {
                         vm.useGuideFrom(ch, choice.channel); onDismiss()
                     }
                 }
@@ -54,6 +67,9 @@ fun GuidePicker(vm: LiveViewModel, ch: ChannelEntity, strip: List<String>, onDis
         }
     }
 }
+
+private fun choiceLabel(name: String, country: String?, source: String, currentProgramme: String?): String =
+    listOfNotNull(name, country?.let(::countryLabel), source, currentProgramme).joinToString(" · ")
 
 @Composable
 private fun Note(text: String) = Text(text, fontSize = 14.sp, color = Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))

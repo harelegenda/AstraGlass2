@@ -1,7 +1,6 @@
 package org.imdtv.iptvtv.data.epg
 
 import androidx.room.withTransaction
-import org.imdtv.iptvtv.data.logos.compactKey
 import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.data.settings.GuideKind
 import org.imdtv.iptvtv.data.settings.AppSettings
@@ -48,7 +47,7 @@ class EpgMatcher(
         val normaliser = NameNormaliser(db.ruleDao().nameRules(providerId))
         val sources = selectSources(epg.sources(providerId), mode, ownUrls(providerId), off)
 
-        // Per source, in priority order: xmltv ids, exact (lightly normalised) names, and rule-normalised names.
+        // Per source, in priority order: explicit ids, then strict token-normalised names.
         val ids = ArrayList<Pair<Long, Set<String>>>(sources.size)
         val names = ArrayList<NameIndex>(sources.size)
         for (s in sources) {
@@ -56,10 +55,9 @@ class EpgMatcher(
             ids += s.id to rows.mapTo(HashSet()) { it.xmltvId }
             val index = NameIndex(s.id)
             for (r in rows) {
-                index.exact.putIfAbsent(EpgImporter.simpleNormalise(r.displayName), r.xmltvId)
-                index.ruled.getOrPut(normaliser.normalise(r.displayName)) { ArrayList() } +=
-                    Candidate(r.xmltvId, PLUS_ONE.containsMatchIn(r.displayName))
-                compactKey(r.displayName, dropCountry = false)?.let { index.compact.putIfAbsent(it, r.xmltvId) }
+                val key = normaliser.channelName(r.displayName)
+                if (key.name.isNotEmpty()) index.names.getOrPut(key.name) { ArrayList() } +=
+                    Candidate(r.xmltvId, key.country, key.ambiguousCountry, PLUS_ONE.containsMatchIn(r.displayName))
             }
             names += index
         }
@@ -78,8 +76,6 @@ class EpgMatcher(
             val candidates = sequence {
                 for (i in ids) byIdIn(c, i)?.let { yield(it) }
                 for (n in names) byName(c, keys, n)?.let { yield(it) }
-                // Last: a one-letter spelling difference ("Sky Cinema Premier" / "Premiere", #19), only after every exact key.
-                keys.compact?.let { k -> for (n in names) n.near.find(k)?.let { yield(EpgLinkEntity(c.id, n.sourceId, it, manual = false)) } }
             }
             var first: EpgLinkEntity? = null
             for (l in candidates) {
@@ -107,14 +103,9 @@ class EpgMatcher(
         MatchResult(matched = matched, unmatched = channels.size - matched, borrowed = borrowed.size)
     }
 
-    private class Candidate(val xmltvId: String, val plusOne: Boolean)
+    private class Candidate(val xmltvId: String, val country: String?, val ambiguousCountry: Boolean, val plusOne: Boolean)
     private class NameIndex(val sourceId: Long) {
-        val exact = HashMap<String, String>()
-        val ruled = HashMap<String, MutableList<Candidate>>()
-        /** Last resort: number words as digits, tags and spacing ignored (open-source files name channels differently). */
-        val compact = HashMap<String, String>()
-        /** Built on first use: most channels match before it. */
-        val near by lazy { org.imdtv.iptvtv.data.logos.NearKeys(compact) }
+        val names = HashMap<String, MutableList<Candidate>>()
     }
 
     /**
@@ -126,18 +117,24 @@ class EpgMatcher(
         c.tvgId?.takeIf { it.isNotBlank() && it in ids.second }?.let { EpgLinkEntity(c.id, ids.first, it, manual = false) }
 
     private class NameKeys(name: String, normaliser: NameNormaliser) {
-        val exact = EpgImporter.simpleNormalise(name)
-        val ruled = normaliser.normalise(name).takeIf { it.isNotEmpty() }
+        val normalized = normaliser.channelName(name)
         val plusOne = PLUS_ONE.containsMatchIn(name)
-        val compact = compactKey(name)
     }
 
     private fun byName(c: ChannelEntity, k: NameKeys, n: NameIndex): EpgLinkEntity? {
-        val ruled = k.ruled ?: return null
-        val id = n.exact[k.exact]
-            ?: n.ruled[ruled]?.let { cands -> (cands.firstOrNull { it.plusOne == k.plusOne } ?: cands.first()).xmltvId }
-            ?: k.compact?.let { n.compact[it] }
-        return id?.let { EpgLinkEntity(c.id, n.sourceId, it, manual = false) }
+        if (k.normalized.name.isEmpty() || k.normalized.ambiguousCountry) return null
+        val candidates = n.names[k.normalized.name]?.filterNot { it.ambiguousCountry } ?: return null
+        val compatible = candidates.filter { candidate ->
+            k.normalized.country == null || candidate.country == null || k.normalized.country == candidate.country
+        }
+        if (compatible.isEmpty()) return null
+        if (k.normalized.country == null && compatible.mapNotNull { it.country }.distinct().size > 1) return null
+        val plusOneCandidates = compatible.filter { it.plusOne == k.plusOne }.ifEmpty { compatible }
+        val exactCountry = k.normalized.country?.let { country -> plusOneCandidates.filter { it.country == country } }
+        val resolved = (exactCountry?.takeIf { it.isNotEmpty() } ?: plusOneCandidates)
+            .distinctBy { it.xmltvId }
+            .singleOrNull() ?: return null
+        return EpgLinkEntity(c.id, n.sourceId, resolved.xmltvId, manual = false)
     }
 
     private companion object {

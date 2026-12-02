@@ -239,13 +239,39 @@ class EpgMatcherTest {
         assertEquals("BBC.Two.HD.uk", link(bbc2)!!.xmltvId); assertEquals("ITV1.HD.uk", link(itv)!!.xmltvId); assertNull(link(ss1))
     }
 
-    /** #19: the playlist's "Sky Cinema Premier" finds the guide's "Sky Cinema Premiere"; a digit apart never does. */
+    /** A near-spelling match is not a 100% channel-name match. */
     @Test fun oneLetterSpellingMatchesLast() = runTest {
         val s = source(0)
         xmltv(s, "SkyPremiere.uk", "Sky Cinema Premiere HD"); xmltv(s, "SkySports1.uk", "Sky Sports 1")
         val prem = channel("1", "UK: Sky Cinema Premier"); val ss2 = channel("2", "UK: Sky Sports 2")
         EpgMatcher(db).rematch(p, borrow = false)
-        assertEquals("SkyPremiere.uk", link(prem)!!.xmltvId); assertNull(link(ss2))
+        assertNull(link(prem)); assertNull(link(ss2))
+    }
+
+    @Test fun countryAndNumberMustMatchForAutomaticNameLinks() = runTest {
+        val s = source(0)
+        xmltv(s, "arena.hr", "Arena Sport 5 HR")
+        xmltv(s, "arena.ba", "Arena Sport 5 BIH")
+        xmltv(s, "arena.other-number", "Arena Sport 6 SR")
+        val sr = channel("sr", "ARENA SPORT 5 HD SR")
+        val wrongNumber = channel("wrong-number", "ARENA SPORT 6 HD HR")
+
+        EpgMatcher(db).rematch(p, borrow = false)
+
+        assertNull(link(sr))
+        assertNull(link(wrongNumber))
+    }
+
+    @Test fun matchingSerbianAliasSelectsOnlyTheExactCountry() = runTest {
+        val s = source(0)
+        xmltv(s, "arena.hr", "Arena Sport 5 HR")
+        xmltv(s, "arena.ba", "Arena Sport 5 BIH")
+        xmltv(s, "arena.rs", "Arena Sport 5 RS")
+        val sr = channel("sr", "ARENA SPORT 5 HD SR")
+
+        EpgMatcher(db).rematch(p, borrow = false)
+
+        assertEquals("arena.rs", link(sr)?.xmltvId)
     }
 
     private suspend fun programme(sourceId: Long, xmltvId: String, start: Long, stop: Long) =
