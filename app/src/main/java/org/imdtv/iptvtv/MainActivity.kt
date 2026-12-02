@@ -22,6 +22,7 @@ import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -124,6 +125,11 @@ class MainActivity : ComponentActivity() {
         // Cold start only: not on coming back, a language change or the crash screen.
         opening = org.imdtv.iptvtv.ui.Opening(play = savedInstanceState == null && !opened)
         opened = true
+        // Where to start is known a moment later (settings and playlists are read from storage).
+        if (opening.playing) lifecycleScope.launch {
+            val start = app.stack.first { it != listOf(org.imdtv.iptvtv.ui.Screen.Loading) }
+            if (!org.imdtv.iptvtv.ui.opensWithLogo(start)) opening.skip()
+        }
         setContentAfterLogo(opening) {
             val themeId = app.settings.collectAsState().value.theme
             val themeColour = app.settings.collectAsState().value.themeColour

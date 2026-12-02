@@ -47,7 +47,12 @@ class Opening(play: Boolean) {
     var phase by mutableStateOf(if (play) Phase.PLAYING else Phase.GONE)
     val playing get() = phase == Phase.PLAYING
     fun end() { if (playing) phase = Phase.COVERING }
+    /** Not this time: the screens start at once. */
+    fun skip() { if (playing) phase = Phase.GONE }
 }
+
+/** Only where the app doesn't open straight onto the last channel: a first run, or Last channel on start off (user, 2 Dec). */
+internal fun opensWithLogo(start: List<Screen>) = start.lastOrNull() !is Screen.Player
 
 /**
  * As setContent, after the opening logo. [content] isn't built while the logo moves (building it makes a box stutter, and
