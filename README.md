@@ -149,10 +149,11 @@ UI language selection does not guarantee translated provider content or metadata
 
 Existing screenshots illustrate the guide, library browsing and recording; individual controls may differ in 0.9.0.
 
-| Live TV guide | Movies |
+| Live TV guide | Movies / VOD |
 |---|---|
-| ![Celestial Glass guide](site/img/themes/celestial-glass.webp) | ![Movies with a media-server category](site/img/movies-rail.webp) |
-| ![Search across content and programmes](site/img/search.webp) | ![Recordings](site/img/recordings.webp) |
+| ![Live TV guide](site/img/screen_live.png) | ![Movies and VOD](site/img/screen_movies.png) |
+| SportsHub | Settings / Themes |
+| ![SportsHub](site/img/screen_sportshub.png) | ![Settings and themes](site/img/screen_settings.png) |
 
 ## Get AstraGlass2 IPTV
 
