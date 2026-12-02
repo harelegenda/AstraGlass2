@@ -119,7 +119,7 @@ class StreamCapture(
                                     parseHls(body.readUtf8(), r.request.url)?.let { it to r.request.url }
                                 } else {
                                     phase = CapturePhase.DIRECT_STREAM
-                                    copy(body.inputStream(), w, deadline)
+                                    copy(body.inputStream(), w, deadline, phase, r.body?.contentType()?.toString())
                                     if (clock() < deadline) {
                                         val failure = CaptureFailure(
                                             CapturePhase.DIRECT_STREAM, exceptionType = EOFException::class.java.simpleName,
@@ -198,7 +198,8 @@ class StreamCapture(
             if (clock() >= deadline) return
             setPhase(CapturePhase.SEGMENT)
             fetch(req, url, CapturePhase.SEGMENT, activeCall) { r ->
-                if (r.isSuccessful) copy(r.body!!.byteStream(), w, Long.MAX_VALUE)
+                if (r.isSuccessful) copy(r.body!!.byteStream(), w, Long.MAX_VALUE, CapturePhase.SEGMENT,
+                    r.body?.contentType()?.toString())
                 else Log.i(TAG, "segment skipped: HTTP ${r.code}")
             }
             seq.last = n
@@ -214,12 +215,40 @@ class StreamCapture(
         }
     }
 
-    private suspend fun copy(input: InputStream, w: Writer, deadline: Long) {
-        val buf = ByteArray(64 * 1024)
-        while (clock() < deadline) {
-            val n = input.read(buf)
-            if (n < 0) return
-            w.write(buf, n)
+    private suspend fun copy(
+        input: InputStream,
+        w: Writer,
+        deadline: Long,
+        phase: CapturePhase,
+        contentType: String?,
+    ) {
+        val declaredTs = contentType?.substringBefore(';')?.trim()?.let {
+            it.equals("video/mp2t", ignoreCase = true) ||
+                it.equals("application/mp2t", ignoreCase = true)
+        } == true
+        val declaredNonTs = contentType?.substringBefore(';')?.trim()?.let {
+            listOf("video/mp4", "audio/mp4", "application/mp4", "audio/aac", "audio/aacp", "audio/mpeg")
+                .any { type -> it.equals(type, ignoreCase = true) }
+        } == true
+        val framed = try {
+            TsCaptureFramer().copy(input, declaredTs, declaredNonTs, { clock() < deadline }) { block ->
+                w.write(block, block.size)
+            }
+        } catch (_: TsSyncLostException) {
+            throw Ended(CaptureEnd.Refused(null, CaptureFailure(
+                phase = phase,
+                exceptionType = "TsSyncLost",
+                safeMessage = "MPEG-TS sync lost",
+                retryCategory = RetryCategory.NEVER,
+            )))
+        }
+        if (!framed && declaredTs) {
+            throw Ended(CaptureEnd.Refused(null, CaptureFailure(
+                phase = phase,
+                exceptionType = "TsSyncNotFound",
+                safeMessage = "MPEG-TS sync not found",
+                retryCategory = RetryCategory.NEVER,
+            )))
         }
     }
 
