@@ -27,7 +27,7 @@ data class MetadataResult(val plot: String?, val episodes: List<Episode>,
 
 data class EpisodeDescription(val source: PlotSource, val language: String?, val original: String)
 
-internal const val TMDB_CACHE_VERSION = "v10"
+internal const val TMDB_CACHE_VERSION = "v11"
 
 @Serializable internal data class TmdbSearchSignals(val popularity: Double = 0.0, val vote_count: Long = 0)
 
@@ -263,15 +263,18 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         val placeholders = placeholderImageUrls(episodes, covers)
         var result = episodes.map { if (it.thumb?.trim() in placeholders) it.copy(thumb = null) else it }
         val translated = mutableSetOf<Pair<Int, Int>>()
+        val languages = tmdbLanguageFallbacks(options.language)
         for (season in episodes.map { it.season }.filter { it > 0 }.distinct()) {
-            for (language in tmdbLanguageFallbacks(options.language)) {
-                if (result.none { it.season == season &&
-                    ((it.season to it.number) !in translated ||
-                        (language == tmdbLanguageFallbacks(options.language).first() && it.thumb.isNullOrBlank())) }) continue
+            for (language in languages) {
+                val needsText = result.any { it.season == season && (it.season to it.number) !in translated }
+                val needsImage = result.any { it.season == season && it.thumb.isNullOrBlank() }
+                if (!needsText && !needsImage) break
                 try {
                     val data = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|season|$season|$language", {
                         request("tv/$id/season/$season", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
-                    }, { it.items("episodes").isNotEmpty() && it.items("episodes").all { ep -> !ep.text("overview").isNullOrBlank() } })
+                    }, { it.items("episodes").isNotEmpty() && it.items("episodes").all { ep ->
+                        !ep.text("overview").isNullOrBlank() && ep.text("still_path")?.startsWith("/") == true
+                    } })
                     val byNumber = data.items("episodes").groupBy { it.text("episode_number")?.toIntOrNull() }
                     result = result.map { ep ->
                         val match = if (ep.season == season) byNumber[ep.number]?.singleOrNull() else null

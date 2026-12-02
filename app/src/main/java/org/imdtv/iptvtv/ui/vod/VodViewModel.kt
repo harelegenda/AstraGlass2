@@ -291,7 +291,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             "v${item.kind}${item.id}", Long.MAX_VALUE, ask = false)
         if (!current() || !allowed) return null
         return org.imdtv.iptvtv.player.VodPreviewRequest(id, p.id, url, p.userAgent, p.login(),
-            startMs = if (durationSecs?.let { it > 0 && it.toLong() * 1_000L < 120_000L } == true) 0L else 60_000L,
+            startMs = 180_000L,
             muted = mode == org.imdtv.iptvtv.data.settings.VodPreviewMode.MUTED)
     }
 

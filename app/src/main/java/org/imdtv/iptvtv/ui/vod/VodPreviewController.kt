@@ -90,7 +90,7 @@ class VodPreviewController(
             try {
                 // Only the waiter belongs to this focus job; provider IO is ViewModel-owned.
                 launch { prefetch(selected, ::current) }
-                delay(650)
+                delay(325)
                 if (!current()) return@launch
                 mutableState.value = mutableState.value?.copy(phase = VodPreviewPhase.RESOLVING)
                 val request = resolve(selected, id, selectedMode, ::current)

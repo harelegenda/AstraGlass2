@@ -134,9 +134,7 @@ class MetadataRepository(
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { }
             }
-            result.copy(episodes = result.episodes.map { ep ->
-                ep.copy(thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: covers.firstOrNull { !it.isNullOrBlank() })
-            })
+            result
         }
 
     suspend fun translateEpisodeDescription(description: EpisodeDescription, language: String): String? =
@@ -167,7 +165,7 @@ class MetadataRepository(
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { }
             }
-            return@withContext result.map { ep -> ep.copy(thumb = ep.thumb?.takeIf { it.isNotBlank() } ?: seriesImageUrls.firstOrNull { !it.isNullOrBlank() }) }
+            return@withContext result
         }
         val placeholders = placeholderImageUrls(episodes, seriesImageUrls)
         if (episodes.none { it.thumb.isNullOrBlank() || it.thumb.trim() in placeholders || it.plot.isNullOrBlank() }) return@withContext episodes
