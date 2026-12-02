@@ -25,6 +25,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
@@ -116,14 +117,17 @@ private fun OpeningLogo(opening: Opening) {
     }
 }
 
+/** One logo unit in pixels: 30% of the width (was 44%, too big, and upscaled the 800 px layers on a 1080p box; user 2 Dec). */
+internal fun openingUnit(size: Size) = minOf(size.width * .3f / 160, size.height * .5f / 136)
+
 /** [layers]: box, stand, TV, IMD, each the whole 160x136 logo. */
 internal fun DrawScope.drawOpening(layers: List<ImageBitmap>, f: OpeningFrame) {
-    val u = minOf(size.width * .44f / 160, size.height * .7f / 136)
+    val u = openingUnit(size)
     val left = (size.width - 160 * u) / 2
     val top = (size.height - 136 * u) / 2
     val dst = IntSize((160 * u).roundToInt(), (136 * u).roundToInt())
     fun layer(i: Int, alpha: Float, x: Float = 0f, y: Float = 0f) = withTransform({ translate(left + x * u, top + y * u) }) {
-        drawImage(layers[i], dstOffset = IntOffset.Zero, dstSize = dst, alpha = alpha)
+        drawImage(layers[i], dstOffset = IntOffset.Zero, dstSize = dst, alpha = alpha, filterQuality = FilterQuality.High) // shrunk, not upscaled: smooth edges
     }
     layer(0, f.box)
     layer(1, f.stand, y = f.standY)

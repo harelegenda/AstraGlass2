@@ -60,7 +60,7 @@ class OpeningLogoTest {
 
     @Test fun theStreakStaysInsideTheGlass() {
         // Same units as drawOpening: the box and the stand, with a pixel to spare for soft edges.
-        val u = minOf(960 * .44f / 160, 540 * .7f / 136); val left = (960 - 160 * u) / 2; val top = (540 - 136 * u) / 2
+        val u = openingUnit(Size(960f, 540f)); val left = (960 - 160 * u) / 2; val top = (540 - 136 * u) / 2
         fun inside(px: Int, py: Int): Boolean {
             val x = (px - left) / u; val y = (py - top) / u; val e = 1.5f / u
             return x in 4 - e..156 + e && y in 11.5f - e..111.5f + e || x in 56 - e..104 + e && y in 116.5f - e..124.5f + e
@@ -87,6 +87,12 @@ class OpeningLogoTest {
         repeat(60) { rule.mainClock.advanceTimeByFrame(); rule.waitForIdle() }
         rule.onNodeWithText("guide").assertExists()
         assertEquals(Opening.Phase.GONE, opening.phase)
+    }
+
+    /** Not upscaled on a 1080p box (blurry, user 2 Dec): the 800 px layers are drawn at most at their own size. */
+    @Test fun drawnNoBiggerThanTheLayers() {
+        assertTrue(160 * openingUnit(Size(1920f, 1080f)) <= layers[0].width)
+        assertTrue(160 * openingUnit(Size(1920f, 1080f)) < 1920 * .35f)
     }
 
     @Test fun noLogoWhenNotCold() {
