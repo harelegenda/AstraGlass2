@@ -106,7 +106,10 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
         val c = connectShare(s)
         try {
             c.share.makeFolders(s.folder)
-            val name = uniqueName(fileName) { c.share.fileExists(pathIn(s.folder, it)) }
+            val name = uniqueName(fileName) {
+                c.share.fileExists(pathIn(s.folder, it)) ||
+                    c.share.fileExists(pathIn(s.folder, it.removeSuffix(".ts") + ".json"))
+            }
             val path = pathIn(s.folder, name)
             val file = c.share.create(path)
             val out = object : FilterOutputStream(file.outputStream) {
@@ -172,11 +175,87 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
         // Connect outside missing-path handling: missing shares and login failures are real errors.
         connectShare(s, server, share).use { c ->
             deleteSmbRecordingFile { c.share.rm(path.replace('/', '\\')) }
+            val sidecar = path.replace('/', '\\').substringBeforeLast('.') + ".json"
+            try { deleteSmbRecordingFile { c.share.rm(sidecar) } } catch (_: Exception) { /* TS deletion already succeeded. */ }
         }
     }
 
     override fun freeBytes(): Long? = try { connectShare(s).use { it.share.shareInformation.freeSpace } }
         catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
+
+    override fun listRecordings(): List<RecordingFile> = connectShare(s).use { c ->
+        val folder = normalizeSmbFolder(s.folder)
+        c.share.list(folder).filter {
+            it.fileAttributes and com.hierynomus.msfscc.FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value == 0L &&
+                it.fileName.endsWith(".ts", ignoreCase = true)
+        }.map {
+            RecordingFile(
+                smbLocation(s.server, s.share, pathIn(folder, it.fileName).replace('\\', '/')),
+                it.fileName, it.endOfFile, it.lastWriteTime.toEpochMillis(),
+            )
+        }
+    }
+
+    override fun readSidecar(location: String): RecordingSidecar? {
+        val (_, sidecar) = sidecarPaths(location)
+        return connectShare(s).use { c ->
+            c.readSidecar(sidecar)
+        }
+    }
+
+    override fun readSidecars(files: List<RecordingFile>): Map<String, RecordingSidecar?> {
+        if (files.isEmpty()) return emptyMap()
+        return connectShare(s).use { c ->
+            files.associate { file ->
+                file.location to try {
+                    val (_, sidecar) = sidecarPaths(file.location)
+                    c.readSidecar(sidecar)
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    android.util.Log.w("SmbStore", "couldn't read recording sidecar: $e")
+                    null
+                }
+            }
+        }
+    }
+
+    override fun writeSidecar(location: String, sidecar: RecordingSidecar) {
+        val (target, destination) = sidecarPaths(location)
+        connectShare(s).use { c ->
+            if (!c.share.fileExists(target)) throw IOException("Recording TS file is unavailable")
+            c.share.makeFolders(s.folder)
+            val temp = pathIn(s.folder, ".${destination.substringAfterLast('\\')}.${java.util.UUID.randomUUID()}.tmp")
+            try {
+                c.share.create(temp).use { f -> f.outputStream.use { it.write(sidecar.toJson().toByteArray(Charsets.UTF_8)) } }
+                c.share.openFile(temp, setOf(AccessMask.DELETE), null, SMB2ShareAccess.ALL,
+                    SMB2CreateDisposition.FILE_OPEN, null).use { it.rename(destination, true) }
+            } finally {
+                runCatching { if (c.share.fileExists(temp)) c.share.rm(temp) }
+            }
+        }
+    }
+
+    private fun sidecarPaths(location: String): Pair<String, String> {
+        val (server, share, rawPath) = parseSmbLocation(location) ?: throw IOException("Invalid SMB recording location")
+        if (server != s.server || share != s.share) throw IOException("Recording is outside the configured SMB share")
+        val path = normalizeSmbFolder(rawPath)
+        val folder = normalizeSmbFolder(s.folder)
+        val name = path.substringAfterLast('\\')
+        if (path.substringBeforeLast('\\', "") != folder || !name.endsWith(".ts", ignoreCase = true))
+            throw IOException("Recording is outside the configured SMB folder")
+        val sidecar = pathIn(folder, name.substringBeforeLast('.') + ".json")
+        return path to sidecar
+    }
+
+    private fun Connected.readSidecar(path: String): RecordingSidecar? {
+        if (!share.fileExists(path)) return null
+        return share.openFile(path, setOf(AccessMask.GENERIC_READ), null, SMB2ShareAccess.ALL,
+            SMB2CreateDisposition.FILE_OPEN, setOf(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE)).use { f ->
+            if (f.fileInformation.standardInformation.endOfFile > MAX_RECORDING_SIDECAR_BYTES)
+                throw IOException("Recording sidecar is too large")
+            f.inputStream.use { input -> RecordingSidecar.fromJson(input.readBytes().toString(Charsets.UTF_8)) }
+        }
+    }
 }
 
 /** Settings › Test: writes and removes a small file. Null = it worked; else what went wrong. */

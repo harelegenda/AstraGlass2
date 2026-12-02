@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_rec_sort">Sortiraj po</string>
+    <string name="vod_rec_sort_newest">Najnovije prvo</string>
+    <string name="vod_rec_sort_az">Abecedno (A–Ž)</string>
+    <string name="vod_rec_sort_channel">Po kanalu</string>
+    <string name="vod_rec_details">Detalji</string>
+    <string name="vod_rec_detail_channel">Kanal</string>
+    <string name="vod_rec_detail_date">Datum / početak</string>
+    <string name="vod_rec_detail_duration">Trajanje</string>
+    <string name="vod_rec_detail_storage">Lokacija pohrane</string>
+    <string name="vod_rec_detail_size">Veličina datoteke</string>
+    <string name="vod_rec_detail_description">Opis</string>
+    <string name="vod_rec_watched">Gledano</string>
+    <string name="vod_rec_mark_watched">Označi kao gledano</string>
+    <string name="vod_rec_mark_unwatched">Označi kao negledano</string>
+    <string name="vod_rec_resume">Nastavi</string>
+    <string name="vod_rec_no_description">Opis nije dostupan</string>
+</resources>

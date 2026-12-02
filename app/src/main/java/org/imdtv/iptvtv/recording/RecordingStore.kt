@@ -15,18 +15,81 @@ interface RecordingStore {
     fun create(fileName: String): Pair<String, OutputStream>
     fun delete(location: String)
     fun freeBytes(): Long?
+    fun listRecordings(): List<RecordingFile>
+    fun readSidecar(location: String): RecordingSidecar?
+    fun readSidecars(files: List<RecordingFile>): Map<String, RecordingSidecar?> = files.associate { file ->
+        file.location to try {
+            readSidecar(file.location)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("RecordingStore", "couldn't read recording sidecar: $e")
+            null
+        }
+    }
+    fun writeSidecar(location: String, sidecar: RecordingSidecar)
 }
 
 /** Internal storage or a USB drive: a folder this app owns, so no storage permission is needed. */
 class FileStore(override val kind: RecStorage, private val dir: File) : RecordingStore {
     override fun create(fileName: String): Pair<String, OutputStream> {
         dir.mkdirs()
-        val f = File(dir, uniqueName(fileName) { File(dir, it).exists() })
+        val f = File(dir, uniqueName(fileName) {
+            File(dir, it).exists() || File(dir, it.removeSuffix(".ts") + ".json").exists()
+        })
         return f.path to FileOutputStream(f)
     }
-    override fun delete(location: String) { File(location).delete() }
+    override fun delete(location: String) {
+        val file = File(location)
+        file.delete()
+        File(file.parentFile, file.nameWithoutExtension + ".json").delete()
+    }
     override fun freeBytes(): Long? = generateSequence(dir) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace?.takeIf { it > 0 }
+
+    override fun listRecordings(): List<RecordingFile> {
+        val files = dir.listFiles() ?: if (!dir.exists()) return emptyList() else throw java.io.IOException("Recording directory is unavailable")
+        return files.filter { it.isFile && it.extension.equals("ts", ignoreCase = true) }.map {
+            RecordingFile(it.absolutePath, it.name, it.length(), it.lastModified())
+        }
+    }
+
+    override fun readSidecar(location: String): RecordingSidecar? {
+        val ts = recordingFile(location)
+        val sidecar = File(ts.parentFile, ts.nameWithoutExtension + ".json")
+        if (!sidecar.isFile) return null
+        if (sidecar.length() > MAX_RECORDING_SIDECAR_BYTES) throw java.io.IOException("Recording sidecar is too large")
+        return RecordingSidecar.fromJson(sidecar.readText(Charsets.UTF_8))
+    }
+
+    override fun writeSidecar(location: String, sidecar: RecordingSidecar) {
+        val ts = recordingFile(location)
+        if (!ts.isFile) throw java.io.IOException("Recording TS file is unavailable")
+        val target = File(ts.parentFile, ts.nameWithoutExtension + ".json")
+        val temp = File(ts.parentFile, ".${target.name}.${java.util.UUID.randomUUID()}.tmp")
+        val backup = File(ts.parentFile, ".${target.name}.${java.util.UUID.randomUUID()}.bak")
+        var committed = false
+        try {
+            temp.writeText(sidecar.toJson(), Charsets.UTF_8)
+            if (target.exists() && !target.renameTo(backup)) throw java.io.IOException("Could not replace recording sidecar")
+            if (!temp.renameTo(target)) {
+                if (backup.exists()) backup.renameTo(target)
+                throw java.io.IOException("Could not finalize recording sidecar")
+            }
+            committed = true
+        } finally {
+            if (temp.exists()) temp.delete()
+            if (committed && backup.exists()) backup.delete()
+        }
+    }
+
+    private fun recordingFile(location: String): File {
+        val file = File(location).canonicalFile
+        if (!file.name.endsWith(".ts", ignoreCase = true) || file.parentFile != dir.canonicalFile)
+            throw java.io.IOException("Recording location is outside the configured directory")
+        return file
+    }
 }
+
+internal const val MAX_RECORDING_SIDECAR_BYTES = 256 * 1024L
 
 fun internalDir(context: Context) = File(context.filesDir, "recordings")
 

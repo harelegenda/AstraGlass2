@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_rec_sort">Sortează după</string>
+    <string name="vod_rec_sort_newest">Cele mai noi primele</string>
+    <string name="vod_rec_sort_az">Alfabetic (A–Z)</string>
+    <string name="vod_rec_sort_channel">După canal</string>
+    <string name="vod_rec_details">Detalii</string>
+    <string name="vod_rec_detail_channel">Canal</string>
+    <string name="vod_rec_detail_date">Data / început</string>
+    <string name="vod_rec_detail_duration">Durată</string>
+    <string name="vod_rec_detail_storage">Locația stocării</string>
+    <string name="vod_rec_detail_size">Dimensiunea fișierului</string>
+    <string name="vod_rec_detail_description">Descriere</string>
+    <string name="vod_rec_watched">Văzut</string>
+    <string name="vod_rec_mark_watched">Marchează ca văzut</string>
+    <string name="vod_rec_mark_unwatched">Marchează ca nevăzut</string>
+    <string name="vod_rec_resume">Reia</string>
+    <string name="vod_rec_no_description">Nu este disponibilă nicio descriere</string>
+</resources>

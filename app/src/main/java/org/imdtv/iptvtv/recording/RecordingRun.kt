@@ -24,7 +24,17 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     val row = dao.get(id) ?: return RecStatus.FAILED
     suspend fun finish(status: RecStatus, reason: String?, location: String?, bytes: Long): RecStatus {
         // The row may have been deleted meanwhile; then there's nothing to write.
-        dao.get(id)?.let { dao.update(it.copy(status = status, statusReason = reason, actualEnd = now(), location = location, bytes = bytes)) }
+        dao.get(id)?.let {
+            val finished = it.copy(status = status, statusReason = reason, actualEnd = now(), location = location, bytes = bytes)
+            dao.update(finished)
+            if (location != null) {
+                try {
+                    store.writeSidecar(location, finished.sidecar())
+                } catch (e: Exception) {
+                    Log.w(TAG, "couldn't write recording sidecar: $e")
+                }
+            }
+        }
         return status
     }
     val ch = row.channelId?.let { db.channelDao().get(it) } ?: return finish(RecStatus.FAILED, "Channel no longer in the playlist", null, 0)

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_rec_sort">Ταξινόμηση κατά</string>
+    <string name="vod_rec_sort_newest">Νεότερα πρώτα</string>
+    <string name="vod_rec_sort_az">Αλφαβητικά (Α–Ω)</string>
+    <string name="vod_rec_sort_channel">Ανά κανάλι</string>
+    <string name="vod_rec_details">Λεπτομέρειες</string>
+    <string name="vod_rec_detail_channel">Κανάλι</string>
+    <string name="vod_rec_detail_date">Ημερομηνία / έναρξη</string>
+    <string name="vod_rec_detail_duration">Διάρκεια</string>
+    <string name="vod_rec_detail_storage">Τοποθεσία αποθήκευσης</string>
+    <string name="vod_rec_detail_size">Μέγεθος αρχείου</string>
+    <string name="vod_rec_detail_description">Περιγραφή</string>
+    <string name="vod_rec_watched">Προβλήθηκε</string>
+    <string name="vod_rec_mark_watched">Επισήμανση ως προβλημένο</string>
+    <string name="vod_rec_mark_unwatched">Επισήμανση ως μη προβλημένο</string>
+    <string name="vod_rec_resume">Συνέχεια</string>
+    <string name="vod_rec_no_description">Δεν υπάρχει διαθέσιμη περιγραφή</string>
+</resources>

@@ -308,6 +308,7 @@ class MainActivity : ComponentActivity() {
                         // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
                         is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
                             settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.LIVE && top.live, aspect = settings.videoAspect,
+                            recordingId = top.recordingId, onRecordingProgress = app::saveRecordingProgress,
                             // Plus, Retro and Gamestation show their categories with the guide already.
                             onCategories = { if (themeId == ThemeId.ASTRA_AUTUMN || themeId == ThemeId.ASTRA_SAGE || themeId == ThemeId.ASTRA_CINEMA || themeId == ThemeId.CELESTIAL_GLASS || themeId == ThemeId.LIQUID_GLASS || themeId == ThemeId.XCUBE_180) live.openRail = true; app.back() },
                             onSettings = { app.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) }, vod = vod.takeIf { !top.live && top.recordingId == null }) }

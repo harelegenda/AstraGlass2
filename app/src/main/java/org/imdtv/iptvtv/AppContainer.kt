@@ -33,6 +33,7 @@ import org.imdtv.iptvtv.data.source.PlaylistSource
 import org.imdtv.iptvtv.data.source.XtreamSource
 import org.imdtv.iptvtv.data.source.xtreamJson
 import org.imdtv.iptvtv.player.PlayerManager
+import org.imdtv.iptvtv.recording.sidecar
 import java.util.concurrent.TimeUnit
 
 /** Manual dependency wiring. */
@@ -301,8 +302,40 @@ class AppContainer(context: Context) {
                     .distinct().flatMapTo(HashSet()) { sharedTsIngest.captureOwners(it, providerId) }
             },
             sharedCaptureGroups = sharedTsIngest::captureGroups,
+            writeSidecar = ::writeRecordingSidecar,
         )
     }
+
+    /** Available recording directories; unavailable USB and SMB locations are handled by the catalog scan. */
+    suspend fun recordingCatalogStores(): List<org.imdtv.iptvtv.recording.RecordingStore> {
+        val s = settings.settings.first()
+        return buildList {
+            add(org.imdtv.iptvtv.recording.FileStore(
+                org.imdtv.iptvtv.recording.RecStorage.INTERNAL, org.imdtv.iptvtv.recording.internalDir(appContext)))
+            org.imdtv.iptvtv.recording.usbDirs(appContext).forEach {
+                add(org.imdtv.iptvtv.recording.FileStore(org.imdtv.iptvtv.recording.RecStorage.USB, it))
+            }
+            if (s.smbServer.isNotBlank() && s.smbShare.isNotBlank())
+                add(org.imdtv.iptvtv.recording.SmbStore(smbSettings(s)))
+        }
+    }
+
+    private suspend fun writeRecordingSidecar(r: org.imdtv.iptvtv.recording.RecordingEntity) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val location = r.location ?: return@withContext
+            val store = if (location.startsWith("smb://")) {
+                org.imdtv.iptvtv.recording.SmbStore(smbSettings(settings.settings.first()))
+            } else {
+                val file = java.io.File(location)
+                val dirs = if (r.storage == org.imdtv.iptvtv.recording.RecStorage.USB)
+                    org.imdtv.iptvtv.recording.usbDirs(appContext)
+                else listOf(org.imdtv.iptvtv.recording.internalDir(appContext))
+                val dir = dirs.firstOrNull { runCatching { file.canonicalFile.parentFile == it.canonicalFile }.getOrDefault(false) }
+                    ?: throw java.io.IOException("Recording storage is unavailable")
+                org.imdtv.iptvtv.recording.FileStore(r.storage ?: org.imdtv.iptvtv.recording.RecStorage.INTERNAL, dir)
+            }
+            store.writeSidecar(location, r.sidecar())
+        }
 
     /** Conservative AUTO decision: reserve one direct stream plus one capture stream beside PVR. */
     fun timeshiftDualAvailable(providerId: Long?): Boolean {
@@ -353,9 +386,11 @@ class AppContainer(context: Context) {
 internal fun deleteLocalRecordingFile(file: java.io.File, storageRoot: java.io.File) {
     if (!storageRoot.isDirectory || storageRoot.list() == null)
         throw java.io.IOException("Recording storage is unavailable")
-    if (file.delete()) return
+    val sidecar = java.io.File(file.parentFile, file.nameWithoutExtension + ".json")
+    if (file.delete()) { sidecar.delete(); return }
     if (file.exists()) throw java.io.IOException("Could not delete recording file")
     val parent = generateSequence(file.parentFile) { it.parentFile }.firstOrNull { it.exists() }
     if (parent == null || !parent.isDirectory || parent.list() == null)
         throw java.io.IOException("Recording folder is unavailable")
+    sidecar.delete()
 }

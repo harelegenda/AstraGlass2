@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.logos.shownLogo
@@ -20,6 +22,8 @@ import org.imdtv.iptvtv.player.PlaybackOwner
 import org.imdtv.iptvtv.player.PlaybackPurpose
 import org.imdtv.iptvtv.player.PreviewSessionId
 import org.imdtv.iptvtv.player.PreviewPermit
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 /**
  * Recording actions for the UI, the alarms and the player. The service does the recording; this decides whether a
@@ -46,11 +50,13 @@ class RecordingRepository(
     private val sameDirectTsAlreadyActive: suspend (providerId: Long, channelId: Long) -> Boolean = { _, _ -> false },
     private val sharedCaptureOwners: (providerId: Long) -> Set<Long> = { emptySet() },
     private val sharedCaptureGroups: (providerId: Long) -> List<Set<Long>> = { emptyList() },
+    private val writeSidecar: suspend (RecordingEntity) -> Unit = {},
 ) {
     // Only in-memory decisions under this lock. Provider/Room/player work always runs outside it.
     private val connectionLock = Any()
     private val previews = mutableMapOf<PreviewSessionId, PreviewPermit>()
     private val recordingIntents = mutableMapOf<Long, Int>()
+    private val metadataLock = Mutex()
 
     suspend fun acquirePreview(providerId: Long, sessionId: PreviewSessionId): PreviewPermit? {
         val permit = synchronized(connectionLock) {
@@ -174,7 +180,85 @@ class RecordingRepository(
         }
     }
 
-    suspend fun setPosition(id: Long, ms: Long) = dao.setPosition(id, ms)
+    suspend fun saveProgress(id: Long, positionMs: Long, durationMs: Long) = metadataLock.withLock {
+        val row = dao.get(id) ?: return
+        val watched = row.watched || durationMs > 0 && durationMs - positionMs.coerceAtLeast(0) < WATCHED_REMAINING_MS
+        val position = if (watched) 0 else positionMs.coerceAtLeast(0)
+        dao.setProgress(id, position, watched)
+        persistSidecar(row.copy(positionMs = position, watched = watched))
+    }
+
+    suspend fun setWatched(id: Long, watched: Boolean) = metadataLock.withLock {
+        val row = dao.get(id) ?: return
+        dao.setWatched(id, watched)
+        persistSidecar(row.copy(watched = watched, positionMs = if (watched) 0 else row.positionMs))
+    }
+
+    fun requestSetWatched(id: Long, watched: Boolean) = scope.launch { setWatched(id, watched) }
+
+    suspend fun refreshCatalog(stores: List<RecordingStore>) {
+        val existing = dao.observeAll().first().associateBy { it.location }
+        val seen = HashSet<String>()
+        stores.forEach { store ->
+            val files = try { store.listRecordings() } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w(TAG, "couldn't scan ${store.kind.label()} recordings: $e")
+                return@forEach
+            }
+            val sidecars = try { store.readSidecars(files) } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w(TAG, "couldn't read ${store.kind.label()} sidecars: $e")
+                emptyMap()
+            }
+            for (file in files) {
+                if (!seen.add(file.location)) continue
+                val old = existing[file.location]
+                val sidecar = sidecars[file.location]
+                val base = old ?: file.toBaseRecording(store.kind)
+                val merged = if (sidecar == null) base.copy(
+                    location = file.location, storage = old?.storage ?: store.kind,
+                    bytes = file.bytes.takeIf { it > 0 } ?: base.bytes,
+                ) else base.copy(
+                    channelName = sidecar.channelName, title = sidecar.title, description = sidecar.description,
+                    scheduledStart = sidecar.scheduledStart, scheduledEnd = sidecar.scheduledEnd,
+                    actualStart = sidecar.actualStart, actualEnd = sidecar.actualEnd, status = sidecar.status,
+                    location = file.location, storage = old?.storage ?: store.kind, bytes = sidecar.bytes,
+                    positionMs = sidecar.positionMs, watched = sidecar.watched,
+                )
+                if (old == null) dao.insert(merged)
+                else if (merged != old) dao.update(merged)
+            }
+        }
+    }
+
+    private suspend fun persistSidecar(row: RecordingEntity) {
+        if (row.location == null) return
+        try { writeSidecar(row) } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w(TAG, "couldn't update recording sidecar: $e")
+        }
+    }
+
+    private fun RecordingFile.toBaseRecording(storage: RecStorage): RecordingEntity {
+        val stem = name.substringBeforeLast('.', name)
+        val stamped = Regex("^(.*) - (\\d{4}-\\d{2}-\\d{2} \\d{4})(?: \\(\\d+\\))?$").matchEntire(stem)
+        val start = stamped?.groupValues?.get(2)?.let { stamp ->
+            runCatching {
+                SimpleDateFormat("yyyy-MM-dd HHmm", Locale.ROOT).apply { isLenient = false }.parse(stamp)?.time
+            }.getOrNull()
+        }
+        val named = stamped?.groupValues?.get(1) ?: stem
+        val split = named.indexOf(" - ")
+        val channel = if (split > 0) named.substring(0, split) else "Unknown channel"
+        val title = if (split > 0) named.substring(split + 3) else named
+        return RecordingEntity(
+            providerId = 0, channelId = null, channelName = channel, channelLogo = null,
+            title = title.ifBlank { stem }, description = null,
+            scheduledStart = start ?: modified, scheduledEnd = modified, programmeStart = null,
+            actualStart = start, actualEnd = modified, status = RecStatus.DONE,
+            storage = storage, location = location, bytes = bytes,
+        )
+    }
 
     // Connection limits are per login, so only recordings and the player on the same playlist count.
     private fun runningOn(providerId: Long) = running.value.values.filter { it.providerId == providerId }
@@ -305,6 +389,8 @@ class RecordingRepository(
     }
 
     private companion object {
+        const val WATCHED_REMAINING_MS = 30_000L
+        const val TAG = "RecordingRepo"
         const val MIN = 60_000L
         const val NO_GUIDE_CAP = 4 * 60 * MIN
         const val LIMIT_WAIT = 3_000L

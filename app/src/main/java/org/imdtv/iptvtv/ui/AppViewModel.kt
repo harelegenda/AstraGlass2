@@ -157,8 +157,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A finished (or stopped) recording, from where it was left. */
     fun playRecording(r: org.imdtv.iptvtv.recording.RecordingEntity) {
         val location = r.location ?: return
-        player.playRecording(location, r.positionMs)
+        player.playRecording(location, if (r.watched) 0 else r.positionMs)
         push(Screen.Player(r.title, live = false, recordingId = r.id))
+    }
+
+    fun saveRecordingProgress(id: Long, positionMs: Long, durationMs: Long) {
+        viewModelScope.launch { c.recordings.saveProgress(id, positionMs, durationMs) }
     }
 
     /** Returns false at a root screen, so the activity can finish. */
@@ -168,8 +172,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Live full screen returns to the guide with the same stream still in the preview.
         if (top is Screen.Player && top.recordingId != null) {
             val p = player.player
-            val at = p.currentPosition.takeIf { p.duration <= 0 || it < p.duration - 30_000 } ?: 0 // watched to the end: start over next time
-            viewModelScope.launch { c.recordings.setPosition(top.recordingId, at) }
+            saveRecordingProgress(top.recordingId, p.currentPosition, p.duration)
         }
         if (top is Screen.Player && !top.live) player.stop()
         stack.value = stack.value.dropLast(1)

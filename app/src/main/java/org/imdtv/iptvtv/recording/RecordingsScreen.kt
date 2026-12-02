@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -36,8 +41,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.IptvApp
 import org.imdtv.iptvtv.ui.ContextMenu
 import org.imdtv.iptvtv.ui.FocusBox
@@ -117,9 +125,14 @@ private var lastRow: Long? = null
 
 private fun RecordingEntity.playable() = location != null && (status == RecStatus.DONE || status == RecStatus.STOPPED)
 
+private enum class RecordingSort { NEWEST, ALPHABETICAL, CHANNEL }
+
 /** What a recording's menu offers: [all] = every action (Gamestation's OK), else the hold-OK menu. */
 @Composable
-fun RecordingMenu(r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) -> Unit, onDismiss: () -> Unit) {
+fun RecordingMenu(
+    r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) -> Unit,
+    onDetails: (RecordingEntity) -> Unit = {}, onDismiss: () -> Unit,
+) {
     val c = (LocalContext.current.applicationContext as IptvApp).container
     val scope = rememberCoroutineScope()
     var confirm by remember(r.id) { mutableStateOf(false) }
@@ -132,6 +145,13 @@ fun RecordingMenu(r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) ->
     }
     val items = buildList {
         if (all && r.playable()) add(stringResource(R.string.vod_rec_play) to { onDismiss(); onPlay(r) })
+        if (r.playable()) {
+            add(stringResource(R.string.vod_rec_details) to { onDismiss(); onDetails(r) })
+            add(stringResource(if (r.watched) R.string.vod_rec_mark_unwatched else R.string.vod_rec_mark_watched) to {
+                scope.launch { c.recordings.setWatched(r.id, !r.watched) }
+                onDismiss()
+            })
+        }
         when (r.status) {
             RecStatus.SCHEDULED -> add(stringResource(R.string.vod_rec_cancel_recording) to { scope.launch { c.recordings.cancel(r.id) }; onDismiss() })
             RecStatus.RECORDING -> add(stringResource(R.string.vod_rec_stop_recording) to { c.recordings.stop(r.id); onDismiss() })
@@ -142,7 +162,7 @@ fun RecordingMenu(r: RecordingEntity, all: Boolean, onPlay: (RecordingEntity) ->
 }
 
 /**
- * The Recordings tab: scheduled first, then finished newest first. OK plays (or offers Cancel / Stop), hold OK → Delete.
+ * The Recordings tab: active first, then finished in the selected order. OK plays, hold OK opens actions.
  * [nav] (Celestial Glass, Plus, Liquid Glass) draws the theme's background and menu above the list; without it the list
  * sits inside the theme's own frame (Retro, Xcube). [firstModifier] goes on the first row (Xcube's blade card).
  */
@@ -153,6 +173,11 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
     val rows by remember { c.recordings.observe() }.collectAsState(null)
     val colors = LocalTheme.current.colors
     var menu by remember { mutableStateOf<Pair<RecordingEntity, Boolean>?>(null) }
+    var details by remember { mutableStateOf<RecordingEntity?>(null) }
+    var sort by remember { mutableStateOf(RecordingSort.NEWEST) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { c.recordings.refreshCatalog(c.recordingCatalogStores()) }
+    }
     // Back from playing a recording lands on its row again (the screen is rebuilt meanwhile).
     val rowFocus = remember { mutableMapOf<Long, androidx.compose.ui.focus.FocusRequester>() }
     androidx.compose.runtime.LaunchedEffect(rows != null) {
@@ -164,6 +189,28 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
         Column(Modifier.padding(if (nav != null) androidx.compose.foundation.layout.PaddingValues(start = 50.dp, end = 50.dp, top = 22.dp) else androidx.compose.foundation.layout.PaddingValues(0.dp))) {
             nav?.invoke()
             val list = rows
+            Row(
+                Modifier.fillMaxWidth().padding(top = if (nav != null) 16.dp else 8.dp).focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.vod_rec_sort), color = colors.muted, fontSize = 13.sp)
+                RecordingSort.values().forEach { mode ->
+                    val label = when (mode) {
+                        RecordingSort.NEWEST -> stringResource(R.string.vod_rec_sort_newest)
+                        RecordingSort.ALPHABETICAL -> stringResource(R.string.vod_rec_sort_az)
+                        RecordingSort.CHANNEL -> stringResource(R.string.vod_rec_sort_channel)
+                    }
+                    FocusBox(onClick = { sort = mode }) { focused ->
+                        Text(label, fontSize = 12.sp,
+                            color = if (focused || sort == mode) colors.onFocus else colors.text,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(if (focused || sort == mode) colors.focus else colors.vodCard)
+                                .border(1.dp, if (focused || sort == mode) colors.focusBorder else colors.outline, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 12.dp, vertical = 7.dp))
+                    }
+                }
+            }
             if (list != null && list.isEmpty()) {
                 FocusBox(onClick = {}, modifier = firstModifier.padding(top = 32.dp)) { f ->
                     Text(stringResource(R.string.vod_rec_none_guide), fontSize = 16.sp,
@@ -172,11 +219,24 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
                 }
             }
             // Entering the list (Down from the menu) lands on a row: the last one used, else the first.
-            val enterRow = (lastRow?.takeIf { id -> list.orEmpty().any { it.id == id } } ?: list?.firstOrNull()?.id)?.let { rowFocus[it] }
+            val ordered = list.orEmpty().let { recordings ->
+                val active = recordings.filter { it.status == RecStatus.RECORDING || it.status == RecStatus.SCHEDULED }
+                    .sortedBy { it.scheduledStart }
+                val rest = recordings.filterNot { it.status == RecStatus.RECORDING || it.status == RecStatus.SCHEDULED }
+                val playable = rest.filter { it.playable() }
+                val other = rest.filterNot { it.playable() }
+                val sorted = when (sort) {
+                    RecordingSort.NEWEST -> playable.sortedByDescending { it.actualStart ?: it.scheduledStart }
+                    RecordingSort.ALPHABETICAL -> playable.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+                    RecordingSort.CHANNEL -> playable.sortedWith(compareBy<RecordingEntity, String>(String.CASE_INSENSITIVE_ORDER) { it.channelName }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.title })
+                }
+                active + sorted + other.sortedByDescending { it.actualStart ?: it.scheduledStart }
+            }
+            val enterRow = (lastRow?.takeIf { id -> ordered.any { it.id == id } } ?: ordered.firstOrNull()?.id)?.let { rowFocus[it] }
             LazyColumn(Modifier.padding(top = if (nav != null) 24.dp else 8.dp)
                 .focusProperties { enter = { enterRow ?: androidx.compose.ui.focus.FocusRequester.Default } }.focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(list.orEmpty(), key = { _, r -> r.id }) { i, r ->
+                itemsIndexed(ordered, key = { _, r -> r.id }) { i, r ->
                     FocusBox(
                         onClick = { if (r.playable()) onPlay(r) else menu = r to false },
                         modifier = (if (i == 0) firstModifier else Modifier)
@@ -188,7 +248,16 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
             }
         }
     }
-    menu?.let { (r, all) -> RecordingMenu(r, all, onPlay) { menu = null } }
+    menu?.let { (r, all) -> RecordingMenu(r, all, onPlay, { details = it }) { menu = null } }
+    details?.let { r ->
+        RecordingDetails(r, onDismiss = { details = null }, onPlay = {
+            details = null
+            onPlay(r)
+        }, onWatched = { watched ->
+            c.recordings.requestSetWatched(r.id, watched)
+            details = null
+        })
+    }
 }
 
 @Composable
@@ -205,11 +274,82 @@ private fun RecordingRow(r: RecordingEntity, f: Boolean, textColor: Color) {
         Column(Modifier.weight(1f)) {
             Text(r.title, fontSize = 16.sp, fontWeight = FontWeight.Medium, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text("${r.channelName} · ${recordingWhen(r)}", fontSize = 12.sp, color = fg.copy(alpha = .75f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (r.positionMs > 0) {
+                val total = ((r.actualEnd ?: r.scheduledEnd) - (r.actualStart ?: r.scheduledStart)).coerceAtLeast(1)
+                Canvas(Modifier.fillMaxWidth().padding(top = 6.dp).height(3.dp)) {
+                    drawRoundRect(colors.outline, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+                    drawRoundRect(colors.accent, size = size.copy(width = size.width * (r.positionMs.toFloat() / total).coerceIn(0f, 1f)),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+                }
+            }
+        }
+        if (r.watched) {
+            Spacer(Modifier.width(10.dp))
+            Text(stringResource(R.string.vod_rec_watched), fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                color = colors.onFocus, modifier = Modifier.clip(RoundedCornerShape(7.dp)).background(colors.accent)
+                    .padding(horizontal = 9.dp, vertical = 5.dp))
         }
         val status = recordingStatus(LocalContext.current, r)
         if (status.isNotEmpty()) {
             Spacer(Modifier.width(12.dp))
             Text(status, fontSize = 13.sp, color = if (r.status == RecStatus.RECORDING) Color(0xFFE53935) else fg.copy(alpha = .85f), maxLines = 1)
         }
+    }
+}
+
+@Composable
+fun RecordingDetails(r: RecordingEntity, onDismiss: () -> Unit, onPlay: () -> Unit, onWatched: (Boolean) -> Unit) {
+    val colors = LocalTheme.current.colors
+    val start = r.actualStart ?: r.scheduledStart
+    val end = r.actualEnd ?: r.scheduledEnd
+    val size = if (r.bytes >= 1_000_000_000) "%.2f GB".format(r.bytes / 1e9) else "%.1f MB".format(r.bytes / 1e6)
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 700.dp).clip(RoundedCornerShape(14.dp))
+                .background(colors.vodCard).border(1.dp, colors.outline, RoundedCornerShape(14.dp)).padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(r.title, color = colors.text, fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+            DetailLine(stringResource(R.string.vod_rec_detail_channel), r.channelName, colors.text, colors.muted)
+            DetailLine(stringResource(R.string.vod_rec_detail_date), "${dayDate(start)} ${clockTime(start)}", colors.text, colors.muted)
+            DetailLine(stringResource(R.string.vod_rec_detail_duration), duration((end - start).coerceAtLeast(0)), colors.text, colors.muted)
+            DetailLine(stringResource(R.string.vod_rec_detail_storage), r.location ?: r.storage?.label().orEmpty(), colors.text, colors.muted)
+            DetailLine(stringResource(R.string.vod_rec_detail_size), size, colors.text, colors.muted)
+            Text(stringResource(R.string.vod_rec_detail_description), color = colors.muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(r.description?.takeIf { it.isNotBlank() } ?: stringResource(R.string.vod_rec_no_description),
+                color = colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f, fill = false)
+                    .verticalScroll(androidx.compose.foundation.rememberScrollState()))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DetailButton(
+                    stringResource(if (r.positionMs > 0 && !r.watched) R.string.vod_rec_resume else R.string.vod_rec_play),
+                    modifier = Modifier.weight(1f), onClick = onPlay,
+                )
+                DetailButton(
+                    stringResource(if (r.watched) R.string.vod_rec_mark_unwatched else R.string.vod_rec_mark_watched),
+                    modifier = Modifier.weight(1f), onClick = { onWatched(!r.watched) },
+                )
+            }
+            DetailButton(stringResource(R.string.vod_cancel), Modifier.fillMaxWidth(), onDismiss)
+        }
+    }
+}
+
+@Composable
+private fun DetailLine(label: String, value: String, text: Color, muted: Color) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, color = muted, fontSize = 13.sp, modifier = Modifier.width(110.dp))
+        Text(value, color = text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun DetailButton(label: String, modifier: Modifier, onClick: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    FocusBox(onClick = onClick, modifier = modifier) { focused ->
+        Text(label, color = if (focused) colors.onFocus else colors.text, fontSize = 14.sp,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                .background(if (focused) colors.focus else colors.cell)
+                .border(1.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp))
     }
 }

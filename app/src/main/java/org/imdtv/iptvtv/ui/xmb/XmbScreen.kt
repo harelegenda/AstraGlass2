@@ -114,6 +114,7 @@ fun XmbScreen(
     val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as org.imdtv.iptvtv.IptvApp
     val recordings by remember { app.container.recordings.observe() }.collectAsState(emptyList())
     var recordingMenu by remember { mutableStateOf<org.imdtv.iptvtv.recording.RecordingEntity?>(null) }
+    var recordingDetails by remember { mutableStateOf<org.imdtv.iptvtv.recording.RecordingEntity?>(null) }
     LaunchedEffect(recordingOn) { if (!recordingOn && live.xmb.column == XmbColumn.RECORDINGS) live.xmb = XmbState(column = XmbColumn.LIVE) }
     val query by search.query.collectAsState()
     // Movies/Series folders: item 0 is the in-category search bar, then the matches (or the whole category).
@@ -365,7 +366,16 @@ fun XmbScreen(
                     })
         }
         GuideMenus(live, guide)
-        recordingMenu?.let { r -> org.imdtv.iptvtv.recording.RecordingMenu(r, all = true, onPlay = onPlayRecording) { recordingMenu = null; runCatching { focus.requestFocus() } } }
+        recordingMenu?.let { r ->
+            org.imdtv.iptvtv.recording.RecordingMenu(
+                r, all = true, onPlay = onPlayRecording, onDetails = { recordingDetails = it },
+            ) { recordingMenu = null; runCatching { focus.requestFocus() } }
+        }
+        recordingDetails?.let { r ->
+            org.imdtv.iptvtv.recording.RecordingDetails(r, onDismiss = { recordingDetails = null },
+                onPlay = { recordingDetails = null; onPlayRecording(r) },
+                onWatched = { watched -> app.container.recordings.requestSetWatched(r.id, watched); recordingDetails = null })
+        }
     }
 }
 

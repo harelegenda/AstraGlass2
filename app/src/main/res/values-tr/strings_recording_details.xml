@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_rec_sort">Sıralama ölçütü</string>
+    <string name="vod_rec_sort_newest">En yeni önce</string>
+    <string name="vod_rec_sort_az">Alfabetik (A–Z)</string>
+    <string name="vod_rec_sort_channel">Kanala göre</string>
+    <string name="vod_rec_details">Ayrıntılar</string>
+    <string name="vod_rec_detail_channel">Kanal</string>
+    <string name="vod_rec_detail_date">Tarih / başlangıç</string>
+    <string name="vod_rec_detail_duration">Süre</string>
+    <string name="vod_rec_detail_storage">Depolama konumu</string>
+    <string name="vod_rec_detail_size">Dosya boyutu</string>
+    <string name="vod_rec_detail_description">Açıklama</string>
+    <string name="vod_rec_watched">İzlendi</string>
+    <string name="vod_rec_mark_watched">İzlendi olarak işaretle</string>
+    <string name="vod_rec_mark_unwatched">İzlenmedi olarak işaretle</string>
+    <string name="vod_rec_resume">Sürdür</string>
+    <string name="vod_rec_no_description">Açıklama mevcut değil</string>
+</resources>

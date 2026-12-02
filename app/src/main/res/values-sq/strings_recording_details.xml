@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_rec_sort">Rendit sipas</string>
+    <string name="vod_rec_sort_newest">Më të rejat në fillim</string>
+    <string name="vod_rec_sort_az">Sipas alfabetit (A–Z)</string>
+    <string name="vod_rec_sort_channel">Sipas kanalit</string>
+    <string name="vod_rec_details">Detajet</string>
+    <string name="vod_rec_detail_channel">Kanali</string>
+    <string name="vod_rec_detail_date">Data / fillimi</string>
+    <string name="vod_rec_detail_duration">Kohëzgjatja</string>
+    <string name="vod_rec_detail_storage">Vendndodhja e ruajtjes</string>
+    <string name="vod_rec_detail_size">Madhësia e skedarit</string>
+    <string name="vod_rec_detail_description">Përshkrimi</string>
+    <string name="vod_rec_watched">Parë</string>
+    <string name="vod_rec_mark_watched">Shëno si të parë</string>
+    <string name="vod_rec_mark_unwatched">Shëno si të paparë</string>
+    <string name="vod_rec_resume">Vazhdo</string>
+    <string name="vod_rec_no_description">Nuk ka përshkrim të disponueshëm</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_rec_sort">Sorteren op</string>
+    <string name="vod_rec_sort_newest">Nieuwste eerst</string>
+    <string name="vod_rec_sort_az">Alfabetisch (A–Z)</string>
+    <string name="vod_rec_sort_channel">Op zender</string>
+    <string name="vod_rec_details">Details</string>
+    <string name="vod_rec_detail_channel">Zender</string>
+    <string name="vod_rec_detail_date">Datum / starttijd</string>
+    <string name="vod_rec_detail_duration">Duur</string>
+    <string name="vod_rec_detail_storage">Opslaglocatie</string>
+    <string name="vod_rec_detail_size">Bestandsgrootte</string>
+    <string name="vod_rec_detail_description">Beschrijving</string>
+    <string name="vod_rec_watched">Gezien</string>
+    <string name="vod_rec_mark_watched">Markeren als gezien</string>
+    <string name="vod_rec_mark_unwatched">Markeren als niet gezien</string>
+    <string name="vod_rec_resume">Hervatten</string>
+    <string name="vod_rec_no_description">Geen beschrijving beschikbaar</string>
+</resources>

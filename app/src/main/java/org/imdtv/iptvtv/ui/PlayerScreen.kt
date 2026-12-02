@@ -94,9 +94,30 @@ private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY }
 /** Full-screen playback. Live ([liveVm] set) adds the info overlay (OK opens, Back closes, 5s auto-hide) and Up/Down (or Left/Right) zapping. */
 @Composable
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
-                 aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null) {
+                 aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null,
+                 recordingId: Long? = null, onRecordingProgress: (Long, Long, Long) -> Unit = { _, _, _ -> }) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
+    val exoPlayer = player.player
+    val reportRecordingProgress by androidx.compose.runtime.rememberUpdatedState(onRecordingProgress)
+    LaunchedEffect(recordingId) {
+        val id = recordingId ?: return@LaunchedEffect
+        while (true) {
+            delay(15_000)
+            reportRecordingProgress(id, player.player.currentPosition, player.player.duration)
+        }
+    }
+    DisposableEffect(recordingId, exoPlayer) {
+        val id = recordingId
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady && id != null)
+                    reportRecordingProgress(id, exoPlayer.currentPosition, exoPlayer.duration)
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
+    }
     val searchContext by player.subtitleSearchContext.collectAsState()
     var onlineOpen by remember { mutableStateOf(false) }
     DisposableEffect(player, vod, onlineOpen) {

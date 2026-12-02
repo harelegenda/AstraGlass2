@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_rec_sort">Ordenar por</string>
+    <string name="vod_rec_sort_newest">Más recientes primero</string>
+    <string name="vod_rec_sort_az">Alfabético (A–Z)</string>
+    <string name="vod_rec_sort_channel">Por canal</string>
+    <string name="vod_rec_details">Detalles</string>
+    <string name="vod_rec_detail_channel">Canal</string>
+    <string name="vod_rec_detail_date">Fecha / inicio</string>
+    <string name="vod_rec_detail_duration">Duración</string>
+    <string name="vod_rec_detail_storage">Ubicación de almacenamiento</string>
+    <string name="vod_rec_detail_size">Tamaño del archivo</string>
+    <string name="vod_rec_detail_description">Descripción</string>
+    <string name="vod_rec_watched">Visto</string>
+    <string name="vod_rec_mark_watched">Marcar como visto</string>
+    <string name="vod_rec_mark_unwatched">Marcar como no visto</string>
+    <string name="vod_rec_resume">Continuar</string>
+    <string name="vod_rec_no_description">No hay descripción disponible</string>
+</resources>

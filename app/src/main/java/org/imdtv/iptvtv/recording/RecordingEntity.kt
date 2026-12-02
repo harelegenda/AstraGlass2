@@ -37,6 +37,7 @@ data class RecordingEntity(
     val location: String? = null,
     val bytes: Long = 0,
     val positionMs: Long = 0,
+    @androidx.room.ColumnInfo(defaultValue = "0") val watched: Boolean = false,
     /** "Keep watching" was picked at the 1-minute warning. */
     val skipAsked: Boolean = false,
 )
@@ -57,5 +58,9 @@ interface RecordingDao {
     @Query("SELECT * FROM recording WHERE channelId = :channelId AND status IN (:statuses) ORDER BY scheduledStart")
     suspend fun onChannel(channelId: Long, statuses: List<RecStatus>): List<RecordingEntity>
     @Query("UPDATE recording SET positionMs = :ms WHERE id = :id") suspend fun setPosition(id: Long, ms: Long)
+    @Query("UPDATE recording SET positionMs = :ms, watched = :watched WHERE id = :id")
+    suspend fun setProgress(id: Long, ms: Long, watched: Boolean)
+    @Query("UPDATE recording SET watched = :watched, positionMs = CASE WHEN :watched THEN 0 ELSE positionMs END WHERE id = :id")
+    suspend fun setWatched(id: Long, watched: Boolean)
     @Query("UPDATE recording SET bytes = :bytes WHERE id = :id") suspend fun setBytes(id: Long, bytes: Long)
 }
