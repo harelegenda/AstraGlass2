@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">Add-on-urile acestui cont Stremio nu au cataloage de filme sau seriale</string>
     <string name="set_b_stremio_limit">Se redau doar linkurile directe: titlurile ale căror add-on-uri oferă doar torrente nu pot fi redate aici.</string>
     <string name="set_b_show">Arată</string>
+    <string name="set_b_backup_media_servers">Salvează conexiunile la serverele media (fără date de autentificare)</string>
+    <string name="set_b_backup_media_servers_expl">Se salvează doar numele serverelor, adresele și bibliotecile selectate. Parolele, tokenurile, cheile conturilor și numele de utilizator nu sunt incluse niciodată; serverele noi necesită autentificare după restaurare.</string>
+    <string name="set_b_restored_media_servers">%1$d setări restaurate, %2$d inexistente omise. Servere media: %3$d restaurate, %4$d necesită conectare și autentificare.</string>
+    <string name="set_b_restored_failed_media_servers">%1$d setări restaurate, %2$d inexistente omise. Servere media: %3$d restaurate, %4$d necesită conectare și autentificare. Nerestaurate: %5$s</string>
+    <string name="set_b_media_servers_connect">Conectează serverele media</string>
+    <string name="set_b_media_servers_connect_expl">%1$d servere restaurate necesită autentificare. Deschide setările serverelor media pentru a le conecta.</string>
 </resources>

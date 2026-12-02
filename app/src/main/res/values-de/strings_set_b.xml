@@ -419,4 +419,10 @@
     <string name="ts_connection_auto">Automatisch</string>
     <string name="ts_connection_dual">Sofort-Umschalten / 2 Streams</string>
     <string name="ts_connection_single">Einzelverbindung / 1 Stream</string>
+    <string name="set_b_backup_media_servers">Medienserver-Verbindungen sichern (ohne Zugangsdaten)</string>
+    <string name="set_b_backup_media_servers_expl">Gesichert werden nur Servernamen, Endpunkte und Bibliotheksauswahl. Passwörter, Tokens, Kontoschlüssel und Benutzernamen werden nie exportiert; neue Server erfordern nach dem Wiederherstellen eine Anmeldung.</string>
+    <string name="set_b_restored_media_servers">%1$d Einstellungen wiederhergestellt, %2$d nicht mehr vorhandene übersprungen. Medienserver: %3$d übernommen, %4$d müssen verbunden werden (Anmeldung erforderlich).</string>
+    <string name="set_b_restored_failed_media_servers">%1$d Einstellungen wiederhergestellt, %2$d nicht mehr vorhandene übersprungen. Medienserver: %3$d übernommen, %4$d müssen verbunden werden (Anmeldung erforderlich). Nicht wiederhergestellt: %5$s</string>
+    <string name="set_b_media_servers_connect">Medienserver verbinden</string>
+    <string name="set_b_media_servers_connect_expl">%1$d wiederhergestellte Server erfordern eine Anmeldung. Öffne die Medienserver-Einstellungen, um sie zu verbinden.</string>
 </resources>

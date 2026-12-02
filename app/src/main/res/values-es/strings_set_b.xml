@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">Los complementos de esta cuenta de Stremio no tienen catálogos de películas ni series</string>
     <string name="set_b_stremio_limit">Solo se reproducen enlaces directos: los títulos cuyos complementos ofrecen solo torrents no se pueden reproducir aquí.</string>
     <string name="set_b_show">Mostrar</string>
+    <string name="set_b_backup_media_servers">Guardar conexiones de servidores multimedia (sin credenciales)</string>
+    <string name="set_b_backup_media_servers_expl">Solo se guardan los nombres de servidor, las direcciones y las bibliotecas seleccionadas. Nunca se incluyen contraseñas, tokens, claves de cuenta ni nombres de usuario; los servidores nuevos requieren iniciar sesión después de restaurar.</string>
+    <string name="set_b_restored_media_servers">Se restauraron %1$d ajustes y se omitieron %2$d que ya no existen. Servidores multimedia: %3$d restaurados, %4$d requieren conexión e inicio de sesión.</string>
+    <string name="set_b_restored_failed_media_servers">Se restauraron %1$d ajustes y se omitieron %2$d que ya no existen. Servidores multimedia: %3$d restaurados, %4$d requieren conexión e inicio de sesión. No restaurados: %5$s</string>
+    <string name="set_b_media_servers_connect">Conectar servidores multimedia</string>
+    <string name="set_b_media_servers_connect_expl">%1$d servidores restaurados requieren iniciar sesión. Abre los ajustes de servidores multimedia para conectarlos.</string>
 </resources>

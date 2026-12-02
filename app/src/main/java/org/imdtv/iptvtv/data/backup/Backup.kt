@@ -26,7 +26,21 @@ class BackupException(message: String, @androidx.annotation.StringRes val resId:
 
 /** Backup file (spec §7). Never holds a username or password; enums are stored by name so unknown ones read as defaults. */
 @Serializable
-data class Backup(val version: Int = BACKUP_VERSION, val playlists: List<BPlaylist>, val settings: BSettings)
+data class Backup(
+    val version: Int = BACKUP_VERSION,
+    val playlists: List<BPlaylist>,
+    val settings: BSettings,
+    val mediaServers: List<BMediaServer> = emptyList(),
+)
+
+/** Media-server catalogue choices only. Never add credentials or account identifiers here. */
+@Serializable
+data class BMediaServer(
+    val name: String,
+    val type: String,
+    val endpoint: String,
+    val skipLibraries: String = "",
+)
 
 @Serializable
 data class BPlaylist(

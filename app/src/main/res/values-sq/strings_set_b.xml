@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">Shtesat e kësaj llogarie Stremio nuk kanë katalogë filmash ose serialesh</string>
     <string name="set_b_stremio_limit">Luhen vetëm lidhjet e drejtpërdrejta: titujt që shtesat e tyre ofrojnë vetëm torrente nuk mund të luhen këtu.</string>
     <string name="set_b_show">Shfaq</string>
+    <string name="set_b_backup_media_servers">Ruaj lidhjet me serverët e medias (pa kredenciale)</string>
+    <string name="set_b_backup_media_servers_expl">Ruhen vetëm emrat e serverëve, adresat dhe bibliotekat e zgjedhura. Fjalëkalimet, tokenët, çelësat e llogarive dhe emrat e përdoruesve nuk përfshihen kurrë; serverët e rinj kërkojnë hyrje pas rikthimit.</string>
+    <string name="set_b_restored_media_servers">U rikthyen %1$d cilësime dhe u anashkaluan %2$d që nuk ekzistojnë më. Serverët e medias: u rikthyen %3$d, kërkojnë lidhje dhe hyrje %4$d.</string>
+    <string name="set_b_restored_failed_media_servers">U rikthyen %1$d cilësime dhe u anashkaluan %2$d që nuk ekzistojnë më. Serverët e medias: u rikthyen %3$d, kërkojnë lidhje dhe hyrje %4$d. Nuk u rikthyen: %5$s</string>
+    <string name="set_b_media_servers_connect">Lidh serverët e medias</string>
+    <string name="set_b_media_servers_connect_expl">%1$d serverë të rikthyer kërkojnë hyrje. Hap cilësimet e serverëve të medias për t\'i lidhur.</string>
 </resources>

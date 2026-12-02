@@ -434,10 +434,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     /** The chosen backup, decoded, while logins are asked for; null otherwise. */
     val pendingRestore = MutableStateFlow<Backup?>(null)
     val restoreRunning = MutableStateFlow(false)
+    val mediaServersNeedConnection = MutableStateFlow(0)
 
     fun backUpNow() {
         if (restoreRunning.value || backupBusy.value) return
         backupBusy.value = true
+        mediaServersNeedConnection.value = 0
         backupStatus.value = str(R.string.set_b_saving)
         viewModelScope.launch {
             backupStatus.value = try { backupStorage().save(kotlinx.coroutines.withContext(Dispatchers.IO) { encodeBackup(c.backup.create()) }).let { str(R.string.set_b_saved_to, it.name, it.volume) } }
@@ -465,6 +467,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun openBackup(f: SharedFile) {
         if (backupBusy.value || restoreRunning.value) return
         backupBusy.value = true
+        mediaServersNeedConnection.value = 0
         pendingRestore.value = null
         viewModelScope.launch {
             try {
@@ -495,6 +498,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun restore(b: Backup, logins: Map<Int, Pair<String, String>>) {
         if (restoreRunning.value || backupBusy.value) return
         restoreRunning.value = true
+        mediaServersNeedConnection.value = 0
         viewModelScope.launch {
           try {
             var applied = 0
@@ -513,10 +517,14 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                     failed += "${pl.name} (${(e as? BackupException)?.localized(getApplication()) ?: e.message ?: e::class.simpleName})"
                 }
             }
+            val mediaServers = c.backup.restoreMediaServers(b.mediaServers)
             c.backup.restoreSettings(b.settings)
             EpgRefreshWorker.runNow(getApplication())
-            backupStatus.value = if (failed.isEmpty()) str(R.string.set_b_restored, applied, skipped)
-                else str(R.string.set_b_restored_failed, applied, skipped, failed.joinToString())
+            mediaServersNeedConnection.value = mediaServers.needsConnection
+            backupStatus.value = if (failed.isEmpty()) str(R.string.set_b_restored_media_servers, applied, skipped,
+                mediaServers.restored, mediaServers.needsConnection)
+                else str(R.string.set_b_restored_failed_media_servers, applied, skipped,
+                    mediaServers.restored, mediaServers.needsConnection, failed.joinToString())
             pendingRestore.value = null
           } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

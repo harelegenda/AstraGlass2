@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">Dodatki na tym koncie Stremio nie mają katalogów filmów ani seriali</string>
     <string name="set_b_stremio_limit">Odtwarzane są tylko bezpośrednie linki: tytuły, których dodatki oferują wyłącznie torrenty, nie mogą być tu odtworzone.</string>
     <string name="set_b_show">Pokaż</string>
+    <string name="set_b_backup_media_servers">Zapisz połączenia z serwerami multimediów (bez danych logowania)</string>
+    <string name="set_b_backup_media_servers_expl">Zapisywane są tylko nazwy serwerów, adresy i wybór bibliotek. Hasła, tokeny, klucze kont i nazwy użytkowników nigdy nie są dołączane; nowe serwery wymagają logowania po przywróceniu.</string>
+    <string name="set_b_restored_media_servers">Przywrócono ustawienia: %1$d; pominięto nieistniejące: %2$d. Serwery multimediów: przywrócono %3$d, do połączenia i zalogowania: %4$d.</string>
+    <string name="set_b_restored_failed_media_servers">Przywrócono ustawienia: %1$d; pominięto nieistniejące: %2$d. Serwery multimediów: przywrócono %3$d, do połączenia i zalogowania: %4$d. Nie przywrócono: %5$s</string>
+    <string name="set_b_media_servers_connect">Połącz serwery multimediów</string>
+    <string name="set_b_media_servers_connect_expl">%1$d przywróconych serwerów wymaga logowania. Otwórz ustawienia serwerów multimediów, aby je połączyć.</string>
 </resources>

@@ -33,7 +33,7 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
  * "Back up now" and "Restore" stay put while the list/form below them changes, so focus always has a row to return to.
  */
 @Composable
-fun BackupRows(vm: SettingsViewModel, first: Modifier) {
+fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () -> Unit) {
     val status by vm.backupStatus.collectAsState()
     val files by vm.backupFiles.collectAsState()
     val pending by vm.pendingRestore.collectAsState()
@@ -53,6 +53,10 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var target by remember { mutableStateOf(vm.backupTarget) }
     if (!busy && !running) {
+        SwitchRow(stringResource(R.string.set_b_backup_media_servers),
+            stringResource(R.string.set_b_backup_media_servers_expl), settings.backupMediaServers) { enabled ->
+            vm.update { it.copy(backupMediaServers = enabled) }
+        }
         ChoiceRow(stringResource(R.string.backup_storage), stringResource(R.string.backup_storage_hint), listOf("internal", "usb", "smb"), target,
             { stringResource(when(it) { "usb" -> R.string.backup_usb; "smb" -> R.string.backup_smb; else -> R.string.backup_device }) }) { next ->
             val drives = org.imdtv.iptvtv.data.backup.backupUsbDirs(context)
@@ -66,7 +70,10 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
         if (target == "smb") SmbFolderPicker(org.imdtv.iptvtv.recording.SmbSettings(settings.smbServer, settings.smbShare, settings.smbBackupFolder, settings.smbUser, settings.smbPassword), stringResource(R.string.backup_smb_setup)) { vm.setSmbBackupFolder(it); listing = false }
     }
     if (busy) Text(stringResource(R.string.backup_loading))
-    status?.let { Text(it, fontSize = 15.sp, color = Color.White, modifier = Modifier.padding(bottom = 8.dp)) }
+    status?.let { Text(it, fontSize = 15.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(bottom = 8.dp)) }
+    val needsConnection by vm.mediaServersNeedConnection.collectAsState()
+    if (needsConnection > 0 && !running) SettingRow(stringResource(R.string.set_b_media_servers_connect),
+        stringResource(R.string.set_b_media_servers_connect_expl, needsConnection), "›", onClick = onOpenMediaServers)
     SettingRow(stringResource(R.string.set_b_backup_now), stringResource(R.string.set_b_backup_now_expl), null, first) { if (!busy && !running) vm.backUpNow() }
     SettingRow(stringResource(R.string.backup_change_folder), stringResource(R.string.backup_storage_hint), null,
         Modifier.focusRequester(folderRow)) { if (!busy && !running) { listing = false; browsing = BrowseMode.RESTORE } }
@@ -97,12 +104,12 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier) {
 
 /** Settings › Backup & sync › Backup & restore. */
 @Composable
-fun BackupPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, onClose: () -> Unit) {
+fun BackupPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, onClose: () -> Unit, onOpenMediaServers: () -> Unit) {
     BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.set_b_backup_restore_title), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
-        BackupRows(vm, Modifier.focusRequester(first))
+        BackupRows(vm, Modifier.focusRequester(first), onOpenMediaServers)
     }
 }
 

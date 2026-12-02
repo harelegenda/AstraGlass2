@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">Les modules complémentaires de ce compte Stremio n\'ont aucun catalogue de films ou de séries</string>
     <string name="set_b_stremio_limit">Seuls les liens directs sont lus : les titres dont les modules complémentaires n\'offrent que des torrents ne peuvent pas être lus ici.</string>
     <string name="set_b_show">Afficher</string>
+    <string name="set_b_backup_media_servers">Sauvegarder les connexions aux serveurs multimédias (sans identifiants)</string>
+    <string name="set_b_backup_media_servers_expl">Seuls les noms des serveurs, leurs adresses et les bibliothèques sélectionnées sont enregistrés. Les mots de passe, jetons, clés de compte et noms d’utilisateur ne sont jamais inclus ; les nouveaux serveurs nécessitent une connexion après la restauration.</string>
+    <string name="set_b_restored_media_servers">%1$d réglages restaurés, %2$d inexistants ignorés. Serveurs multimédias : %3$d restaurés, %4$d à connecter (authentification requise).</string>
+    <string name="set_b_restored_failed_media_servers">%1$d réglages restaurés, %2$d inexistants ignorés. Serveurs multimédias : %3$d restaurés, %4$d à connecter (authentification requise). Non restaurés : %5$s</string>
+    <string name="set_b_media_servers_connect">Connecter les serveurs multimédias</string>
+    <string name="set_b_media_servers_connect_expl">%1$d serveurs restaurés nécessitent une connexion. Ouvrez les réglages des serveurs multimédias pour les connecter.</string>
 </resources>

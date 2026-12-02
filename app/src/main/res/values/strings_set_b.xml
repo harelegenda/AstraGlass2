@@ -420,4 +420,10 @@
     <string name="ts_connection_auto">Automatic</string>
     <string name="ts_connection_dual">Instant switching / 2 streams</string>
     <string name="ts_connection_single">Single connection / 1 stream</string>
+    <string name="set_b_backup_media_servers">Back up media-server connections (without credentials)</string>
+    <string name="set_b_backup_media_servers_expl">Save only server names, endpoints and library selections. Passwords, tokens, account keys and usernames are never included; new servers need sign-in after restore.</string>
+    <string name="set_b_restored_media_servers">Restored %1$d settings, skipped %2$d that no longer exist. Media servers: %3$d restored, %4$d need sign-in.</string>
+    <string name="set_b_restored_failed_media_servers">Restored %1$d settings, skipped %2$d that no longer exist. Media servers: %3$d restored, %4$d need sign-in. Not restored: %5$s</string>
+    <string name="set_b_media_servers_connect">Connect media servers</string>
+    <string name="set_b_media_servers_connect_expl">%1$d restored server(s) need sign-in. Open Media servers settings to connect them.</string>
 </resources>

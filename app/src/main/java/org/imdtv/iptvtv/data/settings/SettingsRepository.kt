@@ -114,6 +114,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
     private val smbBackupFolder = stringPreferencesKey("smb_backup_folder")
     private val backupFolder = stringPreferencesKey("backup_folder")
+    private val backupMediaServers = booleanPreferencesKey("backup_media_servers")
     private val recordingOn = booleanPreferencesKey("recording_on")
     private val recordTo = stringPreferencesKey("record_to")
     private val recordUsbPath = stringPreferencesKey("record_usb_path")
@@ -227,6 +228,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             subtitlesOn = this[subtitlesOn] ?: d.subtitlesOn,
             subtitleLanguage = this[subtitleLanguage],
             backupFolder = this[backupFolder],
+            backupMediaServers = this[backupMediaServers] ?: d.backupMediaServers,
             smbBackupFolder = this[smbBackupFolder] ?: "",
             recordingOn = this[recordingOn] ?: d.recordingOn,
             recordTo = org.imdtv.iptvtv.recording.RecStorage.entries.find { it.name == this[recordTo] } ?: d.recordTo,
@@ -329,6 +331,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[multiLineGuide] = s.multiLineGuide
         s.subtitleLanguage?.let { this[subtitleLanguage] = it } ?: remove(subtitleLanguage)
         s.backupFolder?.let { this[backupFolder] = it } ?: remove(backupFolder)
+        this[backupMediaServers] = s.backupMediaServers
         s.lastLiveChannelId?.let { this[lastChannel] = it } ?: remove(lastChannel)
         s.lastLiveEntryKey?.let { this[lastEntry] = it } ?: remove(lastEntry)
         this[recordingOn] = s.recordingOn

@@ -17,9 +17,14 @@ import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.model.StreamFormat
 import org.imdtv.iptvtv.data.repo.ProviderRepository
 import org.imdtv.iptvtv.data.settings.SettingsRepository
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import java.net.URI
+import java.util.Locale
 
 /** [applied]/[skipped] count categories, group members and favourites; skipped = remoteId no longer in the playlist. */
 data class RestoreResult(val applied: Int, val skipped: Int)
+
+data class MediaServerRestoreResult(val restored: Int, val needsConnection: Int)
 
 /**
  * [added]: new playlists' ids (they need a guide import); [failed]: playlists that couldn't be downloaded, with why;
@@ -27,16 +32,90 @@ data class RestoreResult(val applied: Int, val skipped: Int)
  */
 data class MirrorResult(val added: List<Long>, val failed: List<String>, val guideChanged: Boolean)
 
+internal fun safeMediaServerEndpoint(endpoint: String, type: ProviderType): String? {
+    val httpUrl = endpoint.toHttpUrlOrNull()
+    if (httpUrl != null) {
+        if (type == ProviderType.SMB) return null
+        // Endpoints are identified by their address; never risk exporting a private query value.
+        return httpUrl.newBuilder().username("").password("").query(null).fragment(null).build().toString()
+    }
+    if (type != ProviderType.SMB) return null
+    val uri = try { URI(endpoint) } catch (_: java.net.URISyntaxException) { return null }
+    if (!uri.scheme.equals("smb", ignoreCase = true) || uri.host.isNullOrBlank()) return null
+    val authority = uri.rawAuthority?.substringAfterLast('@') ?: return null
+    if (authority.isBlank()) return null
+    return "smb://${authority}${uri.rawPath.orEmpty()}"
+}
+
+internal fun normalizedMediaServerEndpoint(endpoint: String, type: ProviderType): String? {
+    val safe = safeMediaServerEndpoint(endpoint, type) ?: return null
+    val httpUrl = safe.toHttpUrlOrNull()
+    if (httpUrl != null) return httpUrl.toString().removeSuffix("/")
+    val uri = try { URI(safe) } catch (_: java.net.URISyntaxException) { return null }
+    val host = uri.host ?: return null
+    val port = if (uri.port >= 0) ":${uri.port}" else ""
+    return "smb://${host.lowercase(Locale.ROOT)}$port${uri.rawPath.orEmpty().trimEnd('/')}"
+}
+
 class BackupRepository(
     private val db: AppDatabase,
     private val settings: SettingsRepository,
     private val providers: ProviderRepository,
 ) {
-    suspend fun create(): Backup = Backup(
-        // shortcut: media servers (Plex, Jellyfin) aren't in file backups (a backup holds no logins, they have no form to ask for one); add them again after a restore.
-        playlists = db.providerDao().all().filter { !it.type.mediaServer }.map { export(it) },
-        settings = BSettings.of(settings.settings.first()),
+    suspend fun create(): Backup {
+        val currentSettings = settings.settings.first()
+        val providers = db.providerDao().all()
+        return Backup(
+            playlists = providers.filter { !it.type.mediaServer }.map { export(it) },
+            settings = BSettings.of(currentSettings),
+            mediaServers = if (currentSettings.backupMediaServers) providers.filter { it.type.mediaServer }.map(::exportMediaServer) else emptyList(),
+        )
+    }
+
+    private fun exportMediaServer(p: ProviderEntity) = BMediaServer(
+        name = p.name,
+        type = p.type.name,
+        endpoint = safeMediaServerEndpoint(p.url, p.type)
+            ?: throw BackupException("Invalid media-server endpoint for ${p.name}"),
+        skipLibraries = p.skipLibraries,
     )
+
+    suspend fun restoreMediaServers(servers: List<BMediaServer>): MediaServerRestoreResult {
+        val local = db.providerDao().all().filter { it.type.mediaServer }.toMutableList()
+        var restored = 0
+        var needsConnection = 0
+        servers.forEach { server ->
+            val type = ProviderType.entries.find { it.name == server.type && it.mediaServer }
+                ?: throw BackupException("Unknown media-server type ${server.type}")
+            val endpoint = safeMediaServerEndpoint(server.endpoint, type)
+                ?: throw BackupException("Invalid media-server endpoint for ${server.name}")
+            val existing = local.find {
+                it.type == type && normalizedMediaServerEndpoint(it.url, it.type) == normalizedMediaServerEndpoint(endpoint, type)
+            }
+            if (existing != null) {
+                providers.update(existing.copy(name = server.name, skipLibraries = server.skipLibraries))
+                restored++
+            } else {
+                val added = ProviderEntity(
+                    name = server.name,
+                    type = type,
+                    url = endpoint,
+                    username = null,
+                    password = null,
+                    userAgent = null,
+                    streamFormat = StreamFormat.TS,
+                    epgOverrideUrls = emptyList(),
+                    lastSync = null,
+                    contentOff = Kind.LIVE.name,
+                    skipLibraries = server.skipLibraries,
+                )
+                val id = providers.add(added)
+                local += added.copy(id = id)
+                needsConnection++
+            }
+        }
+        return MediaServerRestoreResult(restored, needsConnection)
+    }
 
     private suspend fun export(p: ProviderEntity): BPlaylist {
         val own = providers.ownEpgUrls(p)
@@ -254,7 +333,7 @@ class BackupRepository(
     }
 
     suspend fun restoreSettings(s: BSettings) {
-        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(smbBackupFolder = it.smbBackupFolder, backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword, tmdbCredential = it.tmdbCredential, openSubtitlesApiKey = it.openSubtitlesApiKey) }
+        settings.update { s.toAppSettings(it.lastLiveChannelId).copy(backupMediaServers = it.backupMediaServers, smbBackupFolder = it.smbBackupFolder, backupFolder = it.backupFolder, recordUsbPath = it.recordUsbPath, smbPassword = it.smbPassword, tmdbCredential = it.tmdbCredential, openSubtitlesApiKey = it.openSubtitlesApiKey) }
         // Merging follows the restored settings; a mirror skips the playlist sync that would have run it (#22).
         val m = settings.settings.first()
         val opts = org.imdtv.iptvtv.data.repo.MergeOptions(m.mergeChannels, m.mergeAcross, m.mergeBy == org.imdtv.iptvtv.data.settings.MergeBy.RESOLUTION)

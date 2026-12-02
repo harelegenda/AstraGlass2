@@ -10,7 +10,7 @@ import org.imdtv.iptvtv.data.model.StreamFormat
 
 enum class ProviderType {
     XTREAM, M3U, STALKER, PLEX, JELLYFIN, STREMIO, EMBY, SMB;
-    /** Added under Settings › Media servers: Movies + Series only, no form, not in file backups. */
+    /** Added under Settings › Media servers: Movies + Series only; file backups may include the endpoint and libraries, never credentials. */
     val mediaServer get() = this == PLEX || this == JELLYFIN || this == STREMIO || this == EMBY || this == SMB
 }
 

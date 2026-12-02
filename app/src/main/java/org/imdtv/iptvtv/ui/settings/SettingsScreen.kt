@@ -92,6 +92,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     val syncOpener = remember { FocusRequester() }
     var backupOpen by remember { mutableStateOf(false) }
     var reopenBackup by remember { mutableStateOf(false) }
+    var focusMediaServersAfterBackup by remember { mutableStateOf(false) }
     val backupOpener = remember { FocusRequester() }
     var reopenSources by remember { mutableStateOf(false) }
     val sourcesOpener = remember { FocusRequester() }
@@ -144,6 +145,12 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         runCatching { backupOpener.requestFocus() }
         enterTarget.value = null
         reopenBackup = false
+    }
+    LaunchedEffect(group, focusMediaServersAfterBackup) {
+        if (group != SettingsGroup.MEDIA_SERVERS || !focusMediaServersAfterBackup) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { rowsFocus.requestFocus() }
+        focusMediaServersAfterBackup = false
     }
     LaunchedEffect(server) {
         val back = reopenServer?.takeIf { server == null } ?: return@LaunchedEffect
@@ -234,7 +241,8 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
             if (sourcesOpen) EpgSourcesPage(vm, pane, rowsFocus, { park() }) { park(); reopenSources = true; sourcesOpen = false }
             if (recordingOpen) org.imdtv.iptvtv.recording.RecordingPage(vm, pane, rowsFocus) { park(); reopenRecording = true; recordingOpen = false }
             if (syncOpen) SyncPage(vm, pane, rowsFocus) { park(); reopenSync = true; syncOpen = false }
-            if (backupOpen) BackupPage(vm, pane, rowsFocus) { park(); reopenBackup = true; backupOpen = false }
+            if (backupOpen) BackupPage(vm, pane, rowsFocus, onClose = { park(); reopenBackup = true; backupOpen = false },
+                onOpenMediaServers = { backupOpen = false; group = SettingsGroup.MEDIA_SERVERS; focusMediaServersAfterBackup = true })
             if (page == null && playlist == null && server == null && !sourcesOpen && !recordingOpen && !syncOpen && !backupOpen) Column(pane.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val syncNow by vm.sync.state.collectAsState()
                 syncNow.master?.takeIf { syncNow.role == org.imdtv.iptvtv.data.sync.SyncRole.FOLLOWER }?.let {

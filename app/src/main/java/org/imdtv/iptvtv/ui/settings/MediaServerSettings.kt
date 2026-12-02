@@ -30,6 +30,7 @@ import org.imdtv.iptvtv.AppContainer
 import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.db.ProviderType
+import org.imdtv.iptvtv.data.backup.normalizedMediaServerEndpoint
 import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.model.StreamFormat
 import org.imdtv.iptvtv.data.source.JellyfinException
@@ -71,8 +72,16 @@ abstract class ServerAddFlow(protected val c: AppContainer, private val scope: C
         }
     }
 
-    protected fun libraries(name: String, libs: List<Triple<String, String, Kind>>, type: ProviderType, url: String, user: String, token: String) {
-        step.value = ServerStep.Libraries(name, libs, libs.filter { plexSkipByDefault(it.second) }.map { it.first }.toSet(),
+    protected suspend fun libraries(name: String, libs: List<Triple<String, String, Kind>>, type: ProviderType, url: String, user: String, token: String) {
+        val endpoint = normalizedMediaServerEndpoint(url, type)
+        val placeholder = endpoint?.let { key ->
+            c.db.providerDao().all().firstOrNull {
+                it.type == type && it.password == null && normalizedMediaServerEndpoint(it.url, it.type) == key
+            }
+        }
+        val skip = placeholder?.skipLibraries?.split(',')?.filter { it.isNotBlank() }?.toSet()
+            ?: libs.filter { plexSkipByDefault(it.second) }.map { it.first }.toSet()
+        step.value = ServerStep.Libraries(name, libs, skip,
             ProviderEntity(name = name, type = type, url = url, username = user, password = token, userAgent = null, streamFormat = StreamFormat.TS,
                 epgOverrideUrls = emptyList(), lastSync = null, contentOff = Kind.LIVE.name))
     }
@@ -86,11 +95,29 @@ abstract class ServerAddFlow(protected val c: AppContainer, private val scope: C
         val l = step.value as? ServerStep.Libraries ?: return
         launchStep {
             step.value = ServerStep.Adding("")
-            val id = c.providerRepository.add(l.provider.copy(skipLibraries = l.skip.joinToString(",")))
+            val provider = l.provider.copy(skipLibraries = l.skip.joinToString(","))
+            val endpoint = normalizedMediaServerEndpoint(provider.url, provider.type)
+            val placeholder = endpoint?.let { key ->
+                c.db.providerDao().all().firstOrNull {
+                    it.type == provider.type && it.password == null && normalizedMediaServerEndpoint(it.url, it.type) == key
+                }
+            }
+            val id = if (placeholder == null) c.providerRepository.add(provider) else {
+                c.providerRepository.update(placeholder.copy(
+                    name = provider.name, url = provider.url, username = provider.username, password = provider.password,
+                    userAgent = provider.userAgent, streamFormat = provider.streamFormat, contentOff = provider.contentOff,
+                    skipLibraries = provider.skipLibraries,
+                ))
+                placeholder.id
+            }
             try {
                 val r = c.providerRepository.syncNow(id) { step.value = ServerStep.Adding(it) }
                 step.value = ServerStep.Done(r.summary())
-            } catch (e: Exception) { c.providerRepository.remove(id); throw e } // no half-added server
+            } catch (e: Exception) {
+                if (placeholder == null) c.providerRepository.remove(id)
+                else c.providerRepository.update(placeholder.copy(name = provider.name, skipLibraries = provider.skipLibraries))
+                throw e
+            }
         }
     }
 

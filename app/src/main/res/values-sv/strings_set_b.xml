@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">Tilläggen på det här Stremio-kontot har inga film- eller serikataloger</string>
     <string name="set_b_stremio_limit">Bara direktlänkar spelas upp: titlar vars tillägg bara erbjuder torrents kan inte spelas upp här.</string>
     <string name="set_b_show">Visa</string>
+    <string name="set_b_backup_media_servers">Säkerhetskopiera medieserveranslutningar (utan inloggningsuppgifter)</string>
+    <string name="set_b_backup_media_servers_expl">Endast servernamn, slutpunkter och biblioteksval sparas. Lösenord, token, kontonycklar och användarnamn tas aldrig med; nya servrar kräver inloggning efter återställning.</string>
+    <string name="set_b_restored_media_servers">%1$d inställningar återställdes, %2$d som inte längre finns hoppades över. Medieservrar: %3$d återställda, %4$d behöver anslutas och loggas in.</string>
+    <string name="set_b_restored_failed_media_servers">%1$d inställningar återställdes, %2$d som inte längre finns hoppades över. Medieservrar: %3$d återställda, %4$d behöver anslutas och loggas in. Återställdes inte: %5$s</string>
+    <string name="set_b_media_servers_connect">Anslut medieservrar</string>
+    <string name="set_b_media_servers_connect_expl">%1$d återställda servrar kräver inloggning. Öppna medieserverinställningarna för att ansluta dem.</string>
 </resources>

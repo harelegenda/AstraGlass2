@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">De add-ons op dit Stremio-account hebben geen film- of seriecatalogi</string>
     <string name="set_b_stremio_limit">Alleen directe links worden afgespeeld: titels waarvan de add-ons alleen torrents aanbieden, kunnen hier niet worden afgespeeld.</string>
     <string name="set_b_show">Tonen</string>
+    <string name="set_b_backup_media_servers">Media serververbindingen opslaan (zonder inloggegevens)</string>
+    <string name="set_b_backup_media_servers_expl">Alleen servernamen, eindpunten en bibliotheekselecties worden opgeslagen. Wachtwoorden, tokens, accountsleutels en gebruikersnamen worden nooit opgenomen; nieuwe servers vereisen na het herstellen een aanmelding.</string>
+    <string name="set_b_restored_media_servers">%1$d instellingen hersteld, %2$d niet meer bestaande overgeslagen. Mediaservers: %3$d hersteld, %4$d moeten nog worden verbonden (aanmelden vereist).</string>
+    <string name="set_b_restored_failed_media_servers">%1$d instellingen hersteld, %2$d niet meer bestaande overgeslagen. Mediaservers: %3$d hersteld, %4$d moeten nog worden verbonden (aanmelden vereist). Niet hersteld: %5$s</string>
+    <string name="set_b_media_servers_connect">Mediaservers verbinden</string>
+    <string name="set_b_media_servers_connect_expl">%1$d herstelde servers vereisen aanmelding. Open de mediaserverinstellingen om ze te verbinden.</string>
 </resources>

@@ -371,4 +371,10 @@
     <string name="set_b_stremio_no_catalogs">I componenti aggiuntivi di questo account Stremio non hanno cataloghi di film o serie</string>
     <string name="set_b_stremio_limit">Vengono riprodotti solo i link diretti: i titoli i cui componenti aggiuntivi offrono solo torrent non possono essere riprodotti qui.</string>
     <string name="set_b_show">Mostra</string>
+    <string name="set_b_backup_media_servers">Salva le connessioni ai server multimediali (senza credenziali)</string>
+    <string name="set_b_backup_media_servers_expl">Vengono salvati solo i nomi dei server, gli endpoint e le librerie selezionate. Password, token, chiavi account e nomi utente non vengono mai inclusi; i nuovi server richiedono l’accesso dopo il ripristino.</string>
+    <string name="set_b_restored_media_servers">Ripristinate %1$d impostazioni, ignorate %2$d non più esistenti. Server multimediali: %3$d ripristinati, %4$d da connettere (accesso richiesto).</string>
+    <string name="set_b_restored_failed_media_servers">Ripristinate %1$d impostazioni, ignorate %2$d non più esistenti. Server multimediali: %3$d ripristinati, %4$d da connettere (accesso richiesto). Non ripristinati: %5$s</string>
+    <string name="set_b_media_servers_connect">Connetti i server multimediali</string>
+    <string name="set_b_media_servers_connect_expl">%1$d server ripristinati richiedono l’accesso. Apri le impostazioni dei server multimediali per connetterli.</string>
 </resources>

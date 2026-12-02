@@ -421,4 +421,10 @@
     <string name="ts_connection_auto">Automatski</string>
     <string name="ts_connection_dual">Trenutno prebacivanje / 2 toka</string>
     <string name="ts_connection_single">Jedna veza / 1 tok</string>
+    <string name="set_b_backup_media_servers">Sačuvaj veze sa medijskim serverima (bez podataka za prijavu)</string>
+    <string name="set_b_backup_media_servers_expl">Čuvaju se samo nazivi servera, adrese i izbor biblioteka. Lozinke, tokeni, ključevi naloga i korisnička imena nikada se ne uključuju; novi serveri zahtevaju prijavu nakon vraćanja.</string>
+    <string name="set_b_restored_media_servers">Vraćeno postavki: %1$d; preskočeno nepostojećih: %2$d. Medijski serveri: vraćeno %3$d, čeka povezivanje/prijavu %4$d.</string>
+    <string name="set_b_restored_failed_media_servers">Vraćeno postavki: %1$d; preskočeno nepostojećih: %2$d. Medijski serveri: vraćeno %3$d, čeka povezivanje/prijavu %4$d. Nije vraćeno: %5$s</string>
+    <string name="set_b_media_servers_connect">Poveži medijske servere</string>
+    <string name="set_b_media_servers_connect_expl">%1$d vraćenih servera zahteva prijavu. Otvorite postavke medijskih servera da biste ih povezali.</string>
 </resources>

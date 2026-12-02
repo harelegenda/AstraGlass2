@@ -207,6 +207,8 @@ data class AppSettings(
     val subtitleLanguage: String? = null,
     /** Folder backups are saved to (absolute path; needs all files access). Null = Downloads. Not backed up: per box. */
     val backupFolder: String? = null,
+    /** Include media-server endpoints and library choices in file backups, never credentials. */
+    val backupMediaServers: Boolean = true,
     val smbBackupFolder: String = "",
     val recordingOn: Boolean = false,
     val recordTo: org.imdtv.iptvtv.recording.RecStorage = org.imdtv.iptvtv.recording.RecStorage.INTERNAL,
