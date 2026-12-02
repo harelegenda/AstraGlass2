@@ -302,8 +302,8 @@ Six themes, all with the same fast guide:
 
 <table>
 <tr>
-<td width="50%" align="center"><img src="site/img/settings/playback-1.webp" alt="Settings, Playback: autoplay, audio decoder, change channel with and view previous channel"><br><sub>Settings, Playback: autoplay, audio decoder, change channel with and view previous channel</sub></td>
-<td width="50%" align="center"><img src="site/img/settings/playback-2.webp" alt="Settings, Playback: recording, catch-up and subtitles"><br><sub>Settings, Playback: recording, catch-up and subtitles</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/playback-1.webp" alt="Settings, Playback: buffer before playing, live pause and rewind, and the arrow keys"><br><sub>Settings, Playback: buffer, live pause and rewind, and the arrow keys</sub></td>
+<td width="50%" align="center"><img src="site/img/settings/playback-2.webp" alt="Settings, Playback: auto-play next episode, external player, recording and catch-up"><br><sub>Settings, Playback: auto-play next episode, external player, recording and catch-up</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="site/img/settings/recording.webp" alt="Settings, Recording: recording switch, save to, free space, start early, end late and keep the box awake"><br><sub>Settings, Recording: recording switch, save to, free space, start early, end late and keep the box awake</sub></td>
