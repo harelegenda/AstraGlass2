@@ -310,7 +310,8 @@ class PlayerManager(private val context: Context) {
     var guard: ((retry: () -> Unit) -> Boolean)? = null
 
     private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0) {
-        if (url == this.url && player.playbackState != Player.STATE_IDLE) { player.playWhenReady = true; return }
+        if (url == this.url && player.playbackState != Player.STATE_IDLE && !shiftChanged) { player.playWhenReady = true; return }
+        shiftChanged = false
         if (guarded && guard?.invoke { play(url, userAgent, login, vod, drm, guarded = false, startMs) } == true) return
         startAt = startMs
         handler.removeCallbacks(retry)
@@ -436,6 +437,9 @@ class PlayerManager(private val context: Context) {
 
     /** #79 Live pause: minutes of the live channel kept on disk, 0 = off. Applies from the next stream. */
     var timeshiftMinutes = 0
+        // Switched on or off with a channel playing: going back to that channel starts it again, with or without live pause (user, 2 Dec).
+        set(v) { if (v != field && url != null && !vod) shiftChanged = true; field = v }
+    private var shiftChanged = false
     private val shiftDir = java.io.File(context.cacheDir, "timeshift")
     private var shift: LiveBuffer? = null
         set(v) { field = v; _shifting.value = v != null }
