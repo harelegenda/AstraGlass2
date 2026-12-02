@@ -32,7 +32,8 @@ enum class ThemeColour(val label: String, @StringRes val labelRes: Int, val glas
 }
 
 enum class TimeshiftPreset(val durationMs: Long, val maxBytes: Long, val labelRes: Int) {
-    OFF(0, 0, R.string.ts_off), SMALL(600_000, 512L shl 20, R.string.ts_small),
+    OFF(0, 0, R.string.ts_off), FIVE_MINUTES(300_000, 256L shl 20, R.string.ts_five_minutes),
+    SMALL(600_000, 512L shl 20, R.string.ts_small),
     MEDIUM(1_200_000, 1024L shl 20, R.string.ts_medium), LARGE(1_800_000, 1536L shl 20, R.string.ts_large)
 }
 enum class TimeshiftConnectionMode(val labelRes: Int) {

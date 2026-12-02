@@ -12,5 +12,12 @@ fun gate(limit: Int?, inUse: Int, canFree: Int): Gate = when {
     else -> Gate.NO_FREE
 }
 
+internal fun gateForSharedDirectStream(
+    limit: Int?,
+    inUse: Int,
+    canFree: Int,
+    sameSharedStream: Boolean,
+): Gate = if (sameSharedStream) Gate.GO else gate(limit, inUse, canFree)
+
 /** Limits are advisory for live playback: only a real network/provider failure triggers a conflict. */
 internal fun liveRecordingConflict(recording: Boolean, live: Boolean, networkFailure: Boolean) = recording && live && networkFailure

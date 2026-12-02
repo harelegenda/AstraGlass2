@@ -401,6 +401,7 @@
     <string name="set_b_os_timing_help">Timing: adjust FPS for gradual drift, then use the player cue preview to align dialogue.</string>
     <string name="ts_size">Timeshift buffer</string>
     <string name="ts_off">Off</string>
+    <string name="ts_five_minutes">Up to 5 min / max. 256 MiB</string>
     <string name="ts_small">Up to 10 min / max. 512 MiB</string>
     <string name="ts_medium">Up to 20 min / max. 1 GiB</string>
     <string name="ts_large">Up to 30 min / max. 1.5 GiB</string>

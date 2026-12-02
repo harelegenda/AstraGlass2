@@ -21,6 +21,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -75,22 +76,66 @@ class StreamCapture(
     private val clock: () -> Long = System::currentTimeMillis,
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val retryForMs: Long = 60_000,
+    private val sharedTsIngest: SharedTsIngest? = null,
 ) {
+    internal var pvrSpoolManager: PvrSpoolManager? = null
+
     private class WriteFailed(val end: CaptureEnd) : Exception()
     private class Ended(val end: CaptureEnd) : Exception()
     private class CaptureIOException(val failure: CaptureFailure) : IOException(failure.safeMessage)
+
+    internal suspend fun cleanupSpool(recordingId: Long) {
+        val manager = pvrSpoolManager
+        withContext(Dispatchers.IO) { manager?.cleanupRecording(recordingId) }
+    }
 
     suspend fun capture(
         req: StreamRequest,
         out: OutputStream,
         deadline: Long,
         freeBytes: () -> Long?,
+        shareDirectTs: Boolean = true,
+        providerId: Long? = null,
+        recordingId: Long? = null,
         onWriterFinalized: (CaptureEnd?) -> Unit = {},
+        onBytes: (Long) -> Unit,
+    ): CaptureEnd = captureInternal(req, out, deadline, freeBytes, shareDirectTs, providerId, recordingId,
+        onWriterFinalized, onBytes)
+
+    @OptIn(InternalCoroutinesApi::class)
+    private suspend fun captureInternal(
+        req: StreamRequest,
+        out: OutputStream,
+        deadline: Long,
+        freeBytes: () -> Long?,
+        shareDirectTs: Boolean,
+        providerId: Long?,
+        recordingId: Long?,
+        onWriterFinalized: (CaptureEnd?) -> Unit,
         onBytes: (Long) -> Unit,
     ): CaptureEnd =
         withContext(Dispatchers.IO) {
+            val spoolManager = pvrSpoolManager
+            val spool = try {
+                if (shareDirectTs && recordingId != null && isDirectTsUrl(req.url) &&
+                    sharedTsIngest != null && spoolManager != null) {
+                    spoolManager.create(recordingId)
+                } else null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val closeFailure = withContext(kotlinx.coroutines.NonCancellable) { finishRecordingOutput(out) }
+                onWriterFinalized(closeFailure)
+                return@withContext closeFailure?.let(::storageEnd) ?: storageExceptionEnd(e)
+            }
             val activeCall = AtomicReference<Call?>()
-            val w = Writer(out, freeBytes, onBytes) { activeCall.get()?.cancel() }
+            val activeSubscription = AtomicReference<SharedTsIngest.Subscription?>()
+            val w = Writer(out, freeBytes, onBytes, null,
+                cancelCall = {
+                    activeCall.get()?.cancel()
+                    activeSubscription.get()?.close()
+                },
+                sourceFailure = { if (spool == null) activeSubscription.get()?.failure else null })
             var phase = if (req.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
                 CapturePhase.PLAYLIST else CapturePhase.DIRECT_STREAM
             var hls: HttpUrl? = null
@@ -110,7 +155,73 @@ class StreamCapture(
                         if (playlist == null) {
                             phase = if (req.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
                                 CapturePhase.PLAYLIST else CapturePhase.DIRECT_STREAM
-                            val parsed = fetch(req, req.url.toHttpUrl(), phase, activeCall) { r ->
+                            val ingest = sharedTsIngest?.takeIf { shareDirectTs && isDirectTsUrl(req.url) }
+                            val parsed = if (ingest != null) {
+                                val subscription = ingest.subscribe(req, TsIngestConsumer.CAPTURE, providerId, recordingId)
+                                activeSubscription.set(subscription)
+                                val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) {
+                                    subscription.close()
+                                }
+                                try {
+                                    val input = spool?.newInput()
+                                    if (input == null) {
+                                        copy(subscription.inputStream(), w, deadline, CapturePhase.DIRECT_STREAM, null)
+                                    } else {
+                                        val producer = launch(Dispatchers.IO) {
+                                            var producerFailure: IOException? = null
+                                            try {
+                                                while (true) {
+                                                    val block = subscription.receive() ?: break
+                                                    input.append(block)
+                                                }
+                                            } catch (e: CancellationException) {
+                                                throw e
+                                            } catch (e: IOException) {
+                                                producerFailure = e
+                                            } catch (e: Exception) {
+                                                producerFailure = PvrSpoolStorageException("Could not stage PVR input", e)
+                                            } finally {
+                                                withContext(kotlinx.coroutines.NonCancellable) {
+                                                    input.finish(producerFailure)
+                                                }
+                                            }
+                                        }
+                                        try {
+                                            try {
+                                                val spoolInput = input.inputStream()
+                                                try {
+                                                    copy(spoolInput, w, deadline, CapturePhase.DIRECT_STREAM, null)
+                                                } finally {
+                                                    spoolInput.close()
+                                                }
+                                            } catch (e: IOException) {
+                                                if (e is PvrSpoolLimitException || e is PvrSpoolReserveException ||
+                                                    e is PvrSpoolStorageException) {
+                                                    throw CaptureIOException(CaptureFailure(
+                                                        phase = CapturePhase.STORAGE,
+                                                        exceptionType = e.javaClass.simpleName,
+                                                        safeMessage = e.message ?: "PVR spool failed",
+                                                        retryCategory = RetryCategory.NEVER,
+                                                    ))
+                                                }
+                                                throw e
+                                            }
+                                        } finally {
+                                            producer.cancel()
+                                            producer.join()
+                                        }
+                                    }
+                                    if (clock() < deadline) throw CaptureIOException(CaptureFailure(
+                                        CapturePhase.DIRECT_STREAM, exceptionType = EOFException::class.java.simpleName,
+                                        safeMessage = "Unexpected EOF", retryCategory = RetryCategory.TRANSIENT,
+                                    ))
+                                    null
+                                } finally {
+                                    cancellation?.dispose()
+                                    activeSubscription.compareAndSet(subscription, null)
+                                    subscription.close()
+                                }
+                            } else fetch(req, req.url.toHttpUrl(), phase, activeCall) { r ->
                                 if (!r.isSuccessful) throw responseFailure(phase, r.code, w.accepted == 0L)
                                 val body = r.body!!.source()
                                 body.request(16)
@@ -149,7 +260,11 @@ class StreamCapture(
                         if (w.total > before) { failingSince = null; backoff = 1_000 }
                     } catch (e: IOException) {
                         w.throwIfFailed()
-                        val failure = (e as? CaptureIOException)?.failure ?: ioFailure(phase, e)
+                        val failure = (e as? SharedTsIngestException)?.failure
+                            ?: (e as? CaptureIOException)?.failure ?: ioFailure(phase, e)
+                        if (failure.phase == CapturePhase.STORAGE) {
+                            throw Ended(CaptureEnd.StorageError(failure))
+                        }
                         if (w.accepted == 0L) throw Ended(CaptureEnd.Refused(failure.httpCode, failure))
                         hls = null
                         val since = failingSince ?: clock().also { failingSince = it }
@@ -239,7 +354,7 @@ class StreamCapture(
                 phase = phase,
                 exceptionType = "TsSyncLost",
                 safeMessage = "MPEG-TS sync lost",
-                retryCategory = RetryCategory.NEVER,
+                retryCategory = if (w.accepted > 0L) RetryCategory.TRANSIENT else RetryCategory.NEVER,
             )))
         }
         if (!framed && declaredTs) {
@@ -280,7 +395,9 @@ class StreamCapture(
         private val out: OutputStream,
         private val freeBytes: () -> Long?,
         private val onBytes: (Long) -> Unit,
+        private val spool: PvrSpool?,
         private val cancelCall: () -> Unit,
+        private val sourceFailure: () -> kotlinx.coroutines.Deferred<IOException>?,
     ) {
         private val queue = Channel<ByteArray>(QUEUE_CAPACITY)
         private val failure = CompletableDeferred<CaptureEnd>()
@@ -291,6 +408,23 @@ class StreamCapture(
         @Volatile var accepted = 0L
             private set
         private var checkedBlock = -1L
+        @Volatile private var spoolTransferFailure: CaptureEnd.StorageError? = null
+        private val spoolTransfer = spool?.let { pvrSpool ->
+            workerScope.launch {
+                try {
+                    pvrSpool.transferTo(out, freeBytes) { bytes ->
+                        total = bytes
+                        onBytes(bytes)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val end = if (e is StorageFailure) storageEnd(e.end) else storageExceptionEnd(e)
+                    spoolTransferFailure = end
+                    signalFailure(end)
+                }
+            }
+        }
         private val worker = workerScope.launch {
             var end: CaptureEnd? = null
             try {
@@ -304,23 +438,34 @@ class StreamCapture(
                 end = storageEnd(e.end)
                 signalFailure(end)
             } catch (e: Exception) {
-                end = CaptureEnd.StorageError(CaptureFailure(
-                    phase = CapturePhase.STORAGE,
-                    exceptionType = e.javaClass.simpleName,
-                    safeMessage = "Writer worker failed",
-                    retryCategory = RetryCategory.NEVER,
-                ))
+                end = storageExceptionEnd(e)
                 signalFailure(end)
             } finally {
-                try {
-                    storageIo { out.flush() }
-                } catch (e: StorageFailure) {
-                    end = chooseStorageFailure(end, storageEnd(e.end))
-                }
-                try {
-                    storageIo { out.close() }
-                } catch (e: StorageFailure) {
-                    end = chooseStorageFailure(end, storageEnd(e.end))
+                if (spool != null) {
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        try {
+                            spool.finishProducer()
+                        } catch (e: Exception) {
+                            end = chooseStorageFailure(end, storageExceptionEnd(e))
+                        }
+                        try {
+                            spoolTransfer?.join()
+                        } catch (e: Exception) {
+                            end = chooseStorageFailure(end, storageExceptionEnd(e))
+                        }
+                        end = chooseStorageFailure(end, spoolTransferFailure)
+                    }
+                } else {
+                    try {
+                        storageIo { out.flush() }
+                    } catch (e: StorageFailure) {
+                        end = chooseStorageFailure(end, storageEnd(e.end))
+                    }
+                    try {
+                        storageIo { out.close() }
+                    } catch (e: StorageFailure) {
+                        end = chooseStorageFailure(end, storageEnd(e.end))
+                    }
                 }
                 if (end != null) signalFailure(end)
                 completed.complete(end)
@@ -335,6 +480,7 @@ class StreamCapture(
                 select<Unit> {
                     queue.onSend(block) {}
                     failure.onAwait { throw WriteFailed(it) }
+                    sourceFailure()?.onAwait { throw it }
                 }
                 accepted += length
             } catch (e: ClosedSendChannelException) {
@@ -368,6 +514,10 @@ class StreamCapture(
         }
 
         private fun writeBlock(block: ByteArray) {
+            if (spool != null) {
+                spool.append(block)
+                return
+            }
             val spaceBlock = total / SPACE_CHECK
             if (spaceBlock != checkedBlock) {
                 checkedBlock = spaceBlock
@@ -437,10 +587,23 @@ class StreamCapture(
         ))
     }
 
-    private fun chooseStorageFailure(old: CaptureEnd?, next: CaptureEnd.StorageError): CaptureEnd =
-        if (old is CaptureEnd.StorageError && old.full) old else next
+    private fun storageExceptionEnd(error: Exception): CaptureEnd.StorageError = CaptureEnd.StorageError(CaptureFailure(
+        phase = CapturePhase.STORAGE,
+        exceptionType = error.javaClass.simpleName,
+        safeMessage = error.message ?: "Storage or spool failure",
+        retryCategory = RetryCategory.NEVER,
+    ))
+
+    private fun chooseStorageFailure(old: CaptureEnd?, next: CaptureEnd.StorageError?): CaptureEnd? =
+        if (next == null || old is CaptureEnd.StorageError && old.full) old else next
 
     private fun retryableHttp(code: Int) = code == 408 || code == 425 || code == 429 || code in 500..599
+
+    private fun isDirectTsUrl(url: String): Boolean {
+        val parsed = url.toHttpUrlOrNull() ?: return false
+        return (parsed.scheme == "http" || parsed.scheme == "https") &&
+            parsed.encodedPath.substringAfterLast('/').endsWith(".ts", ignoreCase = true)
+    }
 
     private fun CaptureFailure.summary(): String = httpCode?.let { "HTTP $it" }
         ?: listOfNotNull(exceptionType, safeMessage).joinToString(": ")

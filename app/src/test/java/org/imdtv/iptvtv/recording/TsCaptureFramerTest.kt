@@ -49,6 +49,19 @@ class TsCaptureFramerTest {
         assertArrayEquals(first + second, output.toByteArray())
     }
 
+    @Test fun resynchronizesAfterMidStreamPacketOffset() = runTest {
+        val before = packets(5, 0x31)
+        val after = packets(5, 0x42)
+        val output = ByteArrayOutputStream()
+
+        assertTrue(TsCaptureFramer().copy(
+            ByteArrayInputStream(before + byteArrayOf(1, 2, 3, 4, 5) + after),
+            declaredTs = true,
+        ) { output.write(it) })
+
+        assertArrayEquals(before + after, output.toByteArray())
+    }
+
     @Test fun nonTsDataPassesThroughUnchanged() = runTest {
         val original = ByteArray(900) { (it * 31).toByte() }
         val output = ByteArrayOutputStream()

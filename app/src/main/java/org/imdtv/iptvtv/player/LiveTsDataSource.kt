@@ -20,7 +20,11 @@ import java.io.IOException
  * on, is skipped by finding the last bytes passed on in it. If they aren't found, the new data is passed on as it comes.
  */
 @OptIn(UnstableApi::class)
-class LiveTsDataSource(private val upstream: DataSource, private val log: (String) -> Unit = { Log.i(TAG, it) }) : DataSource {
+class LiveTsDataSource(
+    private val upstream: DataSource,
+    private val log: (String) -> Unit = { Log.i(TAG, it) },
+    private val reconnectOnEnd: Boolean = true,
+) : DataSource {
     private var spec: DataSpec? = null
     private val tail = ByteArray(TAIL)
     private var tailLen = 0
@@ -54,9 +58,10 @@ class LiveTsDataSource(private val upstream: DataSource, private val log: (Strin
                     if (n > 0) { remember(buffer, offset, n); failures = 0 }
                     return n
                 }
+                if (!reconnectOnEnd) return n
                 null
             } catch (e: IOException) {
-                if (closed) throw e
+                if (closed || !reconnectOnEnd) throw e
                 e
             }
             reconnect(error)

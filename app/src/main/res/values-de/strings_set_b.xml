@@ -400,6 +400,7 @@
     <string name="set_b_os_timing_help">Timing: Bei zunehmender Abweichung FPS anpassen, danach den Dialog mit der Textvorschau im Player ausrichten.</string>
     <string name="ts_size">Timeshift-Puffer</string>
     <string name="ts_off">Aus</string>
+    <string name="ts_five_minutes">Bis zu 5 Min. / max. 256 MiB</string>
     <string name="ts_small">Bis zu 10 Min. / max. 512 MiB</string>
     <string name="ts_medium">Bis zu 20 Min. / max. 1 GiB</string>
     <string name="ts_large">Bis zu 30 Min. / max. 1,5 GiB</string>

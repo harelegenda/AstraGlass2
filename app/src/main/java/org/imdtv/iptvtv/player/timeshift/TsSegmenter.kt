@@ -3,6 +3,7 @@ package org.imdtv.iptvtv.player.timeshift
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.PushbackInputStream
 
 internal data class TsChunk(val bytes: ByteArray, val durationMs: Long)
 /** Bounded TS demux metadata only; encoded audio/video packets are never transcoded. */
@@ -124,30 +125,58 @@ internal class TsSegmenter(private val maxBytes: Int = 8 * 1024 * 1024) {
     }
     /** Require three sync markers before locking; truncated tails are never published. */
     suspend fun read(input: InputStream, emit: suspend (TsChunk) -> Unit) {
-        val buffered = input.buffered(64 * 1024)
+        val buffered = PushbackInputStream(input.buffered(64 * 1024), TS_PACKET_SIZE * SYNC_MARKERS)
         val packet = ByteArray(188)
-        var sync = false
-        var searched = 0
+        if (!findAndPushSync(buffered, MAX_SYNC_SEARCH_BYTES, null, "Not MPEG-TS")) return
         while (true) {
-            if (!sync) {
-                if (++searched > 188 * 1024) throw IOException("Not MPEG-TS")
-                val first = buffered.read(); if (first < 0) return
-                if (first != 0x47) continue
-                buffered.mark(376)
-                val probe = ByteArray(376)
-                var n = 0
-                while (n < probe.size) { val got = buffered.read(probe, n, probe.size - n); if (got < 0) return; n += got }
-                buffered.reset()
-                if (u(probe[187]) != 0x47 || u(probe[375]) != 0x47) continue
-                packet[0] = 0x47; sync = true
-            } else {
-                val first = buffered.read(); if (first < 0) return
-                if (first != 0x47) throw IOException("Lost TS sync")
-                packet[0] = 0x47
+            val first = buffered.read()
+            if (first < 0) return
+            if (first != 0x47) {
+                if (!findAndPushSync(buffered, MAX_SYNC_SEARCH_BYTES, first, "Lost TS sync")) return
+                continue
             }
+            packet[0] = 0x47
             var n = 1
             while (n < 188) { val got = buffered.read(packet, n, 188 - n); if (got < 0) return; n += got }
             packet(packet, emit)
         }
+    }
+
+    private fun findAndPushSync(
+        input: PushbackInputStream,
+        maxSearchBytes: Int,
+        firstByte: Int?,
+        failureMessage: String,
+    ): Boolean {
+        val window = ByteArray(TS_PACKET_SIZE * SYNC_MARKERS)
+        var searched = 0
+
+        fun check(value: Int): Boolean {
+            window[searched % window.size] = value.toByte()
+            searched++
+            if (searched < window.size) return false
+            val start = searched - window.size
+            if (u(window[start % window.size]) != 0x47 ||
+                u(window[(start + TS_PACKET_SIZE) % window.size]) != 0x47 ||
+                u(window[(start + TS_PACKET_SIZE * 2) % window.size]) != 0x47
+            ) return false
+            val replay = ByteArray(window.size) { index -> window[(start + index) % window.size] }
+            input.unread(replay)
+            return true
+        }
+
+        if (firstByte != null && check(firstByte)) return true
+        while (searched < maxSearchBytes) {
+            val next = input.read()
+            if (next < 0) return false
+            if (check(next)) return true
+        }
+        throw IOException(failureMessage)
+    }
+
+    private companion object {
+        const val TS_PACKET_SIZE = 188
+        const val SYNC_MARKERS = 3
+        const val MAX_SYNC_SEARCH_BYTES = 256 * 1024
     }
 }

@@ -14,6 +14,7 @@ import okhttp3.OkHttpClient
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.db.ProviderType
+import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.data.epg.EpgImporter
 import org.imdtv.iptvtv.data.epg.EpgMatcher
 import org.imdtv.iptvtv.data.epg.EpgShareSources
@@ -44,6 +45,8 @@ class AppContainer(context: Context) {
             .readTimeout(60, TimeUnit.SECONDS)
             .build()
     }
+    val sharedTsIngest by lazy { org.imdtv.iptvtv.recording.SharedTsIngest(http) }
+    internal val pvrSpoolManager by lazy { org.imdtv.iptvtv.recording.PvrSpoolManager(appContext.cacheDir) }
     val sports by lazy {
         org.imdtv.iptvtv.data.sports.SportsRepository(
             org.imdtv.iptvtv.data.sports.EspnClient(http, json, java.io.File(appContext.cacheDir, "espn")),
@@ -229,6 +232,7 @@ class AppContainer(context: Context) {
             p.releasePreview = { sessionId -> recordings.releasePreview(sessionId) }
             p.liveFailure = { providerId, retry -> recordings.livePlaybackFailed(providerId) { main.post(retry) } }
             p.resolveLink = stalkerLinks::resolve
+            p.sharedTsIngest = sharedTsIngest
             p.smbSettings = { smbSettings(kotlinx.coroutines.runBlocking { settings.settings.first() }) } // on the player's loader thread
         }
     }
@@ -268,6 +272,35 @@ class AppContainer(context: Context) {
                     }
                 }
             },
+            sameDirectTsAlreadyActive = { providerId, channelId ->
+                val channel = db.channelDao().get(channelId)
+                val provider = db.providerDao().get(providerId)
+                if (channel?.providerId != providerId || provider == null ||
+                    org.imdtv.iptvtv.data.source.isStalkerLink(channel.streamUrl)) false
+                else {
+                    val request = org.imdtv.iptvtv.data.source.streamRequest(channel.streamUrl, provider.userAgent, provider.login())
+                    val isPlayerSource = player.isInitialized() &&
+                        playerManager.playbackOwner.value?.let {
+                            it.providerId == providerId && it.purpose == org.imdtv.iptvtv.player.PlaybackPurpose.NORMAL
+                        } == true && playerManager.activeSharedTsRequest?.let {
+                            sharedTsIngest.matchesRequest(it, request)
+                        } == true &&
+                        sharedTsIngest.hasPlayer(request, providerId)
+                    val isTimeshiftSource = player.isInitialized() &&
+                        playerManager.activeTimeshiftTsRequest?.let {
+                            sharedTsIngest.matchesRequest(it, request)
+                        } == true &&
+                        (sharedTsIngest.hasActiveSubscriber(request, providerId) ||
+                            playerManager.timeshiftPlaybackMode != PlayerManager.TimeshiftPlaybackMode.DIRECT)
+                    isPlayerSource || isTimeshiftSource || sharedTsIngest.hasCapture(request, providerId)
+                }
+            },
+            sharedCaptureOwners = { providerId ->
+                if (!player.isInitialized()) emptySet()
+                else listOfNotNull(playerManager.activeSharedTsRequest, playerManager.activeTimeshiftTsRequest)
+                    .distinct().flatMapTo(HashSet()) { sharedTsIngest.captureOwners(it, providerId) }
+            },
+            sharedCaptureGroups = sharedTsIngest::captureGroups,
         )
     }
 

@@ -17,4 +17,8 @@ class ConnectionGateTest {
     @Test fun onlySlotHeldByPlayerAsks() = assertEquals(Gate.ASK, gate(1, 1, 1))
     @Test fun onlySlotHeldByRecordingIsNoFree() = assertEquals(Gate.NO_FREE, gate(1, 1, 0))
     @Test fun twoOfTwoWithPlayerAsks() = assertEquals(Gate.ASK, gate(2, 2, 1))
+    @Test fun sameTimeshiftSourceOnSingleConnectionDoesNotStopPlayback() {
+        assertEquals(Gate.GO, gateForSharedDirectStream(1, 1, 1, sameSharedStream = true))
+        assertEquals(Gate.ASK, gateForSharedDirectStream(1, 1, 1, sameSharedStream = false))
+    }
 }

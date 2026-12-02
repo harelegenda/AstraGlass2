@@ -20,6 +20,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25], application = Application::class)
 class TimeshiftTest {
+    @Test fun fiveMinutePresetUses256Mib() {
+        val preset = org.imdtv.iptvtv.data.settings.TimeshiftPreset.FIVE_MINUTES
+        assertEquals(300_000L, preset.durationMs)
+        assertEquals(256L shl 20, preset.maxBytes)
+    }
+
     private fun awaitCondition(condition: () -> Boolean) {
         val deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10)
         while (!condition() && System.nanoTime() < deadline) {
@@ -393,6 +399,21 @@ class TimeshiftTest {
         assertTrue(playlist(window.snapshot()).contains("#EXT-X-MEDIA-SEQUENCE:1"))
         assertEquals(listOf("0.ts"), storage.deleted)
     }
+    @Test fun tsSegmenterResynchronizesAfterMidStreamPacketOffset() = kotlinx.coroutines.runBlocking {
+        val raw = tsStream()
+        val split = 5 * 188
+        val bytes = raw.copyOfRange(0, split) + byteArrayOf(1, 2, 3, 4, 5) + raw.copyOfRange(split, raw.size)
+        val chunks = mutableListOf<TsChunk>()
+
+        TsSegmenter().read(ByteArrayInputStream(bytes)) { chunks += it }
+
+        assertEquals(2, chunks.size)
+        assertEquals(listOf(3000L, 3000L), chunks.map { it.durationMs })
+        chunks.forEach { chunk ->
+            assertEquals(0, chunk.bytes.size % 188)
+            for (offset in chunk.bytes.indices step 188) assertEquals(0x47.toByte(), chunk.bytes[offset])
+        }
+    }
     @Test fun tsTargetIs1200MillisecondsAtRandomAccessBoundaries() = kotlinx.coroutines.runBlocking {
         val input = ByteArrayOutputStream().apply {
             write(tsStream(), 0, 376)
@@ -463,7 +484,7 @@ class TimeshiftTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         for (id in listOf(R.string.ts_connection_mode, R.string.ts_connection_help, R.string.ts_connection_auto,
             R.string.ts_connection_dual, R.string.ts_connection_single, R.string.ts_single_fallback, R.string.ts_preparing,
-            R.string.ts_size, R.string.ts_off, R.string.ts_small, R.string.ts_medium, R.string.ts_large,
+            R.string.ts_size, R.string.ts_off, R.string.ts_five_minutes, R.string.ts_small, R.string.ts_medium, R.string.ts_large,
             R.string.ts_location, R.string.ts_device, R.string.ts_usb, R.string.ts_smb, R.string.ts_help,
             R.string.ts_pause, R.string.ts_resume, R.string.ts_timeline, R.string.ts_live_badge, R.string.ts_badge_cache, R.string.ts_badge_usb, R.string.ts_badge_smb, R.string.ts_back10, R.string.ts_forward10,
             R.string.ts_location_help, R.string.ts_fallback, R.string.ts_failed, R.string.ts_trimmed, R.string.ts_live)) {

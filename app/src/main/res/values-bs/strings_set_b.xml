@@ -402,6 +402,7 @@
     <string name="set_b_os_timing_help">Vrijeme: prilagodite FPS kod postepenog odstupanja, zatim poravnajte dijalog uz pregled titla u playeru.</string>
     <string name="ts_size">Timeshift međuspremnik</string>
     <string name="ts_off">Isključeno</string>
+    <string name="ts_five_minutes">Do 5 min / najviše 256 MiB</string>
     <string name="ts_small">Do 10 min / najviše 512 MiB</string>
     <string name="ts_medium">Do 20 min / najviše 1 GiB</string>
     <string name="ts_large">Do 30 min / najviše 1,5 GiB</string>

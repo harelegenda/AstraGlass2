@@ -21,6 +21,7 @@ import org.imdtv.iptvtv.data.source.DrmScheme
 import org.imdtv.iptvtv.data.source.DrmSpec
 import org.imdtv.iptvtv.data.source.drmSpec
 import org.imdtv.iptvtv.data.source.isStalkerLink
+import org.imdtv.iptvtv.data.source.StreamRequest
 import kotlinx.coroutines.launch
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
@@ -332,6 +333,8 @@ class PlayerManager(private val context: Context) {
     private var timeshift: org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine? = null
     private var timeshiftTransition: kotlinx.coroutines.Job? = null
     private var timeshiftCleanup: kotlinx.coroutines.Job? = null
+    @Volatile var activeTimeshiftTsRequest: org.imdtv.iptvtv.data.source.StreamRequest? = null
+        private set
     internal var createTimeshiftEngine: (Context, org.imdtv.iptvtv.data.settings.AppSettings,
         org.imdtv.iptvtv.data.source.StreamRequest) -> org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine =
         { ctx, settings, request -> org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine.create(ctx, settings, request) }
@@ -462,6 +465,7 @@ class PlayerManager(private val context: Context) {
         timeshiftGeneration++
         val pendingTransition = timeshiftTransition
         val old = timeshift; timeshift = null
+        activeTimeshiftTsRequest = null
         old?.cancelNow()
         pausedTimeshiftPosition = null
         view?.keepScreenOn = player.isPlaying
@@ -533,6 +537,9 @@ class PlayerManager(private val context: Context) {
 
     /** Turns a saved `stalker://` link into a playable one (set by the app container); may throw with a message for the user. */
     var resolveLink: suspend (String) -> String = { it }
+    var sharedTsIngest: org.imdtv.iptvtv.recording.SharedTsIngest? = null
+    @Volatile var activeSharedTsRequest: StreamRequest? = null
+        private set
     private val scope = kotlinx.coroutines.MainScope()
     private var resolving: kotlinx.coroutines.Job? = null
     private var view: PlayerView? = null
@@ -682,7 +689,8 @@ class PlayerManager(private val context: Context) {
         }
         val failedUrl = url
         val networkFailure = generateSequence<Throwable>(error) { it.cause }.take(16).any { it is java.io.IOException }
-        if (!vod && failedUrl != null && networkFailure && !org.imdtv.iptvtv.recording.isRecordingLocation(failedUrl)) {
+        if (!vod && failedUrl != null && networkFailure && activeSharedTsRequest == null &&
+            !org.imdtv.iptvtv.recording.isRecordingLocation(failedUrl)) {
             val ua = userAgent; val credentials = login; val protection = drm
             val expectedGeneration = playbackGeneration + 1 // stop() below invalidates the failed attempt.
             if (liveFailure?.invoke(liveProviderId) {
@@ -912,6 +920,11 @@ class PlayerManager(private val context: Context) {
                 return@launch
             }
             if (generation != timeshiftGeneration) { engine.close(); return@launch }
+            val sharedIngest = if (url?.let(::isStalkerLink) == true) null else sharedTsIngest
+            engine.shareDirectTs(sharedIngest, provider)
+            activeTimeshiftTsRequest = req.takeIf {
+                sharedIngest != null && isHttpDirectTs(it.url)
+            }
             timeshift = engine
             view?.keepScreenOn = true
             engine.start(ready = {
@@ -940,6 +953,13 @@ class PlayerManager(private val context: Context) {
             })
         }
     }
+
+    private fun isHttpDirectTs(address: String): Boolean {
+        val uri = android.net.Uri.parse(address)
+        return (uri.scheme == "http" || uri.scheme == "https") &&
+            uri.lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
+    }
+
     private fun loadDirect(address: String) {
         resolvedAddress = address
         // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
@@ -954,7 +974,16 @@ class PlayerManager(private val context: Context) {
         }
         // A live .ts stream reconnects by itself when the provider ends or stalls the connection (LiveTsDataSource).
         val liveTs = !vod && spec == null && android.net.Uri.parse(req.url).lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
+        activeSharedTsRequest = null
+        val sharedIngest = sharedTsIngest
         val upstream = when {
+            liveTs && sharedIngest != null && (req.url.startsWith("http://") || req.url.startsWith("https://")) &&
+                url?.let(::isStalkerLink) != true -> {
+                activeSharedTsRequest = req
+                androidx.media3.datasource.DataSource.Factory {
+                    LiveTsDataSource(sharedIngest.dataSource(req, liveProviderId), reconnectOnEnd = false)
+                }
+            }
             liveTs -> androidx.media3.datasource.DataSource.Factory { LiveTsDataSource(http.createDataSource()) }
             // A file on a network share playlist (#27), read with that playlist's login.
             req.url.startsWith("smb://") -> { val l = login
@@ -1112,6 +1141,7 @@ class PlayerManager(private val context: Context) {
 
     fun stop() {
         playbackGeneration++
+        activeSharedTsRequest = null
         clearOnlineSubtitle()
         fallback = null; clipMs = 0
         beforeStop()

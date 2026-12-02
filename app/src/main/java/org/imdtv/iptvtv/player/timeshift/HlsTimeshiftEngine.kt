@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -70,14 +71,22 @@ data class TimeshiftUiState(
 
 @androidx.annotation.OptIn(UnstableApi::class)
 internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val target: TimeshiftTarget,
-    private val preset: TimeshiftPreset, private val req: StreamRequest) {
+    private val preset: TimeshiftPreset, private val req: StreamRequest,
+    private val spoolRoot: File = File(System.getProperty("java.io.tmpdir"), "astraglass-timeshift-spool")) {
     private val http = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val window = TimeshiftWindow(storage, preset.durationMs, preset.maxBytes)
+    private var sharedTsIngest: SharedTsIngest? = null
+    private var sharedTsProviderId: Long? = null
     private var job: Job? = null
+    private var staging: TimeshiftSpool? = null
     @Volatile private var phase = TimeshiftFailurePhase.STORAGE
     val uri: Uri = Uri.parse("timeshift://session/index.m3u8")
     val segments get() = window.snapshot()
+    fun shareDirectTs(ingest: SharedTsIngest?, providerId: Long?) {
+        sharedTsIngest = ingest
+        sharedTsProviderId = providerId
+    }
     private suspend fun <T> fetch(url: HttpUrl, use: suspend (Response) -> T): T {
         val requestPhase = phase
         val call = http.newCall(Request.Builder().url(url).apply { req.headers.forEach { (k, v) -> header(k, v) } }.build())
@@ -176,22 +185,27 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
             }
         }
     }
+    @OptIn(InternalCoroutinesApi::class)
     private suspend fun captureTs(ready: () -> Unit) = coroutineScope {
-        data class Pending(val chunk: TsChunk, val discontinuity: Boolean)
-        val queue = Channel<Pending>(1) // one bounded segment queued, one writing, one assembling
+        data class Pending(val staged: StagedTsFile, val durationMs: Long, val discontinuity: Boolean)
+        val stage = staging ?: TimeshiftSpool(spoolRoot, preset.maxBytes).also { staging = it }
+        val queue = Channel<Pending>(Channel.UNLIMITED)
         val writer = launch(Dispatchers.IO) {
             var id = 0L; var time = 0L; var discontinuities = 0L; var announced = false
             try {
-                for ((chunk, discontinuity) in queue) {
-                    val size = chunk.bytes.size.toLong()
+                for (pending in queue) {
+                    val size = pending.staged.bytes
                     storageOperation {
-                        window.makeRoom(size, chunk.durationMs)
+                        window.makeRoom(size, pending.durationMs)
                         check(storage.freeBytes() >= RESERVE_BYTES + size)
-                        storage.output("$id.ts").buffered(256 * 1024).use { it.write(chunk.bytes) }
-                        if (discontinuity) discontinuities++
-                        window.publish(Segment(id++, chunk.durationMs, size, time, discontinuity, discontinuities))
+                        storage.output("$id.ts").buffered(256 * 1024).use { out ->
+                            pending.staged.file.inputStream().buffered().use { it.copyTo(out, 256 * 1024) }
+                        }
+                        if (pending.discontinuity) discontinuities++
+                        window.publish(Segment(id++, pending.durationMs, size, time, pending.discontinuity, discontinuities))
+                        stage.delete(pending.staged)
                     }
-                    time += chunk.durationMs
+                    time += pending.durationMs
                     if (!announced && timeshiftReady(segments)) { announced = true; withContext(Dispatchers.Main) { ready() } }
                 }
             } finally { queue.cancel() }
@@ -202,14 +216,65 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
                 var first = true
                 try {
                     phase = TimeshiftFailurePhase.TS_STREAM
-                    fetch(req.url.toHttpUrl()) { response ->
+                    val ingest = sharedTsIngest?.takeIf { directTsUrl(req.url) }
+                    if (ingest != null) {
+                        val subscription = ingest.subscribe(req, TsIngestConsumer.TIMESHIFT, sharedTsProviderId)
+                        val input = stage.newInput()
+                        val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) {
+                            subscription.close()
+                        }
+                        val producer = launch(Dispatchers.IO) {
+                            var producerFailure: IOException? = null
+                            try {
+                                while (true) {
+                                    val block = subscription.receive() ?: break
+                                    input.append(block)
+                                }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: IOException) {
+                                producerFailure = e
+                            } catch (e: Exception) {
+                                producerFailure = TimeshiftSpoolException("Could not stage timeshift input", e)
+                            } finally {
+                                withContext(NonCancellable) { input.finish(producerFailure) }
+                            }
+                        }
+                        try {
+                            val spoolInput = input.inputStream()
+                            try {
+                                TsSegmenter().read(spoolInput) { chunk ->
+                                    ensureActive()
+                                    val staged = stage.stage(chunk.bytes)
+                                    queue.send(Pending(staged, chunk.durationMs, first))
+                                    first = false; failures = 0
+                                }
+                            } finally {
+                                spoolInput.close()
+                            }
+                            ensureActive()
+                            producer.join()
+                        } finally {
+                            cancellation?.dispose()
+                            subscription.close()
+                            producer.cancel()
+                            producer.join()
+                        }
+                    } else fetch(req.url.toHttpUrl()) { response ->
                         TsSegmenter().read(response.body!!.byteStream()) { chunk ->
-                            ensureActive(); queue.send(Pending(chunk, first)); first = false; failures = 0
+                            ensureActive()
+                            val staged = stage.stage(chunk.bytes)
+                            queue.send(Pending(staged, chunk.durationMs, first))
+                            first = false; failures = 0
                         }
                     }
                     throw IOException("TS connection ended")
                 } catch (e: CancellationException) { throw e }
                 catch (e: IOException) {
+                    if (e is TimeshiftStorageException || e is TimeshiftSpoolException)
+                        throw TimeshiftStorageException(e)
+                    if (e is SharedTsIngestException && e.failure.phase == CapturePhase.STORAGE)
+                        throw TimeshiftStorageException(e)
                     if (e is TimeshiftHttpException || ++failures > 3) throw e
                     delay(failures * 500L)
                 }
@@ -219,9 +284,11 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
     fun cancelNow() { scope.cancel() }
     suspend fun close() {
         cancelNow()
-        withContext(Dispatchers.IO) {
+        withContext(NonCancellable + Dispatchers.IO) {
             window.closeReaders()
             job?.join()
+            staging?.close()
+            staging = null
             http.connectionPool.evictAll()
             http.dispatcher.executorService.shutdown()
             storage.close()
@@ -262,8 +329,16 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
         }
     }
     companion object {
+        private fun directTsUrl(url: String): Boolean {
+            val parsed = url.toHttpUrl()
+            return (parsed.scheme == "http" || parsed.scheme == "https") &&
+                parsed.encodedPath.substringAfterLast('/').endsWith(".ts", ignoreCase = true)
+        }
+
         fun create(context: Context, settings: AppSettings, req: StreamRequest): HlsTimeshiftEngine {
             val id = UUID.randomUUID().toString()
+            val spoolRoot = File(context.cacheDir, "timeshift_spool")
+            TimeshiftSpool.cleanupRootOnce(spoolRoot)
             val storage = when (settings.timeshiftTarget) {
                 TimeshiftTarget.DEVICE -> LocalTimeshiftStorage(File(context.cacheDir, "timeshift"), id)
                 TimeshiftTarget.USB -> {
@@ -280,7 +355,7 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
             try { check(storage.freeBytes() >= RESERVE_BYTES) }
             catch (e: CancellationException) { throw e }
             catch (e: Exception) { storage.close(); throw e }
-            return HlsTimeshiftEngine(storage, settings.timeshiftTarget, settings.timeshiftPreset, req)
+            return HlsTimeshiftEngine(storage, settings.timeshiftTarget, settings.timeshiftPreset, req, spoolRoot)
         }
     }
 }

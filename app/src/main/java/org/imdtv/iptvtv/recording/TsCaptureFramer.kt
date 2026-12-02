@@ -47,25 +47,54 @@ internal class TsCaptureFramer(
         }
 
         var pending = probe.toByteArray().copyOfRange(syncOffset, probe.size())
-        val initialPacketBytes = pending.size / TS_PACKET_SIZE * TS_PACKET_SIZE
-        if (initialPacketBytes > 0) {
-            emit(pending.copyOf(initialPacketBytes))
-            pending = pending.copyOfRange(initialPacketBytes, pending.size)
-        }
-
+        var synced = true
         while (shouldContinue()) {
+            if (synced) {
+                val packetBytes = pending.size / TS_PACKET_SIZE * TS_PACKET_SIZE
+                var lostOffset = -1
+                for (offset in 0 until packetBytes step TS_PACKET_SIZE) {
+                    if (pending[offset] != SYNC_BYTE) {
+                        lostOffset = offset
+                        break
+                    }
+                }
+                if (lostOffset >= 0) {
+                    if (lostOffset > 0) emit(pending.copyOfRange(0, lostOffset))
+                    pending = pending.copyOfRange(lostOffset, pending.size)
+                    synced = false
+                } else {
+                    if (packetBytes > 0) emit(pending.copyOf(packetBytes))
+                    pending = pending.copyOfRange(packetBytes, pending.size)
+                }
+            }
+
+            if (!shouldContinue()) break
+            if (!synced) {
+                var resyncOffset = findSync(pending)
+                while (resyncOffset < 0 && pending.size < maxSearchBytes) {
+                    val remaining = maxSearchBytes - pending.size
+                    val read = input.read(readBuffer, 0, minOf(readBuffer.size, remaining))
+                    if (read < 0) return true
+                    if (read == 0) continue
+                    val combined = ByteArray(pending.size + read)
+                    pending.copyInto(combined)
+                    readBuffer.copyInto(combined, pending.size, 0, read)
+                    pending = combined
+                    resyncOffset = findSync(pending)
+                }
+                if (resyncOffset < 0) throw TsSyncLostException()
+                pending = pending.copyOfRange(resyncOffset, pending.size)
+                synced = true
+                continue
+            }
+
             val read = input.read(readBuffer)
             if (read < 0) break
             if (read == 0) continue
             val combined = ByteArray(pending.size + read)
             pending.copyInto(combined)
             readBuffer.copyInto(combined, pending.size, 0, read)
-            val packetBytes = combined.size / TS_PACKET_SIZE * TS_PACKET_SIZE
-            for (offset in 0 until packetBytes step TS_PACKET_SIZE) {
-                if (combined[offset] != SYNC_BYTE) throw TsSyncLostException()
-            }
-            if (packetBytes > 0) emit(combined.copyOf(packetBytes))
-            pending = combined.copyOfRange(packetBytes, combined.size)
+            pending = combined
         }
         return true
     }

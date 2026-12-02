@@ -27,6 +27,7 @@ class RecordingService : Service() {
     private val explicitStops = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
     @Volatile private var destroying = false
     private var recovery: Job? = null
+    private var spoolCleanup: Job? = null
     private var wake: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
     private val container get() = (application as IptvApp).container
@@ -48,8 +49,10 @@ class RecordingService : Service() {
 
     private fun start(id: Long) {
         val repo = container.recordings
+        val cleanup = ensureSpoolCleanup()
         val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
+                cleanup.join()
                 val s = container.settings.settings.first()
                 val store = container.recordingStore(s)
                 if (store == null) {
@@ -67,7 +70,10 @@ class RecordingService : Service() {
                 var retries = 0
                 while (true) {
                     var retryCategory = RetryCategory.NEVER
-                    val status = runRecording(id, container.db, store, StreamCapture(container.http),
+                    val capture = StreamCapture(container.http, sharedTsIngest = container.sharedTsIngest).apply {
+                        pvrSpoolManager = container.pvrSpoolManager
+                    }
+                    val status = runRecording(id, container.db, store, capture,
                         otherStreams = { repo.running.value.size > 1 || container.isWatching() },
                         resolve = container.stalkerLinks::resolve, onRetryCategory = { retryCategory = it })
                     val row = container.db.recordingDao().get(id) ?: break
@@ -114,10 +120,25 @@ class RecordingService : Service() {
 
     private fun recover() {
         if (recovery?.isActive == true) return
+        val cleanup = ensureSpoolCleanup()
         recovery = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
-            try { container.recordingScheduler.rearm { container.recordings.running.value.keys } }
+            try {
+                cleanup.join()
+                container.recordingScheduler.rearm { container.recordings.running.value.keys }
+            }
             finally { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { recovery = null; finishIfIdle() } }
         }.also { it.start() }
+    }
+
+    private fun ensureSpoolCleanup(): Job {
+        spoolCleanup?.let { return it }
+        return scope.launch {
+            try {
+                container.pvrSpoolManager.cleanupOrphans()
+            } catch (e: Exception) {
+                Log.e("IptvRecord", "could not clean orphaned PVR spool files", e)
+            }
+        }.also { spoolCleanup = it }
     }
 
     private fun finishIfIdle() {

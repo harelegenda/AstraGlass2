@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.data.source.streamRequest
+import org.imdtv.iptvtv.data.source.isStalkerLink
 import java.io.FilterOutputStream
 import java.io.OutputStream
 
@@ -58,9 +59,16 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         return finish(status, reason, location, out.count)
     }
     return try {
-        val end = capture.capture(request, out, row.scheduledEnd, store::freeBytes,
-            onBytes = { b -> runBlocking { dao.setBytes(id, b) } },
-            onWriterFinalized = { failure -> writerFinalized = true; writerFailure = failure })
+        val end = try {
+            capture.capture(request, out, row.scheduledEnd, store::freeBytes,
+                shareDirectTs = !isStalkerLink(ch.streamUrl),
+                providerId = p.id,
+                recordingId = id,
+                onBytes = { b -> runBlocking { dao.setBytes(id, b) } },
+                onWriterFinalized = { failure -> writerFinalized = true; writerFailure = failure })
+        } finally {
+            withContext(NonCancellable) { capture.cleanupSpool(id) }
+        }
         onRetryCategory(end.retryCategory)
         when (end) {
             CaptureEnd.Finished -> done(RecStatus.DONE, null)
