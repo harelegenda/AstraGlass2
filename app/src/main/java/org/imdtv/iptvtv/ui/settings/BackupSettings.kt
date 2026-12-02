@@ -108,10 +108,10 @@ internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onR
         // Stalker: the MAC in the username slot, the optional serial in the password slot (as the playlist form saves them).
         val portal = p.type == org.imdtv.iptvtv.data.db.ProviderType.STALKER.name
         val ready = if (portal) org.imdtv.iptvtv.data.source.isValidMac(user) else user.isNotBlank() && pass.isNotBlank()
-        Text(stringResource(R.string.set_b_login_for, p.name), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
         // Or typed on the phone (user, 2 Dec): it fills these rows and focus goes to Next, as the playlist form's Save.
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
         androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.set_b_login_for, p.name), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
         // The password keyboard has the number row many providers' logins need (as the playlist form).
         EditRow(if (portal) stringResource(R.string.set_b_mac) else stringResource(R.string.set_b_username), if (portal) stringResource(R.string.set_b_mac_example) else stringResource(R.string.set_b_as_given),
             user.ifEmpty { stringResource(R.string.set_b_not_set) }, user, Modifier.focusRequester(firstRow),
@@ -130,7 +130,7 @@ internal fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onR
                 org.imdtv.iptvtv.data.support.PhoneField("pass", if (portal) stringResource(R.string.set_b_serial_optional) else stringResource(R.string.set_b_password), secret = true))
             PhoneFormQr("restorelogin", stringResource(R.string.set_b_login_for, p.name), emptyList(), "", fields, onSubmit = { form ->
                 user = form["user"]?.trim().orEmpty(); pass = form["pass"].orEmpty(); runCatching { next.requestFocus() }
-            }, modifier = Modifier.width(220.dp), done = stringResource(R.string.set_b_phone_done_login))
+            }, modifier = Modifier.padding(top = 8.dp).width(240.dp), done = stringResource(R.string.set_b_phone_done_login))
         }
         }
     } else {

@@ -88,6 +88,8 @@ class PhoneFormServer(
         "input,select{display:block;width:100%;margin-top:6px;padding:12px 14px;font:inherit;color:#fff;border-radius:12px;" +
         "border:2px solid transparent;background:rgba(255,255,255,.08);outline:0;-webkit-appearance:none;appearance:none}" +
         "input:focus,select:focus{border-color:#EEF3FF}select option{color:#0A1753}" +
+        // appearance:none drops the picker's arrow: drawn back so it still looks like a choice.
+        "select{padding-right:40px;background:rgba(255,255,255,.08) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E\") no-repeat right 16px center}" +
         "button{width:100%;margin-top:20px;padding:13px;font:inherit;font-size:17px;font-weight:600;border:0;border-radius:16px;background:#EEF3FF;color:#0A1753}" +
         "button:active{background:#fff}p{color:rgba(255,255,255,.8)}</style><main><h1>${esc(title)}</h1>$content</main>"
 
