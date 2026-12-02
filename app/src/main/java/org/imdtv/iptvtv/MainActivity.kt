@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.setContent
+import org.imdtv.iptvtv.ui.setContentAfterLogo
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -121,7 +121,10 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             (application as IptvApp).container.settings.settings.map { it.timeshiftMinutes }.distinctUntilChanged().collect { app.player.timeshiftMinutes = it }
         }
-        setContent {
+        // Cold start only: not on coming back, a language change or the crash screen.
+        opening = org.imdtv.iptvtv.ui.Opening(play = savedInstanceState == null && !opened)
+        opened = true
+        setContentAfterLogo(opening) {
             val themeId = app.settings.collectAsState().value.theme
             val themeColour = app.settings.collectAsState().value.themeColour
             val themeDark = app.settings.collectAsState().value.themeDark
@@ -368,6 +371,32 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private var opening = org.imdtv.iptvtv.ui.Opening(play = false)
+    /** The key that skipped the opening logo: its release mustn't reach the screen under it. */
+    private var skipKey = 0
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val down = event.action == android.view.KeyEvent.ACTION_DOWN
+        // Not volume or media keys, which are system keys too.
+        if (opening.playing && down && (!event.isSystem || event.keyCode == android.view.KeyEvent.KEYCODE_BACK)) {
+            skipKey = event.keyCode
+            opening.end()
+            return true
+        }
+        if (skipKey != 0 && event.keyCode == skipKey) {
+            if (!down) skipKey = 0
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (opening.playing) { if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) opening.end(); return true }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private companion object { /** This process has opened the app before. */ var opened = false }
 
     /** The last start crashed (#69): only its report is shown, so nothing else may touch the view models. */
     private var crashScreen = false
