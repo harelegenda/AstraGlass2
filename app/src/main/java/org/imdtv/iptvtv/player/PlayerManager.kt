@@ -508,8 +508,12 @@ class PlayerManager(private val context: Context) {
         // Forward plays faster; back can't be played, so it steps back each tick while paused.
         player.setPlaybackSpeed(if (speed > 0) speed.toFloat() else 1f)
         player.playWhenReady = speed >= 0
+        // Each step aims from here: one from where the last landed would add up the cut points it lands on (5x for 2x).
+        scanAt = if (speed < 0) (if (shift is HlsShift) player.currentPosition else shiftPlayhead()) else null
         if (speed != 0) handler.postDelayed(scanTick, SCAN_TICK_MS)
     }
+
+    private var scanAt: Long? = null
 
     private fun stopScan() {
         if (_scan.value == 0) return
@@ -522,7 +526,7 @@ class PlayerManager(private val context: Context) {
             val (behind, most) = shiftState() ?: return setScan(0)
             // At live, or at the oldest kept: plays on normally from there.
             if (speed > 0 && behind <= LIVE_MS + SCAN_TICK_MS * speed || speed < 0 && behind >= most - 5_000) return setScan(0)
-            if (speed < 0) moveBy(speed * SCAN_TICK_MS)
+            if (speed < 0) scanAt?.let { at -> (at + speed * SCAN_TICK_MS).also { scanAt = it; if (shift is HlsShift) hlsSeek(it) else shiftTo(it) } }
             handler.postDelayed(this, SCAN_TICK_MS)
         }
     }
