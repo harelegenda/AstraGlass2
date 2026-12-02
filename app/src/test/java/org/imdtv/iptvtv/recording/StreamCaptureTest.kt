@@ -50,7 +50,7 @@ class StreamCaptureTest {
                 override fun write(b: ByteArray, off: Int, len: Int) { if (failWrite) throw diskFull() }
                 override fun flush() { throw diskFull() }
             }
-            assertEquals(CaptureEnd.StorageFull, run("/live/1.ts", sink = sink))
+            assertStorageFull(run("/live/1.ts", sink = sink))
         }
     }
     private fun diskFull() = com.hierynomus.mssmb2.SMBApiException(0xC000007FL,
@@ -62,7 +62,7 @@ class StreamCaptureTest {
             override fun write(b: Int) = Unit
             override fun flush() { throw diskFull() }
         }
-        assertEquals(CaptureEnd.StorageFull, run("/live/1.ts", sink = sink))
+        assertStorageFull(run("/live/1.ts", sink = sink))
     }
 
     @Test fun tsBodyIsCopiedUntilDeadline() = runTest {
@@ -70,6 +70,18 @@ class StreamCaptureTest {
         route = { body(data) }
         assertEquals(CaptureEnd.Finished, run("/live/1.ts", stopAt = 3L * MiB))
         assertArrayEquals(data, out.toByteArray())
+    }
+
+    @Test fun writerClosesOutputAfterFinishedCapture() = runTest {
+        route = { body(bytes(MiB, 3)) }
+        var closed = false
+        val sink = object : ByteArrayOutputStream() {
+            override fun close() { closed = true; super.close() }
+        }
+        val end = capture().capture(req("/live/1.ts"), sink, deadline, freeBytes = { null }, onBytes = { now = deadline })
+        assertEquals(CaptureEnd.Finished, end)
+        assertTrue(closed)
+        assertEquals(MiB, sink.size())
     }
 
     @Test fun cancelStopsEndlessTsBodyPromptlyAndKeepsBytes() {
@@ -95,36 +107,55 @@ class StreamCaptureTest {
     @Test fun dropAfterDataRetriesThenStreamLost() = runTest {
         var n = 0
         route = { if (n++ == 0) body(bytes(MiB, 1)) else MockResponse().setResponseCode(503) }
-        assertEquals(CaptureEnd.StreamLost, run("/live/1.ts"))
+        val end = run("/live/1.ts") as CaptureEnd.StreamLost
+        assertEquals(503, end.failure.httpCode)
+        assertEquals(CapturePhase.DIRECT_STREAM, end.failure.phase)
+        assertEquals(RetryCategory.TRANSIENT, end.failure.retryCategory)
         assertEquals(MiB, out.size())
         assertTrue(now in 60_000L..80_000L)
     }
 
     @Test fun firstRequestErrorIsRefused() = runTest {
         route = { MockResponse().setResponseCode(403) }
-        assertEquals(CaptureEnd.Refused(403), run("/live/1.ts"))
+        val end = run("/live/1.ts") as CaptureEnd.Refused
+        assertEquals(403, end.code)
+        assertEquals(403, end.failure?.httpCode)
+        assertEquals(RetryCategory.NEVER, end.retryCategory)
+    }
+
+    @Test fun onlyTransientHttpFailuresAreRetryable() = runTest {
+        for (code in listOf(401, 403, 404, 429, 503)) {
+            route = { MockResponse().setResponseCode(code) }
+            val end = run("/hls/index.m3u8") as CaptureEnd.Refused
+            assertEquals(code, end.failure?.httpCode)
+            assertEquals(code == 429 || code == 503, end.retryCategory == RetryCategory.TRANSIENT)
+        }
     }
 
     @Test fun emptyFirstResponseIsRefused() = runTest {
         route = { MockResponse().setBody("") }
-        assertEquals(CaptureEnd.Refused(null), run("/live/1.ts"))
+        val end = run("/live/1.ts") as CaptureEnd.Refused
+        assertEquals(null, end.code)
+        assertEquals(CapturePhase.DIRECT_STREAM, end.failure?.phase)
     }
 
     @Test fun noSpaceOnWriteIsStorageFull() = runTest {
         route = { body(bytes(MiB, 1)) }
         val full = object : OutputStream() { override fun write(b: Int) = throw IOException("write failed: ENOSPC (No space left on device)") }
-        assertEquals(CaptureEnd.StorageFull, run("/live/1.ts", sink = full))
+        assertStorageFull(run("/live/1.ts", sink = full))
     }
 
     @Test fun otherWriteErrorIsWriteError() = runTest {
         route = { body(bytes(MiB, 1)) }
         val bad = object : OutputStream() { override fun write(b: Int) = throw IOException("Share went away") }
-        assertEquals(CaptureEnd.WriteError("Share went away"), run("/live/1.ts", sink = bad))
+        val end = run("/live/1.ts", sink = bad) as CaptureEnd.StorageError
+        assertEquals(CapturePhase.STORAGE, end.failure.phase)
+        assertEquals(RetryCategory.NEVER, end.retryCategory)
     }
 
     @Test fun lowFreeSpaceIsStorageFull() = runTest {
         route = { body(bytes(MiB, 1)) }
-        assertEquals(CaptureEnd.StorageFull, run("/live/1.ts", free = { 10L * MiB }))
+        assertStorageFull(run("/live/1.ts", free = { 10L * MiB }))
     }
 
     @Test fun mpdIsUnsupported() = runTest {
@@ -143,7 +174,8 @@ class StreamCaptureTest {
     @Test fun hlsAppendsNewSegmentsOnceEach() = runTest {
         var polls = 0
         route = { r -> segment(r) ?: MockResponse().setBody(if (polls++ == 0) media(1L..3) else media(2L..4, ended = true)) }
-        assertEquals(CaptureEnd.StreamLost, run("/hls/index.m3u8")) // ENDLIST after data: the channel stopped
+        val end = run("/hls/index.m3u8") as CaptureEnd.StreamLost // ENDLIST after data: the channel stopped
+        assertEquals(CapturePhase.PLAYLIST, end.failure.phase)
         assertArrayEquals((1..4).map { bytes(1000, it) }.reduce(ByteArray::plus), out.toByteArray())
     }
 
@@ -155,7 +187,7 @@ class StreamCaptureTest {
                 else -> MockResponse().setResponseCode(404)
             }
         }
-        assertEquals(CaptureEnd.StreamLost, run("/hls/master.m3u8"))
+        assertTrue(run("/hls/master.m3u8") is CaptureEnd.StreamLost)
         assertEquals("/hls/hi/s5.ts", server.takeRequests().last())
     }
 
@@ -192,7 +224,8 @@ class StreamCaptureTest {
                 else -> MockResponse().setResponseCode(404)
             }
         }
-        assertEquals(CaptureEnd.StreamLost, run("/live/x.m3u8"))
+        val end = run("/live/x.m3u8") as CaptureEnd.StreamLost
+        assertEquals("HLS playlist ended", end.failure.safeMessage)
         assertArrayEquals(bytes(1000, 1) + bytes(1000, 2), out.toByteArray())
     }
 
@@ -216,4 +249,11 @@ class StreamCaptureTest {
     }
 
     private fun MockWebServer.takeRequests(): List<String> = generateSequence { takeRequest(0, java.util.concurrent.TimeUnit.SECONDS)?.path }.toList()
+
+    private fun assertStorageFull(end: CaptureEnd) {
+        val failure = end as CaptureEnd.StorageError
+        assertTrue(failure.full)
+        assertEquals(CapturePhase.STORAGE, failure.failure.phase)
+        assertEquals(RetryCategory.NEVER, failure.retryCategory)
+    }
 }

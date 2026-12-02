@@ -13,11 +13,12 @@ import java.io.FilterOutputStream
 import java.io.OutputStream
 
 /**
- * One recording from start to its final row. [otherStreams]: another stream of this app was open at the start (a
- * refusal then means the provider allows no second one). Stopping = cancelling the caller; what was saved is kept.
+ * One recording from start to its final row. [otherStreams] records whether another app stream was open at the start.
+ * Stopping = cancelling the caller; what was saved is kept.
  */
 suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, capture: StreamCapture, otherStreams: () -> Boolean,
-                         now: () -> Long = System::currentTimeMillis, resolve: suspend (String) -> String = { it }): RecStatus {
+                         now: () -> Long = System::currentTimeMillis, resolve: suspend (String) -> String = { it },
+                         onRetryCategory: (RetryCategory) -> Unit = {}): RecStatus {
     val dao = db.recordingDao()
     val row = dao.get(id) ?: return RecStatus.FAILED
     suspend fun finish(status: RecStatus, reason: String?, location: String?, bytes: Long): RecStatus {
@@ -33,6 +34,7 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     val link = try { resolve(ch.streamUrl) } catch (e: CancellationException) { throw e } catch (e: Exception) {
         return finish(RecStatus.FAILED, "Failed — ${e.message ?: "no stream link"}", null, 0)
     }
+    val request = streamRequest(link, p.userAgent, p.login())
     val others = otherStreams()
     val (location, raw) = try {
         store.create(recordingFileName(row.channelName, row.title, now()))
@@ -42,36 +44,54 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         return finish(RecStatus.FAILED, "Failed — couldn't save to ${store.kind.label()}: ${e.message}", null, 0)
     }
     val out = Counting(raw)
-    dao.update(row.copy(status = RecStatus.RECORDING, actualStart = now(), storage = store.kind, location = location))
+    try {
+        dao.update(row.copy(status = RecStatus.RECORDING, actualStart = now(), storage = store.kind, location = location))
+    } catch (e: Exception) {
+        val closeFailure = withContext(NonCancellable) { finishRecordingOutput(out) }
+        if (closeFailure != null) Log.w(TAG, "couldn't close recording output after database failure: ${closeFailure::class.simpleName}")
+        throw e
+    }
+    var writerFinalized = false
+    var writerFailure: CaptureEnd? = null
     suspend fun done(status: RecStatus, reason: String?): RecStatus {
-        val closeFailure = finishRecordingOutput(out)
-        val finalStatus = if (closeFailure != null) RecStatus.STOPPED else status
-        val finalReason = when (val failure = closeFailure) {
-            CaptureEnd.StorageFull -> "Stopped — storage full"
-            is CaptureEnd.WriteError -> "Stopped — ${failure.message}"
-            else -> reason
-        }
-        if (out.count == 0L) { runCatching { store.delete(location) }; return finish(finalStatus, finalReason, null, 0) }
-        return finish(finalStatus, finalReason, location, out.count)
+        if (out.count == 0L) { runCatching { store.delete(location) }; return finish(status, reason, null, 0) }
+        return finish(status, reason, location, out.count)
     }
     return try {
-        val end = capture.capture(streamRequest(link, p.userAgent, p.login()), out, row.scheduledEnd, store::freeBytes) { b ->
-            runBlocking { dao.setBytes(id, b) }
-        }
+        val end = capture.capture(request, out, row.scheduledEnd, store::freeBytes,
+            onBytes = { b -> runBlocking { dao.setBytes(id, b) } },
+            onWriterFinalized = { failure -> writerFinalized = true; writerFailure = failure })
+        onRetryCategory(end.retryCategory)
         when (end) {
             CaptureEnd.Finished -> done(RecStatus.DONE, null)
-            CaptureEnd.StreamLost -> done(RecStatus.STOPPED, "Stopped — stream lost")
-            is CaptureEnd.Refused -> done(RecStatus.FAILED, if (others) "Failed — provider refused a second stream"
-                else "Failed — the channel didn't start" + (end.code?.let { " (HTTP $it)" } ?: ""))
+            is CaptureEnd.StreamLost -> done(RecStatus.STOPPED, "Stopped — stream lost (${end.failure.displayCause()})")
+            is CaptureEnd.Refused -> {
+                val cause = end.failure?.displayCause() ?: end.code?.let { "HTTP $it" }
+                done(RecStatus.FAILED, if (others) {
+                    "Failed — another app stream was open" + (cause?.let { "; $it" } ?: "")
+                } else {
+                    "Failed — the channel didn't start" + (cause?.let { " ($it)" } ?: "")
+                })
+            }
             CaptureEnd.StorageFull -> done(RecStatus.STOPPED, "Stopped — storage full")
-            is CaptureEnd.WriteError -> done(RecStatus.STOPPED, "Stopped — ${end.message}")
+            is CaptureEnd.WriteError -> done(RecStatus.STOPPED, "Stopped — storage write failed")
+            is CaptureEnd.StorageError -> done(RecStatus.STOPPED,
+                if (end.full) "Stopped — storage full" else end.failure.storageReason())
             is CaptureEnd.Unsupported -> done(RecStatus.FAILED, "This channel can't be recorded (${end.why})")
         }
     } catch (e: CancellationException) {
         withContext(NonCancellable) {
             // Stopped at (or after) its end, e.g. handed over to the next programme on the channel: that's a finished one.
             val endedNormally = (dao.get(id)?.scheduledEnd ?: Long.MAX_VALUE) <= now() + 1_000
-            done(if (endedNormally) RecStatus.DONE else RecStatus.STOPPED, null)
+            val closeFailure = if (writerFinalized) writerFailure else finishRecordingOutput(out)
+            if (closeFailure != null) done(RecStatus.STOPPED, closeFailure.storageReason())
+            else done(if (endedNormally) RecStatus.DONE else RecStatus.STOPPED, null)
+        }
+        throw e
+    } catch (e: Exception) {
+        if (!writerFinalized) {
+            val closeFailure = withContext(NonCancellable) { finishRecordingOutput(out) }
+            if (closeFailure != null) Log.w(TAG, "couldn't close recording output after capture failure: ${closeFailure::class.simpleName}")
         }
         throw e
     }
@@ -109,8 +129,18 @@ internal suspend fun prepareRecordingPart(id: Long, db: AppDatabase, now: Long) 
         actualStart = null, actualEnd = null, positionMs = 0, statusReason = null))
 }
 
-internal fun retryRecording(reason: String?): Boolean {
-    val text = reason.orEmpty().lowercase(java.util.Locale.ROOT)
-    if (listOf("storage full", "disk_full", "enospc", "access_denied", "permission", "logon_failure").any { it in text }) return false
-    return listOf("stream lost", "timeout", "timed out", "connection", "socket", "network", "broken pipe", "disconnected", "end of file").any { it in text }
+internal fun retryRecording(category: RetryCategory): Boolean = category == RetryCategory.TRANSIENT
+
+private fun CaptureFailure.displayCause(): String = httpCode?.let { "HTTP $it" }
+    ?: exceptionType?.let { "$it: $safeMessage" }
+    ?: safeMessage
+
+private fun CaptureEnd.storageReason(): String = when (this) {
+    CaptureEnd.StorageFull -> "Stopped — storage full"
+    is CaptureEnd.WriteError -> "Stopped — storage write failed"
+    is CaptureEnd.StorageError -> if (full) "Stopped — storage full" else failure.storageReason()
+    else -> "Stopped — storage write failed"
 }
+
+private fun CaptureFailure.storageReason(): String =
+    "Stopped — ${exceptionType ?: "Storage error"}: $safeMessage"

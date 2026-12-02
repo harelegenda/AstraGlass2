@@ -139,10 +139,8 @@ class RecordingTest {
     }
 
     @Test fun retriesOnlyTransientFailures() {
-        assertTrue(retryRecording("Stopped \u2014 stream lost"))
-        assertTrue(retryRecording("Failed \u2014 connection timed out"))
-        assertFalse(retryRecording("Stopped \u2014 storage full"))
-        assertFalse(retryRecording("STATUS_ACCESS_DENIED"))
+        assertTrue(retryRecording(RetryCategory.TRANSIENT))
+        assertFalse(retryRecording(RetryCategory.NEVER))
     }
     private fun deletionRepo(scope: kotlinx.coroutines.CoroutineScope) = RecordingRepository(
         db, settings = { org.imdtv.iptvtv.data.settings.AppSettings() },

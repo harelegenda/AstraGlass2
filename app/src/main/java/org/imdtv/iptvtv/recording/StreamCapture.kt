@@ -1,13 +1,23 @@
 package org.imdtv.iptvtv.recording
 
 import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedSendChannelException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -15,20 +25,44 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import org.imdtv.iptvtv.data.source.StreamRequest
+import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ConnectException
+import java.net.ProtocolException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.util.concurrent.atomic.AtomicReference
 
-/** How a capture ended. Stopping is coroutine cancellation (the file is flushed first). */
+enum class CapturePhase { PLAYLIST, SEGMENT, DIRECT_STREAM, STORAGE }
+
+enum class RetryCategory { NEVER, TRANSIENT }
+
+data class CaptureFailure(
+    val phase: CapturePhase,
+    val httpCode: Int? = null,
+    val exceptionType: String? = null,
+    val safeMessage: String,
+    val retryCategory: RetryCategory,
+)
+
+/** How a capture ended. Stopping is coroutine cancellation; the writer is drained before it propagates. */
 sealed interface CaptureEnd {
-    /** The deadline was reached. */
+    val retryCategory: RetryCategory
+        get() = when (this) {
+            is StreamLost -> failure.retryCategory
+            is Refused -> failure?.retryCategory ?: RetryCategory.NEVER
+            is StorageError -> failure.retryCategory
+            else -> RetryCategory.NEVER
+        }
+
     data object Finished : CaptureEnd
-    /** No data for the retry window after data had flowed, or the HLS stream ended. */
-    data object StreamLost : CaptureEnd
-    /** The first request failed or closed before any data. */
-    data class Refused(val code: Int?) : CaptureEnd
+    data class StreamLost(val failure: CaptureFailure) : CaptureEnd
+    data class Refused(val code: Int?, val failure: CaptureFailure? = null) : CaptureEnd
     data object StorageFull : CaptureEnd
     data class WriteError(val message: String) : CaptureEnd
+    data class StorageError(val failure: CaptureFailure, val full: Boolean = false) : CaptureEnd
     data class Unsupported(val why: String) : CaptureEnd
 }
 
@@ -44,17 +78,29 @@ class StreamCapture(
 ) {
     private class WriteFailed(val end: CaptureEnd) : Exception()
     private class Ended(val end: CaptureEnd) : Exception()
+    private class CaptureIOException(val failure: CaptureFailure) : IOException(failure.safeMessage)
 
-    suspend fun capture(req: StreamRequest, out: OutputStream, deadline: Long, freeBytes: () -> Long?, onBytes: (Long) -> Unit): CaptureEnd =
+    suspend fun capture(
+        req: StreamRequest,
+        out: OutputStream,
+        deadline: Long,
+        freeBytes: () -> Long?,
+        onWriterFinalized: (CaptureEnd?) -> Unit = {},
+        onBytes: (Long) -> Unit,
+    ): CaptureEnd =
         withContext(Dispatchers.IO) {
-            if (req.url.substringBefore('?').endsWith(".mpd", ignoreCase = true)) return@withContext CaptureEnd.Unsupported("DASH")
-            val w = Writer(out, freeBytes, onBytes)
-            var hls: HttpUrl? = null // the media playlist, once known
-            val seq = Seq() // outlives a failed poll, so segments already written are not appended again
+            val activeCall = AtomicReference<Call?>()
+            val w = Writer(out, freeBytes, onBytes) { activeCall.get()?.cancel() }
+            var phase = if (req.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
+                CapturePhase.PLAYLIST else CapturePhase.DIRECT_STREAM
+            var hls: HttpUrl? = null
+            val seq = Seq()
             var failingSince: Long? = null
             var backoff = 1_000L
             var finalFailure: CaptureEnd? = null
             val result = try {
+                if (req.url.substringBefore('?').endsWith(".mpd", ignoreCase = true))
+                    throw Ended(CaptureEnd.Unsupported("DASH"))
                 while (true) {
                     currentCoroutineContext().ensureActive()
                     if (clock() >= deadline) throw Ended(CaptureEnd.Finished)
@@ -62,79 +108,113 @@ class StreamCapture(
                         val before = w.total
                         val playlist = hls
                         if (playlist == null) {
-                            val parsed = fetch(req, req.url.toHttpUrl()) { r ->
-                                if (!r.isSuccessful) throw if (w.total == 0L) Ended(CaptureEnd.Refused(r.code)) else IOException("HTTP ${r.code}")
+                            phase = if (req.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
+                                CapturePhase.PLAYLIST else CapturePhase.DIRECT_STREAM
+                            val parsed = fetch(req, req.url.toHttpUrl(), phase, activeCall) { r ->
+                                if (!r.isSuccessful) throw responseFailure(phase, r.code, w.accepted == 0L)
                                 val body = r.body!!.source()
                                 body.request(16)
                                 if (body.buffer.snapshot().utf8().removePrefix("\uFEFF").startsWith("#EXTM3U")) {
+                                    phase = CapturePhase.PLAYLIST
                                     parseHls(body.readUtf8(), r.request.url)?.let { it to r.request.url }
                                 } else {
+                                    phase = CapturePhase.DIRECT_STREAM
                                     copy(body.inputStream(), w, deadline)
                                     if (clock() < deadline) {
-                                        if (w.total == 0L) throw Ended(CaptureEnd.Refused(null))
-                                        throw IOException("stream closed")
+                                        val failure = CaptureFailure(
+                                            CapturePhase.DIRECT_STREAM, exceptionType = EOFException::class.java.simpleName,
+                                            safeMessage = "Unexpected EOF", retryCategory = RetryCategory.TRANSIENT,
+                                        )
+                                        if (w.accepted == 0L) throw Ended(CaptureEnd.Refused(null, failure))
+                                        throw CaptureIOException(failure)
                                     }
                                     null
                                 }
                             }
                             when (val p = parsed?.first) {
-                                is Hls.Master -> hls = p.variants.maxBy { it.bandwidth }.url
-                                is Hls.Media -> { hls = parsed.second; appendMedia(p, req, w, seq, deadline) }
+                                is Hls.Master -> { phase = CapturePhase.PLAYLIST; hls = p.variants.maxBy { it.bandwidth }.url }
+                                is Hls.Media -> { phase = CapturePhase.PLAYLIST; hls = parsed.second; appendMedia(p, req, w, seq, deadline, activeCall) { phase = it } }
                                 null -> Unit
                             }
                         } else {
-                            val media = fetch(req, playlist) { r ->
-                                if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-                                parseHls(r.body!!.string(), r.request.url) as? Hls.Media ?: throw IOException("not a media playlist")
+                            phase = CapturePhase.PLAYLIST
+                            val media = fetch(req, playlist, phase, activeCall) { r ->
+                                if (!r.isSuccessful) throw responseFailure(phase, r.code, w.accepted == 0L)
+                                parseHls(r.body!!.string(), r.request.url) as? Hls.Media
+                                    ?: throw IOException("Invalid HLS media playlist")
                             }
-                            appendMedia(media, req, w, seq, deadline)
+                            appendMedia(media, req, w, seq, deadline, activeCall) { phase = it }
                             if (clock() < deadline) sleep((media.targetSec * 500L).coerceIn(1_000, 6_000))
                         }
                         if (w.total > before) { failingSince = null; backoff = 1_000 }
                     } catch (e: IOException) {
-                        if (w.total == 0L) throw Ended(CaptureEnd.Refused(null))
-                        hls = null // the media/token URL may have expired: retry from the original URL
+                        w.throwIfFailed()
+                        val failure = (e as? CaptureIOException)?.failure ?: ioFailure(phase, e)
+                        if (w.accepted == 0L) throw Ended(CaptureEnd.Refused(failure.httpCode, failure))
+                        hls = null
                         val since = failingSince ?: clock().also { failingSince = it }
-                        if (clock() - since >= retryForMs) throw Ended(CaptureEnd.StreamLost)
-                        Log.i(TAG, "stream dropped, retrying: ${e.message}")
-                        sleep(backoff); backoff = (backoff * 2).coerceAtMost(10_000)
+                        if (clock() - since >= retryForMs) throw Ended(CaptureEnd.StreamLost(failure))
+                        Log.i(TAG, "stream dropped: ${failure.summary()}")
+                        sleep(backoff)
+                        backoff = (backoff * 2).coerceAtMost(10_000)
                     }
                 }
                 @Suppress("UNREACHABLE_CODE") CaptureEnd.Finished
             } catch (e: Ended) {
                 e.end
-            } catch (e: StorageFailure) {
-                e.end
             } catch (e: WriteFailed) {
                 e.end
+            } catch (e: StorageFailure) {
+                storageEnd(e.end)
             } finally {
-                try { storageIo { out.flush() } } catch (e: StorageFailure) { finalFailure = e.end }
+                finalFailure = withContext(kotlinx.coroutines.NonCancellable) { w.finish() }
+                onWriterFinalized(finalFailure)
             }
-            if (result == CaptureEnd.StorageFull) result else finalFailure ?: result
+            when {
+                result is CaptureEnd.StorageError || result == CaptureEnd.StorageFull -> result
+                finalFailure != null -> finalFailure!!
+                else -> result
+            }
         }
 
     private class Seq(var last: Long = -1L)
 
     /** Appends the segments after [seq]; updates it after each segment written. */
-    private suspend fun appendMedia(m: Hls.Media, req: StreamRequest, w: Writer, seq: Seq, deadline: Long) {
+    private suspend fun appendMedia(
+        m: Hls.Media,
+        req: StreamRequest,
+        w: Writer,
+        seq: Seq,
+        deadline: Long,
+        activeCall: AtomicReference<Call?>,
+        setPhase: (CapturePhase) -> Unit,
+    ) {
         m.unsupported?.let { throw Ended(CaptureEnd.Unsupported(it)) }
         val newest = m.firstSeq + m.segments.size - 1
-        // The encoder restarted (sequence went backwards): take the new numbering from its start.
         if (seq.last > newest) seq.last = m.firstSeq - 1
         m.segments.forEachIndexed { i, url ->
             val n = m.firstSeq + i
             if (n <= seq.last) return@forEachIndexed
             if (clock() >= deadline) return
-            fetch(req, url) { r ->
+            setPhase(CapturePhase.SEGMENT)
+            fetch(req, url, CapturePhase.SEGMENT, activeCall) { r ->
                 if (r.isSuccessful) copy(r.body!!.byteStream(), w, Long.MAX_VALUE)
-                else Log.i(TAG, "segment skipped: HTTP ${r.code}") // gone already: skip it rather than stall
+                else Log.i(TAG, "segment skipped: HTTP ${r.code}")
             }
             seq.last = n
+            setPhase(CapturePhase.PLAYLIST)
         }
-        if (m.ended) throw Ended(if (w.total == 0L) CaptureEnd.Refused(null) else CaptureEnd.StreamLost)
+        if (m.ended) {
+            val failure = CaptureFailure(
+                phase = CapturePhase.PLAYLIST,
+                safeMessage = "HLS playlist ended",
+                retryCategory = if (w.accepted == 0L) RetryCategory.NEVER else RetryCategory.TRANSIENT,
+            )
+            throw Ended(if (w.accepted == 0L) CaptureEnd.Refused(null, failure) else CaptureEnd.StreamLost(failure))
+        }
     }
 
-    private fun copy(input: InputStream, w: Writer, deadline: Long) {
+    private suspend fun copy(input: InputStream, w: Writer, deadline: Long) {
         val buf = ByteArray(64 * 1024)
         while (clock() < deadline) {
             val n = input.read(buf)
@@ -144,45 +224,204 @@ class StreamCapture(
     }
 
     @OptIn(InternalCoroutinesApi::class)
-    /** Runs [use] on the response; a stop (cancellation) cancels the call so a blocked read returns at once. */
-    private suspend fun <T> fetch(req: StreamRequest, url: HttpUrl, use: (Response) -> T): T {
-        val call: Call = http.newCall(Request.Builder().url(url).apply { req.headers.forEach { (k, v) -> header(k, v) } }.build())
+    /** Runs [use] on the response; a stop cancels the call so a blocked read returns at once. */
+    private suspend fun <T> fetch(
+        req: StreamRequest,
+        url: HttpUrl,
+        phase: CapturePhase,
+        activeCall: AtomicReference<Call?>,
+        use: suspend (Response) -> T,
+    ): T {
+        val call = http.newCall(Request.Builder().url(url).apply { req.headers.forEach { (k, v) -> header(k, v) } }.build())
+        activeCall.set(call)
         val handle = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) { call.cancel() }
         try {
-            return call.execute().use(use)
+            return call.execute().use { response -> use(response) }
         } catch (e: IOException) {
-            currentCoroutineContext().ensureActive() // cancelled: surface as cancellation, not a stream drop
-            throw e
+            currentCoroutineContext().ensureActive()
+            if (e is CaptureIOException) throw e
+            throw CaptureIOException(ioFailure(phase, e))
         } finally {
+            activeCall.compareAndSet(call, null)
             handle?.dispose()
         }
     }
 
-    private class Writer(private val out: OutputStream, private val freeBytes: () -> Long?, private val onBytes: (Long) -> Unit) {
-        var total = 0L
+    private inner class Writer(
+        private val out: OutputStream,
+        private val freeBytes: () -> Long?,
+        private val onBytes: (Long) -> Unit,
+        private val cancelCall: () -> Unit,
+    ) {
+        private val queue = Channel<ByteArray>(QUEUE_CAPACITY)
+        private val failure = CompletableDeferred<CaptureEnd>()
+        private val completed = CompletableDeferred<CaptureEnd?>()
+        private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        @Volatile var total = 0L
+            private set
+        @Volatile var accepted = 0L
             private set
         private var checkedBlock = -1L
-
-        fun write(buf: ByteArray, n: Int) {
-            val block = total / SPACE_CHECK
-            if (block != checkedBlock) {
-                checkedBlock = block
-                freeBytes()?.let { if (it < MIN_FREE) throw WriteFailed(CaptureEnd.StorageFull) }
+        private val worker = workerScope.launch {
+            var end: CaptureEnd? = null
+            try {
+                for (block in queue) writeBlock(block)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: StorageFailure) {
+                end = storageEnd(e.end)
+                signalFailure(end)
+            } catch (e: WriteFailedException) {
+                end = storageEnd(e.end)
+                signalFailure(end)
+            } catch (e: Exception) {
+                end = CaptureEnd.StorageError(CaptureFailure(
+                    phase = CapturePhase.STORAGE,
+                    exceptionType = e.javaClass.simpleName,
+                    safeMessage = "Writer worker failed",
+                    retryCategory = RetryCategory.NEVER,
+                ))
+                signalFailure(end)
+            } finally {
+                try {
+                    storageIo { out.flush() }
+                } catch (e: StorageFailure) {
+                    end = chooseStorageFailure(end, storageEnd(e.end))
+                }
+                try {
+                    storageIo { out.close() }
+                } catch (e: StorageFailure) {
+                    end = chooseStorageFailure(end, storageEnd(e.end))
+                }
+                if (end != null) signalFailure(end)
+                completed.complete(end)
+                workerScope.cancel()
             }
-            storageIo { out.write(buf, 0, n) }
+        }
+
+        suspend fun write(buffer: ByteArray, length: Int) {
+            if (failure.isCompleted) throw WriteFailed(failure.await())
+            val block = buffer.copyOf(length)
+            try {
+                select<Unit> {
+                    queue.onSend(block) {}
+                    failure.onAwait { throw WriteFailed(it) }
+                }
+                accepted += length
+            } catch (e: ClosedSendChannelException) {
+                throw WriteFailed(failure.await())
+            }
+        }
+
+        suspend fun throwIfFailed() {
+            if (failure.isCompleted) throw WriteFailed(failure.await())
+        }
+
+        suspend fun finish(): CaptureEnd? {
+            queue.close()
+            val drained = withTimeoutOrNull(WRITER_FINISH_TIMEOUT_MS) {
+                worker.join()
+                true
+            } ?: false
+            if (!drained) {
+                val timedOut = CaptureEnd.StorageError(CaptureFailure(
+                    phase = CapturePhase.STORAGE,
+                    exceptionType = "WriterTimeout",
+                    safeMessage = "Writer drain timed out",
+                    retryCategory = RetryCategory.NEVER,
+                ))
+                signalFailure(timedOut)
+                worker.cancel()
+                workerScope.cancel()
+                return timedOut
+            }
+            return completed.await()
+        }
+
+        private fun writeBlock(block: ByteArray) {
+            val spaceBlock = total / SPACE_CHECK
+            if (spaceBlock != checkedBlock) {
+                checkedBlock = spaceBlock
+                freeBytes()?.let {
+                    if (it < MIN_FREE) throw WriteFailedException(CaptureEnd.StorageFull)
+                }
+            }
+            try {
+                storageIo { out.write(block, 0, block.size) }
+            } catch (e: StorageFailure) {
+                throw e
+            }
             val before = total
-            total += n
+            total += block.size
             if (total / MIB != before / MIB) {
                 storageIo { out.flush() }
                 onBytes(total)
             }
         }
+
+        private fun signalFailure(end: CaptureEnd?) {
+            if (end != null && failure.complete(end)) {
+                queue.cancel()
+                cancelCall()
+            }
+        }
     }
+
+    private class WriteFailedException(val end: CaptureEnd) : Exception()
+
+    private fun responseFailure(phase: CapturePhase, code: Int, hasData: Boolean): Exception {
+        val failure = CaptureFailure(
+            phase = phase,
+            httpCode = code,
+            safeMessage = "HTTP $code",
+            retryCategory = if (retryableHttp(code)) RetryCategory.TRANSIENT else RetryCategory.NEVER,
+        )
+        return if (!hasData) Ended(CaptureEnd.Refused(code, failure)) else CaptureIOException(failure)
+    }
+
+    private fun ioFailure(phase: CapturePhase, error: IOException): CaptureFailure {
+        val message = when (error) {
+            is SocketTimeoutException -> "Socket timeout"
+            is EOFException -> "Unexpected EOF"
+            is ConnectException -> "Connection failed"
+            is ProtocolException -> "HTTP protocol failure"
+            is SocketException -> "Network connection failed"
+            else -> "I/O failure"
+        }
+        return CaptureFailure(phase, exceptionType = error.javaClass.simpleName, safeMessage = message,
+            retryCategory = RetryCategory.TRANSIENT)
+    }
+
+    private fun storageEnd(end: CaptureEnd): CaptureEnd.StorageError = when (end) {
+        CaptureEnd.StorageFull -> CaptureEnd.StorageError(CaptureFailure(
+            CapturePhase.STORAGE, exceptionType = "StorageFailure", safeMessage = "Storage full",
+            retryCategory = RetryCategory.NEVER,
+        ), full = true)
+        is CaptureEnd.WriteError -> CaptureEnd.StorageError(CaptureFailure(
+            CapturePhase.STORAGE, exceptionType = "StorageFailure", safeMessage = "Storage write failed",
+            retryCategory = RetryCategory.NEVER,
+        ))
+        is CaptureEnd.StorageError -> end
+        else -> CaptureEnd.StorageError(CaptureFailure(
+            CapturePhase.STORAGE, exceptionType = "StorageFailure", safeMessage = "Storage write failed",
+            retryCategory = RetryCategory.NEVER,
+        ))
+    }
+
+    private fun chooseStorageFailure(old: CaptureEnd?, next: CaptureEnd.StorageError): CaptureEnd =
+        if (old is CaptureEnd.StorageError && old.full) old else next
+
+    private fun retryableHttp(code: Int) = code == 408 || code == 425 || code == 429 || code in 500..599
+
+    private fun CaptureFailure.summary(): String = httpCode?.let { "HTTP $it" }
+        ?: listOfNotNull(exceptionType, safeMessage).joinToString(": ")
 
     private companion object {
         const val TAG = "IptvRecord"
         const val MIB = 1L shl 20
         const val SPACE_CHECK = 32 * MIB
         const val MIN_FREE = 64 * MIB
+        const val QUEUE_CAPACITY = 16
+        const val WRITER_FINISH_TIMEOUT_MS = 65_000L
     }
 }

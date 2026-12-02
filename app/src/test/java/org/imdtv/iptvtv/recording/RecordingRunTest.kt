@@ -88,7 +88,7 @@ class RecordingRunTest {
         }
         assertEquals(RecStatus.STOPPED, run(id))
         val r = db.recordingDao().get(id)!!
-        assertEquals("Stopped — stream lost", r.statusReason); assertEquals(MiB.toLong(), r.bytes); assertTrue(File(r.location!!).exists())
+        assertEquals("Stopped — stream lost (HTTP 503)", r.statusReason); assertEquals(MiB.toLong(), r.bytes); assertTrue(File(r.location!!).exists())
     }
 
     @Test fun refusedFirstRequestFailsAndLeavesNoFile() = runTest {
@@ -96,7 +96,7 @@ class RecordingRunTest {
         server.enqueue(MockResponse().setResponseCode(403))
         assertEquals(RecStatus.FAILED, run(id, others = true))
         val r = db.recordingDao().get(id)!!
-        assertEquals("Failed — provider refused a second stream", r.statusReason); assertNull(r.location)
+        assertEquals("Failed — another app stream was open; HTTP 403", r.statusReason); assertNull(r.location)
         assertEquals(0, File(tmp.root, "rec").listFiles().orEmpty().size)
     }
 

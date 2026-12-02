@@ -81,7 +81,9 @@ private val FIXED_REASONS = mapOf(
 )
 private val DRM_REASON = Regex("This channel uses DRM \\((.*)\\) and can't be recorded")
 private val UNSUPPORTED_REASON = Regex("This channel can't be recorded \\((.*)\\)")
-private val NO_START_REASON = Regex("Failed — the channel didn't start( \\(HTTP (\\d+)\\))?")
+private val NO_START_REASON = Regex("Failed — the channel didn't start(?: \\((.*)\\))?")
+private val STREAM_LOST_DETAILS = Regex("Stopped — stream lost \\((.*)\\)")
+private val OTHER_STREAMS_REASON = Regex("Failed — another app stream was open(?:; (.*))?")
 private val SAVE_REASON = Regex("Failed — couldn't save to (internal storage|the USB drive|the network share): (.*)")
 
 /** A stored reason in the current language; one with no translation (an error message from the system) is shown as it is. */
@@ -89,9 +91,19 @@ fun recordingReason(context: Context, reason: String): String {
     FIXED_REASONS[reason]?.let { return context.getString(it) }
     DRM_REASON.matchEntire(reason)?.let { return context.getString(R.string.vod_rec_reason_drm, it.groupValues[1]) }
     UNSUPPORTED_REASON.matchEntire(reason)?.let { return context.getString(R.string.vod_rec_reason_unsupported, it.groupValues[1]) }
+    STREAM_LOST_DETAILS.matchEntire(reason)?.let {
+        return "${context.getString(R.string.vod_rec_reason_stream_lost)} (${it.groupValues[1]})"
+    }
+    OTHER_STREAMS_REASON.matchEntire(reason)?.let {
+        return context.getString(R.string.vod_rec_reason_second_stream) +
+            it.groupValues[1].takeIf { detail -> detail.isNotEmpty() }?.let { detail -> " ($detail)" }.orEmpty()
+    }
     NO_START_REASON.matchEntire(reason)?.let { m ->
-        return if (m.groupValues[2].isEmpty()) context.getString(R.string.vod_rec_reason_no_start)
-        else context.getString(R.string.vod_rec_reason_no_start_http, m.groupValues[2])
+        val cause = m.groupValues[1]
+        if (cause.isEmpty()) return context.getString(R.string.vod_rec_reason_no_start)
+        val httpCode = Regex("HTTP (\\d+)").matchEntire(cause)?.groupValues?.get(1)
+        return if (httpCode != null) context.getString(R.string.vod_rec_reason_no_start_http, httpCode)
+        else "${context.getString(R.string.vod_rec_reason_no_start)} ($cause)"
     }
     SAVE_REASON.matchEntire(reason)?.let { m ->
         val store = when (m.groupValues[1]) { "internal storage" -> R.string.vod_rec_store_internal; "the USB drive" -> R.string.vod_rec_store_usb; else -> R.string.vod_rec_store_smb }

@@ -66,10 +66,12 @@ class RecordingService : Service() {
                 withContext(Dispatchers.Main) { notify(repo.running.value.values.map { it.title }) }
                 var retries = 0
                 while (true) {
+                    var retryCategory = RetryCategory.NEVER
                     val status = runRecording(id, container.db, store, StreamCapture(container.http),
-                        otherStreams = { repo.running.value.size > 1 || container.isWatching() }, resolve = container.stalkerLinks::resolve)
+                        otherStreams = { repo.running.value.size > 1 || container.isWatching() },
+                        resolve = container.stalkerLinks::resolve, onRetryCategory = { retryCategory = it })
                     val row = container.db.recordingDao().get(id) ?: break
-                    if (retries < 3 && row.scheduledEnd > System.currentTimeMillis() && retryRecording(row.statusReason)) {
+                    if (retries < 3 && row.scheduledEnd > System.currentTimeMillis() && retryRecording(retryCategory)) {
                         // Persist recovery intent before waiting so a killed process can resume it too.
                         container.db.recordingDao().update(row.copy(status = RecStatus.RECORDING))
                         kotlinx.coroutines.delay(1_000L shl retries++)
