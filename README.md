@@ -24,6 +24,10 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **Cleaner Live TV OSD:** `OK` opens a streamlined channel overlay with EPG details on top and a dedicated **Timeshift** button below; selecting it or using media rewind/fast-forward opens the standalone timeshift controls.
 - **New Astra Sage theme & Astra Autumn refinements:** added the pastel-green **Astra Sage** theme (with light/dark modes and custom accent colours) and unified **Astra Autumn** with full accent-colour focus support, a balanced light palette and clearer video previews.
 - **VOD auto-preview & episode thumbnails:** 35-second auto-previews on the home screen and series episodes, plus improved TMDB and Xtream episode artwork fallback.
+- **Ko-fi support in About:** open a QR-code popup to support AstraGlass2 development.
+- **Smoother TV Guide scrolling** and a **fullscreen video surface fix**.
+- **More reliable EPG refresh after standby.**
+- **Expanded SportsHub:** added boxing, darts and handball.
 
 ## New in 0.9.2
 
@@ -72,7 +76,7 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 Follow competitions and favourite teams, browse fixtures and results, and open available match details, standings and form. SportsHub matches events to channels in your own playlist/EPG; a fixture does not guarantee that your provider carries the broadcast.
 
-All **six sports** and their configured competitions:
+All **nine sports** and their configured competitions:
 
 | Sport | Competitions |
 |---|---|
@@ -90,6 +94,9 @@ All **six sports** and their configured competitions:
 | Ice hockey | NHL |
 | Tennis | Selected major ATP/WTA tournaments: main-draw singles, with set scores and tie-break details |
 | Motorsport | Formula 1 sessions and race results |
+| Boxing | Boxing |
+| Darts | PDC Darts |
+| Handball | Handball-Bundesliga, French LNH Division 1, EHF Champions League, EHF European League |
 
 Data comes from ESPN, OpenLigaDB (3. Liga), GOAL API (HNL/BiH), EuroLeague services and Jolpica for F1 driver/team information. Some competitions are fetched only when followed. Availability of tables, lineups and details varies by source; tennis coverage excludes qualifying and tournaments outside the configured selection. HNL/BiH requests require a configured GOAL API key.
 
