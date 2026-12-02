@@ -623,6 +623,9 @@ class PlayerManager(private val context: Context) {
     fun attach(view: PlayerView) {
         Log.i(TAG, "attach ${view.hashCode()} (was ${this.view?.hashCode()}, window ${view.isAttachedToWindow})")
         if (this.view === view) return
+        // Compose sizes the view while drawing, after the pre-draw where a SurfaceView makes its surface: on a still screen no next
+        // frame came, and full screen stayed black until a key (2 Dec). A size change asks for that frame.
+        view.videoSurfaceView?.addOnLayoutChangeListener { v, l, t, r, b, ol, ot, or, ob -> if (r - l != or - ol || b - t != ob - ot) v.post(v::invalidate) }
         attachedAt = android.os.SystemClock.elapsedRealtime()
         PlayerView.switchTargetView(player, this.view, view)
         this.view?.keepScreenOn = false
