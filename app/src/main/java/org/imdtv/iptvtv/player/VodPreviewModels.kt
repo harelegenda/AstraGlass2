@@ -17,6 +17,7 @@ data class VodPreviewRequest(
     val login: Login?,
     val startMs: Long,
     val muted: Boolean,
+    val episodeRemoteId: String? = null,
 )
 
 sealed interface PreviewStartResult {

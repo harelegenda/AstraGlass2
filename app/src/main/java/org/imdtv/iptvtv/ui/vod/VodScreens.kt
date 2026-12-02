@@ -574,10 +574,11 @@ private fun BackdropFades() {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to colors.vodBg.copy(alpha = if (colors.opaque) .2f else 0f), .75f to colors.vodBg.copy(alpha = if (colors.opaque) .85f else .6f), 1f to colors.vodBg)))
 }
 
-/** Only the standard home owns this view. TextureView supports the fade on API 25. */
+/** Shared by home and series detail; each view only displays its screen's session. TextureView supports API 25 fades. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String) {
+fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String,
+    coverTop: androidx.compose.ui.unit.Dp = 260.dp) {
     val preview by vm.previewState.collectAsState()
     val status by vm.player.previewStatus.collectAsState()
     val state = preview?.takeIf { it.target.screenId == screenId }
@@ -627,7 +628,7 @@ fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String) {
             }
             BackdropFades()
         }
-        Box(Modifier.padding(top = 260.dp).fillMaxSize().background(LocalTheme.current.colors.vodBg.copy(alpha = 1f)))
+        Box(Modifier.padding(top = coverTop).fillMaxSize().background(LocalTheme.current.colors.vodBg.copy(alpha = 1f)))
     }
 }
 
@@ -747,6 +748,23 @@ private fun Btn(text: String, modifier: Modifier = Modifier, compact: Boolean = 
 /** Movie detail (mockup 02 screen 3) and series detail with season tabs and episode cards (screen 2). */
 @Composable
 fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title: String, episode: String, startMs: Long) -> Unit, onOpen: (VodItem) -> Unit) {
+    val detailScreenId = remember(item.providerId, item.kind, item.id) { java.util.UUID.randomUUID().toString() }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(vm, lifecycle, detailScreenId) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.previewController.cancelScreen(detailScreenId)
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            vm.previewController.cancelScreen(detailScreenId)
+            vm.leaveEpisodes()
+        }
+    }
+    fun startPlayback(url: String, title: String, episode: String, startMs: Long) {
+        vm.previewController.cancelScreen(detailScreenId)
+        onPlay(url, title, episode, startMs)
+    }
     val details by vm.details.collectAsState()
     val favs by vm.favourites.collectAsState()
     val rows by vm.progress.collectAsState()
@@ -759,10 +777,16 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     // #41 Stremio: Choose source lists every link the add-ons give (Play keeps taking the first); (title, episode, start, links).
     var sources by remember { mutableStateOf<SourcePick?>(null) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    fun chooseSource(url: String, title: String, episode: String, startMs: Long) = scope.launch {
-        val links = vm.sourceChoices(url, item)
-        if (links.isEmpty()) android.widget.Toast.makeText(context, R.string.vod_stremio_no_stream, android.widget.Toast.LENGTH_LONG).show()
-        else sources = SourcePick(title, episode, startMs, links)
+    fun chooseSource(url: String, title: String, episode: String, startMs: Long) {
+        vm.previewController.cancelScreen(detailScreenId)
+        scope.launch {
+            val links = vm.sourceChoices(url, item)
+            if (links.isEmpty()) android.widget.Toast.makeText(context, R.string.vod_stremio_no_stream, android.widget.Toast.LENGTH_LONG).show()
+            else {
+                vm.previewController.cancelScreen(detailScreenId)
+                sources = SourcePick(title, episode, startMs, links)
+            }
+        }
     }
     val stremio = item.streamUrl?.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) == true || item.kind == Kind.SERIES && d?.episodes?.firstOrNull()?.streamUrl?.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) == true
     val fav = favs.any { it.id == item.id }
@@ -770,7 +794,8 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     val resolution = (d?.height ?: vm.learnedHeight(item))?.let { org.imdtv.iptvtv.player.resolutionLabel(it) }
 
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
-        Backdrop(d?.backdrop ?: item.poster)
+        if (item.kind == Kind.SERIES) VodPreviewBackdrop(d?.backdrop ?: item.poster, vm, detailScreenId, coverTop = 300.dp)
+        else Backdrop(d?.backdrop ?: item.poster)
         if (item.kind == Kind.MOVIE) {
             Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
                 Hero(item, d, Modifier, resolution = resolution)
@@ -781,9 +806,9 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
                     if (at > 0) {
-                        Btn(stringResource(R.string.vod_btn_resume_from, duration(at)), Modifier.focusRequester(play)) { item.streamUrl?.let { onPlay(it, item.name, "", at) } }
-                        Btn(stringResource(R.string.vod_btn_from_start)) { item.streamUrl?.let { onPlay(it, item.name, "", 0) } }
-                    } else Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { item.streamUrl?.let { onPlay(it, item.name, "", 0) } }
+                        Btn(stringResource(R.string.vod_btn_resume_from, duration(at)), Modifier.focusRequester(play)) { item.streamUrl?.let { startPlayback(it, item.name, "", at) } }
+                        Btn(stringResource(R.string.vod_btn_from_start)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
+                    } else Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
@@ -810,7 +835,6 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             val selectedEpisodes = eps.filter { it.season == sel }
             val initialEpisode = next?.episode?.takeIf { it.season == sel } ?: selectedEpisodes.firstOrNull()
             LaunchedEffect(item.id, sel, initialEpisode?.remoteId) { initialEpisode?.let { vm.selectEpisode(item, it.remoteId) } }
-            androidx.compose.runtime.DisposableEffect(item.id) { onDispose { vm.leaveEpisodes() } }
             val episodeList = rememberLazyListState()
             val firstEpisode = remember(item.id) { FocusRequester() }
             LaunchedEffect(item.id, sel) { episodeList.scrollToItem(0) }
@@ -822,9 +846,9 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     val ntitle = ne?.let { episodeTitle(it) }
                     if (ne == null) Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { }
                     else if (next.resume) {
-                        Btn(stringResource(R.string.vod_btn_resume_episode, ne.season, ne.number), Modifier.focusRequester(play)) { onPlay(ne.streamUrl, ntitle!!, ne.remoteId, next.startMs) }
-                        Btn(stringResource(R.string.vod_btn_from_start)) { onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
-                    } else Btn(stringResource(R.string.vod_btn_play_episode, ne.season, ne.number), Modifier.focusRequester(play)) { onPlay(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
+                        Btn(stringResource(R.string.vod_btn_resume_episode, ne.season, ne.number), Modifier.focusRequester(play)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, next.startMs) }
+                        Btn(stringResource(R.string.vod_btn_from_start)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
+                    } else Btn(stringResource(R.string.vod_btn_play_episode, ne.season, ne.number), Modifier.focusRequester(play)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     if (ne != null) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
                 }
@@ -847,7 +871,8 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     },
                 ) {
                     items(seasons, key = { it }) { s ->
-                        FocusBox(onClick = { season = s }, onFocused = { season = s }) { f ->
+                        fun selectSeason() { vm.previewController.cancelScreen(detailScreenId); season = s }
+                        FocusBox(onClick = { selectSeason() }, onFocused = { selectSeason() }) { f ->
                             Text(stringResource(R.string.vod_season_tab, s), fontSize = 11.5.sp, fontWeight = FontWeight.Medium,
                                 maxLines = 1, softWrap = false,
                                 color = if (s == sel) Color.Black else LocalTheme.current.colors.muted,
@@ -863,12 +888,32 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     horizontalArrangement = Arrangement.spacedBy(13.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 50.dp, top = 6.dp, bottom = 6.dp)) {
                     itemsIndexed(selectedEpisodes, key = { _, ep -> ep.remoteId }) { index, ep ->
+                        val instanceId = remember { posterInstances.incrementAndGet() }
+                        var actualFocus by remember { mutableStateOf(false) }
+                        val currentItem by rememberUpdatedState(item)
+                        val episodeRemoteId = ep.remoteId
+                        val reportFocus by rememberUpdatedState<(Boolean) -> Unit>({ focused ->
+                            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) &&
+                                (!focused || (menuFor == null && sources == null))) {
+                                vm.previewController.focus(PosterFocusEvent(currentItem, instanceId, focused,
+                                    episodeRemoteId = episodeRemoteId), detailScreenId)
+                            }
+                        })
+                        DisposableEffect(instanceId) {
+                            onDispose { if (actualFocus) reportFocus(false) }
+                        }
                         val r = seriesRows.find { it.episode == ep.remoteId }
-                        FocusBox(onClick = { onPlay(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) },
+                        FocusBox(onClick = { startPlayback(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) },
                             onFocused = { vm.selectEpisode(item, ep.remoteId) },
                             modifier = Modifier.width(216.dp)
                                 .then(if (index == 0) Modifier.focusRequester(firstEpisode) else Modifier)
-                                .onLongOk { menuFor = ep }) { f ->
+                                .onFocusChanged {
+                                    if (actualFocus != it.isFocused) {
+                                        actualFocus = it.isFocused
+                                        reportFocus(actualFocus)
+                                    }
+                                }
+                                .onLongOk { vm.previewController.cancelScreen(detailScreenId); menuFor = ep }) { f ->
                             Column {
                                 Box(
                                     Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
@@ -896,7 +941,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             menuFor?.let { ep ->
                 val r = seriesRows.find { it.episode == ep.remoteId }
                 val items = listOfNotNull<Pair<String, () -> Unit>>(
-                    if (r != null && !r.completed && r.positionMs > 0) stringResource(R.string.vod_menu_play_from_start) to { menuFor = null; onPlay(ep.streamUrl, episodeTitle(ep), ep.remoteId, 0) } else null,
+                    if (r != null && !r.completed && r.positionMs > 0) stringResource(R.string.vod_menu_play_from_start) to { menuFor = null; startPlayback(ep.streamUrl, episodeTitle(ep), ep.remoteId, 0) } else null,
                     if (stremio) stringResource(R.string.vod_btn_choose_source) to { menuFor = null; chooseSource(ep.streamUrl, episodeTitle(ep), ep.remoteId, resumeAt(r)) } else null,
                     if (r?.completed == true) stringResource(R.string.vod_menu_mark_unwatched) to { menuFor = null; vm.setWatched(item, false, ep.remoteId) }
                     else stringResource(R.string.vod_btn_mark_watched) to { menuFor = null; vm.setWatched(item, true, ep.remoteId) },
@@ -905,7 +950,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             }
         }
         sources?.let { pick ->
-            ContextMenu(stringResource(R.string.vod_btn_choose_source), pick.links.map { (label, url) -> label to { sources = null; onPlay(url, pick.title, pick.episode, pick.startMs) } }) { sources = null }
+            ContextMenu(stringResource(R.string.vod_btn_choose_source), pick.links.map { (label, url) -> label to { sources = null; startPlayback(url, pick.title, pick.episode, pick.startMs) } }) { sources = null }
         }
     }
 }

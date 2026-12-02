@@ -272,9 +272,14 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             val result = ensureProviderDetail(item)
             if (!current()) return null
             val episodes = (result as? ProviderDetailResult.Ready)?.detail?.episodes ?: return null
-            val ep = episodes.firstOrNull { it.season == 1 && it.number == 1 }
-                ?: episodes.filter { it.season > 0 && it.number > 0 }
-                    .minWithOrNull(compareBy<Episode> { it.season }.thenBy { it.number }) ?: return null
+            val ep = if (target.episodeRemoteId != null) {
+                // An episode card must never fall back to another episode.
+                episodes.firstOrNull { it.remoteId == target.episodeRemoteId }
+            } else {
+                episodes.firstOrNull { it.season == 1 && it.number == 1 }
+                    ?: episodes.filter { it.season > 0 && it.number > 0 }
+                        .minWithOrNull(compareBy<Episode> { it.season }.thenBy { it.number })
+            } ?: return null
             url = ep.streamUrl
             durationSecs = ep.durationSecs
         } else {
@@ -292,7 +297,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         if (!current() || !allowed) return null
         return org.imdtv.iptvtv.player.VodPreviewRequest(id, p.id, url, p.userAgent, p.login(),
             startMs = 180_000L,
-            muted = mode == org.imdtv.iptvtv.data.settings.VodPreviewMode.MUTED)
+            muted = mode == org.imdtv.iptvtv.data.settings.VodPreviewMode.MUTED,
+            episodeRemoteId = target.episodeRemoteId)
     }
 
     init {

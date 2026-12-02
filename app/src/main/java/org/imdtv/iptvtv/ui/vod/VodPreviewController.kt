@@ -14,8 +14,19 @@ import org.imdtv.iptvtv.player.PreviewStartResult
 import org.imdtv.iptvtv.player.VodPreviewRequest
 import java.util.concurrent.atomic.AtomicLong
 
-data class PosterFocusEvent(val item: VodItem?, val posterInstanceId: Long, val focused: Boolean, val areaId: String = "")
-data class VodPreviewTarget(val item: VodItem, val posterInstanceId: Long, val screenId: String, val areaId: String)
+data class PosterFocusEvent(val item: VodItem?, val posterInstanceId: Long, val focused: Boolean,
+    val areaId: String = "", val episodeRemoteId: String? = null)
+
+/** Only stable IDs participate: metadata updates must not restart the same episode. */
+data class PreviewKey(val providerId: Long, val kind: org.imdtv.iptvtv.data.model.Kind, val itemId: Long,
+    val remoteId: String, val posterInstanceId: Long, val screenId: String, val areaId: String,
+    val episodeRemoteId: String? = null)
+
+data class VodPreviewTarget(val item: VodItem, val posterInstanceId: Long, val screenId: String,
+    val areaId: String, val episodeRemoteId: String? = null) {
+    val key get() = PreviewKey(item.providerId, item.kind, item.id, item.remoteId,
+        posterInstanceId, screenId, areaId, episodeRemoteId)
+}
 enum class VodPreviewPhase { WAITING, RESOLVING, LOADING, PLAYING, FINISHED }
 data class VodPreviewState(val sessionId: PreviewSessionId, val target: VodPreviewTarget,
     val phase: VodPreviewPhase, val firstFrameRendered: Boolean = false)
@@ -46,11 +57,13 @@ class VodPreviewController(
     fun focus(event: PosterFocusEvent, screenId: String) {
         if (event.focused && event.item == null) { cancelPreview(); return }
         if (!event.focused || event.item == null) {
-            if (target?.posterInstanceId == event.posterInstanceId && target?.screenId == screenId) cancelPreview()
+            val item = event.item ?: return
+            val lost = VodPreviewTarget(item, event.posterInstanceId, screenId, event.areaId, event.episodeRemoteId)
+            if (target?.key == lost.key) cancelPreview()
             return
         }
-        val next = VodPreviewTarget(event.item, event.posterInstanceId, screenId, event.areaId)
-        if (target == next) return
+        val next = VodPreviewTarget(event.item, event.posterInstanceId, screenId, event.areaId, event.episodeRemoteId)
+        if (target?.key == next.key) return
         cancelPreview()
         target = next
         begin()
@@ -85,7 +98,7 @@ class VodPreviewController(
         val selectedMode = mode.takeIf { it != VodPreviewMode.OFF } ?: return
         val id = PreviewSessionId(sessions.incrementAndGet())
         mutableState.value = VodPreviewState(id, selected, VodPreviewPhase.WAITING)
-        fun current() = mutableState.value?.sessionId == id && target == selected && mode == selectedMode
+        fun current() = mutableState.value?.sessionId == id && target?.key == selected.key && mode == selectedMode
         job = scope.launch {
             try {
                 // Only the waiter belongs to this focus job; provider IO is ViewModel-owned.
