@@ -93,9 +93,11 @@ fun LiveOverlay(
     val logoSource by vm.logoSource.collectAsState()
     val formats by vm.player.formats.collectAsState()
     val timeshift by vm.player.timeshiftUiState.collectAsState()
+    val settings by vm.settings.collectAsState()
     val ch = channels.find { it.id == focused?.id } ?: focused ?: return
     val progs = programmes[ch.id] ?: recentProgs[ch.id].orEmpty()
     val cur = progs.firstOrNull { it.start <= now && now < it.stop }
+    val restartProgramme = cur?.takeIf { it.start > 0 }
     val next = progs.firstOrNull { it.start >= (cur?.stop ?: now) }
     val progress = cur?.let { ((now - it.start).toFloat() / (it.stop - it.start)).coerceIn(0f, 1f) }
 
@@ -145,7 +147,7 @@ fun LiveOverlay(
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val number = (ch.customNumber ?: ch.number)?.takeIf { org.imdtv.iptvtv.ui.LocalShowNumbers.current }?.let { "$it  " }.orEmpty()
                         Text(number + ch.displayName(strip), fontSize = 14.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1)
-                        if (ch.hasCatchUp) CatchUpClock(Color.White)
+                        if (ch.hasCatchUp) CatchUpClock(LocalTheme.current.colors.accent)
                         badges(formats).forEach { b ->
                             Text(b, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
                                 modifier = Modifier.border(1.dp, Color(0xB3FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
@@ -178,6 +180,20 @@ fun LiveOverlay(
                     OverlayCard(onClick = onTimeshift, width = 88.dp) {
                         Text(stringResource(R.string.ts_button), color = if (it) LocalTheme.current.colors.onFocus else Color.White,
                             fontSize = 12.sp, maxLines = 1, modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center))
+                    }
+                }
+            }
+            if (settings.catchUpOn && ch.hasCatchUp && restartProgramme != null) {
+                item(key = "restart") {
+                    OverlayCard(onClick = { vm.playCatchUp(ch, restartProgramme) }, width = 150.dp) { focused ->
+                        val colors = LocalTheme.current.colors
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
+                            .background(if (focused) colors.focus else colors.panel)
+                            .border(1.dp, if (focused) colors.focusBorder else colors.accent, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                            Text(stringResource(R.string.live_overlay_restart), color = if (focused) colors.onFocus else colors.accent,
+                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        }
                     }
                 }
             }

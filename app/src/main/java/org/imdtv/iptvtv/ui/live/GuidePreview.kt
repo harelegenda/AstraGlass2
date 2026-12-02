@@ -62,6 +62,7 @@ import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.ui.clockTime
 import org.imdtv.iptvtv.ui.duration
+import org.imdtv.iptvtv.ui.hasCatchUp
 
 /** Draws the guide background as it appears at [origin] of a [screen]-sized backdrop, into a bitmap of [size]. */
 internal fun backgroundBitmap(colors: ThemeColors, density: androidx.compose.ui.unit.Density, size: Size, origin: Offset, screenSize: Size): ImageBitmap {
@@ -172,9 +173,13 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
          /** Celestial Glass: title, meta line and description stacked across the hero's width (Sky Glass style). */ sky: Boolean = false,
          /** The channel name beside a logo that stands alone (#20); small headers already have the title there. */ showName: Boolean = false) {
     if (ch == null) return
+    val colors = LocalTheme.current.colors
     val cur = progs.firstOrNull { it.start <= at && at < it.stop }
     val later = cur != null && cur.start > now
     val aired = cur != null && cur.stop <= now // catch-up: a past programme highlighted
+    val replayAvailable = cur?.let {
+        aired && ch.hasCatchUp && it.start > 0 && it.start >= now - (ch.archiveDays ?: 0) * 86_400_000L
+    } == true
     // Medium/Small: the description sits to the right of the title instead of under it, where it wouldn't fit.
     val beside = size != HeaderSize.LARGE && !sky
     // The header's title follows Header size (Large header = large title); Title size scales the rows.
@@ -216,6 +221,10 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
             badges.forEach { b ->
                 Text(b, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
                     modifier = Modifier.border(1.dp, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.outline else Color(0xB3FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
+            }
+            if (replayAvailable) {
+                Text(stringResource(R.string.live_catchup_play_hint), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.onFocus,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(colors.accent).padding(horizontal = 6.dp, vertical = 2.dp))
             }
         }
         if (size == HeaderSize.LARGE || sky) cur?.desc?.let {

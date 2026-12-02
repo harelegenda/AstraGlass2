@@ -22,6 +22,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
@@ -153,8 +155,9 @@ fun GuideGrid(
     vm: LiveViewModel, state: GuideState, base: GridStyle, onFullScreen: (ChannelEntity) -> Unit, onLeftAtStart: () -> Unit,
     modifier: Modifier = Modifier, onUpAtTop: (() -> Unit)? = null, rows: Int = 0,
 ) {
-    val multiLine = vm.settings.collectAsState().value.multiLineGuide
-    val epg = vm.settings.collectAsState().value.epgTextSize.scale
+    val settings = vm.settings.collectAsState().value
+    val multiLine = settings.multiLineGuide
+    val epg = settings.epgTextSize.scale
     val logoSource by vm.logoSource.collectAsState()
     val display = vm.settings.collectAsState().value.guideDisplay
     val logos = logoSource.takeIf { display != org.imdtv.iptvtv.data.settings.GuideChannelDisplay.NAME }
@@ -203,7 +206,17 @@ fun GuideGrid(
     val strip by vm.strip.collectAsState()
     val marks by vm.marks.collectAsState()
     val recordingOnChannel by vm.recordingOnChannel.collectAsState()
+    val catchUpCount by vm.catchUpCount.collectAsState()
+    val catchUpOnly by vm.catchUpOnly.collectAsState()
     Column(modifier) {
+        if (settings.catchUpOn && catchUpCount > 0) {
+            Row(Modifier.fillMaxWidth().height(29.dp).padding(end = 10.dp), horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically) {
+                CatchUpFilter(stringResource(R.string.live_catchup_filter_all), active = !catchUpOnly) { vm.catchUpOnly.value = false }
+                Spacer(Modifier.width(5.dp))
+                CatchUpFilter(stringResource(R.string.live_catchup_filter_count, catchUpCount), active = catchUpOnly) { vm.catchUpOnly.value = true }
+            }
+        }
         Row(Modifier.height(25.dp).drawBehind { drawRect(Color(0x33FFFFFF), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) },
             verticalAlignment = Alignment.Bottom) {
             Text(if (windowStart - now > 12 * 3600_000) stringResource(R.string.live_later) else if (past && org.imdtv.iptvtv.ui.dayDate(windowStart) != org.imdtv.iptvtv.ui.dayDate(now)) org.imdtv.iptvtv.ui.dayDate(windowStart) else stringResource(R.string.live_today), fontSize = 13.sp * epg, fontWeight = FontWeight.SemiBold,
@@ -320,6 +333,30 @@ fun GuideGrid(
     }
 }
 
+@Composable
+private fun CatchUpFilter(label: String, active: Boolean, onClick: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    FocusBox(onClick = onClick) { focused ->
+        val background = when {
+            focused -> colors.focus
+            active -> colors.accent.copy(alpha = .16f)
+            else -> colors.cellDim
+        }
+        val foreground = when {
+            focused -> colors.onFocus
+            active -> colors.accent
+            else -> colors.text
+        }
+        Box(
+            Modifier.clip(PILL).background(background)
+                .border(1.dp, if (focused) colors.focusBorder else if (active) colors.accent else colors.outline, PILL)
+                .padding(horizontal = 9.dp, vertical = 3.dp),
+        ) {
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = foreground, maxLines = 1)
+        }
+    }
+}
+
 /**
  * Left on a guide row, on key-up so a hold can be told from a tap. A tap steps the cursor back one programme; on now, a
  * catch-up channel goes into the past, any other opens the rail (as does Left at the archive limit). Held, it opens the
@@ -424,25 +461,25 @@ private fun GuideRow(
                     Text(name, fontSize = style.sp(14f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = style.font, color = fg, maxLines = style.lines,
                         overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 6.dp).then(if (marquee) Modifier.basicMarquee(MARQUEE_TIMES) else Modifier))
-                    if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
+                    if (ch.hasCatchUp) CatchUpClock(colors.accent, Modifier.padding(start = 6.dp))
                     if (!style.numberFirst) number?.let { Text("  $it", fontSize = style.sp(12f), color = fg.copy(alpha = .85f)) }
                 } else if (logo != null) {
                     if (style.numberFirst) number?.let { Text("$it  ", fontSize = style.sp(14f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = style.font, color = fg) }
                     Box(Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp), contentAlignment = Alignment.CenterStart) {
                         org.imdtv.iptvtv.ui.ChannelLogo(ch, logo, Modifier.fillMaxSize(), fallback = nameText)
                     }
-                    if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
+                    if (ch.hasCatchUp) CatchUpClock(colors.accent, Modifier.padding(start = 6.dp))
                     if (!style.numberFirst) number?.let { Text("  $it", fontSize = style.sp(12f), color = fg.copy(alpha = .85f)) }
                 } else if (style.numberFirst) {
                     Text(listOfNotNull(number, name).joinToString("  "), fontSize = style.sp(14f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = style.font, color = fg, maxLines = style.lines,
                         overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).then(if (marquee) Modifier.basicMarquee(MARQUEE_TIMES) else Modifier))
-                    if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
+                    if (ch.hasCatchUp) CatchUpClock(colors.accent, Modifier.padding(start = 6.dp))
                 } else {
                     // Name and clock fill the box up to the number; a weighted spacer beside the name capped it at half the box.
                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                         Text(name, fontSize = style.sp(14f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = style.font, color = fg, maxLines = style.lines,
                             overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).then(if (marquee) Modifier.basicMarquee(MARQUEE_TIMES) else Modifier))
-                        if (ch.hasCatchUp) CatchUpClock(fg, Modifier.padding(start = 6.dp))
+                        if (ch.hasCatchUp) CatchUpClock(colors.accent, Modifier.padding(start = 6.dp))
                     }
                     number?.let { Text("  $it", fontSize = style.sp(12f), color = fg.copy(alpha = .85f)) }
                 }
@@ -471,6 +508,8 @@ private fun GuideRow(
                 val span = Timeline.span(from, p.stop, windowStart, end) ?: continue
                 val isNow = p.start <= now && now < p.stop
                 val past = p.stop <= now
+                val replayAvailable = past && ch.hasCatchUp && p.start > 0 &&
+                    p.start >= now - (ch.archiveDays ?: 0) * 86_400_000L
                 val focusedNow = isFocused && p.start <= at && at < p.stop // the highlighted programme (now, or Right's pick)
                 val cell = when {
                     // Boxed: separate opaque boxes with a small gap (spec §6A.4).
@@ -505,7 +544,9 @@ private fun GuideRow(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(p.title, fontSize = style.sp(12.5f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = if (focusedNow) FontWeight.SemiBold else FontWeight.Normal,
-                        color = (if (focusedNow) style.focusedProgrammeText else if (colors.contrastAware) colors.text else Color.White).copy(alpha = if (past && !focusedNow && !colors.contrastAware) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp))
+                        color = (if (focusedNow) style.focusedProgrammeText else if (colors.contrastAware) colors.text else Color.White).copy(alpha = if (past && !focusedNow && !colors.contrastAware) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 10.dp, end = if (replayAvailable) 22.dp else 10.dp))
+                    if (replayAvailable) CatchUpClock(colors.accent, Modifier.align(Alignment.CenterEnd).padding(end = 5.dp))
                 }
             }
         }

@@ -35,7 +35,8 @@ val LocalVodTitleScale = androidx.compose.runtime.staticCompositionLocalOf { 1f 
 
 /** Playback › Catch-up; off hides every catch-up control (clock icons, past programmes, Restart, held Left). */
 var catchUpOn by androidx.compose.runtime.mutableStateOf(true)
-val org.imdtv.iptvtv.data.db.ChannelEntity.hasCatchUp get() = catchUpOn && archiveDays != null
+fun org.imdtv.iptvtv.data.db.ChannelEntity.hasCatchUp(enabled: Boolean) = enabled && archiveDays != null
+val org.imdtv.iptvtv.data.db.ChannelEntity.hasCatchUp get() = hasCatchUp(catchUpOn)
 
 /** The channel's logo per the Channel logos setting; the number tile while loading, on error and when there is none. */
 @Composable

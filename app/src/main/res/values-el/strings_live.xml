@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Όλα</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: Αναπαραγωγή catch-up</string>
     <string name="live_all_hidden">Όλες οι κατηγορίες ζωντανής είναι κρυμμένες. Εμφανίστε τις ξανά από Ρυθμίσεις › Κανάλια &amp; κατηγορίες.</string>
     <string name="live_badge_live">"  LIVE"</string>
     <string name="live_cancel">Άκυρο</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Δεν βρέθηκε τίποτα</string>
     <string name="live_overlay_min_left">%1$d λ. ακόμη</string>
     <string name="live_overlay_next">Επόμενο: %1$s %2$s</string>
-    <string name="live_overlay_restart">Από την αρχή</string>
+    <string name="live_overlay_restart">Έναρξη από την αρχή</string>
     <string name="live_overlay_settings">Ρυθμίσεις</string>
     <string name="live_picker_automatic">Αυτόματος οδηγός</string>
     <string name="live_picker_remove_guide">Αφαίρεση οδηγού</string>

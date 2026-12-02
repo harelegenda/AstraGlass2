@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Tutti</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: riproduci il catch-up</string>
     <string name="live_all_hidden">Tutte le categorie live sono nascoste. Mostrale di nuovo in Impostazioni › Canali &amp; categorie.</string>
     <string name="live_badge_live">"  LIVE"</string>
     <string name="live_cancel">Annulla</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Nessun risultato</string>
     <string name="live_overlay_min_left">%1$d min rimasti</string>
     <string name="live_overlay_next">Poi: %1$s %2$s</string>
-    <string name="live_overlay_restart">Riavvia</string>
+    <string name="live_overlay_restart">Riparti dall’inizio</string>
     <string name="live_overlay_settings">Impostazioni</string>
     <string name="live_picker_automatic">Usa guida automatica</string>
     <string name="live_picker_remove_guide">Rimuovi guida</string>

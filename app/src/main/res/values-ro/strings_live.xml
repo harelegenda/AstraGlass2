@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Toate</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: redă din catch-up</string>
     <string name="live_all_hidden">Toate categoriile live sunt ascunse. Le poți afișa din nou în Setări › Canale &amp; categorii.</string>
     <string name="live_badge_live">"  LIVE"</string>
     <string name="live_cancel">Anulează</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Nimic găsit</string>
     <string name="live_overlay_min_left">%1$d min rămase</string>
     <string name="live_overlay_next">Urmează: %1$s %2$s</string>
-    <string name="live_overlay_restart">De la început</string>
+    <string name="live_overlay_restart">Redă de la început</string>
     <string name="live_overlay_settings">Setări</string>
     <string name="live_picker_automatic">Folosește ghidul automat</string>
     <string name="live_picker_remove_guide">Elimină ghidul</string>

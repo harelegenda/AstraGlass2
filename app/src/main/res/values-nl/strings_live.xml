@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Alle</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: catch-up afspelen</string>
     <string name="live_all_hidden">Alle live-categorieën zijn verborgen. Toon ze weer via Instellingen › Zenders &amp; categorieën.</string>
     <string name="live_badge_live">"  LIVE"</string>
     <string name="live_cancel">Annuleren</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Niets gevonden</string>
     <string name="live_overlay_min_left">Nog %1$d min</string>
     <string name="live_overlay_next">Hierna: %1$s %2$s</string>
-    <string name="live_overlay_restart">Opnieuw starten</string>
+    <string name="live_overlay_restart">Vanaf het begin afspelen</string>
     <string name="live_overlay_settings">Instellingen</string>
     <string name="live_picker_automatic">Automatische gids gebruiken</string>
     <string name="live_picker_remove_guide">Gids verwijderen</string>

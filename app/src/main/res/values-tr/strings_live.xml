@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Tümü</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: Catch-up oynat</string>
     <string name="live_all_hidden">Tüm canlı yayın kategorileri gizli. Ayarlar › Kanallar &amp; kategoriler bölümünden yeniden gösterebilirsiniz.</string>
     <string name="live_badge_live">"  CANLI"</string>
     <string name="live_cancel">İptal</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Bulunamadı</string>
     <string name="live_overlay_min_left">%1$d dk kaldı</string>
     <string name="live_overlay_next">Sıradaki: %1$s %2$s</string>
-    <string name="live_overlay_restart">Baştan başlat</string>
+    <string name="live_overlay_restart">Baştan oynat</string>
     <string name="live_overlay_settings">Ayarlar</string>
     <string name="live_picker_automatic">Otomatik rehber kullan</string>
     <string name="live_picker_remove_guide">Rehberi kaldır</string>

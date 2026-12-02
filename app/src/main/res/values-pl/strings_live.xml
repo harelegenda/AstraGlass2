@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Wszystkie</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: odtwórz z catch-up</string>
     <string name="live_all_hidden">Wszystkie kategorie telewizji na żywo są ukryte. Pokaż je ponownie w Ustawienia › Kanały &amp; kategorie.</string>
     <string name="live_badge_live">"  NA ŻYWO"</string>
     <string name="live_cancel">Anuluj</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Nic nie znaleziono</string>
     <string name="live_overlay_min_left">Zostało %1$d min</string>
     <string name="live_overlay_next">Następnie: %1$s %2$s</string>
-    <string name="live_overlay_restart">Od początku</string>
+    <string name="live_overlay_restart">Odtwórz od początku</string>
     <string name="live_overlay_settings">Ustawienia</string>
     <string name="live_picker_automatic">Użyj przewodnika automatycznego</string>
     <string name="live_picker_remove_guide">Usuń przewodnik</string>

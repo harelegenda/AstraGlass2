@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Sve</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: Pokreni emisiju ponovo</string>
     <string name="live_all_hidden">Sve kategorije TV-a uživo su skrivene. Ponovo ih prikažite u Postavke › Kanali i kategorije.</string>
     <string name="live_badge_live">"  UŽIVO"</string>
     <string name="live_cancel">Odustani</string>
@@ -95,7 +98,7 @@
     <string name="live_none_found">Ništa nije pronađeno</string>
     <string name="live_overlay_min_left">Preostalo %1$d min</string>
     <string name="live_overlay_next">Slijedi: %1$s %2$s</string>
-    <string name="live_overlay_restart">Pokreni ponovo</string>
+    <string name="live_overlay_restart">Pokreni od početka</string>
     <string name="live_overlay_settings">Postavke</string>
     <string name="live_picker_automatic">Koristi automatski vodič</string>
     <string name="live_picker_remove_guide">Ukloni vodič</string>

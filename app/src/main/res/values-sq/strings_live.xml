@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Të gjitha</string>
+    <string name="live_catchup_filter_count">Catch-up (%1$d)</string>
+    <string name="live_catchup_play_hint">OK: luaj nga arkivi</string>
     <string name="live_all_hidden">Të gjitha kategoritë live janë të fshehura. Shfaqini përsëri te Cilësimet › Kanalet &amp; kategoritë.</string>
     <string name="live_badge_live">"  LIVE"</string>
     <string name="live_cancel">Anulo</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Nuk u gjet asnjë</string>
     <string name="live_overlay_min_left">edhe %1$d min</string>
     <string name="live_overlay_next">Pas: %1$s %2$s</string>
-    <string name="live_overlay_restart">Nga fillimi</string>
+    <string name="live_overlay_restart">Luaj nga fillimi</string>
     <string name="live_overlay_settings">Cilësimet</string>
     <string name="live_picker_automatic">Përdor programin automatik</string>
     <string name="live_picker_remove_guide">Hiq programin</string>

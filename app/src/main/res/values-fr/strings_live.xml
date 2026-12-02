@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="live_catchup_filter_all">Tous</string>
+    <string name="live_catchup_filter_count">Replay (%1$d)</string>
+    <string name="live_catchup_play_hint">OK : lire le replay</string>
     <string name="live_all_hidden">Toutes les catégories TV en direct sont masquées. Réaffichez-les dans Réglages › Chaînes &amp; catégories.</string>
     <string name="live_badge_live">"  DIRECT"</string>
     <string name="live_cancel">Annuler</string>
@@ -78,7 +81,7 @@
     <string name="live_none_found">Aucun résultat</string>
     <string name="live_overlay_min_left">%1$d min restantes</string>
     <string name="live_overlay_next">Ensuite : %1$s %2$s</string>
-    <string name="live_overlay_restart">Reprendre au début</string>
+    <string name="live_overlay_restart">Reprendre depuis le début</string>
     <string name="live_overlay_settings">Réglages</string>
     <string name="live_picker_automatic">Utiliser le guide automatique</string>
     <string name="live_picker_remove_guide">Retirer le guide</string>

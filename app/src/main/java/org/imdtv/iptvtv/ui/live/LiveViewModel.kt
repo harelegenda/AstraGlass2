@@ -10,6 +10,7 @@ import org.imdtv.iptvtv.data.epg.sourceChannelChoices
 import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.data.catalogue.canonicalCountryCode
 import org.imdtv.iptvtv.data.db.login
+import org.imdtv.iptvtv.ui.hasCatchUp
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -132,7 +133,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .flatMapLatest { (p, e) -> if (e == null) flowOf(SortBy.PLAYLIST) else ChannelSort.observe(c.db, c.settings, p, e) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SortBy.PLAYLIST)
 
-    val listing: StateFlow<Pair<String?, List<ChannelEntity>>> = combine(providerId, entry, selectedSort) { p, e, by -> Triple(p, e, by) }
+    private val unfilteredListing: StateFlow<Pair<String?, List<ChannelEntity>>> = combine(providerId, entry, selectedSort) { p, e, by -> Triple(p, e, by) }
         .distinctUntilChangedBy { (p, e, by) -> Triple(p, e?.key, by) }
         .flatMapLatest { (p, e, by) ->
             if (e == null) flowOf(null to emptyList())
@@ -141,6 +142,16 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyList())
+
+    val catchUpOnly = MutableStateFlow(false)
+    private val catchUpEnabled = c.settings.settings.map { it.catchUpOn }.distinctUntilChanged()
+    val catchUpCount: StateFlow<Int> = combine(unfilteredListing, catchUpEnabled) { (_, channels), enabled ->
+        channels.count { it.hasCatchUp(enabled) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    val listing: StateFlow<Pair<String?, List<ChannelEntity>>> = combine(unfilteredListing, catchUpOnly, catchUpEnabled) { list, only, enabled ->
+        list.first to if (only && enabled) list.second.filter { it.hasCatchUp(enabled) } else list.second
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null to emptyList())
 
     /** For the Sort by menu: how [e] is sorted, following changes. */
     fun sortOf(e: RailEntry): kotlinx.coroutines.flow.Flow<SortBy> = providerId.flatMapLatest { ChannelSort.observe(c.db, c.settings, it, e) }
@@ -231,11 +242,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Also moves off an entry that vanished or belongs to a previously active provider.
             rail.filterNotNull().collect { list ->
                 val entries = list.map { it.entry }
-                entry.value = entries.firstOrNull { it.key == pendingEntryKey }?.also { pendingEntryKey = null }
+                val selected = entries.firstOrNull { it.key == pendingEntryKey }?.also { pendingEntryKey = null }
                     ?: entries.firstOrNull { it.key == entry.value?.key }
                     ?: entries.firstOrNull { it.key == saved }
                     ?: entries.firstOrNull { it is RailEntry.Provider && it.category.id == playing?.categoryId }
                     ?: entries.firstOrNull()
+                if (selected?.key != entry.value?.key) catchUpOnly.value = false
+                entry.value = selected
             }
         }
     }
@@ -244,6 +257,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun resetForPlaylistSwitch() {
         // Entry null until the new rail arrives: keys such as "recent" exist in every playlist and would keep the old list.
         entry.value = null
+        catchUpOnly.value = false
         focused.value = null
         previewed.value = null
         history.clear()
@@ -255,6 +269,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     fun select(e: RailEntry) {
         entry.value = e
+        catchUpOnly.value = false
         leavePast()
     }
 
