@@ -153,6 +153,6 @@
     <string name="live_paused">Në pauzë</string>
     <string name="live_shift_pause">Pauzë</string>
     <string name="live_shift_play">Luaj</string>
-    <string name="live_shift_back">30 sekonda prapa</string>
-    <string name="live_shift_forward">30 sekonda përpara</string>
+    <string name="live_shift_back">Kthe prapa</string>
+    <string name="live_shift_forward">Përpara shpejt</string>
 </resources>

@@ -153,6 +153,6 @@
     <string name="live_paused">În pauză</string>
     <string name="live_shift_pause">Pauză</string>
     <string name="live_shift_play">Redare</string>
-    <string name="live_shift_back">Înapoi 30 de secunde</string>
-    <string name="live_shift_forward">Înainte 30 de secunde</string>
+    <string name="live_shift_back">Derulează înapoi</string>
+    <string name="live_shift_forward">Derulează înainte</string>
 </resources>

@@ -153,6 +153,6 @@
     <string name="live_paused">En pausa</string>
     <string name="live_shift_pause">Pausa</string>
     <string name="live_shift_play">Reproducir</string>
-    <string name="live_shift_back">Atrás 30 segundos</string>
-    <string name="live_shift_forward">Adelante 30 segundos</string>
+    <string name="live_shift_back">Retroceder</string>
+    <string name="live_shift_forward">Avanzar</string>
 </resources>

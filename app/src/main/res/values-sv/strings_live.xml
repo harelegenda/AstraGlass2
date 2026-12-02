@@ -153,6 +153,6 @@
     <string name="live_paused">Pausad</string>
     <string name="live_shift_pause">Pausa</string>
     <string name="live_shift_play">Spela</string>
-    <string name="live_shift_back">30 sekunder bakåt</string>
-    <string name="live_shift_forward">30 sekunder framåt</string>
+    <string name="live_shift_back">Spola bakåt</string>
+    <string name="live_shift_forward">Spola framåt</string>
 </resources>

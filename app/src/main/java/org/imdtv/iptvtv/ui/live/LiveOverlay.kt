@@ -30,6 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -151,10 +153,10 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
                 // Live pause (#79): OK, OK pauses.
                 if (shift != null) {
                     val (paused, behind) = shift
-                    item(key = "back") { OverlayCog(stringResource(R.string.live_shift_back), icon = androidx.media3.ui.R.drawable.exo_icon_rewind) { vm.player.shiftBy(-org.imdtv.iptvtv.ui.SHIFT_STEP) } }
+                    item(key = "back") { ScanCog(stringResource(R.string.live_shift_back), androidx.media3.ui.R.drawable.exo_icon_rewind, -1, vm.player) }
                     item(key = "pause") { OverlayCog(stringResource(if (paused) R.string.live_shift_play else R.string.live_shift_pause), Modifier.focusRequester(guideFocus),
                         icon = if (paused) androidx.media3.ui.R.drawable.exo_icon_play else androidx.media3.ui.R.drawable.exo_icon_pause) { vm.player.shiftPause(!paused) } }
-                    item(key = "forward") { OverlayCog(stringResource(R.string.live_shift_forward), icon = androidx.media3.ui.R.drawable.exo_icon_fastforward) { vm.player.shiftBy(org.imdtv.iptvtv.ui.SHIFT_STEP) } }
+                    item(key = "forward") { ScanCog(stringResource(R.string.live_shift_forward), androidx.media3.ui.R.drawable.exo_icon_fastforward, 1, vm.player) }
                     item(key = "live") {
                         val isLive = !paused && behind < org.imdtv.iptvtv.ui.SHIFT_LIVE
                         OverlayCard({ vm.player.shiftToLive() }, width = 84.dp) { f ->
@@ -187,6 +189,22 @@ private fun OverlayCog(label: String, modifier: Modifier = Modifier, icon: Int =
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(icon), label,
                 tint = if (f) LocalTheme.current.colors.onFocus else Color.White, modifier = Modifier.size(26.dp))
+        }
+    }
+}
+
+/** Rewind / fast-forward: OK as the remote's key (held = 2x, pressed = 2x, 3x, 4x); its speed under the icon. A tap = a press. */
+@Composable
+private fun ScanCog(label: String, icon: Int, dir: Int, player: org.imdtv.iptvtv.player.PlayerManager) {
+    val held = remember { org.imdtv.iptvtv.ui.ScanHold() }
+    val speed = player.scan.collectAsState().value.takeIf { it * dir > 0 }
+    OverlayCard({ player.shiftScan(dir) }, Modifier.onPreviewKeyEvent { e ->
+        (e.key == androidx.compose.ui.input.key.Key.DirectionCenter || e.key == androidx.compose.ui.input.key.Key.Enter) && held.key(e, dir, player)
+    }, width = 56.dp) { f ->
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(icon), label,
+                tint = if (f) LocalTheme.current.colors.onFocus else Color.White, modifier = Modifier.size(if (speed == null) 26.dp else 20.dp))
+            if (speed != null) Text("${kotlin.math.abs(speed)}x", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = if (f) LocalTheme.current.colors.onFocus else Color.White)
         }
     }
 }

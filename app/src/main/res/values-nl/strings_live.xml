@@ -153,6 +153,6 @@
     <string name="live_paused">Gepauzeerd</string>
     <string name="live_shift_pause">Pauzeren</string>
     <string name="live_shift_play">Afspelen</string>
-    <string name="live_shift_back">30 seconden terug</string>
-    <string name="live_shift_forward">30 seconden vooruit</string>
+    <string name="live_shift_back">Terugspoelen</string>
+    <string name="live_shift_forward">Vooruitspoelen</string>
 </resources>

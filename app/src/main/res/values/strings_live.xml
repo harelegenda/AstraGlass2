@@ -150,6 +150,6 @@
     <string name="live_paused">Paused</string>
     <string name="live_shift_pause">Pause</string>
     <string name="live_shift_play">Play</string>
-    <string name="live_shift_back">Back 30 seconds</string>
-    <string name="live_shift_forward">Forward 30 seconds</string>
+    <string name="live_shift_back">Rewind</string>
+    <string name="live_shift_forward">Fast-forward</string>
 </resources>

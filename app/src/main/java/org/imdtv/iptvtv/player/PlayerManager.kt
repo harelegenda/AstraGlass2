@@ -456,6 +456,7 @@ class PlayerManager(private val context: Context) {
     private fun shiftRoom(): Long = shiftRoom(context.cacheDir.usableSpace + shiftDir.walkBottomUp().sumOf { it.takeIf(java.io.File::isFile)?.length() ?: 0L })
 
     private fun closeShift() {
+        stopScan()
         shift?.let { if (it.broken) { Log.w(TAG, "live pause: can't be kept, playing without it"); shiftBroken = true }; it.close() }
         shift = null; shiftSource = null; shiftBase = null; shiftFrom = 0
     }
@@ -477,15 +478,54 @@ class PlayerManager(private val context: Context) {
 
     fun shiftPause(on: Boolean) {
         if (shift == null) return
+        stopScan()
         player.playWhenReady = !on
         view?.keepScreenOn = true // the screensaver would stop the app, and the buffer with it
     }
 
     /** Moves the picture by [ms] (- = back), within what is kept; forward at most to live. */
     fun shiftBy(ms: Long) {
+        stopScan()
+        moveBy(ms)
+    }
+    private fun moveBy(ms: Long) {
         if (shift is HlsShift) return hlsSeek(player.currentPosition + ms)
         shiftPlayhead()?.let { shiftTo(it + ms) } }
-    fun shiftToLive() { if (shift is HlsShift) hlsSeek(Long.MAX_VALUE) else shiftTo(Long.MAX_VALUE); player.playWhenReady = true }
+    fun shiftToLive() { stopScan(); if (shift is HlsShift) hlsSeek(Long.MAX_VALUE) else shiftTo(Long.MAX_VALUE); player.playWhenReady = true }
+
+    private val _scan = MutableStateFlow(0)
+    /** Rewind (-) or fast-forward (+) speed, 0 = none (user, 2 Dec: instead of 30 s jumps). */
+    val scan: StateFlow<Int> = _scan
+
+    /** A press of rewind ([dir] -1) or fast-forward (+1): 2x, then 3x, 4x. */
+    fun shiftScan(dir: Int) = setScan(nextScan(_scan.value, dir))
+
+    /** Held: [speed] (signed) until let go, then plays on from there. */
+    fun setScan(speed: Int) {
+        if (shift == null) return
+        handler.removeCallbacks(scanTick)
+        _scan.value = speed
+        // Forward plays faster; back can't be played, so it steps back each tick while paused.
+        player.setPlaybackSpeed(if (speed > 0) speed.toFloat() else 1f)
+        player.playWhenReady = speed >= 0
+        if (speed != 0) handler.postDelayed(scanTick, SCAN_TICK_MS)
+    }
+
+    private fun stopScan() {
+        if (_scan.value == 0) return
+        handler.removeCallbacks(scanTick); _scan.value = 0; player.setPlaybackSpeed(1f)
+    }
+
+    private val scanTick = object : Runnable {
+        override fun run() {
+            val speed = _scan.value
+            val (behind, most) = shiftState() ?: return setScan(0)
+            // At live, or at the oldest kept: plays on normally from there.
+            if (speed > 0 && behind <= LIVE_MS + SCAN_TICK_MS * speed || speed < 0 && behind >= most - 5_000) return setScan(0)
+            if (speed < 0) moveBy(speed * SCAN_TICK_MS)
+            handler.postDelayed(this, SCAN_TICK_MS)
+        }
+    }
 
     /** The live window the player has of an HLS channel: everything kept. */
     private fun hlsWindow(): androidx.media3.common.Timeline.Window? =
@@ -649,6 +689,7 @@ class PlayerManager(private val context: Context) {
         /** Longer than the gaps of providers that send in bursts, short enough that a dead stream is retried within the buffer. */
         const val READ_TIMEOUT_MS = 20_000
         const val LIVE_MS = 4_000L
+        const val SCAN_TICK_MS = 500L
         const val WATCH_MS = 2_000L
         /** A stream that played and froze; longer than a normal live rebuffer. */
         const val STALL_MS = 5_000L
@@ -738,3 +779,6 @@ private class StreamAspectVideoRenderer(
 
 /** Live pause (#79): half the [free] space (250 MB always left: an 8 GB Chromecast has 500–640 MB), 0 when that is too little to be worth it. */
 internal fun shiftRoom(free: Long): Long = minOf(free / 2, free - (250L shl 20)).takeIf { it >= 128L shl 20 } ?: 0L
+
+/** The next rewind/fast-forward speed after a press towards [dir]: 2x, 3x, 4x (then stays); the other way starts at 2x. */
+internal fun nextScan(speed: Int, dir: Int): Int = if (speed * dir > 0) minOf(kotlin.math.abs(speed) + 1, 4) * dir else 2 * dir

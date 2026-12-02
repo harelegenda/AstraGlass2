@@ -153,6 +153,6 @@
     <string name="live_paused">Duraklatıldı</string>
     <string name="live_shift_pause">Duraklat</string>
     <string name="live_shift_play">Oynat</string>
-    <string name="live_shift_back">30 saniye geri</string>
-    <string name="live_shift_forward">30 saniye ileri</string>
+    <string name="live_shift_back">Geri sar</string>
+    <string name="live_shift_forward">İleri sar</string>
 </resources>

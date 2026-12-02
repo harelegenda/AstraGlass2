@@ -153,6 +153,6 @@
     <string name="live_paused">Σε παύση</string>
     <string name="live_shift_pause">Παύση</string>
     <string name="live_shift_play">Αναπαραγωγή</string>
-    <string name="live_shift_back">Πίσω 30 δευτερόλεπτα</string>
-    <string name="live_shift_forward">Μπροστά 30 δευτερόλεπτα</string>
+    <string name="live_shift_back">Επαναφορά προς τα πίσω</string>
+    <string name="live_shift_forward">Γρήγορη προώθηση</string>
 </resources>

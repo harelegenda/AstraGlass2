@@ -110,13 +110,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
 
     // Live pause (#79): the remote's media keys; without them, the overlay's buttons.
     val shifting = player.shifting.collectAsState().value && live
+    val held = remember { ScanHold() }
     fun mediaKey(e: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (e.key == Key.MediaRewind || e.key == Key.MediaFastForward) return held.key(e, if (e.key == Key.MediaRewind) -1 else 1, player)
         val act: () -> Unit = when (e.key) {
             Key.MediaPlayPause -> ({ player.shiftPause(player.player.playWhenReady) })
             Key.MediaPause -> ({ player.shiftPause(true) })
             Key.MediaPlay -> ({ player.shiftPause(false) })
-            Key.MediaRewind -> ({ player.shiftBy(-SHIFT_STEP) })
-            Key.MediaFastForward -> ({ player.shiftBy(SHIFT_STEP) })
             else -> return false
         }
         if (e.type == KeyEventType.KeyDown) act()
@@ -246,7 +246,23 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
 class NextUp(val url: String, val countdown: Boolean, val onPlay: () -> Unit, val onStay: () -> Unit)
 
 /** One press of rewind or fast forward on live TV. */
-internal const val SHIFT_STEP = 30_000L
+/**
+ * Rewind / fast-forward keys (#79): held = 2x until let go; a press (acted on when let go) = 2x, 3x, 4x.
+ * Repeats come while held, so the first press can't tell yet.
+ */
+internal class ScanHold {
+    private var holding = false
+    fun key(e: androidx.compose.ui.input.key.KeyEvent, dir: Int, player: PlayerManager): Boolean {
+        when (e.type) {
+            KeyEventType.KeyDown -> if (e.nativeKeyEvent.repeatCount > 0 && !holding) { holding = true; player.setScan(2 * dir) }
+            KeyEventType.KeyUp -> if (holding) { holding = false; player.setScan(0) } else player.shiftScan(dir)
+        }
+        return true
+    }
+}
+
+/** "◀◀ 2x" / "2x ▶▶"; null at normal speed. */
+internal fun scanLabel(speed: Int): String? = when { speed < 0 -> "◀◀ ${-speed}x"; speed > 0 -> "${speed}x ▶▶"; else -> null }
 /** Nearer live than this counts as live. */
 internal const val SHIFT_LIVE = 10_000L
 
@@ -265,8 +281,9 @@ internal fun shiftLabel(ms: Long): String = (ms / 1000).let { s -> if (s >= 3600
 @Composable
 private fun ShiftBadge(player: PlayerManager, modifier: Modifier) {
     val (paused, behind) = shiftNow(player) ?: return
-    if (!paused && behind < SHIFT_LIVE) return
-    Text((if (paused) androidx.compose.ui.res.stringResource(R.string.live_paused) + "  " else "") + shiftLabel(behind), fontSize = 14.sp, color = Color.White,
+    val scan = scanLabel(player.scan.collectAsState().value)
+    if (!paused && behind < SHIFT_LIVE && scan == null) return
+    Text((scan?.let { "$it  " } ?: if (paused) androidx.compose.ui.res.stringResource(R.string.live_paused) + "  " else "") + shiftLabel(behind), fontSize = 14.sp, color = Color.White,
         modifier = modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 4.dp))
 }
 
