@@ -6,13 +6,21 @@
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
 AstraGlass2 IPTV plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
 > AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in 0.9.3
+
+- **Single-connection Live TV, Timeshift & PVR:** live playback, timeshift and recording share a single stream connection, enabling simultaneous timeshift and recording on single-connection playlists.
+- **Disk-spooled PVR & Timeshift:** local disk spools with backpressure prevent buffer overflows on SMB/NAS shares, complemented by MPEG-TS stream re-syncing, detailed recording diagnostics and a 5-minute (256 MiB) timeshift preset.
+- **Cleaner Live TV OSD:** `OK` opens a streamlined channel overlay with EPG details on top and a dedicated **Timeshift** button below; selecting it or using media rewind/fast-forward opens the standalone timeshift controls.
+- **New Astra Sage theme & Astra Autumn refinements:** added the pastel-green **Astra Sage** theme (with light/dark modes and custom accent colours) and unified **Astra Autumn** with full accent-colour focus support, a balanced light palette and clearer video previews.
+- **VOD auto-preview & episode thumbnails:** 35-second auto-previews on the home screen and series episodes, plus improved TMDB and Xtream episode artwork fallback.
 
 ## New in 0.9.2
 
@@ -117,7 +125,7 @@ Media-server connections are excluded from backup files and must be added again 
 
 ### Themes
 
-The three offered themes are **Astra Cinema**, **Celestial Glass** and **Astra Autumn**. Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance.
+The four offered themes are **Astra Cinema**, **Celestial Glass**, **Astra Autumn** and **Astra Sage** (pastel green). Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance.
 
 ### Languages
 

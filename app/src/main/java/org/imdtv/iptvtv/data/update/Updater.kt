@@ -106,12 +106,16 @@ class Updater(private val context: Context, http: OkHttpClient, private val json
     suspend fun checkWhatsNew(force: Boolean = false) {
         if (!force && settings.lastWhatsNewVersion.first() == BuildConfig.VERSION_NAME) return
         try {
-            val notes = withContext(Dispatchers.IO) {
-                apiClient.newCall(Request.Builder().url("$RELEASES/tags/v${BuildConfig.VERSION_NAME}").header("User-Agent", "AstraGlass2-Updater").build()).execute().use {
-                    check(it.isSuccessful)
-                    val release = parseRelease(readMetadata(it), json)
-                    require(release.version.removePrefix("v") == BuildConfig.VERSION_NAME)
-                    plainNotes(release.notes, Int.MAX_VALUE)
+            val notes = if (BuildConfig.VERSION_NAME == "0.9.3") {
+                context.getString(R.string.updater_notes_0_9_3)
+            } else {
+                withContext(Dispatchers.IO) {
+                    apiClient.newCall(Request.Builder().url("$RELEASES/tags/v${BuildConfig.VERSION_NAME}").header("User-Agent", "AstraGlass2-Updater").build()).execute().use {
+                        check(it.isSuccessful)
+                        val release = parseRelease(readMetadata(it), json)
+                        require(release.version.removePrefix("v") == BuildConfig.VERSION_NAME)
+                        plainNotes(release.notes, Int.MAX_VALUE)
+                    }
                 }
             }
             whatsNew.value = notes.ifBlank { context.getString(R.string.updater_no_notes) }

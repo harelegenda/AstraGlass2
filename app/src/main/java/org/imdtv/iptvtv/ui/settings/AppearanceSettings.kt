@@ -23,7 +23,7 @@ import org.imdtv.iptvtv.data.settings.ThemeId
 import org.imdtv.iptvtv.data.settings.TitleSize
 
 private fun supportsColourAndMode(id: ThemeId) =
-    id == ThemeId.ASTRA_AUTUMN || id == ThemeId.ASTRA_CINEMA || id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
+    id == ThemeId.ASTRA_AUTUMN || id == ThemeId.ASTRA_SAGE || id == ThemeId.ASTRA_CINEMA || id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
 
 private fun AppSettings.glass() = theme == ThemeId.CELESTIAL_GLASS || theme == ThemeId.LIQUID_GLASS
 
@@ -33,7 +33,7 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
     val s by vm.settings.collectAsState()
     // Each theme keeps its own colour, mode, rows, header and fade (withTheme).
     ChoiceRow(stringResource(R.string.set_a_theme), stringResource(R.string.set_a_theme_expl), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES, s.theme, { stringResource(it.labelRes) }, Modifier.focusRequester(first), default = AppSettings().theme, onPick = { t -> vm.update { it.withTheme(t) } })
-    // Cinema and the glass themes support background colour and mode.
+    // Cinema, Autumn, Sage and the glass themes support background colour and mode.
     if (supportsColourAndMode(s.theme)) {
         ChoiceRow(stringResource(R.string.set_a_theme_colour), stringResource(R.string.set_a_theme_colour_expl, stringResource(s.theme.labelRes)), ThemeColour.entries, s.themeColour, { stringResource(it.labelRes) }, default = AppSettings().themeColour) { c -> vm.update { it.copy(themeColour = c) } }
         ChoiceRow(stringResource(R.string.set_a_theme_mode), stringResource(if (s.theme == ThemeId.ASTRA_AUTUMN) R.string.set_a_autumn_mode_expl else R.string.set_a_theme_mode_expl), listOf(false, true), s.themeDark, { if (it) stringResource(R.string.set_a_mode_dark) else stringResource(R.string.set_a_mode_light) }, default = AppSettings().themeDark, onPick = { d -> vm.update { it.copy(themeDark = d) } })
@@ -62,15 +62,15 @@ fun AppearanceLiveRows(vm: SettingsViewModel, first: FocusRequester) {
     val f = Modifier.focusRequester(first)
     // More rows than fit on screen since Wide channel names and Overlay buttons: the page scrolls (as the logo page does).
     androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-    if (s.glass() || (s.theme == ThemeId.ASTRA_CINEMA || s.theme == ThemeId.ASTRA_AUTUMN)) {
+    if (s.glass() || (s.theme == ThemeId.ASTRA_CINEMA || s.theme == ThemeId.ASTRA_AUTUMN || s.theme == ThemeId.ASTRA_SAGE)) {
         val rowChoices = guideRowChoices(s.headerSize, s.theme == ThemeId.LIQUID_GLASS)
         ChoiceRow(stringResource(R.string.set_a_guide_rows), stringResource(R.string.set_a_guide_rows_expl), rowChoices, s.guideRows, { "$it" }, f, default = rowChoices.first()) { n -> vm.update { it.copy(guideRows = n) } }
         ChoiceRow(stringResource(R.string.set_a_header_size), stringResource(R.string.set_a_header_size_expl), HeaderSize.entries, s.headerSize, { stringResource(it.labelRes) }, default = AppSettings().headerSize) { h -> vm.update { it.withHeader(h) } }
-        if (s.theme == ThemeId.CELESTIAL_GLASS || (s.theme == ThemeId.ASTRA_CINEMA || s.theme == ThemeId.ASTRA_AUTUMN)) {
+        if (s.theme == ThemeId.CELESTIAL_GLASS || (s.theme == ThemeId.ASTRA_CINEMA || s.theme == ThemeId.ASTRA_AUTUMN || s.theme == ThemeId.ASTRA_SAGE)) {
             SwitchRow(stringResource(R.string.set_a_preview_fade), stringResource(R.string.set_a_preview_fade_expl), s.previewFade) { on -> vm.update { it.copy(previewFade = on) } }
         }
     }
-    SwitchRow(stringResource(R.string.set_a_multi_line), stringResource(R.string.set_a_multi_line_expl), s.multiLineGuide, if (s.glass() || (s.theme == ThemeId.ASTRA_CINEMA || s.theme == ThemeId.ASTRA_AUTUMN)) Modifier else f) { on -> vm.update { it.copy(multiLineGuide = on) } }
+    SwitchRow(stringResource(R.string.set_a_multi_line), stringResource(R.string.set_a_multi_line_expl), s.multiLineGuide, if (s.glass() || (s.theme == ThemeId.ASTRA_CINEMA || s.theme == ThemeId.ASTRA_AUTUMN || s.theme == ThemeId.ASTRA_SAGE)) Modifier else f) { on -> vm.update { it.copy(multiLineGuide = on) } }
     SwitchRow(stringResource(R.string.set_a_wide_names), stringResource(R.string.set_a_wide_names_expl), s.wideGuideNames) { on -> vm.update { it.copy(wideGuideNames = on) } }
     ChoiceRow(stringResource(R.string.set_a_title_size), stringResource(R.string.set_a_title_size_live_expl), TitleSize.entries, s.titleSize, { stringResource(it.labelRes) }, default = AppSettings().titleSize, onPick = { v -> vm.update { it.copy(titleSize = v) } })
     ChoiceRow(stringResource(R.string.set_a_epg_text_size), stringResource(R.string.set_a_epg_text_size_expl), org.imdtv.iptvtv.data.settings.EpgTextSize.entries, s.epgTextSize, { stringResource(it.labelRes) }, default = AppSettings().epgTextSize, onPick = { v -> vm.update { it.copy(epgTextSize = v) } })

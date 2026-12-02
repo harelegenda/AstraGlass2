@@ -292,6 +292,7 @@
     <string name="set_b_update_now">Ažuriraj sada</string>
     <string name="set_b_later">Kasnije</string>
     <string name="set_b_whats_new">Novosti u AstraGlass2 IPTV-u %1$s</string>
+    <string name="updater_notes_0_9_3">• Jedna konekcija za Live TV, Timeshift i PVR: Gledanje uživo, timeshift i snimanje dijele jednu konekciju prema provajderu.\n• Stabilnije PVR i Timeshift baferovanje: Lokalni disk-spoolovi sa kontrolom protoka, MPEG-TS resinhronizacija, dijagnostika snimanja i novi 5-minutni (256 MiB) preset.\n• Pregledniji Live TV OSD: OK otvara OSD sa programom na vrhu i kompaktnim Timeshift dugmetom na dnu; klik na njega ili premotavanje otvara čistu timeshift traku.\n• Nova tema „Astra Sage“ i poboljšanja za „Astra Autumn“: Nova pastelno zelena tema sa svijetlim/tamnim režimom i bojama dizajna, te usklađen svijetli režim, boje fokusa i čist video pregled za Astra Autumn.\n• VOD auto-pregled i slike epizoda: Video pregled od 35 sekundi na početnom ekranu i za epizode serija uz poboljšane TMDB i Xtream slike epizoda.</string>
     <string name="set_b_drm_unsupported">Nepodržana vrsta DRM-a “%1$s”</string>
     <string name="set_b_drm_widevine_url">Widevine zahtijeva URL licence, a ne ključeve</string>
     <string name="set_b_drm_no_keys">ClearKey kanal bez ključeva</string>

@@ -14,6 +14,8 @@ data class ThemeColors(
     val focusBorder: Color = Color.White,
     val cinema: Boolean = false,
     val autumn: Boolean = false,
+    val sage: Boolean = false,
+    val contrastAware: Boolean = false,
 )
 
 /** How far Theme mode › Dark pulls each gradient stop towards black (still reads as the colour). */
@@ -30,6 +32,7 @@ fun themeStop(argb: Long, dark: Boolean, pull: Float = DARK_PULL): Color = Color
 
 fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false): ThemeColors {
     if (id == ThemeId.ASTRA_AUTUMN) return autumnColors(colour, dark)
+    if (id == ThemeId.ASTRA_SAGE) return sageColors(colour, dark)
     val base = baseColors(id)
     if (colour == ThemeColour.DEFAULT && !dark) return base
     return when (id) {
@@ -68,6 +71,7 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
 
 private fun baseColors(id: ThemeId): ThemeColors = when (id) {
     ThemeId.ASTRA_AUTUMN -> autumnColors(ThemeColour.DEFAULT, false)
+    ThemeId.ASTRA_SAGE -> sageColors(ThemeColour.DEFAULT, false)
     ThemeId.ASTRA_CINEMA -> ThemeColors(
         bg = listOf(Color(0xFF0D0D10), Color(0xFF141418)),
         panel = Color(0xF21B1B22), cell = Color(0xE61B1B22), cellDim = Color(0xCC1B1B22),
@@ -125,8 +129,9 @@ fun themeOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolea
 
 val LocalTheme = staticCompositionLocalOf { themeOf(ThemeId.ASTRA_CINEMA) }
 
-/** Cinema and the glass themes share Inter; the legacy layouts keep the TV's default font. */
-fun usesInter(id: ThemeId) = id == ThemeId.ASTRA_CINEMA || id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
+/** Cinema, Autumn, Sage and the glass themes share Inter; the legacy layouts keep the TV's default font. */
+fun usesInter(id: ThemeId) = id == ThemeId.ASTRA_CINEMA || id == ThemeId.ASTRA_AUTUMN ||
+    id == ThemeId.ASTRA_SAGE || id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
 
 /** Inter, one variable font file at the weights the app uses. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
@@ -135,7 +140,7 @@ val Inter = androidx.compose.ui.text.font.FontFamily(listOf(400, 500, 600, 700, 
         variationSettings = androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(w)))
 })
 
-/** Opaque surfaces: no glass alpha, keeping text contrast independent of the backdrop. */
+/** Themes whose solid surfaces keep text contrast independent of the backdrop. */
 val ThemeColors.opaque: Boolean get() = cinema || autumn
 
 private fun autumnColors(colour: ThemeColour, dark: Boolean): ThemeColors {
@@ -144,26 +149,64 @@ private fun autumnColors(colour: ThemeColour, dark: Boolean): ThemeColors {
         panel = Color(0xFF251C16), cell = Color(0xFF33251B), cellDim = Color(0xFF2B211A),
         vodBg = Color(0xFF18120F), vodCard = Color(0xFF30231B),
         text = Color(0xFFFFF3DC), muted = Color(0xFFDCC5A6), accent = Color(0xFFFFBF47),
-        focus = Color(0xFFFFD166), onFocus = Color(0xFF291B13), focusBorder = Color(0xFFFFD166),
-        outline = Color(0xFFA27D50), autumn = true,
+        focus = Color(0xFFFFBF47), onFocus = Color(0xFF291B13), focusBorder = Color(0xFFFFBF47),
+        outline = Color(0xFFA27D50), autumn = true, contrastAware = true,
     ) else ThemeColors(
-        bg = listOf(Color(0xFFF6E8CE), Color(0xFFEBD4AA), Color(0xFFDFC18A)),
-        panel = Color(0xFFFFF4DF), cell = Color(0xFFF3E1C0), cellDim = Color(0xFFE8D2AC),
-        vodBg = Color(0xFFF6E8CE), vodCard = Color(0xFFFFF0D6),
-        text = Color(0xFF291B13), muted = Color(0xFF57402B), accent = Color(0xFF8A350F),
-        focus = Color(0xFF71300E), onFocus = Color(0xFFFFF5DF), focusBorder = Color(0xFF71300E),
-        outline = Color(0xFF8A6840), autumn = true,
+        bg = listOf(Color(0xFFF2E9DC), Color(0xFFE8D9C3), Color(0xFFDBC6A9)),
+        panel = Color(0xFFFAF6EF), cell = Color(0xFFF0E6D7), cellDim = Color(0xFFE3D5C0),
+        vodBg = Color(0xFFF2E9DC), vodCard = Color(0xFFFBF7F0),
+        text = Color(0xFF332820), muted = Color(0xFF65564A), accent = Color(0xFF8A4F2B),
+        focus = Color(0xFF754321), onFocus = Color(0xFFFFF8ED), focusBorder = Color(0xFF754321),
+        outline = Color(0xFFB7A58F), autumn = true, contrastAware = true,
     )
     if (colour == ThemeColour.DEFAULT) return base
-    val accent = Color(when (colour) {
-        ThemeColour.DEFAULT -> if (dark) 0xFFFFBF47 else 0xFF8A350F
-        ThemeColour.PURPLE -> if (dark) 0xFFE7A1CC else 0xFF6B2853
-        ThemeColour.TEAL -> if (dark) 0xFF78CFC3 else 0xFF185C58
-        ThemeColour.GREEN -> if (dark) 0xFFA5CF75 else 0xFF315B26
-        ThemeColour.RED -> if (dark) 0xFFFFAD91 else 0xFF8B3028
-        ThemeColour.GRAPHITE -> if (dark) 0xFFD5C6B5 else 0xFF49423C
-    })
+    val (accentArgb, focusArgb) = when (colour) {
+        ThemeColour.DEFAULT -> (if (dark) 0xFFFFBF47 else 0xFF8A4F2B) to (if (dark) 0xFFFFBF47 else 0xFF754321)
+        ThemeColour.PURPLE -> (if (dark) 0xFFE7A1CC else 0xFF6B2853) to (if (dark) 0xFFE7A1CC else 0xFF552040)
+        ThemeColour.TEAL -> (if (dark) 0xFF78CFC3 else 0xFF185C58) to (if (dark) 0xFF78CFC3 else 0xFF124844)
+        ThemeColour.GREEN -> (if (dark) 0xFFA5CF75 else 0xFF315B26) to (if (dark) 0xFFA5CF75 else 0xFF294D21)
+        ThemeColour.RED -> (if (dark) 0xFFFFAD91 else 0xFF8B3028) to (if (dark) 0xFFFFAD91 else 0xFF70251F)
+        ThemeColour.GRAPHITE -> (if (dark) 0xFFD5C6B5 else 0xFF49423C) to (if (dark) 0xFFD5C6B5 else 0xFF37312D)
+    }
+    val accent = Color(accentArgb)
+    val focus = Color(focusArgb)
     fun tint(c: Color) = lerp(c, accent, .08f)
     return base.copy(bg = base.bg.map(::tint), panel = tint(base.panel), cell = tint(base.cell),
-        cellDim = tint(base.cellDim), vodBg = tint(base.vodBg), vodCard = tint(base.vodCard), accent = accent)
+        cellDim = tint(base.cellDim), vodBg = tint(base.vodBg), vodCard = tint(base.vodCard),
+        accent = accent, focus = focus, focusBorder = focus,
+        onFocus = if (dark) Color(0xFF291B13) else Color(0xFFFFF8ED))
+}
+
+private fun sageColors(colour: ThemeColour, dark: Boolean): ThemeColors {
+    val base = if (dark) ThemeColors(
+        bg = listOf(Color(0xFF0E1512), Color(0xFF15201B), Color(0xFF1B2923)),
+        panel = Color(0xCC18251F), cell = Color(0xB3213028), cellDim = Color(0x801C2A23),
+        vodBg = Color(0xFF0E1512), vodCard = Color(0xCC18251F),
+        text = Color(0xFFF1F7F4), muted = Color(0xFFA9C2B6), accent = Color(0xFF8FD3B4),
+        focus = Color(0xFF8FD3B4), onFocus = Color(0xFF14211B), focusBorder = Color(0xFF8FD3B4),
+        outline = Color(0xFF71877B), sage = true, contrastAware = true,
+    ) else ThemeColors(
+        bg = listOf(Color(0xFFEDF5F0), Color(0xFFE2EFE7), Color(0xFFD7E8DE)),
+        panel = Color(0xFFF7FBF8), cell = Color(0xFFEAF3ED), cellDim = Color(0xFFDCEAE1),
+        vodBg = Color(0xFFEDF5F0), vodCard = Color(0xFFF7FBF8),
+        text = Color(0xFF16261E), muted = Color(0xFF4B6658), accent = Color(0xFF3E8E6E),
+        focus = Color(0xFF20563F), onFocus = Color(0xFFF7FBF8), focusBorder = Color(0xFF20563F),
+        outline = Color(0xFFA1B8AA), sage = true, contrastAware = true,
+    )
+    if (colour == ThemeColour.DEFAULT) return base
+    val (accentArgb, focusArgb) = when (colour) {
+        ThemeColour.DEFAULT -> (if (dark) 0xFF8FD3B4 else 0xFF3E8E6E) to (if (dark) 0xFF8FD3B4 else 0xFF20563F)
+        ThemeColour.PURPLE -> (if (dark) 0xFFC9A9E8 else 0xFF70509A) to (if (dark) 0xFFC9A9E8 else 0xFF573A7D)
+        ThemeColour.TEAL -> (if (dark) 0xFF8AD8D0 else 0xFF287C73) to (if (dark) 0xFF8AD8D0 else 0xFF1C5E57)
+        ThemeColour.GREEN -> (if (dark) 0xFFAED88E else 0xFF507A3F) to (if (dark) 0xFFAED88E else 0xFF3B5E2E)
+        ThemeColour.RED -> (if (dark) 0xFFF0AAA2 else 0xFF9B514D) to (if (dark) 0xFFF0AAA2 else 0xFF783B38)
+        ThemeColour.GRAPHITE -> (if (dark) 0xFFC5D0CA else 0xFF5F6F66) to (if (dark) 0xFFC5D0CA else 0xFF46544C)
+    }
+    val accent = Color(accentArgb)
+    val focus = Color(focusArgb)
+    fun tint(c: Color) = lerp(c, accent, .07f)
+    return base.copy(bg = base.bg.map(::tint), panel = tint(base.panel), cell = tint(base.cell),
+        cellDim = tint(base.cellDim), vodBg = tint(base.vodBg), vodCard = tint(base.vodCard),
+        accent = accent, focus = focus, focusBorder = focus,
+        onFocus = if (dark) Color(0xFF14211B) else Color(0xFFF7FBF8))
 }

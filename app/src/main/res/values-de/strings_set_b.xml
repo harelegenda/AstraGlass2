@@ -259,6 +259,7 @@
     <string name="set_b_update_now">Jetzt aktualisieren</string>
     <string name="set_b_later">Später</string>
     <string name="set_b_whats_new">Neu in AstraGlass2 IPTV %1$s</string>
+    <string name="updater_notes_0_9_3">• Ein-Verbindungs-Modus für Live-TV, Timeshift &amp; PVR: Live-Wiedergabe, Timeshift und Aufnahme teilen sich eine einzige Provider-Verbindung.\n• Stabilere PVR- &amp; Timeshift-Pufferung: Lokale Disk-Spools mit Backpressure, MPEG-TS-Resynchronisierung, Fehlerdiagnose und 5-Minuten-Preset (256 MiB).\n• Aufgeräumtes Live-TV-OSD: OK öffnet das Sender-OSD mit Programmübersicht oben und kompaktem Timeshift-Button unten; ein Klick darauf oder Vorspulen/Zurückspulen öffnet die reine Timeshift-Leiste.\n• Neues Theme „Astra Sage“ &amp; Verbesserungen für „Astra Autumn“: Neues pastellgrünes Theme mit Hell-/Dunkel-Modus und Designfarben sowie harmonisierter Hell-Modus, Fokusfarben und klare Vorschau bei Astra Autumn.\n• VOD-Auto-Vorschau &amp; Episodenbilder: 35-Sekunden-Vorschau auf der Startseite und bei Serien-Episoden sowie verbesserte TMDB- und Xtream-Episodenbilder.</string>
     <string name="set_b_drm_unsupported">DRM-Typ „%1$s“ nicht unterstützt</string>
     <string name="set_b_drm_widevine_url">Widevine braucht eine Lizenz-URL, keine Schlüssel</string>
     <string name="set_b_drm_no_keys">ClearKey-Sender ohne Schlüssel</string>

@@ -70,7 +70,9 @@ internal fun backgroundBitmap(colors: ThemeColors, density: androidx.compose.ui.
     CanvasDrawScope().draw(density, androidx.compose.ui.unit.LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(img), size) {
         translate(-origin.x, -origin.y) {
             drawRect(Brush.linearGradient(colors.bg, end = Offset(screen.width, screen.height)), size = screen)
-            drawRect(Brush.radialGradient(listOf(Color(0x5978A0FF), Color.Transparent), center = Offset(screen.width * .85f, screen.height * .1f), radius = screen.width * .68f), size = screen)
+            if (!colors.autumn) {
+                drawRect(Brush.radialGradient(listOf(Color(0x5978A0FF), Color.Transparent), center = Offset(screen.width * .85f, screen.height * .1f), radius = screen.width * .68f), size = screen)
+            }
         }
     }
     return img
@@ -117,15 +119,16 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
         }.border(1.dp, Brush.linearGradient(listOf(Color(0xB3FFFFFF), Color(0x26FFFFFF))), RoundedCornerShape(16.dp)))
         if (edge == PreviewEdge.FADE) Box(Modifier.fillMaxSize().drawWithCache {
             val bg = backgroundBitmap(colors, this, size, origin, screen)
+            val fadeScale = if (colors.autumn) .5f else 1f
             val masks = listOf(
                 Brush.horizontalGradient(
-                    0f to Color.Black, .15f to Color.Black.copy(alpha = .9f),
-                    .35f to Color.Black.copy(alpha = .35f), .55f to Color.Transparent,
+                    0f to Color.Black, .15f to Color.Black.copy(alpha = .9f * fadeScale),
+                    .35f to Color.Black.copy(alpha = .35f * fadeScale), .55f to Color.Transparent,
                 ),
                 // At 120% preview height, 85% is fully opaque before the grid in every header size.
                 Brush.verticalGradient(
-                    .68f to Color.Transparent, .72f to Color.Black.copy(alpha = .15f),
-                    .765f to Color.Black.copy(alpha = .5f), .81f to Color.Black.copy(alpha = .85f),
+                    .68f to Color.Transparent, .72f to Color.Black.copy(alpha = .15f * fadeScale),
+                    .765f to Color.Black.copy(alpha = .5f * fadeScale), .81f to Color.Black.copy(alpha = .85f * fadeScale),
                     .85f to Color.Black,
                 ),
             )
@@ -146,11 +149,11 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
         })
         Row(
             Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 45.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (colors.autumn) colors.cell else if (colors.opaque) colors.accent else Color(0x59000000)).padding(horizontal = 7.dp, vertical = 3.dp),
+                .background(colors.panel).border(1.dp, colors.outline, RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(if (colors.opaque) Color.White else Color(0xFFFF3B3B)))
-            Text(stringResource(R.string.live_badge_live), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
+            Box(Modifier.size(5.dp).clip(CircleShape).background(colors.accent))
+            Text(stringResource(R.string.live_badge_live), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
         }
     }
 }
@@ -159,7 +162,7 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
  *  Keyed on the text: each new title gets its own scrolls. */
 @Composable
 private fun HeaderTitle(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, fontWeight: FontWeight? = null) = androidx.compose.runtime.key(text) {
-    Text(text, fontSize = fontSize, fontWeight = fontWeight, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1,
+    Text(text, fontSize = fontSize, fontWeight = fontWeight, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1,
         modifier = modifier.basicMarquee(MARQUEE_TIMES))
 }
 
@@ -203,20 +206,20 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
                     if (later) stringResource(R.string.live_hero_starts_at, dur, at) else if (aired) stringResource(R.string.live_hero_aired_at, dur, at) else stringResource(R.string.live_hero_started_at, dur, at)
                 } +
                     (if (aired && org.imdtv.iptvtv.ui.dayDate(cur.start) != org.imdtv.iptvtv.ui.dayDate(now)) " · ${org.imdtv.iptvtv.ui.dayDate(cur.start)}" else "") + if (badges.isNotEmpty()) " ·" else "",
-                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White)
+                    fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White)
             } else {
                 // One line: a long name must not wrap "No guide information" down over the timeline.
-                Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                Text(name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false))
                 Text(stringResource(R.string.live_no_guide_info), fontSize = 13.sp, color = LocalTheme.current.colors.muted, maxLines = 1, softWrap = false)
             }
             badges.forEach { b ->
-                Text(b, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White,
-                    modifier = Modifier.border(1.dp, Color(0xB3FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
+                Text(b, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
+                    modifier = Modifier.border(1.dp, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.outline else Color(0xB3FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 4.dp, vertical = 1.dp))
             }
         }
         if (size == HeaderSize.LARGE || sky) cur?.desc?.let {
-            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.muted else Color(0xFFEAF0FF),
+            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.muted else Color(0xFFEAF0FF),
                 maxLines = if (!sky) 3 else if (size == HeaderSize.SMALL) 1 else 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = if (sky && size != HeaderSize.LARGE) 2.dp else 7.dp))
         }
@@ -228,7 +231,7 @@ fun Hero(ch: ChannelEntity?, name: String, progs: List<GuideProgramme>, now: Lon
         }
     }
         if (beside) cur?.desc?.let {
-            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.muted else Color(0xFFEAF0FF), maxLines = if (size == HeaderSize.SMALL) 3 else 6,
+            Text(it, fontSize = 14.sp, lineHeight = 19.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.muted else Color(0xFFEAF0FF), maxLines = if (size == HeaderSize.SMALL) 3 else 6,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 4.dp))
         }
     }

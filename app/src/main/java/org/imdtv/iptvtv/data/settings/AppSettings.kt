@@ -9,18 +9,19 @@ enum class ThemeId(val label: String, @StringRes val labelRes: Int) {
     CELESTIAL_GLASS("Celestial Glass", R.string.set_a_theme_celestial_glass), CELESTIAL_PLUS("Celestial +", R.string.set_a_theme_celestial_plus),
     CELESTIAL_RETRO("Celestial Retro", R.string.set_a_theme_celestial_retro), LIQUID_GLASS("Liquid Glass", R.string.set_a_theme_liquid_glass),
     XCUBE_180("Xcube 360", R.string.set_a_theme_xcube), GAMESTATION("Gamestation", R.string.set_a_theme_gamestation),
-    ASTRA_AUTUMN("Astra Autumn", R.string.set_a_theme_astra_autumn)
+    ASTRA_AUTUMN("Astra Autumn", R.string.set_a_theme_astra_autumn),
+    ASTRA_SAGE("Astra Sage", R.string.set_a_theme_astra_sage)
 }
 
 /** A stored theme name this build doesn't know (old SKY_GLASS/MIDNIGHT…, or a newer build's theme) reads as the default. */
-val APPEARANCE_THEMES = listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN)
+val APPEARANCE_THEMES = listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE)
 
 fun themeIdOf(stored: String?): ThemeId =
     if (stored == null) ThemeId.ASTRA_CINEMA else ThemeId.entries.find { it.name == stored } ?: ThemeId.CELESTIAL_GLASS
 
 /**
- * Background colour for Celestial Glass and Liquid Glass (Appearance › Theme colour). ARGB stops: [glass] is Celestial
- * Glass's dark→light gradient, [liquid] Liquid Glass's backdrop gradient. DEFAULT keeps each theme's own colours.
+ * User-selectable design colours. ARGB stops: [glass] is Celestial Glass's dark→light gradient, [liquid] Liquid Glass's
+ * backdrop gradient; Autumn and Sage map these choices to their own accents. DEFAULT keeps each theme's own colours.
  */
 enum class ThemeColour(val label: String, @StringRes val labelRes: Int, val glass: List<Long>, val liquid: List<Long>) {
     DEFAULT("Default", R.string.set_a_colour_default, listOf(0xFF0A1753, 0xFF1A39A6, 0xFF3459CA), listOf(0xFF0FB5BA, 0xFF7A3CF0)),
@@ -179,7 +180,7 @@ data class AppSettings(
     /** Channel names lose superscript / circled letters and symbols (ᴿᴬᵂ, ⓋⒾⓅ, ◉). */
     val removeNameSymbols: Boolean = false,
     val themeColour: ThemeColour = ThemeColour.DEFAULT,
-    /** Celestial Glass / Liquid Glass: near-black versions of the theme colour. */
+    /** Selects each theme's Light or Dark palette. */
     val themeDark: Boolean = false,
     /** The clock at the top of the screen. */
     val showDateTime: Boolean = true,

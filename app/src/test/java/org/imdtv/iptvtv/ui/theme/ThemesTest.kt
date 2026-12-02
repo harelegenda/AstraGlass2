@@ -11,12 +11,13 @@ import org.imdtv.iptvtv.data.settings.ThemeColour
 import org.imdtv.iptvtv.data.settings.themeIdOf
 
 class ThemesTest {
-    @Test fun cinemaIsTheDefaultAndThreeThemesAreOffered() {
+    @Test fun cinemaIsTheDefaultAndFourThemesAreOffered() {
         assertEquals(ThemeId.ASTRA_CINEMA, org.imdtv.iptvtv.data.settings.AppSettings().theme)
         assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf(null))
         assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf("ASTRA_CINEMA"))
         assertEquals(ThemeId.CELESTIAL_GLASS, themeIdOf("CELESTIAL_GLASS"))
-        assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES)
+        assertEquals(ThemeId.ASTRA_SAGE, themeIdOf("ASTRA_SAGE"))
+        assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES)
     }
 
     @Test fun defaultCinemaPaletteIsUnchanged() {
@@ -112,8 +113,9 @@ class ThemesTest {
         ThemeId.entries.forEach { assertTrue(it.name, colorsOf(it).bg.size >= 2) }
     }
 
-    @Test fun interOnlyForTheGlassThemes() = assertEquals(
-        setOf(ThemeId.ASTRA_CINEMA, ThemeId.CELESTIAL_GLASS, ThemeId.LIQUID_GLASS), ThemeId.entries.filter { usesInter(it) }.toSet())
+    @Test fun modernThemesUseInter() = assertEquals(
+        setOf(ThemeId.ASTRA_CINEMA, ThemeId.CELESTIAL_GLASS, ThemeId.LIQUID_GLASS, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE),
+        ThemeId.entries.filter { usesInter(it) }.toSet())
 
     @Test fun autumnPalettesAndAllColoursKeepReadableOpaqueSurfaces() {
         fun contrast(a: Color, b: Color): Float = (maxOf(a.luminance(), b.luminance()) + .05f) / (minOf(a.luminance(), b.luminance()) + .05f)
@@ -123,7 +125,10 @@ class ThemesTest {
             assertTrue(!c.cinema)
             val base = colorsOf(ThemeId.ASTRA_AUTUMN, dark = dark)
             assertEquals(base.text, c.text)
-            assertEquals(base.focus, c.focus)
+            if (colour != ThemeColour.DEFAULT) {
+                assertTrue("$colour changes Autumn focus", c.focus != base.focus)
+                assertTrue("$colour changes Autumn focus border", c.focusBorder != base.focusBorder)
+            }
             (c.bg + listOf(c.panel, c.cell, c.cellDim, c.vodBg, c.vodCard)).forEach {
                 assertEquals(1f, it.alpha)
                 assertTrue("$colour $dark primary", contrast(c.text, it) >= 7f)
@@ -132,8 +137,36 @@ class ThemesTest {
             assertTrue(contrast(c.onFocus, c.focus) >= 7f)
             if (colour != ThemeColour.DEFAULT) assertTrue(c.bg != base.bg)
         }
-        assertEquals(Color(0xFFF6E8CE), colorsOf(ThemeId.ASTRA_AUTUMN).bg.first())
+        assertEquals(Color(0xFFF2E9DC), colorsOf(ThemeId.ASTRA_AUTUMN).bg.first())
         assertEquals(Color(0xFF18120F), colorsOf(ThemeId.ASTRA_AUTUMN, dark = true).bg.first())
+    }
+
+    @Test fun sagePalettesApplyColoursWithReadableTranslucentSurfaces() {
+        fun contrast(a: Color, b: Color): Float =
+            (maxOf(a.luminance(), b.luminance()) + .05f) / (minOf(a.luminance(), b.luminance()) + .05f)
+
+        for (dark in listOf(false, true)) for (colour in ThemeColour.entries) {
+            val c = colorsOf(ThemeId.ASTRA_SAGE, colour, dark)
+            val base = colorsOf(ThemeId.ASTRA_SAGE, dark = dark)
+            assertTrue(c.sage)
+            assertTrue(c.contrastAware)
+            assertTrue(!c.autumn)
+            assertTrue(contrast(c.onFocus, c.focus) >= 7f)
+            for (surface in c.bg + listOf(c.panel, c.cell, c.cellDim, c.vodBg, c.vodCard)) {
+                for (backdrop in c.bg) {
+                    val composite = surface.compositeOver(backdrop)
+                    assertTrue("$colour $dark primary", contrast(c.text, composite) >= 7f)
+                    assertTrue("$colour $dark secondary", contrast(c.muted, composite) >= 4.5f)
+                }
+            }
+            if (colour != ThemeColour.DEFAULT) {
+                assertTrue("$colour changes Sage surfaces", c.bg != base.bg)
+                assertTrue("$colour changes Sage focus", c.focus != base.focus)
+            }
+            assertEquals(if (dark) .8f else 1f, c.panel.alpha, .01f)
+        }
+        assertEquals(Color(0xFFEDF5F0), colorsOf(ThemeId.ASTRA_SAGE).bg.first())
+        assertEquals(Color(0xFF0E1512), colorsOf(ThemeId.ASTRA_SAGE, dark = true).bg.first())
     }
 
     @Test fun autumnLookSurvivesThemeSwitchAndResetRestoresCinema() {

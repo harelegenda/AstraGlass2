@@ -144,7 +144,7 @@ internal fun Rail(
                             .background(if (isMoving) Color(0xFFE5A00D) else if (f) LocalTheme.current.colors.focus else Color.Transparent)
                             .padding(horizontal = 11.dp, vertical = 8.dp),
                     ) {
-                        val fg = if (f || isMoving) LocalTheme.current.colors.onFocus else if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White
+                        val fg = if (f || isMoving) LocalTheme.current.colors.onFocus else if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White
                         Text((if (isMoving) "↕ " else "") + rc.entry.titleText(), fontSize = 14.sp, color = fg, maxLines = 1,
                             overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).then(if (f) Modifier.basicMarquee(RAIL_MARQUEE_TIMES) else Modifier))
@@ -227,11 +227,11 @@ internal fun SectionRowBox(title: String, trailing: String, header: Boolean, nes
     FocusBox(onClick = onClick, modifier = Modifier.padding(top = if (header) 10.dp else 0.dp)
         .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onClick(); true } else false }) { f ->
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f && LocalTheme.current.colors.autumn) LocalTheme.current.colors.focus else if (f) focusBg else Color.Transparent)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.focus else if (f) focusBg else Color.Transparent)
                 .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val fg = if (f && LocalTheme.current.colors.autumn) LocalTheme.current.colors.onFocus else if (f) focusFg else if (LocalTheme.current.colors.autumn) LocalTheme.current.colors.text else Color.White
+            val fg = if (f && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.onFocus else if (f) focusFg else if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White
             Text(title, fontSize = 14.sp, fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal, color = fg, maxLines = 1,
                 overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).then(if (f) Modifier.basicMarquee(RAIL_MARQUEE_TIMES) else Modifier))
