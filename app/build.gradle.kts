@@ -12,6 +12,8 @@ plugins {
 android {
     namespace = "org.imdtv.iptvtv"
     compileSdk = 35
+    // Two newer libraries each carry this OSGi manifest: unused at runtime.
+    packaging { resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF" }
 
     defaultConfig {
         applicationId = "org.imdtv.iptvtv"
