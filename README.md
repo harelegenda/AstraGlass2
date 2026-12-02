@@ -4,6 +4,9 @@
 
 <h1 align="center">AstraGlass2 IPTV</h1>
 
+[![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
+
+
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
 [Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
