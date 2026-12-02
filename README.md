@@ -158,9 +158,10 @@ Existing screenshots illustrate the guide, library browsing and recording; indiv
 
 | Source | Link | Notes |
 |---|---|---|
-| Official website / Downloader | [astraflow.stream](https://astraflow.stream) | Installation information and project downloads. Enter this URL in Downloader on the TV. |
+| Downloader code | 3235741 | Enter this code in the Downloader app on your TV. |
+| Official website | [astraflow.stream](https://astraflow.stream) | Installation information and project downloads. |
 | GitHub releases | [All releases and release notes](https://github.com/harelegenda/AstraGlass2/releases) | Select a published release and its APK asset. |
-| Latest published APK | [app-release.apk](https://github.com/harelegenda/AstraGlass2/releases/latest/download/app-release.apk) | Requires a published release containing an asset with this name. The latest published version may precede 0.9.0 until its release is uploaded. |
+| Latest published APK | [app-release.apk](https://github.com/harelegenda/AstraGlass2/releases/latest/download/app-release.apk) | Direct download via permanent redirect. Requires a published release containing an asset with this name. |
 
 Requires Android TV / Google TV **7.1 or newer (API 25)**, or Fire OS 6 or newer.
 
