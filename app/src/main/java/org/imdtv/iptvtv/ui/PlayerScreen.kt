@@ -136,6 +136,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val pillFocus = remember { FocusRequester() }
     val nextPrompt = series.nextEpisodePrompt
     val pillVisible = !live && !onlineOpen && (nextPrompt != null || (series.introSkipPrompt && !introHidden))
+    val introTimerMayHide by androidx.compose.runtime.rememberUpdatedState(pillVisible && nextPrompt == null && !pillFocused)
     // Native controller callbacks must always see the latest Compose focus/dialog state.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(vod, lifecycle) {
@@ -159,7 +160,21 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     LaunchedEffect(pillVisible, pillFocused, nextPrompt != null, introInteraction) {
         if (pillVisible && nextPrompt == null && !pillFocused) {
             delay(10_000)
-            introHidden = true
+            if (introTimerMayHide) introHidden = true
+        }
+    }
+    LaunchedEffect(pillVisible, nextPrompt?.episode?.remoteId) {
+        if (pillVisible && nextPrompt != null) {
+            repeat(3) {
+                withFrameNanos { }
+                val requested = try {
+                    pillFocus.requestFocus()
+                } catch (_: IllegalStateException) {
+                    false
+                }
+                if (requested) return@LaunchedEffect
+                delay(50)
+            }
         }
     }
     LaunchedEffect(pillVisible, nextPrompt?.episode?.remoteId) {
@@ -168,10 +183,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             if (!onlineOpen) controller?.requestFocus()
         }
     }
-    BackHandler(enabled = pillVisible && pillFocused) {
+    fun dismissFocusedPill() {
         if (nextPrompt != null) vod?.dismissNextEpisode() else introHidden = true
         pillFocused = false
         controller?.requestFocus()
+    }
+    BackHandler(enabled = pillVisible && pillFocused) {
+        dismissFocusedPill()
     }
     val onlineTitle = stringResource(R.string.vod_os_title)
     val theme = LocalTheme.current.colors
@@ -230,6 +248,31 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .onPreviewKeyEvent { event ->
+                val seekbar = controller?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress)
+                if (!live && !onlineOpen && pillVisible && nextPrompt != null &&
+                    event.key == Key.DirectionRight && controller?.hasFocus() != true &&
+                    seekbar?.hasFocus() != true && seekbar?.isPressed != true) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        vod?.playNextEpisode(autoCompleted = false)
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                if (pillFocused && nextPrompt != null) {
+                    when (event.key) {
+                        in OK -> {
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                                vod?.playNextEpisode(autoCompleted = false)
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                        Key.DirectionDown, Key.Back -> {
+                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                                dismissFocusedPill()
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+                }
                 if (!live && !onlineOpen && !pillFocused && pillVisible &&
                     (event.key == Key.DirectionDown || (!controlsVisible && event.key == Key.DirectionRight))) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
@@ -279,7 +322,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         AndroidView(
             factory = { ctx -> PlayerView(ctx).also {
                 it.useController = !live
-                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { pillFocused || onlineOpen }, onVisibilityChanged = { visible ->
+                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { (pillVisible && pillFocused) || onlineOpen }, onVisibilityChanged = { visible ->
                     controlsVisible = visible
                 }) } // shown beside the cog only when the file has subtitles
                 controller = it
@@ -336,7 +379,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                             } else false
                         },
                     focusRequester = pillFocus,
-                    onPlay = { if (nextPrompt != null) vod.playNextEpisode(autoCompleted = true) else vod.skipIntro() },
+                    onPlay = { if (nextPrompt != null) vod.playNextEpisode(autoCompleted = false) else vod.skipIntro() },
                     onDismiss = vod::dismissNextEpisode,
                 )
             }
