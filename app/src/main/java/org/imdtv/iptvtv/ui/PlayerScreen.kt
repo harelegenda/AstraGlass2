@@ -85,8 +85,11 @@ import org.imdtv.iptvtv.player.PlayerManager
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.ui.live.LiveOverlay
 import org.imdtv.iptvtv.ui.live.LiveViewModel
+import org.imdtv.iptvtv.ui.live.TimeshiftOnlyOverlay
 
 private val OK = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+
+private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY }
 
 /** Full-screen playback. Live ([liveVm] set) adds the info overlay (OK opens, Back closes, 5s auto-hide) and Up/Down (or Left/Right) zapping. */
 @Composable
@@ -186,19 +189,19 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     LaunchedEffect(Unit) { player.errors.collect { failure = liveVm?.focused?.value?.id to context.getString(R.string.live_err_cant_play, shownName, org.imdtv.iptvtv.player.playErrorText(context, it)) } }
     val error = failure?.takeIf { it.first == focused?.id }?.second
 
-    var overlay by remember { mutableStateOf(false) }
+    var overlayMode by remember { mutableStateOf(LiveOverlayMode.HIDDEN) }
     var lastKey by remember { mutableLongStateOf(0L) }
     val timeshift by player.timeshiftUiState.collectAsState()
     var menuOpen by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     val leftHeld = remember { BooleanArray(1) }
-    BackHandler(enabled = overlay) { overlay = false }
-    LaunchedEffect(overlay, lastKey, menuOpen, timeshift.isPaused, timeshift.isPreparing) {
-        if (overlay) {
+    BackHandler(enabled = overlayMode != LiveOverlayMode.HIDDEN) { overlayMode = LiveOverlayMode.HIDDEN }
+    LaunchedEffect(overlayMode, lastKey, menuOpen, timeshift.isPaused, timeshift.isPreparing) {
+        if (overlayMode != LiveOverlayMode.HIDDEN) {
             // A focused timeshift control must not keep running playback out of full screen.
             if (!menuOpen && !timeshift.isPaused && !timeshift.isPreparing) {
                 delay(5_000)
-                overlay = false
+                overlayMode = LiveOverlayMode.HIDDEN
             }
         } else if (live) { withFrameNanos { }; runCatching { keys.requestFocus() } }
     }
@@ -224,13 +227,27 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     if (event.type == KeyEventType.KeyDown && (event.nativeKeyEvent.repeatCount == 0 ||
                         code == android.view.KeyEvent.KEYCODE_MEDIA_REWIND || code == android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
                         when (code) {
-                            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> player.togglePause()
-                            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> player.setTimeshiftPaused(false)
-                            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> player.setTimeshiftPaused(true)
-                            android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> player.seekRelativeMs(-10_000)
-                            else -> player.seekRelativeMs(10_000)
+                            android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
+                                player.togglePause()
+                                overlayMode = LiveOverlayMode.NORMAL_OSD
+                            }
+                            android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                                player.setTimeshiftPaused(false)
+                                overlayMode = LiveOverlayMode.NORMAL_OSD
+                            }
+                            android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                                player.setTimeshiftPaused(true)
+                                overlayMode = LiveOverlayMode.NORMAL_OSD
+                            }
+                            android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                                player.seekRelativeMs(-10_000)
+                                overlayMode = LiveOverlayMode.TIMESHIFT_ONLY
+                            }
+                            android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                                player.seekRelativeMs(10_000)
+                                overlayMode = LiveOverlayMode.TIMESHIFT_ONLY
+                            }
                         }
-                        overlay = true
                     }
                     true
                 } else liveVm?.numberKey(event, true) == true
@@ -317,12 +334,12 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_FORWARD -> liveVm.toPreviousChannel(-1)
                     org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (first) onGuide()
                     org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (first) onCategories()
-                    org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first) overlay = true
+                    org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first) overlayMode = LiveOverlayMode.NORMAL_OSD
                     org.imdtv.iptvtv.data.settings.DpadAction.SETTINGS -> if (first) onSettings()
                     else -> Unit
                 }
             }
-            Box(Modifier.fillMaxSize().focusRequester(keys).focusable().pointerInput(focused, overlay) {
+            Box(Modifier.fillMaxSize().focusRequester(keys).focusable().pointerInput(focused, overlayMode) {
                 // Touch (#29): tap = OK (the overlay; again closes it), swipe = that arrow's action, long press on catch-up = hold Left.
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -338,15 +355,15 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     val swipe = 48.dp.toPx()
                     when {
                         long -> if (focused?.hasCatchUp == true) liveVm.jumpBack(focused)
-                        overlay -> overlay = false
+                        overlayMode != LiveOverlayMode.HIDDEN -> overlayMode = LiveOverlayMode.HIDDEN
                         kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > kotlin.math.abs(d.x) ->
                             arrow(if (d.y < 0) org.imdtv.iptvtv.data.settings.Dpad.UP else org.imdtv.iptvtv.data.settings.Dpad.DOWN, first = true)
                         kotlin.math.abs(d.x) > swipe -> arrow(if (d.x < 0) org.imdtv.iptvtv.data.settings.Dpad.LEFT else org.imdtv.iptvtv.data.settings.Dpad.RIGHT, first = true)
-                        !moved() -> liveVm.lockedChannel.value?.let { liveVm.preview(it) } ?: run { overlay = true }
+                        !moved() -> liveVm.lockedChannel.value?.let { liveVm.preview(it) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }
                     }
                 }
             }.onKeyEvent { e ->
-                if (overlay) return@onKeyEvent false
+                if (overlayMode != LiveOverlayMode.HIDDEN) return@onKeyEvent false
                 val k = when (e.key) {
                     Key.DirectionUp -> org.imdtv.iptvtv.data.settings.Dpad.UP; Key.DirectionDown -> org.imdtv.iptvtv.data.settings.Dpad.DOWN
                     Key.DirectionLeft -> org.imdtv.iptvtv.data.settings.Dpad.LEFT; Key.DirectionRight -> org.imdtv.iptvtv.data.settings.Dpad.RIGHT
@@ -354,7 +371,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 }
                 when {
                     // A parental-locked channel: OK asks for the PIN again instead of opening the overlay.
-                    e.key in OK -> { if (e.type == KeyEventType.KeyUp) liveVm.lockedChannel.value?.let { liveVm.preview(it) } ?: run { overlay = true }; true }
+                    e.key in OK -> { if (e.type == KeyEventType.KeyUp) liveVm.lockedChannel.value?.let { liveVm.preview(it) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }; true }
                     // Catch-up channel: Left acts on key-up, and held it jumps 30 s back into catch-up of the programme on now.
                     e.key == Key.DirectionLeft && focused?.hasCatchUp == true -> {
                         if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0) { if (!leftHeld[0]) { leftHeld[0] = true; liveVm.jumpBack(focused) } }
@@ -371,7 +388,17 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     else -> false
                 }
             })
-            if (overlay) LiveOverlay(liveVm, onGuide = onGuide, onPick = { liveVm.switchTo(it); overlay = false }, onMenuOpen = { menuOpen = it })
+            when (overlayMode) {
+                LiveOverlayMode.HIDDEN -> Unit
+                LiveOverlayMode.NORMAL_OSD -> LiveOverlay(
+                    liveVm,
+                    onGuide = onGuide,
+                    onPick = { liveVm.switchTo(it); overlayMode = LiveOverlayMode.HIDDEN },
+                    onTimeshift = { overlayMode = LiveOverlayMode.TIMESHIFT_ONLY },
+                    onMenuOpen = { menuOpen = it },
+                )
+                LiveOverlayMode.TIMESHIFT_ONLY -> TimeshiftOnlyOverlay(player)
+            }
         }
         if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
         if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -72,13 +73,15 @@ import org.imdtv.iptvtv.player.badges
 import org.imdtv.iptvtv.ui.FocusBox
 import org.imdtv.iptvtv.ui.clockTime
 
-/**
- * Info overlay over live full screen (spec §4.2): now/next, then a row of TV guide, Settings and Restart cards and the
- * channels watched before. Focus starts on TV guide, so OK, OK still opens the guide. Celestial Plus (#2) has a smaller
- * bar and small icon buttons (Settings, TV guide, Restart) set apart by a line. Timeshift controls appear only when a local capture window is active.
- */
+/** Live programme information at the top; settings, Timeshift and recently watched channels at the bottom. */
 @Composable
-fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) -> Unit, onMenuOpen: (Boolean) -> Unit = {}) {
+fun LiveOverlay(
+    vm: LiveViewModel,
+    onGuide: () -> Unit,
+    onPick: (ChannelEntity) -> Unit,
+    onTimeshift: () -> Unit,
+    onMenuOpen: (Boolean) -> Unit = {},
+) {
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
     val focused by vm.focused.collectAsState()
@@ -89,6 +92,7 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
     val strip by vm.strip.collectAsState()
     val logoSource by vm.logoSource.collectAsState()
     val formats by vm.player.formats.collectAsState()
+    val timeshift by vm.player.timeshiftUiState.collectAsState()
     val ch = channels.find { it.id == focused?.id } ?: focused ?: return
     val progs = programmes[ch.id] ?: recentProgs[ch.id].orEmpty()
     val cur = progs.firstOrNull { it.start <= now && now < it.stop }
@@ -117,7 +121,7 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
         Text(clockTime(now), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 26.dp))
 
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = 64.dp)) {
             // Liquid Glass: the info sits on smoked glass (spec §6A.6); other themes keep the plain scrim.
             val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
             Row(if (liquid) Modifier.padding(horizontal = 36.dp).glass(RoundedCornerShape(14.dp), smoked = true).padding(12.dp)
@@ -157,25 +161,30 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
                     }
                 }
             }
-            val timeshift by vm.player.timeshiftUiState.collectAsState()
-            if (timeshift.isActive || timeshift.isPreparing) TimeshiftRow(vm.player, timeshift)
-            if (!plus) Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
-                if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
-            }
-            LazyRow(
-                Modifier.padding(top = if (plus) 16.dp else 14.dp, bottom = ROW_BOTTOM).height(ROW_HEIGHT),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp),
-            ) {
-                val settingsMenu = { menus.menu = GuideMenu.Player(ch) }
-                // Only a small cog (user, 26 Nov): subtitles, aspect, record, catch-up, favourites. The guide is Back; Restart is in Catch up.
-                item(key = "settings") { OverlayCog(stringResource(R.string.live_overlay_settings), Modifier.focusRequester(guideFocus), settingsMenu) }
-                // Small buttons aren't channels: a line sets them apart from the history (#31).
-                if (small && recents.isNotEmpty()) item(key = "line") { Box(Modifier.padding(horizontal = 4.dp, vertical = 12.dp).width(1.dp).fillMaxHeight().background(Color(0x4DFFFFFF))) }
-                items(recents, key = { it.id }) { r ->
-                    val rp = recentProgs[r.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
-                    OverlayCard(onClick = { onPick(r) }) { f -> RecentCard(r, r.displayName(strip), rp, f, logoSource) }
+        }
+        if (!plus) Box(Modifier.align(Alignment.BottomStart).padding(bottom = ROW_BOTTOM + ROW_HEIGHT + 14.dp)
+            .fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
+            if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
+        }
+        LazyRow(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = ROW_BOTTOM).height(ROW_HEIGHT),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp),
+        ) {
+            val settingsMenu = { menus.menu = GuideMenu.Player(ch) }
+            item(key = "settings") { OverlayCog(stringResource(R.string.live_overlay_settings), Modifier.focusRequester(guideFocus), settingsMenu) }
+            if (timeshift.isActive || timeshift.isPreparing) {
+                item(key = "timeshift") {
+                    OverlayCard(onClick = onTimeshift, width = 88.dp) {
+                        Text(stringResource(R.string.ts_button), color = if (it) LocalTheme.current.colors.onFocus else Color.White,
+                            fontSize = 12.sp, maxLines = 1, modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center))
+                    }
                 }
+            }
+            if (small && recents.isNotEmpty()) item(key = "line") { Box(Modifier.padding(horizontal = 4.dp, vertical = 12.dp).width(1.dp).fillMaxHeight().background(Color(0x4DFFFFFF))) }
+            items(recents, key = { it.id }) { r ->
+                val rp = recentProgs[r.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
+                OverlayCard(onClick = { onPick(r) }) { f -> RecentCard(r, r.displayName(strip), rp, f, logoSource) }
             }
         }
     }
@@ -183,6 +192,19 @@ fun LiveOverlay(vm: LiveViewModel, onGuide: () -> Unit, onPick: (ChannelEntity) 
 
 private val ROW_HEIGHT = 78.dp
 private val ROW_BOTTOM = 24.dp
+
+@Composable
+fun TimeshiftOnlyOverlay(player: org.imdtv.iptvtv.player.PlayerManager) {
+    val state by player.timeshiftUiState.collectAsState()
+    val primaryFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        runCatching { primaryFocus.requestFocus() }
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        TimeshiftRow(player, state, primaryFocus)
+    }
+}
 
 /** The overlay's settings button: an icon only, [label] for screen readers. */
 @Composable
@@ -223,7 +245,7 @@ private fun RecentCard(ch: ChannelEntity, name: String, cur: GuideProgramme?, fo
 /** Compact transport row; arrow seeking is confined to the focusable timeline. */
 @Composable
 private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
-    state: org.imdtv.iptvtv.player.timeshift.TimeshiftUiState) {
+    state: org.imdtv.iptvtv.player.timeshift.TimeshiftUiState, primaryFocus: FocusRequester) {
     val colors = LocalTheme.current.colors
     val timelineFocus = remember { FocusRequester() }
     val liveFocus = remember { FocusRequester() }
@@ -239,7 +261,8 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TimeshiftButton(stringResource(if (state.isPaused) R.string.ts_resume else R.string.ts_pause),
-                Modifier.width(38.dp), icon = if (state.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause) { player.togglePause() }
+                Modifier.width(38.dp), icon = if (state.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                focusRequester = primaryFocus) { player.togglePause() }
             TimeshiftButton(stringResource(R.string.ts_back10), Modifier.width(44.dp)) { player.seekRelativeMs(-10_000) }
             val label = stringResource(R.string.ts_timeline)
             val fraction = (state.positionMs.toFloat() / state.bufferDurationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -294,26 +317,28 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
 /** Local focus styling avoids FocusBox's additional theme-dependent outline. */
 @Composable
 private fun TimeshiftControl(onClick: () -> Unit, modifier: Modifier, timeline: Boolean = false,
+    focusRequester: FocusRequester? = null,
     content: @Composable (Boolean) -> Unit) {
     val colors = LocalTheme.current.colors
     var focused by remember { mutableStateOf(false) }
     val self = remember { FocusRequester() }
+    val targetFocus = focusRequester ?: self
     val shape = RoundedCornerShape(8.dp)
     Box(modifier.height(32.dp)
         .background(if (timeline) Color.Transparent else if (focused) colors.focus else Color.White.copy(alpha = .06f), shape)
         .then(if (timeline && focused) Modifier.border(1.dp, colors.focus.copy(alpha = .68f), shape) else Modifier)
-        .focusRequester(self)
+        .focusRequester(targetFocus)
         .onFocusChanged { focused = it.isFocused }
         .clickable(remember { MutableInteractionSource() }, indication = null,
-            onClick = { runCatching { self.requestFocus() }; onClick() }),
+            onClick = { runCatching { targetFocus.requestFocus() }; onClick() }),
         contentAlignment = Alignment.Center) { content(focused) }
 }
 
 @Composable
 private fun TimeshiftButton(label: String, modifier: Modifier, icon: ImageVector? = null,
-    horizontalPadding: Dp = 4.dp, click: () -> Unit) {
+    horizontalPadding: Dp = 4.dp, focusRequester: FocusRequester? = null, click: () -> Unit) {
     val colors = LocalTheme.current.colors
-    TimeshiftControl(onClick = click, modifier = modifier) { focused ->
+    TimeshiftControl(onClick = click, modifier = modifier, focusRequester = focusRequester) { focused ->
         val foreground = if (focused) colors.onFocus else Color.White
         if (icon != null) {
             androidx.tv.material3.Icon(icon, contentDescription = label, tint = foreground, modifier = Modifier.size(20.dp))

@@ -141,6 +141,7 @@
     <string name="ts_failed">Timeshift beendet. Zurück zu Live-TV.</string>
     <string name="ts_trimmed">Die pausierte Position ist nicht mehr verfügbar.</string>
     <string name="ts_live">Zurück zu Live</string>
+    <string name="ts_button">Timeshift</string>
     <string name="ts_pause">Pause</string>
     <string name="ts_resume">Fortsetzen</string>
     <string name="ts_back10">-10 s</string>

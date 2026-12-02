@@ -141,6 +141,7 @@
     <string name="ts_failed">Timeshift stopped. Returning to live TV.</string>
     <string name="ts_trimmed">The paused position has expired.</string>
     <string name="ts_live">Back to live</string>
+    <string name="ts_button">Timeshift</string>
     <string name="ts_pause">Pause</string>
     <string name="ts_resume">Resume</string>
     <string name="ts_back10">-10 s</string>

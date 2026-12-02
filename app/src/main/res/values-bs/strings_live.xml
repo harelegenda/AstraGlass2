@@ -141,6 +141,7 @@
     <string name="ts_failed">Timeshift je zaustavljen. Povratak na TV uživo.</string>
     <string name="ts_trimmed">Pauzirana pozicija više nije dostupna.</string>
     <string name="ts_live">Povratak uživo</string>
+    <string name="ts_button">Timeshift</string>
     <string name="ts_pause">Pauza</string>
     <string name="ts_resume">Nastavi</string>
     <string name="ts_back10">-10 s</string>
