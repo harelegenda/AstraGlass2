@@ -199,7 +199,7 @@ fun GuideGrid(
     // Right: 1 = pressed (key-up steps the cursor), 2 = held (jumped to the top channel).
     val rightHold = remember { IntArray(1) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val focused by vm.focused.collectAsState()
+    val focused = vm.focused.collectAsState()
     val strip by vm.strip.collectAsState()
     val marks by vm.marks.collectAsState()
     val recordingOnChannel by vm.recordingOnChannel.collectAsState()
@@ -230,10 +230,12 @@ fun GuideGrid(
                 modifier = if (listHeight != null) Modifier.height(listHeight) else Modifier.fillMaxSize()) {
                 itemsIndexed(channels, key = { _, ch -> ch.id }) { i, ch ->
                     val moving = move?.ch?.id == ch.id && !move.dropped || merging?.ch?.id == ch.id
+                    val hasFocus by remember(ch.id) { androidx.compose.runtime.derivedStateOf { focused.value?.id == ch.id } }
+                    val focusTarget by remember(i) { androidx.compose.runtime.derivedStateOf { i == state.focusIndex } }
                     GuideRow(
-                        ch, (if (moving && merging == null) "↕ " else "") + ch.displayName(strip), programmes[ch.id].orEmpty(), now, at, windowStart, style, isFocused = focused?.id == ch.id && !state.railOpen && state.heldFocus == null, moving = moving, logos = logos, display = display,
+                        ch, (if (moving && merging == null) "↕ " else "") + ch.displayName(strip), programmes[ch.id].orEmpty(), now, at, windowStart, style, isFocused = hasFocus && !state.railOpen && state.heldFocus == null, moving = moving, logos = logos, display = display,
                         marked = { p -> (ch.id to p.start) in marks || ch.id in recordingOnChannel && p.start <= now && now < p.stop },
-                        modifier = (if (i == state.focusIndex) Modifier.focusRequester(state.rowFocus) else Modifier)
+                        modifier = (if (focusTarget) Modifier.focusRequester(state.rowFocus) else Modifier)
                             .onPreviewKeyEvent { e ->
                                 if (moving && move != null) return@onPreviewKeyEvent moveKey(e, move, i, state, vm)
                                 if (merging != null && e.key in OK_KEYS) return@onPreviewKeyEvent mergeKey(e, merging, ch, state, vm)

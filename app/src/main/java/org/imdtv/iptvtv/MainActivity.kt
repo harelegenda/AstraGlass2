@@ -365,6 +365,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         app.player.toForeground()
         (application as IptvApp).container.sync.onForeground()
+        org.imdtv.iptvtv.work.EpgRefreshWorker.runOverdue(this)
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import org.imdtv.iptvtv.IptvApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -24,20 +25,28 @@ import org.imdtv.iptvtv.data.settings.GuideKind
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 
 /** Imports every EPG source of every provider, then rematches channels to guide entries. */
 class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
+    override suspend fun doWork(): Result =
+        System.currentTimeMillis().let { queued -> running.withLock { refresh(queued) } }
+
+    private suspend fun refresh(queued: Long): Result {
         val c = (applicationContext as IptvApp).container
         val settings = c.settings.settings.first()
+        val days = settings.epgDaysToKeep to settings.epgPastDays
+        val sameDays = lastDays == days
+        lastDays = days
         val mode = settings.guideOrder
         val active = c.providerRepository.activeProviderId.first()
         var attempted = 0
         var failed = 0
         val started = System.currentTimeMillis()
+        val overdueOnly = inputData.getBoolean(OVERDUE, false)
         // Android stops a job after 10 minutes and WorkManager restarts it; big guides on two playlists can take longer.
         // A restart skips what the stopped run already imported, so it carries on instead of starting over (#66).
-        Log.i(EpgImporter.TAG, "Guide refresh started (attempt ${runAttemptCount + 1})")
+        Log.i(EpgImporter.TAG, "Guide refresh started (attempt ${runAttemptCount + 1}${if (overdueOnly) ", overdue guides" else ""})")
         // The active playlist first: it's the guide on screen.
         for (p in c.db.providerDao().all().sortedBy { it.id != active }) {
             if (p.type.mediaServer) {
@@ -48,7 +57,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 continue
             }
             // epgshare01 files follow the active playlist's shown countries; other playlists keep theirs as they are.
-            if (GuideKind.OPEN_SOURCE in mode && p.id == active) {
+            if (GuideKind.OPEN_SOURCE in mode && p.id == active && !overdueOnly) {
                 runCatching { c.epgShare.sync(p.id) }.onFailure { e ->
                     if (e is CancellationException) throw e // a stopped run must not write "Job was cancelled" as a status
                     Log.w(EpgImporter.TAG, "epgshare01 list failed", e)
@@ -61,8 +70,11 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val sources = (selectSources(all, mode, c.providerRepository.playlistGuideUrls(p.id), settings.guidesOff) + all.filter { it.id in picked }).distinctBy { it.id }
             // Open-source mode keeps epgshare01 files for the active playlist only: another one would lose all its links.
             if (sources.isEmpty() && p.id != active) continue
-            for (s in sources) {
+            val due = if (overdueOnly) sources.filter { overdue(it.lastFetched, started, settings.epgUpdateIntervalHours) } else sources
+            val failedBefore = failed
+            for (s in due) {
                 if (importedThisRun(s.lastFetched, started, runAttemptCount)) continue
+                if (sameDays && (s.lastFetched ?: 0) >= queued) continue
                 attempted++
                 // One bad source must not block the others; keep its previous guide (importer is atomic).
                 runCatching { c.epgImporter.import(s, settings.epgDaysToKeep, settings.epgPastDays) }
@@ -74,21 +86,47 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
                         c.db.epgDao().setStatus(s.id, epgErrorStatus(it))
                     }
             }
+            if (overdueOnly && failed - failedBefore == due.size) continue
             val t = System.currentTimeMillis()
             val m = c.epgMatcher.rematch(p.id, mode)
             Log.i(EpgImporter.TAG, "Provider ${p.id}: ${m.matched} matched (${m.borrowed} borrowed), ${m.unmatched} unmatched in ${System.currentTimeMillis() - t} ms")
         }
-        return if (shouldRetry(attempted, failed)) Result.retry() else Result.success()
+        val retry = if (overdueOnly) retryOverdue(failed, runAttemptCount) else shouldRetry(attempted, failed)
+        return if (retry) Result.retry() else Result.success()
     }
 
     companion object {
+        private val running = kotlinx.coroutines.sync.Mutex()
+        private var lastDays: Pair<Int, Int>? = null
+
         /** A dead feed among good ones waits for the next period instead of re-importing every source. */
         fun shouldRetry(attempted: Int, failed: Int) = attempted > 0 && failed == attempted
 
         /** A restarted run ([attempt] > 0) skips a source imported in the 2 hours before it [started]. */
         fun importedThisRun(lastFetched: Long?, started: Long, attempt: Int) =
             attempt > 0 && lastFetched != null && started - lastFetched < 2 * 3_600_000L
+
+        fun overdue(lastFetched: Long?, now: Long, intervalHours: Int) =
+            lastFetched == null || now - lastFetched > TimeUnit.HOURS.toMillis(intervalHours + 1L)
+
+        fun retryOverdue(failed: Int, attempt: Int) = failed > 0 && attempt < 4
+
+        fun overduePolicy(states: List<WorkInfo.State>) =
+            if (WorkInfo.State.RUNNING in states) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
+
+        private const val OVERDUE = "overdue"
+        private const val NAME_OVERDUE = "epg-refresh-overdue"
         private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+
+        fun runOverdue(context: Context) {
+            val wm = WorkManager.getInstance(context)
+            val infos = wm.getWorkInfosForUniqueWork(NAME_OVERDUE)
+            infos.addListener({
+                val states = runCatching { infos.get().map { it.state } }.getOrDefault(emptyList())
+                wm.enqueueUniqueWork(NAME_OVERDUE, overduePolicy(states), OneTimeWorkRequestBuilder<EpgRefreshWorker>()
+                    .setConstraints(network).setInitialDelay(15, TimeUnit.SECONDS).setInputData(workDataOf(OVERDUE to true)).build())
+            }, Runnable::run)
+        }
 
         /** UPDATE keeps the period's timing but applies a changed interval. */
         fun schedule(context: Context, intervalHours: Int) {

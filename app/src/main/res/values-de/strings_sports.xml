@@ -109,4 +109,7 @@
     <string name="sports_basketball_diff">Diff</string>
     <string name="sports_competition_eurocup">EuroCup</string>
     <string name="sports_table_error">Tabelle konnte nicht geladen werden.</string>
+    <string name="sports_sport_boxing">Boxen</string>
+    <string name="sports_sport_darts">Darts</string>
+    <string name="sports_sport_handball">Handball</string>
 </resources>

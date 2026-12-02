@@ -78,4 +78,7 @@
     <string name="sports_col_gf">AG</string>
     <string name="sports_col_ga">YG</string>
     <string name="sports_last5">Son 5</string>
+    <string name="sports_sport_boxing">Boks</string>
+    <string name="sports_sport_darts">Dart</string>
+    <string name="sports_sport_handball">Hentbol</string>
 </resources>

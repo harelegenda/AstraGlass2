@@ -113,4 +113,7 @@
     <string name="sports_basketball_diff">Raz</string>
     <string name="sports_competition_eurocup">EuroCup</string>
     <string name="sports_table_error">Tabelu nije moguće učitati.</string>
+    <string name="sports_sport_boxing">Boks</string>
+    <string name="sports_sport_darts">Pikado</string>
+    <string name="sports_sport_handball">Rukomet</string>
 </resources>

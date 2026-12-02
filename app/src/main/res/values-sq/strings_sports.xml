@@ -78,4 +78,7 @@
     <string name="sports_col_gf">GF</string>
     <string name="sports_col_ga">GA</string>
     <string name="sports_last5">5 të fundit</string>
+    <string name="sports_sport_boxing">Boks</string>
+    <string name="sports_sport_darts">Shigjeta</string>
+    <string name="sports_sport_handball">Hendboll</string>
 </resources>

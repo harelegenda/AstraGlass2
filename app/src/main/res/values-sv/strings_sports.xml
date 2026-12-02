@@ -78,4 +78,7 @@
     <string name="sports_col_gf">GM</string>
     <string name="sports_col_ga">IM</string>
     <string name="sports_last5">Senaste 5</string>
+    <string name="sports_sport_boxing">Boxning</string>
+    <string name="sports_sport_darts">Dart</string>
+    <string name="sports_sport_handball">Handboll</string>
 </resources>

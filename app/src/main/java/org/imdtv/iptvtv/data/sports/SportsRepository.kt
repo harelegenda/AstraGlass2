@@ -25,7 +25,7 @@ class SportsRepository(private val espn: EspnClient, private val openLiga: OpenL
     suspend fun match(g: Game) = if (usesEuroLeague(g.league)) requireNotNull(euroLeague).match(g) else if (usesOpenLiga(g.league)) openLiga.match(g) else if (usesGoal(g.league)) goal.match(g) else espn.match(g)
     suspend fun standings(l: League) = if (usesEuroLeague(l)) requireNotNull(euroLeague).standings(l) else if (usesOpenLiga(l)) openLiga.standings() else if (usesGoal(l)) goal.standings(l) else espn.standings(l)
     suspend fun teams(l: League) = if (usesEuroLeague(l)) requireNotNull(euroLeague).teams(l) else if (usesOpenLiga(l)) openLiga.teams() else if (usesGoal(l)) goal.teams(l) else espn.teams(l)
-    fun supportsLineups(l: League) = !usesEuroLeague(l) && l.sport != Sport.TENNIS && !usesOpenLiga(l) && !usesGoal(l)
+    fun supportsLineups(l: League) = !usesEuroLeague(l) && l.sport != Sport.TENNIS && !l.sdb && !usesOpenLiga(l) && !usesGoal(l)
     suspend fun lineups(g: Game): Boolean? = if (!supportsLineups(g.league)) null else
         optional { espn.match(g).value.teams.any { it.starters.isNotEmpty() } }
     suspend fun form(l: League, teams: Set<String>): Map<String, String> = coroutineScope {

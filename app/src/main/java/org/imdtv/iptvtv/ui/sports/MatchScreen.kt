@@ -109,10 +109,11 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                     LaunchedEffect(Unit) { runCatching { firstWatch.requestFocus() } }
                 }
                 if (g.race != null) {
-                    LaunchedEffect(Unit) { vm.loadDriverTeams() }
+                    LaunchedEffect(Unit) { if (!g.league.sdb) vm.loadDriverTeams() }
                     val driverTeams by vm.driverTeams.collectAsState()
                     val favs by vm.settings.collectAsState()
-                    RacePanel(g, driverTeams, favs.sportsTeams, fetched?.takeIf { it.stale }?.updatedAt, Modifier.weight(1f))
+                    RacePanel(g, if (g.league.sdb) emptyList() else driverTeams, if (g.league.sdb) emptyList() else favs.sportsTeams,
+                        fetched?.takeIf { it.stale }?.updatedAt, Modifier.weight(1f))
                     return@Column
                 }
                 if (g.tennis != null) {

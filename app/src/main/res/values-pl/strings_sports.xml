@@ -78,4 +78,7 @@
     <string name="sports_col_gf">BZ</string>
     <string name="sports_col_ga">BS</string>
     <string name="sports_last5">Ostatnie 5</string>
+    <string name="sports_sport_boxing">Boks</string>
+    <string name="sports_sport_darts">Darts</string>
+    <string name="sports_sport_handball">Piłka ręczna</string>
 </resources>

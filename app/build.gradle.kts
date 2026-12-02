@@ -12,6 +12,7 @@ plugins {
 android {
     namespace = "org.imdtv.iptvtv"
     compileSdk = 35
+    packaging { resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF" }
 
     defaultConfig {
         applicationId = "com.astraglass2.iptv"

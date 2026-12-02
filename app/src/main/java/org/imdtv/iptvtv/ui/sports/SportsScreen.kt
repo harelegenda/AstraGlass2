@@ -111,6 +111,8 @@ fun sportName(s: Sport) = stringResource(when (s) {
     Sport.BASKETBALL -> R.string.sports_sport_basketball; Sport.HOCKEY -> R.string.sports_sport_hockey
     Sport.TENNIS -> R.string.sports_sport_tennis
     Sport.F1 -> R.string.sports_sport_f1
+    Sport.BOXING -> R.string.sports_sport_boxing; Sport.DARTS -> R.string.sports_sport_darts
+    Sport.HANDBALL -> R.string.sports_sport_handball
 })
 
 @Composable
@@ -206,9 +208,12 @@ private val ScrollIfNeeded = object : androidx.compose.foundation.gestures.Bring
 }
 
 /** "19:45" before kick-off, ESPN's "63'" / "FT" after. */
+internal fun startTime(g: Game) = if (g.timed) clockTime(g.start) else dayDate(g.start)
+
 @Composable
 internal fun status(g: Game, day: java.time.LocalDate? = null): String {
     if (g.state != GameState.PRE) return g.detail
+    if (!g.timed) return dayDate(g.start).substringBefore(' ')
     // ESPN's day is the US one: a game on another local day says which ("Wed 00:00").
     val local = java.time.Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
     return if (day != null && local != day) dayDate(g.start).substringBefore(' ') + " " + clockTime(g.start) else clockTime(g.start)
@@ -595,9 +600,10 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
             when (g.state) {
-                GameState.PRE -> if (g.race != null || g.tennis != null) Countdown(g.start, R.string.sports_starts_in, big, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White) else {
-                    Countdown(g.start, R.string.sports_kickoff_in, big, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White)
-                    if (g.league.sport != Sport.TENNIS && !org.imdtv.iptvtv.data.sports.usesOpenLiga(g.league)) when {
+                GameState.PRE -> if (!g.timed) Text(startTime(g), style = big, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White)
+                else if (g.race != null || g.tennis != null) Countdown(g.start, R.string.sports_starts_in, big, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White) else {
+                    Countdown(g.start, if (g.league.sport in setOf(Sport.BOXING, Sport.HANDBALL)) R.string.sports_starts_in else R.string.sports_kickoff_in, big, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White)
+                    if (g.league.sport != Sport.TENNIS && !g.league.sdb && !org.imdtv.iptvtv.data.sports.usesOpenLiga(g.league)) when {
                         lineupsOut -> Text(stringResource(R.string.sports_lineups_out), style = small, color = colors.accent)
                         System.currentTimeMillis() < lineupsAt(g) -> Countdown(lineupsAt(g), R.string.sports_lineups_in, small, colors.muted)
                         else -> Text(stringResource(R.string.sports_lineups_due), style = small, color = colors.muted)
@@ -640,7 +646,7 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
                     Badge(side.logo, 46.dp)
                     Text(side.short, fontSize = 12.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
-                if (i == 0) Text(if (g.state == GameState.PRE) clockTime(g.start) else "${g.home.score.orEmpty()} – ${g.away.score.orEmpty()}",
+                if (i == 0) Text(if (g.state == GameState.PRE) startTime(g) else "${g.home.score.orEmpty()} – ${g.away.score.orEmpty()}",
                     fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.width(80.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }

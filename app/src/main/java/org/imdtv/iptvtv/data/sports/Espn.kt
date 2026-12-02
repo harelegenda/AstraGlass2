@@ -19,16 +19,22 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.text.Normalizer
 
-/** SportsHub (#26): ESPN's public site API (undocumented, no key). Every parser drops what it can't read instead of throwing. */
-enum class Sport(val key: String) { FOOTBALL("soccer"), AMERICAN_FOOTBALL("football"), BASKETBALL("basketball"), HOCKEY("hockey"), TENNIS("tennis"), F1("racing") }
+/** SportsHub: ESPN feeds, with TheSportsDB for boxing, darts and handball, which ESPN does not provide. */
+enum class Sport(val key: String) {
+    FOOTBALL("soccer"), AMERICAN_FOOTBALL("football"), BASKETBALL("basketball"), HOCKEY("hockey"), TENNIS("tennis"), F1("racing"),
+    BOXING("boxing"), DARTS("darts"), HANDBALL("handball"),
+}
 
 /**
- * [slug] is ESPN's league path, e.g. "eng.1"; [id] = "soccer/eng.1", the form settings keep.
+ * [slug] is ESPN's league path or a TheSportsDB league ID; [id] is the stable key the form settings keep.
  * [region] groups Followed competitions ("" = no heading); [cup] puts it in the cup column; [table] = ESPN has standings for it.
  */
 data class League(val sport: Sport, val slug: String, val name: String, val region: Region = Region.NONE, val cup: Boolean = false, val table: Boolean = !cup,
                   /** Fetch daily games only when this competition is followed. */
-                  val optIn: Boolean = false) {
+                  val optIn: Boolean = false,
+                  /** TheSportsDB league ID and words used to find its broadcasts in the guide. */
+                  val sdbWords: List<String>? = null) {
+    val sdb get() = sdbWords != null
     val id get() = "${sport.key}/$slug"
 }
 
@@ -36,6 +42,8 @@ enum class Region { NONE, ENGLAND, AUSTRIA, SPAIN, GERMANY, ITALY, FRANCE, CROAT
 
 private fun soccer(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table)
 private fun extra(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table, optIn = true)
+private fun sdb(sport: Sport, id: String, name: String, vararg words: String) =
+    League(sport, id, name, table = false, sdbWords = words.toList())
 
 val LEAGUES = listOf(
     soccer("eng.1", "Premier League", Region.ENGLAND), soccer("eng.2", "Championship", Region.ENGLAND),
@@ -69,6 +77,12 @@ val LEAGUES = listOf(
     League(Sport.BASKETBALL, "euroleague", "EuroLeague", Region.EUROPE, table = true, optIn = true), League(Sport.BASKETBALL, "eurocup", "EuroCup", Region.EUROPE, table = true, optIn = true), League(Sport.HOCKEY, "nhl", "NHL"),
     League(Sport.TENNIS, "atp", "ATP", table = false), League(Sport.TENNIS, "wta", "WTA", table = false),
     League(Sport.F1, "f1", "Formula 1", table = true),
+    sdb(Sport.BOXING, "4445", "Boxing", "boxing"),
+    sdb(Sport.DARTS, "4554", "PDC Darts", "darts"),
+    sdb(Sport.HANDBALL, "4533", "Handball-Bundesliga", "handball"),
+    sdb(Sport.HANDBALL, "4536", "French LNH Division 1", "handball"),
+    sdb(Sport.HANDBALL, "4980", "EHF Champions League", "handball"),
+    sdb(Sport.HANDBALL, "5275", "EHF European League", "handball"),
 )
 
 fun activeSports(keys: Set<String>) = Sport.entries.filter { it.key in keys }.ifEmpty { listOf(Sport.FOOTBALL) }
@@ -86,12 +100,13 @@ data class Game(
     val id: String, val league: League, val leagueName: String, val leagueLogo: String?, val start: Long, val state: GameState,
     /** "FT", "63'", "Q3 4:12"; for PRE the screen shows the local kick-off time instead. */
     val detail: String, val home: Side, val away: Side, val broadcasts: List<String>,
-    /** F1: the session; [home] and [away] are then both the Grand Prix. */
+    /** F1 session or single-participant event result; [home] and [away] are then the same event. */
     val race: Race? = null,
     val tennis: TennisResult? = null,
     val basketball: BasketballResult? = null,
+    val timed: Boolean = true,
 ) {
-    // Every F1 team is in every session.
+    // Every followed participant is present in each event result.
     fun has(teamKey: String) = if (race != null) teamKey.startsWith(league.sport.key + ":") else teamKey == teamKey(league.sport, home.id) || teamKey == teamKey(league.sport, away.id)
 }
 
@@ -216,7 +231,7 @@ fun tableColumns(s: Sport): List<String> = when (s) {
     Sport.BASKETBALL -> listOf("wins", "losses", "winPercent", "gamesBehind", "streak")
     Sport.HOCKEY -> listOf("gamesPlayed", "wins", "losses", "otLosses", "pointsFor", "pointsAgainst", "points")
     Sport.F1 -> listOf("championshipPts")
-    Sport.TENNIS -> emptyList()
+    Sport.TENNIS, Sport.BOXING, Sport.DARTS, Sport.HANDBALL -> emptyList()
 }
 /** [abbr]: ESPN's short heading for each stat name ("winPercent" → "PCT"). */
 data class Table(val name: String, val rows: List<TableRow>, val abbr: Map<String, String> = emptyMap())
@@ -318,6 +333,62 @@ fun parseRacing(root: JsonElement, league: League): List<Game> {
     }
 }
 
+private val DB_DONE = setOf("FT", "AET", "AP", "AOT", "PEN", "Match Finished", "Race Finished", "CANC", "Cancelled", "ABD", "PST", "Postponed")
+private val DB_NOT_STARTED = setOf("", "NS", "Not Started", "TBD")
+
+fun parseSportsDb(root: JsonElement, league: League, now: Long = System.currentTimeMillis()): List<Game> =
+    root.a("events").mapNotNull { event ->
+        runCatching {
+            val id = "sdb" + (event.s("idEvent") ?: return@runCatching null)
+            val name = event.s("strEvent") ?: return@runCatching null
+            val timestamp = (event.s("strTimestamp") ?: (event.s("dateEvent") + "T00:00:00"))
+                .removeSuffix("Z").removeSuffix("+00:00") + "Z"
+            val start = time(timestamp) ?: return@runCatching null
+            fun side(name: String, key: String, score: String) =
+                Side(event.s(key) ?: "sdb$name", name, name, name.take(3).uppercase(), null, event.s(score))
+            val home = event.s("strHomeTeam").orEmpty().ifEmpty {
+                if (league.sport == Sport.BOXING) name.substringBefore(" vs ", "") else ""
+            }
+            val away = event.s("strAwayTeam").orEmpty().ifEmpty {
+                if (league.sport == Sport.BOXING) name.substringAfter(" vs ", "") else ""
+            }
+            val pair = home.isNotEmpty() && away.isNotEmpty()
+            val eventSide = Side(id, name, name, league.name, null, null)
+            val order = if (pair) emptyList() else event.s("strResult").orEmpty().lines().mapNotNull { line ->
+                val fields = line.split(Regex("\\t+/?")).map(String::trim)
+                if (fields.size < 2 || fields[0].toIntOrNull() == null || fields[1].isEmpty()) null
+                else Driver(fields[1], fields[1], fields[1], null)
+            }.distinctBy { it.id }
+            val status = event.s("strStatus").orEmpty()
+            val timed = event.s("strTime") != "00:00:00" && event.s("strTimestamp") != null
+            val game = Game(
+                id, league, league.name, null, start, GameState.PRE,
+                if (status in DB_NOT_STARTED) "" else status,
+                if (pair) side(home, "idHomeTeam", "intHomeScore") else eventSide,
+                if (pair) side(away, "idAwayTeam", "intAwayScore") else eventSide,
+                emptyList(),
+                if (pair) null else Race(name, RaceSession.RACE, setOf(normTeam(name)), order),
+                timed = timed,
+            )
+            game.copy(state = when {
+                status in DB_DONE || (if (timed) now > usualEnd(game) else now > start + 86_400_000L) -> GameState.POST
+                status !in DB_NOT_STARTED -> GameState.IN
+                timed && now >= start -> GameState.IN
+                else -> GameState.PRE
+            })
+        }.getOrNull()
+    }
+
+private val DB_COMMON = setOf("final", "finals", "round", "championship", "world", "darts", "boxing")
+
+fun sdbMatch(text: String, game: Game): Int? {
+    val normalized = " ${normTeam(text)} "
+    if (game.league.sdbWords.orEmpty().none { normalized.contains(" $it ") }) return null
+    return if (normTeam(game.home.name).split(' ').any {
+            it.length >= 4 && it.toIntOrNull() == null && it !in DB_COMMON && normalized.contains(" $it ")
+        }) 0 else 1
+}
+
 /** Jolpica's driver standings → each driver's current team (the last one listed). */
 fun parseDriverTeams(root: JsonElement): List<DriverTeam> = root.o("MRData").o("StandingsTable").first("StandingsLists").a("DriverStandings").mapNotNull { x ->
     val d = x.o("Driver")
@@ -411,10 +482,11 @@ fun parseTeams(root: JsonElement): List<Side> = root.first("sports").first("leag
  * When a finished game most likely ended: kick-off plus the sport's usual length with breaks.
  * shortcut: ESPN's feeds give no end time; a long game (extra time, a rain delay) loses Where to watch early — record when POST is first seen if that matters.
  */
-fun usualEnd(g: Game): Long = g.start + 60_000L * when (g.race?.session) {
+fun usualEnd(g: Game): Long = g.start + 60_000L * when (g.race?.session.takeIf { g.league.sport != Sport.DARTS }) {
     RaceSession.RACE -> 120; RaceSession.SPRINT -> 45; null -> when (g.league.sport) {
         Sport.FOOTBALL -> 115; Sport.AMERICAN_FOOTBALL -> 195; Sport.BASKETBALL, Sport.HOCKEY -> 150
         Sport.TENNIS -> 180; Sport.F1 -> 120
+        Sport.BOXING -> 240; Sport.DARTS -> 240; Sport.HANDBALL -> 100
     }
     else -> 60 // practice and qualifying
 }
@@ -560,9 +632,57 @@ fun gameMatch(text: String, home: Side, away: Side, regional: Boolean = false): 
 
 private val DAY = DateTimeFormatter.BASIC_ISO_DATE
 private val USER_AGENT = "AstraGlass2/${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} (Android)"
+private const val SDB = "https://www.thesportsdb.com/api/v1/json/123"
+
+internal class RequestLimit(private val max: Int = 8, private val windowMs: Long = 60_000) {
+    private val asked = java.util.ArrayDeque<Long>()
+    @Volatile var until = 0L
+        private set
+
+    @Synchronized fun take(now: Long): Boolean {
+        while (asked.isNotEmpty() && asked.first() <= now - windowMs) asked.removeFirst()
+        if (now < until) return false
+        if (asked.size >= max) {
+            until = asked.first() + windowMs + 1
+            return false
+        }
+        asked.addLast(now)
+        return true
+    }
+
+    @Synchronized fun refused(now: Long, seconds: Long) {
+        until = maxOf(until, now + seconds * 1000)
+    }
+}
+
+internal fun sdbMaxAge(games: List<Game>?, day: LocalDate, today: LocalDate): Long = when {
+    games == null -> 0L
+    day < today.minusDays(1) -> Long.MAX_VALUE
+    day > today || games.all { it.state == GameState.POST && it.detail in DB_DONE } -> 6 * 3_600_000L
+    else -> 30 * 60_000L
+}
+
+internal fun sdbMayPlay(next: JsonElement, day: LocalDate): Boolean =
+    next.a("events").any { event ->
+        event.s("dateEvent")?.let { date ->
+            runCatching { LocalDate.parse(date) <= day.plusDays(3) }.getOrDefault(true)
+        } ?: true
+    }
+
+internal fun sdbRounds(day: JsonElement): List<Pair<String, String>> =
+    day.a("events").takeIf { it.size >= 3 }.orEmpty().mapNotNull { event ->
+        val round = event.s("intRound")?.takeIf { it.isNotEmpty() && it != "0" }
+        val season = event.s("strSeason")?.takeIf { it.isNotEmpty() }
+        if (round == null || season == null) null else round to season
+    }.distinct()
+
+internal fun roundPerEvent(rounds: List<Pair<String, String>>) = rounds.size >= 3
+
+private const val SDB_MORE_CARDS = 4
 
 class EspnClient(private val http: OkHttpClient, private val json: Json, private val cacheDir: File) {
     private val site = "https://site.api.espn.com/apis/site/v2/sports"
+    private val sdbLimit = RequestLimit()
 
     /** The URL's body, cached per URL; on failure the last good copy (stale), else the error. */
     /** [cacheOnly]: the last saved answer (stale), no network; throws when there is none. */
@@ -572,7 +692,11 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             if (cacheOnly) throw java.io.IOException("cache only")
             val saved = file.lastModified()
             if (saved > 0 && System.currentTimeMillis() - saved < maxAgeMs) return@withContext Fetched(json.parseToJsonElement(file.readText()), saved, false)
+            val sdb = url.startsWith(SDB)
+            val now = System.currentTimeMillis()
+            if (sdb && !sdbLimit.take(now)) throw java.io.IOException("request limit")
             val body = http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use { r ->
+                if (r.code == 429 && sdb) sdbLimit.refused(now, r.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 600) ?: 120)
                 if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
                 r.body!!.string()
             }
@@ -597,11 +721,46 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
                     if (l.sport == Sport.F1) get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
                         Fetched(parseRacing(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
-                    } else get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { Fetched(if (l.sport == Sport.TENNIS) parseTennis(it.value, l, day) else parseScoreboard(it.value, l), it.updatedAt, it.stale) }
+                    } else if (l.sdb) sdbDay(l, day, cacheOnly)
+                    else get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { Fetched(if (l.sport == Sport.TENNIS) parseTennis(it.value, l, day) else parseScoreboard(it.value, l), it.updatedAt, it.stale) }
                 }.getOrNull()
             }
         }.awaitAll().filterNotNull()
         if (parts.isEmpty()) null else Fetched(deduplicateTennis(parts.flatMap { it.value }), parts.minOf { it.updatedAt }, parts.any { it.stale })
+    }
+
+    private suspend fun sdbDay(league: League, day: LocalDate, cacheOnly: Boolean): Fetched<List<Game>> {
+        val url = "$SDB/eventsday.php?d=$day&l=${league.slug}"
+        val today = LocalDate.now()
+        val saved = runCatching { get(url, cacheOnly = true) }.getOrNull()?.let { parseSportsDb(it.value, league) }
+        if (!cacheOnly && day > today && saved.isNullOrEmpty()) {
+            val next = runCatching { get("$SDB/eventsnextleague.php?id=${league.slug}", maxAgeMs = 12 * 3_600_000L) }.getOrNull()
+            if (next != null && !next.stale && !sdbMayPlay(next.value, day)) return Fetched(emptyList(), next.updatedAt, false)
+        }
+        val age = sdbMaxAge(saved, day, today)
+        val fetched = get(url, cacheOnly, age)
+        suspend fun round(number: Any, season: String) =
+            runCatching { get("$SDB/eventsround.php?id=${league.slug}&r=$number&s=$season", cacheOnly, age) }
+                .getOrNull()?.value.a("events").filter { it.s("dateEvent") == day.toString() }
+        val full = sdbRounds(fetched.value)
+        val extraEvents = if (!roundPerEvent(full) || full.any { it.first.toIntOrNull() == null }) {
+            full.flatMap { (number, season) -> round(number, season) }
+        } else {
+            val known = full.mapNotNull { it.first.toIntOrNull() }
+            fun numbers(from: Int, step: Int) = generateSequence(from + step) { it + step }.take(SDB_MORE_CARDS)
+            val found = ((known.min()..known.max()) - known.toSet()).take(SDB_MORE_CARDS)
+                .flatMap { round(it, full.first().second) }.toMutableList()
+            for (sequence in listOf(numbers(known.max(), 1), numbers(known.min(), -1))) {
+                for (number in sequence) {
+                    val cards = if (number > 0) round(number, full.first().second) else emptyList()
+                    if (cards.isEmpty()) break
+                    found += cards
+                }
+            }
+            found
+        }
+        val events = JsonArray(fetched.value.a("events") + extraEvents)
+        return Fetched(parseSportsDb(JsonObject(mapOf("events" to events)), league).distinctBy { it.id }, fetched.updatedAt, fetched.stale)
     }
 
     suspend fun match(g: Game): Fetched<Match> {
@@ -611,13 +770,20 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             val updated = fresh.value.find { it.id == g.id } ?: throw java.io.IOException("Tennis match missing")
             return Fetched(Match(updated, emptyList(), emptyList(), updated.tennis?.court), fresh.updatedAt, fresh.stale)
         }
+        if (g.league.sdb) {
+            val date = Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            val fresh = day(listOf(g.league), date) ?: throw java.io.IOException("No SportsDB scoreboard")
+            val updated = fresh.value.find { it.id == g.id } ?: throw java.io.IOException("SportsDB event missing")
+            return Fetched(Match(updated, emptyList(), emptyList(), null), fresh.updatedAt, fresh.stale)
+        }
         return get("$site/${g.league.sport.key}/${g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
     }
 
     suspend fun standings(l: League): Fetched<List<Table>> =
         get("https://site.api.espn.com/apis/v2/sports/${l.sport.key}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
 
-    suspend fun teams(l: League): List<Side> = if (l.sport == Sport.TENNIS) emptyList() else parseTeams(get("$site/${l.sport.key}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
+    suspend fun teams(l: League): List<Side> =
+        if (l.sport == Sport.TENNIS || l.sdb) emptyList() else parseTeams(get("$site/${l.sport.key}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)
 
     /** F1 drivers' teams (Jolpica, the open Ergast successor), cached like the rest. */
     suspend fun driverTeams(): List<DriverTeam> = parseDriverTeams(get("https://api.jolpi.ca/ergast/f1/current/driverStandings.json", maxAgeMs = 12 * 3_600_000L).value)

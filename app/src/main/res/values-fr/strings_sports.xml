@@ -78,4 +78,7 @@
     <string name="sports_col_gf">BP</string>
     <string name="sports_col_ga">BC</string>
     <string name="sports_last5">5 derniers</string>
+    <string name="sports_sport_boxing">Boxe</string>
+    <string name="sports_sport_darts">Fléchettes</string>
+    <string name="sports_sport_handball">Handball</string>
 </resources>

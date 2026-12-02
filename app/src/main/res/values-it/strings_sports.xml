@@ -78,4 +78,7 @@
     <string name="sports_col_gf">GF</string>
     <string name="sports_col_ga">GS</string>
     <string name="sports_last5">Ultime 5</string>
+    <string name="sports_sport_boxing">Pugilato</string>
+    <string name="sports_sport_darts">Freccette</string>
+    <string name="sports_sport_handball">Pallamano</string>
 </resources>

@@ -181,8 +181,17 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         // F1: programmes naming Formula 1 and the place ("Formula 1: Qatar Grand Prix Qualifying"), scored by session.
         val regional = org.imdtv.iptvtv.data.sports.regionalTvNames(g.league)
         val race = g.race
-        val names = if (race != null) listOf("formula 1", "f1", "grand prix") else teamNames(g.home, regional)
-        fun strength(text: String) = if (race != null) org.imdtv.iptvtv.data.sports.raceMatch(text, race) else gameMatch(text, g.home, g.away, regional)
+        val sdb = g.league.sdbWords?.takeIf { race != null }
+        val names = when {
+            sdb != null -> sdb.toSet()
+            race != null -> listOf("formula 1", "f1", "grand prix")
+            else -> teamNames(g.home, regional)
+        }
+        fun strength(text: String) = when {
+            sdb != null -> org.imdtv.iptvtv.data.sports.sdbMatch(text, g)
+            race != null -> org.imdtv.iptvtv.data.sports.raceMatch(text, race)
+            else -> gameMatch(text, g.home, g.away, regional)
+        }
         for (q in names) {
             // From kick-off (not now), so earlier mentions of a common word ("Villa") can't use up the cap before the game.
             searchOrEmpty { c.search.guide(pid, strip, q, at, cap = 300, inDesc = true, startsBy = at + 10 * 60_000, sports = regional) }
