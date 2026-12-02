@@ -193,6 +193,9 @@
     <string name="set_b_contact_expl">Questions and feedback</string>
     <string name="set_b_support">Support AstraGlass2 IPTV</string>
     <string name="set_b_support_expl">News and help</string>
+    <string name="set_b_kofi_title">Buy me a beer</string>
+    <string name="set_b_kofi_expl">Support AstraGlass2 development via Ko-fi</string>
+    <string name="set_b_kofi_popup">Enjoying AstraGlass2? Feel free to buy me a cold beer – completely optional. Thank you!</string>
     <string name="set_b_version">Version</string>
     <string name="set_b_version_available">Version %1$s is available. Press OK to update</string>
     <string name="set_b_version_check">Press OK to check for updates on GitHub.</string>

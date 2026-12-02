@@ -193,6 +193,9 @@
     <string name="set_b_contact_expl">Pitanja i povratne informacije</string>
     <string name="set_b_support">Podrži AstraGlass2 IPTV</string>
     <string name="set_b_support_expl">Novosti i pomoć</string>
+    <string name="set_b_kofi_title">Podrži razvoj</string>
+    <string name="set_b_kofi_expl">Podrži razvoj AstraGlass2 aplikacije putem Ko-fi</string>
+    <string name="set_b_kofi_popup">Sviđa ti se AstraGlass2? Slobodno me počasti hladnim pivom – potpuno dobrovoljno. Hvala!</string>
     <string name="set_b_version">Verzija</string>
     <string name="set_b_version_available">Verzija %1$s je dostupna. Pritisnite OK za ažuriranje</string>
     <string name="set_b_version_check">Pritisnite OK za provjeru ažuriranja na GitHubu.</string>

@@ -193,6 +193,9 @@
     <string name="set_b_contact_expl">Ερωτήσεις και σχόλια</string>
     <string name="set_b_support">Υποστήριξη του AstraGlass2 IPTV</string>
     <string name="set_b_support_expl">Νέα και βοήθεια</string>
+    <string name="set_b_kofi_title">Κέρασέ με μια μπύρα</string>
+    <string name="set_b_kofi_expl">Στήριξε την ανάπτυξη του AstraGlass2 μέσω Ko-fi</string>
+    <string name="set_b_kofi_popup">Σου αρέσει το AstraGlass2; Αν θέλεις, κέρασέ με μια κρύα μπύρα – εντελώς προαιρετικά. Ευχαριστώ!</string>
     <string name="set_b_version">Έκδοση</string>
     <string name="set_b_version_available">Διαθέσιμη η έκδοση %1$s. Πατήστε OK για ενημέρωση</string>
     <string name="set_b_version_check">AstraGlass2 IPTV · Android TV · https://astraflow.stream</string>

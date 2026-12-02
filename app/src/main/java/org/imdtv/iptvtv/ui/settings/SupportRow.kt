@@ -57,12 +57,16 @@ const val WEBSITE_URL = "https://astraflow.stream"
 const val SITE_LABEL = "astraflow.stream"
 const val SITE_URL = WEBSITE_URL
 const val CONTACT_EMAIL = "support@astraflow.stream"
+private const val KOFI_URL = "https://ko-fi.com/harelegenda"
+private const val KOFI_LABEL = "ko-fi.com/harelegenda"
 
 /** Settings › About: version, website, licence, contact, and local log download. */
 @Composable
 fun AboutRows(first: Modifier) {
     VersionRow(first)
     QrRow(stringResource(R.string.set_b_website), stringResource(R.string.set_b_website_expl), WEBSITE_LABEL, WEBSITE_URL, WEBSITE_LABEL)
+    QrRow(stringResource(R.string.set_b_kofi_title), stringResource(R.string.set_b_kofi_expl), "ko-fi.com", KOFI_URL, KOFI_LABEL,
+        popupMessage = stringResource(R.string.set_b_kofi_popup))
     SettingRow(stringResource(R.string.set_b_licence), stringResource(R.string.set_b_licence_expl), "GPL-3.0") {}
     SettingRow(stringResource(R.string.set_b_contact), stringResource(R.string.set_b_contact_expl), CONTACT_EMAIL) {}
     SettingRow("TMDB", "This product uses the TMDB API but is not endorsed or certified by TMDB.", "themoviedb.org") {}
@@ -85,7 +89,7 @@ private fun VersionRow(first: Modifier) {
 
 /** A row whose OK shows a QR code for [label] (a TV has no browser) with the address written out. Never prompts. */
 @Composable
-private fun QrRow(title: String, explanation: String, value: String?, url: String, label: String) {
+private fun QrRow(title: String, explanation: String, value: String?, url: String, label: String, popupMessage: String? = null) {
     var open by remember { mutableStateOf(false) }
     SettingRow(title, explanation, value) { open = true }
     if (open) MenuFrame(title, onDismiss = { open = false }) { first ->
@@ -94,7 +98,7 @@ private fun QrRow(title: String, explanation: String, value: String?, url: Strin
             Image(remember(url) { qrImage(url) }, contentDescription = stringResource(R.string.set_b_qr_for, label), filterQuality = FilterQuality.None,
                 modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(12.dp).size(200.dp))
         }
-        Text(stringResource(R.string.set_b_scan_visit, label), fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center,
+        Text(popupMessage?.let { "$it\n\n$url" } ?: stringResource(R.string.set_b_scan_visit, label), fontSize = 15.sp, color = Color.White, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         MenuItem(stringResource(R.string.set_b_close), Modifier.focusRequester(first)) { open = false }
     }

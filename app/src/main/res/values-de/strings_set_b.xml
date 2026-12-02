@@ -195,6 +195,9 @@
     <string name="set_b_contact_expl">Fragen und Feedback</string>
     <string name="set_b_support">AstraGlass2 IPTV unterstützen</string>
     <string name="set_b_support_expl">Neuigkeiten und Hilfe</string>
+    <string name="set_b_kofi_title">Unterstützen</string>
+    <string name="set_b_kofi_expl">AstraGlass2-Entwicklung über Ko-fi unterstützen</string>
+    <string name="set_b_kofi_popup">Gefällt dir AstraGlass2? Gib mir gerne ein kühles Bier aus – völlig freiwillig. Danke!</string>
     <string name="set_b_version">Version</string>
     <string name="set_b_version_available">Version %1$s ist verfügbar. Mit OK aktualisieren</string>
     <string name="set_b_version_check">Mit OK auf GitHub nach Updates suchen.</string>
