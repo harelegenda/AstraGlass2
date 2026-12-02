@@ -34,12 +34,11 @@ any box. Every screen is designed for the remote first, and it's tested on budge
 boxes. Your logins stay encrypted on your box, and nothing about what you watch leaves it.
 
 > [!IMPORTANT]
-> **New in 0.9.1:** A major update bringing Multi-Watch, letting you watch up to four live channels simultaneously, alongside a much expanded SportsHub with golf,
-> UFC, US college sports and more football competitions. Also includes fixes for startup crashes on certain Android devices, TV guide refresh issues, playback
-> navigation and improvements to device sync and backups [All the changes](https://github.com/majorleeevil/imd-tv/releases/tag/v0.9.1).
+> **New in 1.0.0:** a new logo, **live pause and rewind**, Multi-Watch **picture in picture**, a step-by-step way to add a
+> playlist, **Next episode** and **Skip intro**, catch-up in search, and SportsHub tennis, baseball, rugby league, Aussie
+> rules, darts and more. [All the changes](https://github.com/majorleeevil/imd-tv/releases/tag/v1.0.0).
 >
-> **0.8.0** brought a SportsHub, SMB / NAS as Media Servers, Ability to add playlists and EPG sources from your phone, Stremio sources, Audio Sync, Wider Channel Names and more features & fixes.
-> [0.8.2 changes](https://github.com/majorleeevil/imd-tv/releases/tag/v0.8.2).
+> **0.9.1** brought Multi-Watch and a much bigger SportsHub. [0.9.1 changes](https://github.com/majorleeevil/imd-tv/releases/tag/v0.9.1).
 
 > [!NOTE]
 > IMD TV is a media player. It does not provide, sell or link to any channels or content. Use the playlist you
@@ -53,7 +52,7 @@ boxes. Your logins stay encrypted on your box, and nothing about what you watch 
 
 ### Keep watching while you browse
 
-Leave full screen and the channel carries on in the guide's **preview** while you look for what's next. Opens on the **last channel** you watched, and plays **Dolby and DTS** on any box.
+Leave full screen and the channel carries on in the guide's **preview** while you look for what's next. **Pause and rewind live TV**, open on the **last channel** you watched, and play **Dolby and DTS** on any box.
 
 </td>
 <td width="50%" valign="top">
@@ -76,7 +75,7 @@ Leave full screen and the channel carries on in the guide's **preview** while yo
 
 ### Movies, series and media servers
 
-Posters, seasons and episodes, **resume** where you left off. Your **Plex**, **Jellyfin**, **Emby** and **Stremio** libraries and your **SMB / NAS** shares sit alongside, with **Continue watching** that syncs both ways.
+Posters, seasons and episodes, **resume** where you left off, **Next episode** and **Skip intro**. Your **Plex**, **Jellyfin**, **Emby** and **Stremio** libraries and your **SMB / NAS** shares sit alongside, with **Continue watching** that syncs both ways.
 
 </td>
 </tr>
@@ -85,14 +84,14 @@ Posters, seasons and episodes, **resume** where you left off. Your **Plex**, **J
 
 ### SportsHub
 
-**Live scores**, fixtures, line-ups and tables, and **which of your channels is showing each game**. Football, NFL, NBA, NHL, MLB, rugby union and league, Australian rules, cricket, tennis, F1, golf, UFC, PFL and US college sports.
+**Live scores**, fixtures, line-ups and tables, and **which of your channels is showing each game**. Football, NFL, NBA, NHL, MLB, rugby union and league, Australian rules, cricket, tennis, F1, MotoGP, NASCAR, golf, boxing, UFC, darts, Gaelic games, US college sports and more.
 
 </td>
 <td width="50%" valign="top">
 
 ### Multi-Watch
 
-Watch up to **four live channels at once**, side by side or in a 2×2 grid. Sound follows the tile you highlight.
+Watch up to **four live channels at once**, side by side, in a 2×2 grid or **picture in picture**. Sound follows the picture you highlight.
 
 </td>
 </tr>
@@ -101,7 +100,7 @@ Watch up to **four live channels at once**, side by side or in a 2×2 grid. Soun
 
 ### Search everything
 
-One search for **channels, films, series and TV guide programmes**. Watch what's on now in one press, or **record** a later programme.
+One search for **channels, films, series and TV guide programmes**. Watch what's on now in one press, **record** a later programme, or catch up on one that's been on.
 
 </td>
 <td width="50%" valign="top">
@@ -151,7 +150,7 @@ A **PIN** and backup word. Lock by **rating**, by **category** or by **channel**
 </tr>
 <tr>
 <td width="50%" align="center"><img src="site/img/settings/phone-form.webp" alt="Add a playlist from your phone"><br><sub>Add a playlist from your phone</sub></td>
-<td width="50%"></td>
+<td width="50%" align="center"><a href="site/img/first-run.mp4"><img src="site/img/first-run.jpg" alt="Adding a playlist: the opening logo, Languages and countries, favourites by category and the summary (opens the video)"></a><br><sub>Adding a playlist, step by step (video)</sub></td>
 </tr>
 <tr>
 <td width="50%" align="center"><img src="site/img/sportshub-games.webp" alt="SportsHub, Games: a live game at the top, today's games below with favourite leagues starred"><br><sub>SportsHub: your teams at the top, every other game below</sub></td>
@@ -185,9 +184,13 @@ Six themes, all with the same fast guide:
 <details open>
 <summary><b>And all of this, free</b></summary>
 
+- Live pause and rewind: pause a live channel, rewind and fast-forward at 2x, 3x and 4x, and jump back to LIVE (15, 30 or 60 minutes; off by default)
+- A step-by-step first run: languages and countries first, well-known channels for your country as your first favourites, and a summary of what loaded. Or restore a backup, or sync from another box
+- Next episode with an auto-play countdown, and Skip intro on Plex, Jellyfin and Emby
+- An external player for movies and series, or for a live channel from its menu
 - SportsHub: live scores, fixtures, line-ups and tables, with the channels in your playlist that are showing each game. Pick your sports, favourite teams and competitions, or hide the tab if you don't follow sport
-- Multi-Watch: up to four live channels on screen at once, added from the player's menu or from SportsHub
-- Your Plex, Jellyfin and Emby libraries, and the movie and series catalogs of your Stremio add-ons, next to your playlist's. Sign in with a code, pick the libraries, and later updates fetch only what changed
+- Multi-Watch: up to four live channels on screen at once, as tiles or picture in picture, added from the player's menu, SportsHub or an arrow key
+- Your Plex, Jellyfin and Emby libraries, and the movie and series catalogs of your Stremio add-ons (with an account, or by add-on URL), next to your playlist's. Sign in with a code, pick the libraries, and later updates fetch only what changed
 - SMB / NAS network shares: folders become categories, S01E02-style files become series, the rest become movies
 - Continue watching that works both ways with Plex, Jellyfin, Emby and Stremio: start a film here and finish it in the app on your phone
 - Stremio's Choose source lists every direct link the add-ons offer; Plex subtitle files (.srt, .ass, .vtt) show in the player
@@ -197,14 +200,15 @@ Six themes, all with the same fast guide:
 - Add or edit a playlist from your phone: scan the QR code on the TV and type the login there. Your passwords are never sent to the phone
 - Search the TV guide: programmes on now and later, then watch or record in one press
 - Sort channels by the playlist's order, A–Z or your own order, and give channels your own numbers
-- Show channels by name, by logo or both, with wide channel names if you want them, and pick the text size that suits your TV
+- See when a playlist's subscription expires and how many connections are in use (Xtream)
+- Show channels by name, by logo or both, choose the logo size, with wide channel names if you want them, and pick the text size that suits your TV
 - Mark the playing channel with ▶ in the TV guide
 - Sort movies and series by the playlist's order, A–Z or recently added
 - Playlists and media servers update in the background, every 6, 12, 24 or 48 hours
 - Channel and Page Up/Down move a whole screen at a time; hold Back in the guide for the other Back action, or go full screen on its own after a few minutes
 - The ability to add several playlists, not just one. Choose between Xtream logins, M3U links and Stalker portals (beta), give each your own name, and use several at once: their categories sit together in one list
 - Merge duplicate channels: HD, 4K and RAW copies of a channel become one, playing the best version – within each category or across them, and only for the playlists you choose
-- Catch-up TV: watch programmes that have already aired, on channels where your provider keeps them, or restart the one that's on
+- Catch-up TV: watch programmes that have already aired, on channels where your provider keeps them, or restart the one that's on. Search finds them, and a Catch-up list shows the channels that have it
 - English, French, Spanish, Polish, Dutch, German, Italian, Portuguese, Turkish, Romanian, Greek, Swedish and Albanian
 - Channel logos from open-source sets, your playlist, the TV guide or your own logo pack. You choose which source channels use first, second or third
 - The ability to record shows to local storage, external storage or network storage
@@ -382,6 +386,10 @@ Six themes, all with the same fast guide:
 
 Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or newer. Tested on Chromecast with Google TV and a Thomson 140 stick.
 
+> [!WARNING]
+> Google Play Protect may warn that the app is harmful ([#64](https://github.com/majorleeevil/imd-tv/issues/64)). We've
+> appealed to Google. Until it clears, choose **More details › Install anyway**.
+
 ### Option 1: Downloader (on the TV)
 
 1. On your TV, install the free **Downloader** app from the Play Store.
@@ -443,8 +451,7 @@ Requires Android TV / Google TV **7.1 or newer**, or a Fire TV on Fire OS 6 or n
 <details>
 <summary><b>SportsHub and Multi-Watch</b></summary>
 
-- Scores come from ESPN's public feeds and are only fetched while SportsHub is open. Darts and rugby league aren't
-  there, because there is no free data source.
+- Scores come from ESPN's public feeds and are only fetched while SportsHub is open.
 - Each Multi-Watch tile is its own stream, so four tiles need four connections from your provider. Some boxes can't
   decode four HD channels at once; a tile that can't play shows its error.
 - Emby and Stremio are untested by us so far. Please report how they go.
