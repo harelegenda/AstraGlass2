@@ -330,5 +330,5 @@
     <string name="set_a_time_offset_all">Desfase horario: todas las guías</string>
     <string name="set_a_time_offset_all_expl">Pone el mismo desfase a todas las guías de abajo. Un canal con desfase propio lo conserva</string>
     <string name="set_a_logo_size">Tamaño del logo del canal</string>
-    <string name="set_a_logo_size_expl">Logo en la cabecera de la guía y en la información a pantalla completa. Una cabecera mediana admite hasta Grande; una pequeña se queda en Mediano</string>
+    <string name="set_a_logo_size_expl">Logo en la cabecera de la guía y en la información a pantalla completa. Una cabecera mediana muestra cada tamaño algo menor; una pequeña se queda en Mediano</string>
 </resources>

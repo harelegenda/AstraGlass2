@@ -331,5 +331,5 @@
     <string name="set_a_time_offset_all">Zhvendosja e orës: të gjithë guidat</string>
     <string name="set_a_time_offset_all_expl">Vendos të njëjtën zhvendosje për të gjitha guidat më poshtë. Një kanal me zhvendosje të vetën e ruan atë</string>
     <string name="set_a_logo_size">Madhësia e logos së kanalit</string>
-    <string name="set_a_logo_size_expl">Logoja në kokën e programit dhe në informacionin në ekran të plotë. Koka mesatare lejon deri te E madhe; e vogla mbetet Mesatare</string>
+    <string name="set_a_logo_size_expl">Logoja në kokën e programit dhe në informacionin në ekran të plotë. Koka mesatare e tregon çdo madhësi pak më të vogël; e vogla mbetet Mesatare</string>
 </resources>

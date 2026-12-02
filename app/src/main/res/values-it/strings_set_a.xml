@@ -330,5 +330,5 @@
     <string name="set_a_time_offset_all">Scostamento orario: tutte le guide</string>
     <string name="set_a_time_offset_all_expl">Imposta lo stesso scostamento per tutte le guide sotto. Un canale con il proprio scostamento lo mantiene</string>
     <string name="set_a_logo_size">Dimensione logo canale</string>
-    <string name="set_a_logo_size_expl">Logo nell\'intestazione della guida e nelle info a schermo intero. Un\'intestazione media arriva a Grande; una piccola resta a Media</string>
+    <string name="set_a_logo_size_expl">Logo nell\'intestazione della guida e nelle info a schermo intero. Un\'intestazione media mostra ogni dimensione un po\' più piccola; una piccola resta a Media</string>
 </resources>

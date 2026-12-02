@@ -341,5 +341,5 @@
     <string name="set_a_time_offset_all">Decalaj orar: toate ghidurile</string>
     <string name="set_a_time_offset_all_expl">Setează același decalaj pentru toate ghidurile de mai jos. Un canal cu decalaj propriu îl păstrează</string>
     <string name="set_a_logo_size">Dimensiunea siglei canalului</string>
-    <string name="set_a_logo_size_expl">Sigla din antetul ghidului și din informațiile pe ecran complet. Un antet mediu permite cel mult Mare; unul mic rămâne la Mediu</string>
+    <string name="set_a_logo_size_expl">Sigla din antetul ghidului și din informațiile pe ecran complet. Un antet mediu arată fiecare mărime puțin mai mică; unul mic rămâne la Mediu</string>
 </resources>
