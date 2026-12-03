@@ -29,11 +29,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -61,6 +63,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -115,25 +119,42 @@ fun LiveOverlay(
     val small = true
     val settingsFocus = remember { FocusRequester() }
     val restartFocus = remember { FocusRequester() }
+    val timeshiftActionFocus = remember { FocusRequester() }
+    val liveSportsFocus = remember { FocusRequester() }
+    val firstRecentFocus = remember { FocusRequester() }
+    var overlayHeightPx by remember { mutableStateOf(0) }
+    var settingsButtonPosition by remember { mutableStateOf<androidx.compose.ui.unit.IntOffset?>(null) }
+    val initialActionFocus = when {
+        showRestart -> restartFocus
+        showTimeshift -> timeshiftActionFocus
+        else -> settingsFocus
+    }
     var initialFocusSet by remember { mutableStateOf(false) }
     val menus = remember(vm) { GuideState(vm, 0, androidx.compose.foundation.lazy.LazyListState(), false, previews = false) }
     // The player menu opens above the Settings button, not mid-screen (#28).
     val anchorX = if (small) 48.dp + (if (showRestart) 116.dp + 10.dp else 0.dp) +
         (if (showTimeshift) 88.dp + 10.dp else 0.dp) else 48.dp + 190.dp + 10.dp
-    val anchor = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.IntOffset(anchorX.roundToPx(), -(ROW_BOTTOM + ROW_HEIGHT + 8.dp).roundToPx()) }
+    val anchor = with(androidx.compose.ui.platform.LocalDensity.current) {
+        val settingsPosition = settingsButtonPosition
+        androidx.compose.ui.unit.IntOffset(
+            settingsPosition?.x ?: anchorX.roundToPx(),
+            settingsPosition?.let { it.y - overlayHeightPx - 8.dp.roundToPx() }
+                ?: -(ROW_BOTTOM + ACTION_HEIGHT + (if (recents.isNotEmpty()) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 8.dp).roundToPx(),
+        )
+    }
     androidx.compose.runtime.CompositionLocalProvider(org.imdtv.iptvtv.ui.LocalMenuAnchor provides anchor) { GuideMenus(vm, menus) }
     // Keys in a menu (a dialog) don't reach the full-screen timer: hold the overlay open while one shows.
     val menuOpen = menus.menu != null
     LaunchedEffect(menuOpen) { onMenuOpen(menuOpen) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onMenuOpen(false) } }
-    LaunchedEffect(showRestart) {
+    LaunchedEffect(showRestart, showTimeshift) {
         if (initialFocusSet) return@LaunchedEffect
         withFrameNanos { }
-        runCatching { (if (showRestart) restartFocus else settingsFocus).requestFocus() }
+        runCatching { initialActionFocus.requestFocus() }
         initialFocusSet = true
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { overlayHeightPx = it.size.height }) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), .18f to Color.Transparent)))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, .75f to Color(0xD9000000), 1f to Color(0xF2000000))))
         Text(entry?.title.orEmpty(), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
@@ -182,56 +203,82 @@ fun LiveOverlay(
                 }
             }
         }
-        if (!plus) Box(Modifier.align(Alignment.BottomStart).padding(bottom = ROW_BOTTOM + ROW_HEIGHT + 14.dp)
+        if (!plus) Box(Modifier.align(Alignment.BottomStart)
+            .padding(bottom = ROW_BOTTOM + ACTION_HEIGHT + (if (recents.isNotEmpty()) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 14.dp)
             .fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
             if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
         }
-        LazyRow(
-            Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(bottom = ROW_BOTTOM).height(ROW_HEIGHT),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp),
+        Column(
+            Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = ROW_BOTTOM)
+                .focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(ACTION_SPACING),
         ) {
             val settingsMenu = { menus.menu = GuideMenu.Player(ch) }
-            restartProgramme?.takeIf { settings.catchUpOn && ch.hasCatchUp }?.let { restart ->
-                item(key = "restart") {
-                    OverlayCard(onClick = { vm.playCatchUp(ch, restart) }, Modifier.focusRequester(restartFocus), width = 116.dp) { focused ->
-                        val colors = LocalTheme.current.colors
-                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
-                            .background(if (focused) colors.focus else colors.panel)
-                            .border(1.dp, if (focused) colors.focusBorder else colors.accent, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-                            Text(stringResource(R.string.live_overlay_restart), color = if (focused) colors.onFocus else colors.accent,
-                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                                textAlign = TextAlign.Center, lineHeight = 14.sp)
-                        }
+            LazyRow(
+                Modifier.fillMaxWidth().height(ACTION_HEIGHT),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (showRestart) {
+                    item(key = "restart") {
+                        OverlayActionPill(
+                            label = stringResource(R.string.live_overlay_restart),
+                            icon = Icons.Rounded.Replay,
+                            modifier = Modifier.focusRequester(restartFocus)
+                                .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                            onClick = { restartProgramme?.let { vm.playCatchUp(ch, it) } },
+                        )
+                    }
+                }
+                if (showTimeshift) {
+                    item(key = "timeshift") {
+                        OverlayActionPill(
+                            label = stringResource(R.string.ts_button),
+                            icon = Icons.Rounded.History,
+                            modifier = Modifier.focusRequester(timeshiftActionFocus)
+                                .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                            onClick = onTimeshift,
+                        )
+                    }
+                }
+                item(key = "settings") {
+                    OverlayActionPill(
+                        label = stringResource(R.string.live_overlay_settings),
+                        iconRes = R.drawable.ic_tab_settings,
+                        modifier = Modifier.onGloballyPositioned {
+                            val position = it.positionInRoot()
+                            settingsButtonPosition = androidx.compose.ui.unit.IntOffset(position.x.toInt(), position.y.toInt())
+                        }.focusRequester(settingsFocus)
+                            .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                        onClick = settingsMenu,
+                    )
+                }
+                if (liveSports.loaded) {
+                    item(key = "live-sports") {
+                        OverlayActionPill(
+                            label = stringResource(R.string.sports_live_games_now),
+                            icon = Icons.Rounded.SportsSoccer,
+                            modifier = Modifier.focusRequester(liveSportsFocus)
+                                .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                            onClick = { quickSwitcherOpen = true },
+                        )
                     }
                 }
             }
-            if (showTimeshift) {
-                item(key = "timeshift") {
-                    OverlayCard(onClick = onTimeshift, width = 88.dp) {
-                        Text(stringResource(R.string.ts_button), color = if (it) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text,
-                            fontSize = 12.sp, maxLines = 1, modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center))
+            if (recents.isNotEmpty()) {
+                LazyRow(
+                    Modifier.fillMaxWidth().height(ROW_HEIGHT),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    itemsIndexed(recents, key = { _, recent -> recent.id }) { index, r ->
+                        val rp = recentProgs[r.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
+                        val focusModifier = Modifier.focusProperties { up = initialActionFocus }
+                        OverlayCard(
+                            onClick = { onPick(r) },
+                            modifier = (if (index == 0) Modifier.focusRequester(firstRecentFocus) else Modifier)
+                                .then(focusModifier),
+                        ) { f -> RecentCard(r, r.displayName(strip), rp, f, logoSource) }
                     }
                 }
-            }
-            item(key = "settings") { OverlayCog(stringResource(R.string.live_overlay_settings), Modifier.focusRequester(settingsFocus), settingsMenu) }
-            if (liveSports.loaded) {
-                item(key = "live-sports") {
-                    OverlayCard(onClick = { quickSwitcherOpen = true }, width = 156.dp) { focusedButton ->
-                        val colors = LocalTheme.current.colors
-                        Text(stringResource(R.string.sports_live_games_now),
-                            color = if (focusedButton) colors.onFocus else colors.accent,
-                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
-                            textAlign = TextAlign.Center, lineHeight = 14.sp,
-                            modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center).padding(horizontal = 5.dp))
-                    }
-                }
-            }
-            if (small && recents.isNotEmpty()) item(key = "line") { Box(Modifier.padding(horizontal = 4.dp, vertical = 12.dp).width(1.dp).fillMaxHeight().background(Color(0x4DFFFFFF))) }
-            items(recents, key = { it.id }) { r ->
-                val rp = recentProgs[r.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
-                OverlayCard(onClick = { onPick(r) }) { f -> RecentCard(r, r.displayName(strip), rp, f, logoSource) }
             }
         }
         if (quickSwitcherOpen) {
@@ -309,6 +356,8 @@ private fun LiveSportsQuickSwitcher(
     }
 }
 
+private val ACTION_HEIGHT = 42.dp
+private val ACTION_SPACING = 10.dp
 private val ROW_HEIGHT = 78.dp
 private val ROW_BOTTOM = 24.dp
 
@@ -325,14 +374,42 @@ fun TimeshiftOnlyOverlay(player: org.imdtv.iptvtv.player.PlayerManager) {
     }
 }
 
-/** The overlay's settings button: an icon only, [label] for screen readers. */
 @Composable
-private fun OverlayCog(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OverlayCard(onClick, modifier, width = 56.dp) { f ->
-        val colors = LocalTheme.current.colors
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_tab_settings), label,
-                tint = if (f) colors.onFocus else colors.text, modifier = Modifier.size(26.dp))
+private fun OverlayActionPill(
+    label: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    iconRes: Int? = null,
+    onClick: () -> Unit,
+) {
+    val colors = LocalTheme.current.colors
+    val shape = RoundedCornerShape(ACTION_HEIGHT / 2)
+    FocusBox(onClick = onClick, modifier = modifier.height(ACTION_HEIGHT).wrapContentWidth()) { focused ->
+        val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
+        val foreground = if (focused) colors.onFocus else colors.text
+        Row(
+            Modifier.wrapContentWidth().fillMaxHeight().clip(shape)
+                .then(
+                    when {
+                        focused -> Modifier.background(colors.accent)
+                        liquid -> Modifier.glass(shape, smoked = true)
+                        else -> Modifier.background(colors.cell)
+                    },
+                )
+                .border(1.dp, if (focused) colors.accent else colors.outline, shape)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (icon != null) {
+                androidx.tv.material3.Icon(icon, label, tint = foreground, modifier = Modifier.size(18.dp))
+            }
+            if (iconRes != null) {
+                androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(iconRes), label,
+                    tint = foreground, modifier = Modifier.size(18.dp))
+            }
+            Text(label, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, softWrap = false)
         }
     }
 }
