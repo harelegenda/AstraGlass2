@@ -146,7 +146,6 @@ internal const val MARQUEE_TIMES = 3
 private val BOX = RoundedCornerShape(2.dp)
 private val CELL = RoundedCornerShape(4.dp)
 private val SEPARATOR = Color(0x40FFFFFF)
-private val FOCUS_BORDER = Color(0xCCFFFFFF)
 
 /** Header (Today + times), the channel rows and the now line. Left at the window start calls [onLeftAtStart];
  *  with [onUpAtTop], Up on the first row calls it instead of moving focus. */
@@ -196,11 +195,8 @@ fun GuideGrid(
     val windowStart by vm.windowStart.collectAsState()
     val cursor by vm.cursor.collectAsState()
     val past by vm.inPast.collectAsState()
+    val guideFocus by vm.guideFocus.collectAsState()
     val at = Timeline.cursorAt(cursor, now, past) // the focused row highlights the programme on at
-    // Left on now: 1 = held down on a catch-up channel (key-up opens the rail, holding goes into the past), 2 = went into the past.
-    val leftHold = remember { IntArray(1) }
-    // Right: 1 = pressed (key-up steps the cursor), 2 = held (jumped to the top channel).
-    val rightHold = remember { IntArray(1) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val focused = vm.focused.collectAsState()
     val strip by vm.strip.collectAsState()
@@ -246,7 +242,8 @@ fun GuideGrid(
                     val hasFocus by remember(ch.id) { androidx.compose.runtime.derivedStateOf { focused.value?.id == ch.id } }
                     val focusTarget by remember(i) { androidx.compose.runtime.derivedStateOf { i == state.focusIndex } }
                     GuideRow(
-                        ch, (if (moving && merging == null) "↕ " else "") + ch.displayName(strip), programmes[ch.id].orEmpty(), now, at, windowStart, style, isFocused = hasFocus && !state.railOpen && state.heldFocus == null, moving = moving, logos = logos, display = display,
+                        ch, (if (moving && merging == null) "↕ " else "") + ch.displayName(strip), programmes[ch.id].orEmpty(), now, at, windowStart, style,
+                        isFocused = hasFocus && !state.railOpen && state.heldFocus == null, focusArea = guideFocus, moving = moving, logos = logos, display = display,
                         marked = { p -> (ch.id to p.start) in marks || ch.id in recordingOnChannel && p.start <= now && now < p.stop },
                         modifier = (if (focusTarget) Modifier.focusRequester(state.rowFocus) else Modifier)
                             .onPreviewKeyEvent { e ->
@@ -254,32 +251,47 @@ fun GuideGrid(
                                 if (merging != null && e.key in OK_KEYS) return@onPreviewKeyEvent mergeKey(e, merging, ch, state, vm)
                                 if (state.railOpen) return@onPreviewKeyEvent true // rail is taking focus; don't move the guide behind it
                                 if (vm.numberKey(e, false)) return@onPreviewKeyEvent true
-                                if (e.key == Key.DirectionLeft) return@onPreviewKeyEvent leftKey(e, leftHold, ch, programmes[ch.id].orEmpty(), style.windowMin, vm) { state.focusIndex = i; onLeftAtStart() }
-                                if (e.key == Key.DirectionRight) {
-                                    // Tap steps the cursor on key-up; hold jumps to the top channel, as hold Left opens the rail.
-                                    val repeat = e.nativeKeyEvent.repeatCount > 0
-                                    when {
-                                        e.type == KeyEventType.KeyDown && !repeat -> rightHold[0] = 1
-                                        e.type == KeyEventType.KeyDown -> if (rightHold[0] == 1) {
-                                            rightHold[0] = 2; state.focusIndex = 0
-                                            scope.launch { state.list.scrollToItem(0); state.refocus() }
+                                if (e.key == Key.DirectionLeft) {
+                                    if (e.type == KeyEventType.KeyUp) {
+                                        if (guideFocus == GuideFocus.CHANNEL) {
+                                            state.focusIndex = i
+                                            onLeftAtStart()
+                                        } else if (!vm.moveCursor(programmes[ch.id].orEmpty(), -1, style.windowMin, ch.archiveDays)) {
+                                            if (vm.inPast.value) {
+                                                // Stay on the oldest available programme at the archive boundary.
+                                            } else if (ch.hasCatchUp) {
+                                                vm.enterPast(ch, style.windowMin)
+                                            } else {
+                                                vm.guideFocus.value = GuideFocus.CHANNEL
+                                            }
                                         }
-                                        e.type == KeyEventType.KeyUp -> {
-                                            if (rightHold[0] == 1) vm.moveCursor(programmes[ch.id].orEmpty(), 1, style.windowMin, ch.archiveDays)
-                                            rightHold[0] = 0
+                                    }
+                                    return@onPreviewKeyEvent true
+                                }
+                                if (e.key == Key.DirectionRight) {
+                                    if (e.type == KeyEventType.KeyUp) {
+                                        if (guideFocus == GuideFocus.CHANNEL) {
+                                            vm.leavePast()
+                                            vm.guideFocus.value = GuideFocus.EPG
+                                        } else {
+                                            vm.moveCursor(programmes[ch.id].orEmpty(), 1, style.windowMin, ch.archiveDays)
                                         }
                                     }
                                     return@onPreviewKeyEvent true
                                 }
                                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                 when (e.key) {
-                                    Key.DirectionUp -> if (i == 0 && onUpAtTop != null) { onUpAtTop(); true } else false
+                                    Key.DirectionUp -> {
+                                        vm.guideFocus.value = GuideFocus.CHANNEL
+                                        if (i == 0 && onUpAtTop != null) { onUpAtTop(); true } else false
+                                    }
+                                    Key.DirectionDown -> { vm.guideFocus.value = GuideFocus.CHANNEL; false }
                                     // A screen of rows at a time, focus keeping its place on screen (issue #10).
                                     else -> pageKey(e.key)?.let { d ->
                                         val info = state.list.layoutInfo
                                         val page = if (rows > 0) rows else info.visibleItemsInfo.count { it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset }
                                         val j = (i + d * page.coerceAtLeast(1)).coerceIn(0, channels.lastIndex)
-                                        if (j != i) { state.focusIndex = j; scope.launch { state.list.scrollToItem((state.list.firstVisibleItemIndex + j - i).coerceAtLeast(0)); state.refocus() } }
+                                        if (j != i) { vm.guideFocus.value = GuideFocus.CHANNEL; state.focusIndex = j; scope.launch { state.list.scrollToItem((state.list.firstVisibleItemIndex + j - i).coerceAtLeast(0)); state.refocus() } }
                                         true
                                     } ?: false
                                 }
@@ -293,16 +305,31 @@ fun GuideGrid(
                             } else Modifier.onSwipe(vertical = false) { dx, _ ->
                                 if (state.railOpen || merging != null) return@onSwipe
                                 state.focusIndex = i; vm.focused.value = ch
+                                vm.guideFocus.value = GuideFocus.EPG
                                 val progs = programmes[ch.id].orEmpty()
                                 if (dx < 0) vm.moveCursor(progs, 1, style.windowMin, ch.archiveDays)
                                 else if (!vm.moveCursor(progs, -1, style.windowMin, ch.archiveDays)) {
                                     if (ch.hasCatchUp && !vm.inPast.value) vm.enterPast(ch, style.windowMin) else onLeftAtStart()
                                 }
                             })
-                            .onLongOk { state.focusIndex = i; state.menu = if (past && ch.hasCatchUp) GuideMenu.PickDay(ch, style.windowMin) else GuideMenu.Channel(ch) },
-                        onFocused = { vm.focused.value = ch; state.focusIndex = i; if (past && !ch.hasCatchUp) vm.leavePast() },
+                            .onLongOk {
+                                state.focusIndex = i
+                                vm.guideFocus.value = GuideFocus.CHANNEL
+                                state.menu = if (guideFocus == GuideFocus.EPG && past && ch.hasCatchUp)
+                                    GuideMenu.PickDay(ch, style.windowMin) else GuideMenu.Channel(ch)
+                            },
+                        onFocused = {
+                            vm.focused.value = ch
+                            vm.guideFocus.value = GuideFocus.CHANNEL
+                            state.focusIndex = i
+                            if (past && !ch.hasCatchUp) vm.leavePast()
+                        },
                         onClick = {
                             if (tapDuringPick(ch, state, vm)) return@GuideRow
+                            if (guideFocus == GuideFocus.CHANNEL) {
+                                onFullScreen(ch)
+                                return@GuideRow
+                            }
                             // A past programme highlighted (catch-up): OK plays it.
                             val aired = if (past) programmes[ch.id].orEmpty().firstOrNull { it.start <= at && at < it.stop && it.stop <= now } else null
                             // A later programme highlighted: OK offers a reminder and, with recording on, to record it, instead of playing.
@@ -315,6 +342,7 @@ fun GuideGrid(
                             if (tapDuringPick(ch, state, vm)) return@GuideRow
                             val p = programmes[ch.id].orEmpty().firstOrNull { it.start <= t && t < it.stop }
                             state.focusIndex = i; vm.focused.value = ch
+                            vm.guideFocus.value = GuideFocus.EPG
                             when {
                                 p != null && p.stop <= now && ch.hasCatchUp -> vm.playCatchUp(ch, p)
                                 p != null && p.start > now -> state.menu = GuideMenu.Programme(ch, p)
@@ -357,27 +385,6 @@ private fun CatchUpFilter(label: String, active: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Left on a guide row, on key-up so a hold can be told from a tap. A tap steps the cursor back one programme; on now, a
- * catch-up channel goes into the past, any other opens the rail (as does Left at the archive limit). Held, it opens the
- * rail once and nothing else.
- */
-private fun leftKey(e: androidx.compose.ui.input.key.KeyEvent, hold: IntArray, ch: ChannelEntity, progs: List<GuideProgramme>, windowMin: Int,
-                    vm: LiveViewModel, openRail: () -> Unit): Boolean {
-    val repeat = e.nativeKeyEvent.repeatCount > 0
-    when {
-        e.type == KeyEventType.KeyDown && !repeat -> hold[0] = 1
-        e.type == KeyEventType.KeyDown -> if (hold[0] == 1) { hold[0] = 2; openRail() }
-        e.type == KeyEventType.KeyUp -> {
-            if (hold[0] == 1 && !vm.moveCursor(progs, -1, windowMin, ch.archiveDays)) {
-                if (ch.hasCatchUp && !vm.inPast.value) vm.enterPast(ch, windowMin) else openRail()
-            }
-            hold[0] = 0
-        }
-    }
-    return true
-}
-
 /** A key on the picked-up row: Up/Down carry it, OK (on release, so the press isn't also a click) drops it; the rest is swallowed. */
 private fun moveKey(e: androidx.compose.ui.input.key.KeyEvent, m: RowMove, i: Int, state: GuideState, vm: LiveViewModel): Boolean {
     val down = e.type == KeyEventType.KeyDown
@@ -418,6 +425,7 @@ private fun mergeKey(e: androidx.compose.ui.input.key.KeyEvent, m: RowMerge, ch:
 @Composable
 private fun GuideRow(
     ch: ChannelEntity, name: String, progs: List<GuideProgramme>, now: Long, at: Long, windowStart: Long, style: GridStyle, isFocused: Boolean,
+    focusArea: GuideFocus,
     marked: (GuideProgramme) -> Boolean, modifier: Modifier, onFocused: () -> Unit, onClick: () -> Unit,
     /** Picked up by Move: the gold of every move (Settings, the category rail). */
     moving: Boolean = false,
@@ -431,8 +439,9 @@ private fun GuideRow(
     Row(Modifier.height(style.rowHeight).then(if (style.rowDividers) Modifier.drawBehind {
         drawRect(Color(0x40FFFFFF), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
     } else Modifier)) {
-        FocusBox(onClick = onClick, onFocused = onFocused, modifier = modifier.width(style.channelCol - 5.dp).fillMaxHeight()) { focusedBox ->
-            val f = focusedBox && !moving
+        FocusBox(onClick = onClick, onFocused = onFocused, showFocusBorder = focusArea == GuideFocus.CHANNEL,
+            modifier = modifier.width(style.channelCol - 5.dp).fillMaxHeight()) { focusedBox ->
+            val f = focusedBox && !moving && focusArea == GuideFocus.CHANNEL
             // No logo for this channel: the name, as with the setting off.
             val logo = logos?.takeIf { org.imdtv.iptvtv.data.logos.shownLogos(ch, it).isNotEmpty() }
             // A logo keeps the dark cell and gets a focus-coloured border: white logos vanished on the light fill (#23).
@@ -510,15 +519,15 @@ private fun GuideRow(
                 val past = p.stop <= now
                 val replayAvailable = past && ch.hasCatchUp && p.start > 0 &&
                     p.start >= now - (ch.archiveDays ?: 0) * 86_400_000L
-                val focusedNow = isFocused && p.start <= at && at < p.stop // the highlighted programme (now, or Right's pick)
+                val focusedNow = isFocused && focusArea == GuideFocus.EPG && p.start <= at && at < p.stop
                 val cell = when {
                     // Boxed: separate opaque boxes with a small gap (spec §6A.4).
                     style.boxed -> Modifier.width(style.dpPerMin * span.lengthMin - 3.dp)
-                        .background(if (focusedNow) style.focusedProgramme else colors.cell, BOX)
+                        .background(if (focusedNow) colors.focus else colors.cell, BOX)
                     // Flat cells: rounded with a small gap (Glass, Liquid) or touching (Xcube).
                     focusedNow -> Modifier.width(style.dpPerMin * span.lengthMin - if (style.roundedCells) 2.dp else 0.dp)
-                        .background(style.focusedProgramme, if (style.roundedCells) CELL else RectangleShape)
-                        .border(1.dp, if (colors.opaque) colors.focusBorder else FOCUS_BORDER, if (style.roundedCells) CELL else RectangleShape)
+                        .background(colors.focus, if (style.roundedCells) CELL else RectangleShape)
+                        .border(1.dp, colors.focusBorder, if (style.roundedCells) CELL else RectangleShape)
                     // Glass/Liquid: the theme's cell colour plus a faint edge, so boxes stay distinct on the lighter right of the background.
                     style.roundedCells -> Modifier.width(style.dpPerMin * span.lengthMin - 2.dp)
                         .background(if (colors.opaque) colors.cellDim else colors.cellDim.copy(alpha = if (past) .19f else .35f), CELL)
@@ -535,7 +544,7 @@ private fun GuideRow(
                         .drawBehind {
                             if (!style.boxed && !style.roundedCells && p.stop <= end && size.width > 1.dp.toPx()) drawRect(SEPARATOR, Offset(size.width - 1.dp.toPx(), 0f), Size(1.dp.toPx(), size.height))
                             val a = 4.dp.toPx(); val mid = size.height / 2
-                            val mark = if (focusedNow) style.focusedProgrammeText else if (colors.contrastAware) colors.text else Color.White
+                            val mark = if (focusedNow) colors.onFocus else if (colors.contrastAware) colors.text else Color.White
                             if (runsBefore) drawPath(Path().apply { moveTo(1f, mid); lineTo(1f + a, mid - a); lineTo(1f + a, mid + a); close() }, mark)
                             if (runsAfter) drawPath(Path().apply { val x = size.width - 1f; moveTo(x, mid); lineTo(x - a, mid - a); lineTo(x - a, mid + a); close() }, mark)
                             // Scheduled or recording: a small red dot top-right.
@@ -544,7 +553,7 @@ private fun GuideRow(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(p.title, fontSize = style.sp(12.5f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = if (focusedNow) FontWeight.SemiBold else FontWeight.Normal,
-                        color = (if (focusedNow) style.focusedProgrammeText else if (colors.contrastAware) colors.text else Color.White).copy(alpha = if (past && !focusedNow && !colors.contrastAware) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis,
+                        color = (if (focusedNow) colors.onFocus else if (colors.contrastAware) colors.text else Color.White).copy(alpha = if (past && !focusedNow && !colors.contrastAware) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 10.dp, end = if (replayAvailable) 22.dp else 10.dp))
                     if (replayAvailable) CatchUpClock(colors.accent, Modifier.align(Alignment.CenterEnd).padding(end = 5.dp))
                 }

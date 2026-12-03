@@ -80,6 +80,8 @@ data class RailCategory(val category: CategoryEntity, val count: Int)
 /** Where the guide list was scrolled when it was left, so coming back from full screen doesn't move it. */
 data class GuidePos(val channelId: Long?, val index: Int, val offset: Int)
 
+enum class GuideFocus { CHANNEL, EPG }
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
@@ -179,20 +181,32 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private val guideBump = MutableStateFlow(0)
     /** True while the cursor is on a past programme of a catch-up channel (Left held on now). */
     val inPast = MutableStateFlow(false)
+    val guideFocus = MutableStateFlow(GuideFocus.CHANNEL)
+    val focused = MutableStateFlow<ChannelEntity?>(null)
 
+    private val focusedCatchUp = combine(inPast, focused) { past, channel ->
+        channel?.takeIf { past && it.hasCatchUp }
+    }.distinctUntilChangedBy { it?.let { channel -> channel.id to channel.archiveDays } }
 
     val programmes: StateFlow<Map<Long, List<GuideProgramme>>> =
-        combine(channels, windowStart, c.db.epgDao().observeGuideVersion(), guideBump, inPast) { ch, w, _, _, past -> Triple(ch, w, past) } // reload after an EPG import
-        .mapLatest { (ch, w, past) ->
+        combine(channels, windowStart, c.db.epgDao().observeGuideVersion(), guideBump) { ch, w, _, _ -> ch to w }
+        .combine(inPast) { (ch, w), past -> Triple(ch, w, past) }
+        .combine(focusedCatchUp) { (ch, w, past), catchUpChannel -> Pair(Triple(ch, w, past), catchUpChannel) } // reload after an EPG import
+        .mapLatest { (query, catchUpChannel) ->
+            val (ch, w, past) = query
             if (provider.value == null) return@mapLatest emptyMap()
             // In the past, Left needs the programme before the window too.
             val from = minOf(w, System.currentTimeMillis()) - if (past) 6 * 3_600_000L else 0
             // By playlist: Favourites hold other playlists' channels too, each with its own guide sources.
-            ch.groupBy { it.providerId }.map { (p, list) -> guide.programmes(p, list, from, w + WINDOW) }.fold(emptyMap<Long, List<GuideProgramme>>()) { a, b -> a + b }
+            val visible = ch.groupBy { it.providerId }.map { (p, list) -> guide.programmes(p, list, from, w + WINDOW) }
+                .fold(emptyMap<Long, List<GuideProgramme>>()) { a, b -> a + b }
+            val archive = catchUpChannel?.let { channel ->
+                guide.programmes(channel.providerId, listOf(channel),
+                    System.currentTimeMillis() - (channel.archiveDays ?: 0) * DAY, w + WINDOW)[channel.id]
+            }
+            if (catchUpChannel != null && archive != null) visible + (catchUpChannel.id to archive) else visible
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
-
-    val focused = MutableStateFlow<ChannelEntity?>(null)
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val guideUpdating: StateFlow<Boolean> = org.imdtv.iptvtv.work.EpgRefreshWorker.updating(app).stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -298,8 +312,14 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Left held on now (catch-up channel): the cursor goes to the programme before the one on now. */
     fun enterPast(ch: ChannelEntity, windowMin: Int) {
         viewModelScope.launch {
-            val p = catchUpProgrammes(ch).firstOrNull() ?: return@launch
+            val p = catchUpProgrammes(ch).firstOrNull()
+            if (p == null) {
+                leavePast()
+                guideFocus.value = GuideFocus.CHANNEL
+                return@launch
+            }
             inPast.value = true
+            guideFocus.value = GuideFocus.EPG
             showCursor(p.start, windowMin)
         }
     }

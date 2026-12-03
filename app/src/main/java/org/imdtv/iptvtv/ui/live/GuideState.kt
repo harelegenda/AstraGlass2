@@ -113,6 +113,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
     }
     // Re-entering from full screen recreates this state, so start on the channel being watched, not the top row.
     LaunchedEffect(entry?.key) {
+        vm.guideFocus.value = GuideFocus.CHANNEL
         val ids = vm.listing.first { it.first == entry?.key }.second.map { it.id } // not the previous entry's list
         state.focusIndex = Timeline.rowFor(ids, vm.focused.value?.id)
         if (state.restored) state.restored = false else list.scrollToItem(state.focusIndex)

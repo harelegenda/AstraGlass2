@@ -26,6 +26,9 @@ import org.imdtv.iptvtv.data.epg.formatOffset
 import org.imdtv.iptvtv.data.repo.RailEntry
 import org.imdtv.iptvtv.ui.ContextMenu
 import org.imdtv.iptvtv.ui.TextPrompt
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 internal sealed interface GuideMenu {
     data class Channel(val ch: ChannelEntity) : GuideMenu
@@ -93,12 +96,12 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 if (fav && entry == RailEntry.Favourites) state.refocusOnChange = true
                 vm.toggleFavourite(m.ch); state.menu = null
             })
+            if (m.ch.hasCatchUp) add(stringResource(R.string.live_menu_catchup) to { state.menu = GuideMenu.CatchUp(m.ch) })
             add(stringResource(R.string.live_menu_add_to_category) to { state.menu = GuideMenu.AddTo(m.ch) })
             (entry as? RailEntry.Custom)?.let { e ->
                 add(stringResource(R.string.live_menu_remove_from_group, e.group.name) to { state.refocusOnChange = true; vm.removeFromGroup(m.ch, e.group.id); state.menu = null })
             }
             if (recordingOn) add(stringResource(R.string.live_menu_recording) to { state.menu = GuideMenu.Recording(m.ch) })
-            if (m.ch.hasCatchUp) add(stringResource(R.string.live_menu_catchup) to { state.menu = GuideMenu.CatchUp(m.ch) })
             add(stringResource(R.string.live_menu_guide_options) to { state.menu = GuideMenu.GuideOptions(m.ch) })
             if (state.hasGrid || m.ch.mergeHead) add(stringResource(R.string.live_menu_merge_options) to { state.menu = GuideMenu.MergeOptions(m.ch) })
             add(stringResource(R.string.live_menu_change_logo) to { state.menu = GuideMenu.ChangeLogo(m.ch) })
@@ -200,11 +203,11 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 is GuideMenu.CatchUp -> {
             val list by androidx.compose.runtime.produceState<List<org.imdtv.iptvtv.data.repo.GuideProgramme>?>(null, m.ch) { value = vm.catchUpProgrammes(m.ch) }
             val progs = list ?: return
-            val today = org.imdtv.iptvtv.ui.dayDate(System.currentTimeMillis())
+                    val dateFormat = SimpleDateFormat("dd.MM.", Locale.getDefault())
+                    val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
             ContextMenu(stringResource(R.string.live_menu_catchup_on, m.ch.displayName(strip)), if (progs.isEmpty()) listOf(stringResource(R.string.live_menu_no_past) to { state.menu = null })
-                else progs.map { p ->
-                    val day = org.imdtv.iptvtv.ui.dayDate(p.start).takeIf { it != today }?.let { "$it " }.orEmpty()
-                    "$day${org.imdtv.iptvtv.ui.clockTime(p.start)}  ${p.title}" to { vm.playCatchUp(m.ch, p); state.menu = null }
+                        else progs.sortedBy { it.start }.map { p ->
+                            "${dateFormat.format(Date(p.start))} · ${timeFormat.format(Date(p.start))} – ${p.title}" to { vm.playCatchUp(m.ch, p); state.menu = null }
                 }) { state.menu = null }
         }
         is GuideMenu.RecordLater -> {

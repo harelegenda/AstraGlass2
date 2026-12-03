@@ -75,6 +75,7 @@ fun FocusBox(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     onFocused: () -> Unit = {},
+    showFocusBorder: Boolean = true,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -84,7 +85,7 @@ fun FocusBox(
     val self = remember { FocusRequester() }
     Box(
         modifier
-            .then(if (focused && LocalTheme.current.colors.opaque) Modifier.border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(10.dp)) else Modifier)
+            .then(if (focused && showFocusBorder && LocalTheme.current.colors.opaque) Modifier.border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(10.dp)) else Modifier)
             .focusRequester(self)
             .onFocusChanged { if (it.isFocused != focused) { focused = it.isFocused; if (focused) onFocused() } }
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = { runCatching { self.requestFocus() }; if (!focused) onFocused(); onClick() }),

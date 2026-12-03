@@ -59,6 +59,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -98,22 +99,32 @@ fun LiveOverlay(
     val progs = programmes[ch.id] ?: recentProgs[ch.id].orEmpty()
     val cur = progs.firstOrNull { it.start <= now && now < it.stop }
     val restartProgramme = cur?.takeIf { it.start > 0 }
+    val showRestart = settings.catchUpOn && ch.hasCatchUp && restartProgramme != null
+    val showTimeshift = timeshift.isActive || timeshift.isPreparing
     val next = progs.firstOrNull { it.start >= (cur?.stop ?: now) }
     val progress = cur?.let { ((now - it.start).toFloat() / (it.stop - it.start)).coerceIn(0f, 1f) }
 
     val plus = LocalTheme.current.id == ThemeId.CELESTIAL_PLUS
     val small = true
-    val guideFocus = remember { FocusRequester() }
+    val settingsFocus = remember { FocusRequester() }
+    val restartFocus = remember { FocusRequester() }
+    var initialFocusSet by remember { mutableStateOf(false) }
     val menus = remember(vm) { GuideState(vm, 0, androidx.compose.foundation.lazy.LazyListState(), false, previews = false) }
-    // The player menu opens above the Settings button, not mid-screen (#28): small buttons put it first, cards second.
-    val anchorX = if (small) 48.dp else 48.dp + 190.dp + 10.dp
+    // The player menu opens above the Settings button, not mid-screen (#28).
+    val anchorX = if (small) 48.dp + (if (showRestart) 116.dp + 10.dp else 0.dp) +
+        (if (showTimeshift) 88.dp + 10.dp else 0.dp) else 48.dp + 190.dp + 10.dp
     val anchor = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.unit.IntOffset(anchorX.roundToPx(), -(ROW_BOTTOM + ROW_HEIGHT + 8.dp).roundToPx()) }
     androidx.compose.runtime.CompositionLocalProvider(org.imdtv.iptvtv.ui.LocalMenuAnchor provides anchor) { GuideMenus(vm, menus) }
     // Keys in a menu (a dialog) don't reach the full-screen timer: hold the overlay open while one shows.
     val menuOpen = menus.menu != null
     LaunchedEffect(menuOpen) { onMenuOpen(menuOpen) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onMenuOpen(false) } }
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { guideFocus.requestFocus() } }
+    LaunchedEffect(showRestart) {
+        if (initialFocusSet) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { (if (showRestart) restartFocus else settingsFocus).requestFocus() }
+        initialFocusSet = true
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), .18f to Color.Transparent)))
@@ -174,29 +185,30 @@ fun LiveOverlay(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 48.dp),
         ) {
             val settingsMenu = { menus.menu = GuideMenu.Player(ch) }
-            item(key = "settings") { OverlayCog(stringResource(R.string.live_overlay_settings), Modifier.focusRequester(guideFocus), settingsMenu) }
-            if (timeshift.isActive || timeshift.isPreparing) {
-                item(key = "timeshift") {
-                    OverlayCard(onClick = onTimeshift, width = 88.dp) {
-                        Text(stringResource(R.string.ts_button), color = if (it) LocalTheme.current.colors.onFocus else Color.White,
-                            fontSize = 12.sp, maxLines = 1, modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center))
-                    }
-                }
-            }
-            if (settings.catchUpOn && ch.hasCatchUp && restartProgramme != null) {
+            restartProgramme?.takeIf { settings.catchUpOn && ch.hasCatchUp }?.let { restart ->
                 item(key = "restart") {
-                    OverlayCard(onClick = { vm.playCatchUp(ch, restartProgramme) }, width = 150.dp) { focused ->
+                    OverlayCard(onClick = { vm.playCatchUp(ch, restart) }, Modifier.focusRequester(restartFocus), width = 116.dp) { focused ->
                         val colors = LocalTheme.current.colors
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(6.dp))
                             .background(if (focused) colors.focus else colors.panel)
                             .border(1.dp, if (focused) colors.focusBorder else colors.accent, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                            .padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                             Text(stringResource(R.string.live_overlay_restart), color = if (focused) colors.onFocus else colors.accent,
-                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                                textAlign = TextAlign.Center, lineHeight = 14.sp)
                         }
                     }
                 }
             }
+            if (showTimeshift) {
+                item(key = "timeshift") {
+                    OverlayCard(onClick = onTimeshift, width = 88.dp) {
+                        Text(stringResource(R.string.ts_button), color = if (it) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text,
+                            fontSize = 12.sp, maxLines = 1, modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center))
+                    }
+                }
+            }
+            item(key = "settings") { OverlayCog(stringResource(R.string.live_overlay_settings), Modifier.focusRequester(settingsFocus), settingsMenu) }
             if (small && recents.isNotEmpty()) item(key = "line") { Box(Modifier.padding(horizontal = 4.dp, vertical = 12.dp).width(1.dp).fillMaxHeight().background(Color(0x4DFFFFFF))) }
             items(recents, key = { it.id }) { r ->
                 val rp = recentProgs[r.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
@@ -226,25 +238,28 @@ fun TimeshiftOnlyOverlay(player: org.imdtv.iptvtv.player.PlayerManager) {
 @Composable
 private fun OverlayCog(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     OverlayCard(onClick, modifier, width = 56.dp) { f ->
+        val colors = LocalTheme.current.colors
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_tab_settings), label,
-                tint = if (f) LocalTheme.current.colors.onFocus else Color.White, modifier = Modifier.size(26.dp))
+                tint = if (f) colors.onFocus else colors.text, modifier = Modifier.size(26.dp))
         }
     }
 }
 
 @Composable
 private fun OverlayCard(onClick: () -> Unit, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp = 190.dp, content: @Composable (Boolean) -> Unit) {
+    val colors = LocalTheme.current.colors
     FocusBox(onClick = onClick, modifier = modifier.width(width).fillMaxHeight()) { f ->
         val smoked = !f && LocalTheme.current.id == ThemeId.LIQUID_GLASS
         Box(Modifier.fillMaxSize().then(if (smoked) Modifier.glass(RoundedCornerShape(6.dp), smoked = true)
-            else Modifier.clip(RoundedCornerShape(6.dp)).background(if (f) LocalTheme.current.colors.focus else Color(0x33FFFFFF)))) { content(f) }
+            else Modifier.clip(RoundedCornerShape(6.dp)).background(if (f) colors.focus else colors.cell))) { content(f) }
     }
 }
 
 @Composable
 private fun RecentCard(ch: ChannelEntity, name: String, cur: GuideProgramme?, focused: Boolean, logoSource: List<LogoKind>) {
-    val fg = if (focused) LocalTheme.current.colors.onFocus else Color.White
+    val colors = LocalTheme.current.colors
+    val fg = if (focused) colors.onFocus else colors.text
     Row(Modifier.fillMaxSize().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp, 34.dp).clip(RoundedCornerShape(3.dp)).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
             ChannelLogo(ch, logoSource, Modifier.fillMaxSize().padding(3.dp), fontSize = 12.sp)
