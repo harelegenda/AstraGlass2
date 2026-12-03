@@ -38,6 +38,7 @@ import org.imdtv.iptvtv.data.db.SeriesEntity
 import org.imdtv.iptvtv.data.model.Episode
 import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.source.PlaylistSource
+import org.imdtv.iptvtv.data.source.validImageUrl
 import org.imdtv.iptvtv.ui.live.RailCategory
 
 /** A movie or a series, as shown on posters and in the hero. */
@@ -55,6 +56,7 @@ data class VodDetail(
     val poster: String? = null,
     val year: Int? = null,
     val tmdbId: Int? = null,
+    val metadataTitle: String? = null,
 )
 
 fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, year, rating, categoryId, streamUrl, providerId)
@@ -221,6 +223,9 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private val providerDetails = mutableMapOf<Triple<Long, Kind, String>, VodDetail>()
     private val providerDetailRequests = ProviderDetailRequests(viewModelScope)
     private val detailRequests = DetailRequests(viewModelScope)
+    val posterOverrides = MutableStateFlow<Map<Long, String>>(emptyMap())
+    private val posterRequests = mutableMapOf<Long, kotlinx.coroutines.Job>()
+    private val episodeThumbnailRequests = mutableSetOf<Pair<Long, String>>()
 
     val previewController = VodPreviewController(viewModelScope, player, ::prefetchPreview, ::resolvePreview)
     val previewState get() = previewController.state
@@ -240,7 +245,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height, year = it.movie.year)
                     }
                 } else source(p).seriesDetail(item.remoteId).let {
-                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster, year = it.series.year, tmdbId = it.tmdbId)
+                    VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster,
+                        year = it.series.year, tmdbId = it.tmdbId, metadataTitle = it.series.name)
                 }
                 providerDetails[providerDetailKey(item)] = d
                 result(d)
@@ -414,6 +420,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 val result = ensureProviderDetail(item)
                 val d = (result as? ProviderDetailResult.Ready)?.detail ?: providerDetails[providerDetailKey(item)] ?: empty
                 if (!isCurrent()) return@load
+                if (item.kind == Kind.SERIES && validImageUrl(item.poster) == null)
+                    d.poster?.let { persistSeriesPoster(item, it, item.poster) }
                 details.value = details.value + (item.id to d)
                 try {
                     val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
@@ -425,14 +433,17 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     val enriched = c.metadata.enrichDetail(item.kind, item.name, item.year,
                         item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
                         covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = settings.autoTranslateDescriptions, detailYear = d.year, genre = d.genre, providerTmdbId = d.tmdbId,
+                        detailTitle = d.metadataTitle,
                         onPlot = { plot -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             if (isCurrent() && currentAppLanguage() == appLanguage)
                                 details.value = details.value + (item.id to (details.value[item.id] ?: d).copy(plot = plot))
                         } })
                     if (isCurrent() && currentAppLanguage() == appLanguage) {
+                        if (item.kind == Kind.SERIES && validImageUrl(item.poster) == null)
+                            enriched.posterUrl?.let { persistSeriesPoster(item, it, item.poster) }
                         subtitleMetadata[item.id] = enriched
                         episodeOrigins[item.id] = enriched.episodeDescriptions
-                        details.value = details.value + (item.id to d.copy(plot = enriched.plot, episodes = enriched.episodes.map {
+                        details.value = details.value + (item.id to d.copy(plot = enriched.plot, poster = d.poster ?: enriched.posterUrl, episodes = enriched.episodes.map {
                             it.copy(plot = translatedEpisodes[item.id to it.remoteId] ?: it.plot)
                         }))
                         selection?.takeIf { it.first == item.id }?.let { selectEpisode(item, it.second) }
@@ -440,6 +451,85 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: Exception) { Log.w("IptvVod", "Metadata enrichment unavailable") }
             } finally { foreground.close() }
+        }
+    }
+
+    fun resolveSeriesPoster(item: VodItem, failedPoster: String? = item.poster) {
+        if (item.kind != Kind.SERIES || posterRequests[item.id]?.isActive == true) return
+        posterRequests[item.id] = viewModelScope.launch {
+            try {
+                val settings = c.settings.settings.first()
+                val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
+                    ?.takeIf { it.providerId == item.providerId && it.kind == Kind.SERIES }?.name
+                val options = org.imdtv.iptvtv.data.metadata.MetadataOptions(
+                    settings.tmdbEnabled,
+                    settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
+                    org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", metadataAppLanguage.value, categoryName),
+                    tvmaze = settings.tvmazeImages,
+                )
+                val detail = providerDetails[providerDetailKey(item)] ?: details.value[item.id]
+                val poster = c.metadata.resolveSeriesPoster(item.name, item.year,
+                    item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, options, detail?.metadataTitle)
+                    ?.let { validImageUrl(it) } ?: return@launch
+                if (poster == failedPoster) return@launch
+                persistSeriesPoster(item, poster, failedPoster)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("IptvVod", "Series poster fallback unavailable", e)
+            } finally {
+                posterRequests.remove(item.id)
+            }
+        }
+    }
+
+    private suspend fun persistSeriesPoster(item: VodItem, poster: String, failedPoster: String?): Boolean {
+        val valid = validImageUrl(poster) ?: return false
+        val updated = c.db.seriesDao().saveFallbackPoster(item.id, valid, failedPoster)
+        if (updated == 0) return false
+        if (posterOverrides.value.size >= 512) posterOverrides.value = posterOverrides.value.entries
+            .drop(posterOverrides.value.size - 511).associate { it.toPair() }
+        posterOverrides.value = posterOverrides.value + (item.id to valid)
+        return true
+    }
+
+    fun resolveEpisodeThumbnail(item: VodItem, episode: Episode, failedThumb: String) {
+        if (item.kind != Kind.SERIES) return
+        val key = item.id to episode.remoteId
+        if (!episodeThumbnailRequests.add(key)) return
+        viewModelScope.launch {
+            try {
+                val settings = c.settings.settings.first()
+                val detail = providerDetails[providerDetailKey(item)] ?: details.value[item.id]
+                val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
+                    ?.takeIf { it.providerId == item.providerId && it.kind == Kind.SERIES }?.name
+                val options = org.imdtv.iptvtv.data.metadata.MetadataOptions(
+                    settings.tmdbEnabled,
+                    settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
+                    org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", metadataAppLanguage.value, categoryName),
+                    tvmaze = settings.tvmazeImages,
+                )
+                val source = detail?.episodes?.firstOrNull { it.remoteId == episode.remoteId } ?: episode
+                val enriched = c.metadata.enrich(item.name, item.year,
+                    item.remoteId.takeIf { Regex("tt\\d+").matches(it) },
+                    listOf(source.copy(thumb = null)),
+                    listOf(failedThumb, item.poster, detail?.poster, detail?.backdrop),
+                    options, detail?.metadataTitle).singleOrNull() ?: return@launch
+                val thumbnail = validImageUrl(enriched.thumb) ?: return@launch
+                val current = details.value[item.id] ?: return@launch
+                details.value = details.value + (item.id to current.copy(episodes = current.episodes.map {
+                    if (it.remoteId == episode.remoteId) it.copy(
+                        season = enriched.season, number = enriched.number, thumb = thumbnail,
+                        plot = it.plot?.takeIf(String::isNotBlank) ?: enriched.plot,
+                    ) else it
+                }))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("IptvVod", "Episode thumbnail fallback unavailable", e)
+            } finally {
+                episodeThumbnailRequests.remove(key)
+            }
         }
     }
 

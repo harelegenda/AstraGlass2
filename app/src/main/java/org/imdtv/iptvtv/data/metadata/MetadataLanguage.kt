@@ -58,6 +58,37 @@ private fun withoutTitleTags(title: String): String = trimTitleSeparators(
 internal data class MetadataSearchTitle(val title: String, val year: Int?)
 private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)\\d{2})\\s*]|(?:-\\s*|(?<!\\S))((?:19|20)\\d{2})$")
 
+private val seriesAliases = mapOf(
+    "tbbt" to "the big bang theory",
+    "himym" to "how i met your mother",
+    "got" to "game of thrones",
+    "twd" to "the walking dead",
+    "bcs" to "better call saul",
+    "brba" to "breaking bad",
+)
+
+private fun unaliasedSeriesTitle(title: String): String {
+    val normalized = title
+        .replace(Regex("(?i)\\b(?:and|&)\\s+a\\s+½"), " and a half")
+        .replace("½", " and a half ")
+        .replace("&", " and ")
+    return normalized.replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+        .trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        .replace(Regex("\\band\\s+and\\b"), "and")
+}
+
+internal fun cleanSeriesTitle(title: String): String {
+    val clean = unaliasedSeriesTitle(metadataSearchTitle(title, null).title)
+    return seriesAliases[clean] ?: clean
+}
+
+/** Search aliases and provider detail titles without losing the literal title query. */
+internal fun seriesSearchTitles(title: String, detailTitle: String? = null): List<String> =
+    listOfNotNull(title, detailTitle).flatMap { candidate ->
+        val clean = metadataSearchTitle(candidate, null).title
+        listOf(unaliasedSeriesTitle(clean), cleanSeriesTitle(clean))
+    }.filter(String::isNotBlank).distinct()
+
 /** Extract release annotations, preserving numeric titles such as 1917 and 2001: A Space Odyssey. */
 internal fun metadataSearchTitle(title: String, year: Int?): MetadataSearchTitle {
     val name = withoutTitleTags(seriesPrefix(withoutTitleTags(title)).first)

@@ -17,21 +17,25 @@ import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.imdtv.iptvtv.data.model.Episode
 import org.imdtv.iptvtv.data.model.Kind
+import org.imdtv.iptvtv.data.model.episodeCoordinates
+import org.imdtv.iptvtv.data.source.validImageUrl
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 @Serializable internal data class MazeImage(val medium: String? = null, val original: String? = null)
-@Serializable internal data class MazeEpisode(val season: Int, val number: Int? = null, val image: MazeImage? = null, val summary: String? = null)
-@Serializable internal data class MazeShow(val id: Int, val name: String, val premiered: String? = null)
-@Serializable internal data class MetadataEntry(val expires: Long, val showId: Int? = null, val episodes: List<MazeEpisode> = emptyList())
-
-internal fun cleanSeriesTitle(title: String): String = seriesPrefix(title).first
-    .replace(Regex("\\b(HD|FHD|UHD|4K|1080p|720p)\\b", RegexOption.IGNORE_CASE), " ")
-    .replace(Regex("[\\[(](?:19|20)\\d{2}[\\])]"), " ")
-    .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim().lowercase(Locale.ROOT)
+@Serializable internal data class MazeEpisode(
+    val season: Int = 0, val number: Int? = null, val image: MazeImage? = null,
+    val summary: String? = null, val name: String? = null,
+)
+@Serializable internal data class MazeShow(
+    val id: Int, val name: String, val premiered: String? = null, val image: MazeImage? = null,
+)
+@Serializable internal data class MetadataEntry(
+    val expires: Long, val showId: Int? = null, val episodes: List<MazeEpisode> = emptyList(),
+    val posterUrl: String? = null, val episodesCached: Boolean = false,
+)
 
 internal fun plainSummary(value: String?): String? = value?.let {
     HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().replace(Regex("\\s+"), " ").trim().ifEmpty { null }
@@ -47,13 +51,19 @@ internal fun placeholderImageUrls(episodes: List<Episode>, seriesImageUrls: Coll
 internal fun mergeMetadata(original: List<Episode>, metadata: List<MazeEpisode>,
                            seriesImageUrls: Collection<String?> = emptyList()): List<Episode> {
     val placeholders = placeholderImageUrls(original, seriesImageUrls)
-    val byNumber = metadata.filter { it.season > 0 && (it.number ?: 0) > 0 }.groupBy { it.season to it.number }
+    val byNumber = metadata.mapNotNull { entry ->
+        val coordinates = episodeCoordinates(entry.season, entry.number ?: 0, entry.name.orEmpty())
+        coordinates.takeIf { it.first > 0 && it.second > 0 }?.let { it to entry }
+    }.groupBy({ it.first }, { it.second })
     return original.map { ep ->
-        val match = byNumber[ep.season to ep.number]?.singleOrNull() ?: return@map ep
+        val coordinates = episodeCoordinates(ep.season, ep.number, ep.title)
+        val match = byNumber[coordinates]?.singleOrNull()
+            ?: return@map ep.copy(season = coordinates.first, number = coordinates.second)
         val image = match.image?.medium?.takeIf { it.isNotBlank() }
             ?: match.image?.original?.takeIf { it.isNotBlank() }
         val replaceImage = ep.thumb.isNullOrBlank() || ep.thumb.trim() in placeholders
-        ep.copy(thumb = if (replaceImage) image ?: ep.thumb else ep.thumb,
+        ep.copy(season = coordinates.first, number = coordinates.second,
+            thumb = if (replaceImage) image ?: ep.thumb else ep.thumb,
             plot = ep.plot?.takeIf { it.isNotBlank() } ?: plainSummary(match.summary))
     }
 }
@@ -108,7 +118,7 @@ class MetadataRepository(
     }
 
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false, providerTmdbId: Int? = null): MetadataResult =
+        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false, providerTmdbId: Int? = null, detailTitle: String? = null): MetadataResult =
         withContext(Dispatchers.IO) {
             val requestContext = currentCoroutineContext()
             var result = MetadataResult(plot, episodes)
@@ -118,6 +128,7 @@ class MetadataRepository(
                         tmdbAdapter()
                             .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options, detailYear, genre,
                                 providerTmdbId = providerTmdbId,
+                                detailTitle = detailTitle,
                                 onPlot = { value -> kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } },
                                 transformPlot = { selected ->
                                     if (!allowTranslation) selected else kotlinx.coroutines.runBlocking(requestContext) {
@@ -131,7 +142,13 @@ class MetadataRepository(
                 catch (_: IOException) { /* Provider content remains available. */ }
             }
             if (kind == Kind.SERIES && options.tvmaze) {
-                try { result = result.copy(episodes = enrich(title, year, imdbId, result.episodes, covers)) }
+                try {
+                    val entry = mazeEntry(title, year, imdbId, detailTitle, includeEpisodes = true)
+                    result = result.copy(
+                        episodes = mergeMetadata(result.episodes, entry.episodes, covers),
+                        posterUrl = result.posterUrl ?: entry.posterUrl,
+                    )
+                }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { }
             }
@@ -150,19 +167,33 @@ class MetadataRepository(
         }
     }
 
+    suspend fun resolveSeriesPoster(title: String, year: Int?, imdbId: String?, options: MetadataOptions,
+                                    detailTitle: String? = null): String? = withContext(Dispatchers.IO) {
+        if (options.enabled && options.credential.isNotBlank()) {
+            try {
+                tmdbAdapter().resolvePoster(title, year, imdbId, options, detailTitle)
+                    ?.let { validImageUrl(it) }?.let { return@withContext it }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: IOException) { }
+        }
+        if (!options.tvmaze) return@withContext null
+        mazeEntry(title, year, imdbId, detailTitle, includeEpisodes = false).posterUrl?.let { validImageUrl(it) }
+    }
+
     suspend fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
                        seriesImageUrls: Collection<String?> = emptyList(),
-                       options: MetadataOptions? = null): List<Episode> = withContext(Dispatchers.IO) {
+                       options: MetadataOptions? = null,
+                       detailTitle: String? = null): List<Episode> = withContext(Dispatchers.IO) {
         if (options != null) {
             var result = episodes
             if (options.enabled && options.credential.isNotBlank()) {
                 try {
-                    result = run { tmdbAdapter().enrich(title, year, imdbId, episodes, seriesImageUrls, options) }
+                    result = run { tmdbAdapter().enrich(title, year, imdbId, episodes, seriesImageUrls, options, detailTitle) }
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { /* Continue with TVMaze. Never log credentials. */ }
             }
             if (options.tvmaze) {
-                try { result = enrich(title, year, imdbId, result, seriesImageUrls) }
+                try { result = enrich(title, year, imdbId, result, seriesImageUrls, detailTitle = detailTitle) }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { }
             }
@@ -170,41 +201,84 @@ class MetadataRepository(
         }
         val placeholders = placeholderImageUrls(episodes, seriesImageUrls)
         if (episodes.none { it.thumb.isNullOrBlank() || it.thumb.trim() in placeholders || it.plot.isNullOrBlank() }) return@withContext episodes
-        lock.withLock {
-            val name = cleanSeriesTitle(title)
-            val key = MessageDigest.getInstance("SHA-256").digest("v1|$name|$year|$imdbId".toByteArray())
-                .joinToString("") { "%02x".format(it) }
-            val file = File(directory, "$key.json")
-            val token = cache?.token()
-            val cached = runCatching {
-                val read = { json.decodeFromString<MetadataEntry>(file.readText()) }
-                if (cache == null) read() else cache.read(read)
-            }.getOrNull()
-            if (cached != null && cached.expires > now()) return@withLock mergeMetadata(episodes, cached.episodes, seriesImageUrls)
-            var show = imdbId?.takeIf { Regex("tt\\d+").matches(it) }?.let { id ->
+        val entry = mazeEntry(title, year, imdbId, detailTitle, includeEpisodes = true)
+        mergeMetadata(episodes, entry.episodes, seriesImageUrls)
+    }
+
+    private suspend fun mazeEntry(title: String, year: Int?, imdbId: String?, detailTitle: String?,
+                                  includeEpisodes: Boolean): MetadataEntry = lock.withLock {
+        val names = seriesSearchTitles(title, detailTitle)
+        val expectedYear = year ?: detailTitle?.let { metadataSearchTitle(it, null).year }
+        val keyText = "v2|${names.joinToString("|")}|$expectedYear|$imdbId"
+        val key = MessageDigest.getInstance("SHA-256").digest(keyText.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val file = File(directory, "$key.json")
+        val token = cache?.token()
+        val cached = runCatching {
+            val read = { json.decodeFromString<MetadataEntry>(file.readText()) }
+            if (cache == null) read() else cache.read(read)
+        }.getOrNull()
+        if (cached != null && cached.expires > now() && (!includeEpisodes || cached.episodesCached))
+            return@withLock cached
+
+        var show: MazeShow? = null
+        try {
+            show = cached?.showId?.takeIf { cached.expires > now() }?.let { id ->
+                get("shows/$id")?.let { json.decodeFromString<MazeShow>(it) }
+            } ?: imdbId?.takeIf { Regex("tt\\d+").matches(it) }?.let { id ->
                 get("lookup/shows?imdb=$id")?.let { json.decodeFromString<MazeShow>(it) }
             }
-            if (show == null && name.isNotEmpty()) {
-                val query = endpoint.toHttpUrl().newBuilder().addPathSegments("search/shows").addQueryParameter("q", name).build()
-                val hits = get(query.toString())?.let { body -> json.parseToJsonElement(body).jsonArray.map {
-                    json.decodeFromJsonElement<MazeShow>(it.jsonObject.getValue("show"))
-                } }.orEmpty().filter { cleanSeriesTitle(it.name) == name }
+            if (show == null && names.isNotEmpty()) {
+                val hits = names.flatMap { name ->
+                    val query = endpoint.toHttpUrl().newBuilder().addPathSegments("search/shows")
+                        .addQueryParameter("q", name).build()
+                    get(query.toString())?.let { body -> json.parseToJsonElement(body).jsonArray.map {
+                        json.decodeFromJsonElement<MazeShow>(it.jsonObject.getValue("show"))
+                    } }.orEmpty()
+                }.distinctBy { it.id }.filter { cleanSeriesTitle(it.name) in names.map(::cleanSeriesTitle) }
+                val sameTitle = hits.distinctBy { it.id }
                 // Never guess between remakes sharing a title.
-                show = (if (year != null) hits.filter { it.premiered?.take(4)?.toIntOrNull() == year } else hits).singleOrNull()
+                show = (if (expectedYear != null) sameTitle.filter { it.premiered?.take(4)?.toIntOrNull() == expectedYear } else sameTitle)
+                    .singleOrNull()
             }
-            val found = show?.let { get("shows/${it.id}/episodes")?.let { json.decodeFromString<List<MazeEpisode>>(it) } }.orEmpty()
-            val entry = MetadataEntry(now() + TimeUnit.DAYS.toMillis(if (found.isEmpty()) 1 else 7), show?.id, found)
-            // Atomic replacement; a cache write failure must not suppress fetched metadata.
-            val save: () -> Unit = {
-                directory.mkdirs()
-                val temp = File(directory, "$key.tmp")
-                temp.writeText(json.encodeToString(MetadataEntry.serializer(), entry))
-                if (!temp.renameTo(file)) { file.writeText(temp.readText()); temp.delete() }
-                directory.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }
-                    ?.drop(200)?.forEach { it.delete() }
-            }
-            runCatching { if (cache == null) save() else cache.write(token!!, save) }
-            mergeMetadata(episodes, found, seriesImageUrls)
+            val found = if (includeEpisodes) show?.let {
+                get("shows/${it.id}/episodes")?.let { body -> json.decodeFromString<List<MazeEpisode>>(body) }
+            }.orEmpty() else cached?.episodes.orEmpty()
+            val poster = show?.let { validImageUrl(it.image?.original) ?: validImageUrl(it.image?.medium) }
+                ?: cached?.posterUrl?.let { validImageUrl(it) }
+            val entry = MetadataEntry(
+                expires = now() + TimeUnit.DAYS.toMillis(if (show == null) 0 else 7) +
+                    if (show == null) TimeUnit.HOURS.toMillis(12) else 0,
+                showId = show?.id ?: cached?.showId,
+                episodes = found,
+                posterUrl = poster,
+                episodesCached = includeEpisodes || cached?.episodesCached == true,
+            )
+            saveMazeEntry(key, file, token, entry)
+            entry
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            saveMazeEntry(key, file, token, MetadataEntry(
+                expires = now() + TimeUnit.HOURS.toMillis(12),
+                showId = cached?.showId,
+                episodes = cached?.episodes.orEmpty(),
+                posterUrl = cached?.posterUrl,
+                episodesCached = cached?.episodesCached == true,
+            ))
+            throw e
         }
+    }
+
+    private fun saveMazeEntry(key: String, file: File, token: Long?, entry: MetadataEntry) {
+        val save: () -> Unit = {
+            directory.mkdirs()
+            val temp = File(directory, "$key.tmp")
+            temp.writeText(json.encodeToString(MetadataEntry.serializer(), entry))
+            if (!temp.renameTo(file)) { file.writeText(temp.readText()); temp.delete() }
+            directory.listFiles()?.filter { it.extension == "json" }?.sortedByDescending { it.lastModified() }
+                ?.drop(200)?.forEach { it.delete() }
+        }
+        runCatching { if (cache == null) save() else cache.write(token!!, save) }
     }
 }

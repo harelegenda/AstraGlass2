@@ -15,6 +15,7 @@ import org.imdtv.iptvtv.data.model.Category
 import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.source.LibraryPage
 import org.imdtv.iptvtv.data.source.PlaylistSource
+import org.imdtv.iptvtv.data.source.validImageUrl
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -252,8 +253,8 @@ class CatalogueSync(
             val catId = c.idByRemote[resolve(s.categoryRemoteId)]
             val old = existing[s.remoteId]
             if (old == null) fresh += SeriesEntity(providerId = providerId, categoryId = catId, remoteId = s.remoteId, name = s.name,
-                poster = s.poster, year = s.year, rating = s.rating, addedAt = s.added ?: t)
-            else SeriesFromProvider(old.id, s.name, s.poster, s.year, s.rating, catId, s.added ?: old.addedAt).let { n ->
+                poster = validImageUrl(s.poster), year = s.year, rating = s.rating, addedAt = s.added ?: t)
+            else SeriesFromProvider(old.id, s.name, validImageUrl(s.poster) ?: validImageUrl(old.poster), s.year, s.rating, catId, s.added ?: old.addedAt).let { n ->
                 if (n != SeriesFromProvider(old.id, old.name, old.poster, old.year, old.rating, old.categoryId, old.addedAt)) changed += n
             }
         }

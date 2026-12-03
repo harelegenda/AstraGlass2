@@ -23,6 +23,7 @@ import okhttp3.Request
 import org.imdtv.iptvtv.data.model.Category
 import org.imdtv.iptvtv.data.model.Channel
 import org.imdtv.iptvtv.data.model.Episode
+import org.imdtv.iptvtv.data.model.episodeCoordinates
 import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.model.Movie
 import org.imdtv.iptvtv.data.model.MovieDetail
@@ -214,14 +215,12 @@ class XtreamSource(
     override suspend fun series() =
         list("get_series", XSeries.serializer()).mapNotNull { s ->
             val id = s.seriesId ?: return@mapNotNull null
-            Series(id, s.categoryId, s.name ?: id, s.cover, yearOf(s.releaseDate), s.rating, unixMs(s.lastModified))
+            Series(id, s.categoryId, s.name ?: id, seriesImage(s.cover), yearOf(s.releaseDate), s.rating, unixMs(s.lastModified))
         }
 
     /** Try the next field when the provider sends an empty, sentinel or invalid image URL. */
-    private fun seriesImage(vararg candidates: String?): String? = candidates.firstNotNullOfOrNull { value ->
-        value?.trim()?.takeIf { it.isNotEmpty() && !it.equals("null", ignoreCase = true) && it != "0" }
-            ?.let { relativeImageUrl(it, "$base/") }?.toHttpUrlOrNull()?.toString()
-    }
+    private fun seriesImage(vararg candidates: String?): String? =
+        candidates.firstNotNullOfOrNull { validImageUrl(it, "$base/") }
 
     override suspend fun seriesDetail(id: String): SeriesDetail {
         val r = call("get_series_info", XSeriesInfo.serializer(), "series_id" to id)
@@ -237,11 +236,13 @@ class XtreamSource(
                 val ep = (el as? JsonObject)?.let { json.decodeFromJsonElement(XEpisode.serializer(), it) } ?: return@mapNotNull null
                 val epId = ep.id ?: return@mapNotNull null
                 val epInfo = ep.info.asObjectOrNull()?.let { json.decodeFromJsonElement(XEpisodeInfo.serializer(), it) }
+                val title = ep.title ?: "Episode ${ep.episodeNum ?: ""}".trim()
+                val coordinates = episodeCoordinates(ep.season ?: seasonKey ?: 1, ep.episodeNum ?: 0, title)
                 Episode(
                     remoteId = epId,
-                    season = ep.season ?: seasonKey ?: 1,
-                    number = ep.episodeNum ?: 0,
-                    title = ep.title ?: "Episode ${ep.episodeNum ?: ""}".trim(),
+                    season = coordinates.first,
+                    number = coordinates.second,
+                    title = title,
                     plot = epInfo?.plot,
                     thumb = seriesImage(
                         epInfo?.movieImage, ep.movieImage,

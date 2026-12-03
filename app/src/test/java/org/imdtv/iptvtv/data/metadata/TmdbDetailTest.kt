@@ -185,7 +185,7 @@ class TmdbDetailTest {
             server.respond("""{"overview":"Film"}""")
             repeat(2) { assertEquals("Film", repo.enrichDetail(Kind.MOVIE, "Show", null, null,
                 "Provider", emptyList(), options = options()).plot) }
-            assertEquals("v9", TMDB_CACHE_VERSION)
+            assertEquals("v12", TMDB_CACHE_VERSION)
             val keys = listOf("tv|find|tt123", "tv|7|detail|de-DE", "tv|7|season|1|de-DE",
                 "movie|search|Show|null|de-DE", "movie|7|detail|de-DE")
             val files = folder.root.walkTopDown().filter { it.extension == "json" }.map { it.name }.toSet()

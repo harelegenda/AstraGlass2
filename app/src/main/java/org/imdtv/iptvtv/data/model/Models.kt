@@ -57,6 +57,13 @@ data class Episode(
     val streamUrl: String,
 )
 
+internal fun episodeCoordinates(season: Int, number: Int, title: String): Pair<Int, Int> {
+    val parsed = Regex("""(?i)\bS\s*(\d{1,3})\s*E\s*(\d{1,3})\b""").find(title)
+        ?.let { it.groupValues[1].toIntOrNull() to it.groupValues[2].toIntOrNull() }
+    return (season.takeIf { it > 0 } ?: parsed?.first ?: season) to
+        (number.takeIf { it > 0 } ?: parsed?.second ?: number)
+}
+
 data class SeriesDetail(
     val series: Series,
     val backdrop: String?,

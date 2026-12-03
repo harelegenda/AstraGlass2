@@ -47,6 +47,11 @@ class MetadataRepositoryTest {
         assertEquals("Show" to "bs-BA", seriesPrefix("BS| Show"))
         listOf("DE - Show", "[DE] Show", "DE|Show").forEach { assertEquals("show", cleanSeriesTitle(it)) }
         assertEquals("show", cleanSeriesTitle("BS| Show (2020) HD"))
+        assertEquals("the big bang theory", cleanSeriesTitle("TBBT"))
+        assertEquals("how i met your mother", cleanSeriesTitle("HIMYM"))
+        assertEquals(cleanSeriesTitle("Two and a Half Men"), cleanSeriesTitle("Two and a ½ Men"))
+        assertEquals(cleanSeriesTitle("Two and a Half Men"), cleanSeriesTitle("Two & a Half Men"))
+        assertEquals(listOf("tbbt", "the big bang theory"), seriesSearchTitles("TBBT (2007) HD"))
         assertEquals("fr-FR", metadataLanguage("Show", "auto", "fr"))
         assertEquals("de-DE", metadataLanguage("DE| Show", "auto", "bs"))
         assertEquals("de-DE", metadataLanguage("DE| Show", "app", "bs"))

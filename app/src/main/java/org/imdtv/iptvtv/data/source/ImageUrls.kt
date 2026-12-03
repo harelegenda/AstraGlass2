@@ -9,3 +9,11 @@ internal fun relativeImageUrl(value: String?, base: String): String? {
     val baseUrl = base.toHttpUrlOrNull() ?: return path
     return baseUrl.resolve(path)?.toString() ?: path
 }
+
+internal fun validImageUrl(value: String?, base: String? = null): String? {
+    val path = value?.trim()?.takeIf {
+        it.isNotEmpty() && !it.equals("null", ignoreCase = true) && it != "0"
+    } ?: return null
+    return (if (base == null) path else relativeImageUrl(path, base))
+        ?.toHttpUrlOrNull()?.toString()
+}

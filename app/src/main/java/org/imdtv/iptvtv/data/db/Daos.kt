@@ -320,6 +320,10 @@ abstract class SeriesDao {
     @Query("SELECT categoryId, count(*) AS n FROM series WHERE providerId = :providerId GROUP BY categoryId")
     abstract fun observeCounts(providerId: Long): Flow<List<CategoryCount>>
     @Upsert abstract suspend fun upsert(list: List<SeriesEntity>)
+    @Query("""UPDATE series SET poster = :poster WHERE id = :id AND
+              (poster IS :failedPoster OR poster IS NULL OR trim(poster) = '' OR lower(trim(poster)) IN ('null', '0')
+               OR (lower(trim(poster)) NOT LIKE 'http://%' AND lower(trim(poster)) NOT LIKE 'https://%'))""")
+    abstract suspend fun saveFallbackPoster(id: Long, poster: String, failedPoster: String?): Int
 
     @Query("SELECT * FROM episode WHERE seriesId = :seriesId ORDER BY season, number")
     abstract suspend fun episodes(seriesId: Long): List<EpisodeEntity>

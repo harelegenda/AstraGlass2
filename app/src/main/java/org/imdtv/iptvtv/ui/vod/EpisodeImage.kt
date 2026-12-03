@@ -20,7 +20,10 @@ internal data class EpisodeImageFallback(val candidates: List<String>, val index
 }
 
 @Composable
-internal fun EpisodeImage(thumb: String?, backdrop: String?, poster: String?, cataloguePoster: String?, modifier: Modifier = Modifier) {
+internal fun EpisodeImage(
+    thumb: String?, backdrop: String?, poster: String?, cataloguePoster: String?,
+    modifier: Modifier = Modifier, onThumbError: ((String) -> Unit)? = null,
+) {
     val candidates = episodeImageCandidates(thumb, backdrop, poster, cataloguePoster)
     var fallback by remember(candidates) { mutableStateOf(EpisodeImageFallback(candidates)) }
     // Keep the provider image visible while a newly enriched thumbnail is loading.
@@ -28,6 +31,9 @@ internal fun EpisodeImage(thumb: String?, backdrop: String?, poster: String?, ca
     fallback.current?.let { url ->
         AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop,
             placeholder = displayed, error = displayed, onSuccess = { displayed = it.painter },
-            modifier = modifier, onError = { fallback = fallback.failed(url) })
+            modifier = modifier, onError = {
+                if (url == thumb?.trim()) onThumbError?.invoke(url)
+                fallback = fallback.failed(url)
+            })
     }
 }

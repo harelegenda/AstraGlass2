@@ -87,6 +87,7 @@ import kotlinx.coroutines.delay
 import org.imdtv.iptvtv.data.db.CategoryEntity
 import org.imdtv.iptvtv.data.model.Episode
 import org.imdtv.iptvtv.data.model.Kind
+import org.imdtv.iptvtv.data.source.validImageUrl
 import org.imdtv.iptvtv.player.nextEpisode
 import org.imdtv.iptvtv.player.resumeAt
 import org.imdtv.iptvtv.ui.ContextMenu
@@ -169,6 +170,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
     val grid by vm.grid.collectAsState()
     val focused by vm.focused.collectAsState()
     val details by vm.details.collectAsState()
+    val posterOverrides by vm.posterOverrides.collectAsState()
     val query by vm.query.collectAsState()
     val matches by vm.matches.collectAsState()
     val others by vm.otherPlaylists.collectAsState()
@@ -308,7 +310,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                     // Back from detail refocuses the opened match (the screen's first-item focus lands here).
                     val home = found.indexOfFirst { it.id == focused?.id }.coerceAtLeast(0)
                     itemsIndexed(found, key = { _, it -> it.id }) { i, item ->
-                        Poster(item, Modifier.then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { if (i % 7 == 0 && leftKey(it)) { openRail(); true } else false }, onFocused = { vm.focused.value = item }, onClick = { vm.cancelPreview(); onOpen(item) })
+                        Poster(item, Modifier.then(if (i == home) Modifier.focusRequester(firstItem) else Modifier).onPreviewKeyEvent { if (i % 7 == 0 && leftKey(it)) { openRail(); true } else false }, vm = vm, posterOverride = posterOverrides[item.id], onFocused = { vm.focused.value = item }, onClick = { vm.cancelPreview(); onOpen(item) })
                     }
                 } }
             } else if (gridCat != null) {
@@ -320,6 +322,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                         if (i == home) claim()
                         Poster(item, Modifier.then(if (i == home) Modifier.focusRequester(firstItem) else Modifier)
                             .onPreviewKeyEvent { if (i % 7 == 0 && leftKey(it)) { openRail(); true } else false },
+                            vm = vm, posterOverride = posterOverrides[item.id],
                             onFocused = { vm.focused.value = item }, onClick = { opened(null, i, rows = false); onOpen(item) })
                     }
                 } }
@@ -405,6 +408,7 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
                       onRestored: () -> Unit = {}, onRowFocus: () -> Unit = {}, rowKey: Any = title,
                       coordinator: VodFocusCoordinator = remember { VodFocusCoordinator() }, restoreLocally: Boolean = true,
                       rowActive: Boolean = true, onPreviewFocus: (PosterFocusEvent) -> Unit = {}) {
+    val posterOverrides = vm?.posterOverrides?.collectAsState()?.value.orEmpty()
     val inheritedPreviewFocus = LocalPosterPreviewFocus.current
     androidx.compose.runtime.CompositionLocalProvider(LocalPosterPreviewFocus provides { event ->
         val scoped = event.copy(areaId = rowKey.toString())
@@ -490,7 +494,9 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
                         if (i == 0 && leftKey(it)) { openRail(); true }
                         else false
                     },
-                    progress = item?.let(progress), height = poster, onFocused = { lastPoster = i; onRowFocus(); item?.let { vm?.focused?.value = it } }, onClick = { item?.let { onOpened(i); onOpen(it) } })
+                    progress = item?.let(progress), height = poster, vm = vm,
+                    posterOverride = item?.let { posterOverrides[it.id] },
+                    onFocused = { lastPoster = i; onRowFocus(); item?.let { vm?.focused?.value = it } }, onClick = { item?.let { onOpened(i); onOpen(it) } })
             }
         }
         }
@@ -508,7 +514,8 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
 /** [progress] 0–1 draws a watched-so-far bar along the bottom. */
 fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = false, progress: Float? = null,
            height: androidx.compose.ui.unit.Dp = 165.dp, onFocused: () -> Unit,
-           onPosterFocusChanged: (Boolean) -> Unit = {}, onClick: () -> Unit) {
+           onPosterFocusChanged: (Boolean) -> Unit = {}, vm: VodViewModel? = null,
+           posterOverride: String? = null, onClick: () -> Unit) {
     val width = height * 2 / 3
     val instanceId = remember { posterInstances.incrementAndGet() }
     val previewFocus by rememberUpdatedState(LocalPosterPreviewFocus.current)
@@ -516,6 +523,11 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
     val currentItem by rememberUpdatedState(item)
     var actualFocus by remember { mutableStateOf(false) }
     var reportedItem by remember { mutableStateOf<VodItem?>(null) }
+    val failedPoster = remember(item?.id) { mutableSetOf<String>() }
+    LaunchedEffect(item?.id, item?.poster) {
+        if (item?.kind == Kind.SERIES && validImageUrl(item.poster) == null)
+            vm?.resolveSeriesPoster(item, item.poster)
+    }
     DisposableEffect(instanceId) {
         onDispose {
             if (actualFocus) { focusChanged(false); previewFocus(PosterFocusEvent(currentItem, instanceId, false)) }
@@ -546,7 +558,13 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
         ) {
             if (item != null) {
                 Text(item.name, fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 3, modifier = Modifier.background(if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.vodCard else Color.Transparent).padding(7.dp))
-                if (item.poster != null) AsyncImage(item.poster, item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                val image = posterOverride ?: item.poster
+                if (image != null) AsyncImage(model = image, contentDescription = item.name,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                    onError = {
+                        if (item.kind == Kind.SERIES && (posterOverride == image || posterOverride == null && item.poster == image) && failedPoster.add(image))
+                            vm?.resolveSeriesPoster(item, image)
+                    })
                 if (progress != null) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Color(0x66FFFFFF))) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(LocalTheme.current.colors.accent))
                 }
@@ -776,6 +794,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
         onPlay(url, title, episode, startMs)
     }
     val details by vm.details.collectAsState()
+    val posterOverrides by vm.posterOverrides.collectAsState()
     val favs by vm.favourites.collectAsState()
     val rows by vm.progress.collectAsState()
     val d = details[item.id]
@@ -831,7 +850,9 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(bottom = 2.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 50.dp, top = 6.dp, bottom = 6.dp),
                         modifier = Modifier.offset(x = (-8).dp)) {
-                        items(more, key = { it.id }) { m -> Poster(m, onFocused = {}, onClick = { onOpen(m) }) }
+                        items(more, key = { it.id }) { m -> Poster(m, vm = vm,
+                            posterOverride = posterOverrides[m.id],
+                            onFocused = {}, onClick = { onOpen(m) }) }
                     }
                 }
             }
@@ -933,7 +954,8 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                                         .size(210.dp, 118.dp).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard),
                                 ) {
                                     androidx.compose.runtime.key(item.id, ep.remoteId) {
-                                        EpisodeImage(ep.thumb, d?.backdrop, d?.poster, item.poster, Modifier.fillMaxSize())
+                                                        EpisodeImage(ep.thumb, d?.backdrop, d?.poster, item.poster, Modifier.fillMaxSize(),
+                                                            onThumbError = { vm.resolveEpisodeThumbnail(item, ep, it) })
                                     }
                                     Chip(stringResource(R.string.vod_episode_short, ep.number), Modifier.align(Alignment.BottomStart))
                                     ep.durationSecs?.takeIf { it > 0 }?.let { Chip(duration(it * 1000L), Modifier.align(Alignment.BottomEnd)) }

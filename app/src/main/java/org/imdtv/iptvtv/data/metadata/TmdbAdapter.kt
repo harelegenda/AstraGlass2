@@ -13,6 +13,7 @@ import okhttp3.Request
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.imdtv.iptvtv.data.model.Episode
 import org.imdtv.iptvtv.data.model.Kind
+import org.imdtv.iptvtv.data.model.episodeCoordinates
 
 data class MetadataOptions(val enabled: Boolean, val credential: String, val language: String,
     val croatian: Boolean = true, val tvmaze: Boolean = true)
@@ -23,11 +24,12 @@ data class MetadataResult(val plot: String?, val episodes: List<Episode>,
     val plotSource: PlotSource = PlotSource.PROVIDER, val plotLanguage: String? = null,
     val translated: Boolean = false,
     val episodeDescriptions: Map<String, EpisodeDescription> = emptyMap(),
-    val tmdbId: Long? = null, val imdbId: String? = null, val originalTitle: String? = null)
+    val tmdbId: Long? = null, val imdbId: String? = null, val originalTitle: String? = null,
+    val posterUrl: String? = null)
 
 data class EpisodeDescription(val source: PlotSource, val language: String?, val original: String)
 
-internal const val TMDB_CACHE_VERSION = "v11"
+internal const val TMDB_CACHE_VERSION = "v12"
 
 @Serializable internal data class TmdbSearchSignals(val popularity: Double = 0.0, val vote_count: Long = 0)
 
@@ -86,9 +88,19 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             runCatching { json.parseToJsonElement(old.body).jsonObject }.getOrNull()?.let { return it }
         }
         if (cacheOnly) throw CacheMiss()
-        val body = load()
+        var networkFailure = false
+        val body = try { load() } catch (e: IOException) {
+            if (strict) throw e
+            networkFailure = true
+            "{}"
+        }
         val parsed = try { json.parseToJsonElement(body).jsonObject } catch (_: Exception) { throw IOException("Invalid TMDB response") }
-        val entry = TmdbCache(now() + TimeUnit.DAYS.toMillis(if (complete(parsed)) 7 else 1), body)
+        val ttl = when {
+            networkFailure -> TimeUnit.HOURS.toMillis(6)
+            complete(parsed) -> TimeUnit.DAYS.toMillis(7)
+            else -> TimeUnit.HOURS.toMillis(12)
+        }
+        val entry = TmdbCache(now() + ttl, body)
         val save: () -> Unit = { synchronized(eviction) {
             directory.mkdirs()
             val output = atomic.startWrite()
@@ -120,13 +132,16 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         return if (common.isNotEmpty() && sequel(candidate) == sequel(query)) 1 else 0
     }
 
-    private fun resolve(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions, detailYear: Int? = null, genre: String? = null): String? {
+    private fun resolve(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions,
+                        detailYear: Int? = null, genre: String? = null, detailTitle: String? = null): String? {
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         val providerYear = validMetadataYear(year) ?: validMetadataYear(detailYear)
-        val titleYear = metadataSearchTitle(title, null).year
-        val search = metadataSearchTitle(title, providerYear)
+        val detailTitleYear = detailTitle?.let { metadataSearchTitle(it, null).year }
+        val titleYear = metadataSearchTitle(title, null).year ?: detailTitleYear
+        val search = metadataSearchTitle(title, providerYear ?: detailTitleYear)
         val name = search.title
         val effectiveYear = search.year
+        val comparisonTitles = if (kind == Kind.SERIES) seriesSearchTitles(title, detailTitle) else listOf(name)
         if (imdbId?.matches(Regex("tt\\d+")) == true) {
             try {
                 val mapping = cached("$TMDB_CACHE_VERSION|tmdb|$type|find|$imdbId", {
@@ -152,7 +167,9 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             }.map { hit ->
                 val actual = hit.text(dateKey)?.take(4)?.toIntOrNull()
                 val matchRank = listOfNotNull(hit.text(titleKey), hit.text("original_$titleKey"))
-                    .maxOfOrNull { titleRank(it, name, effectiveYear != null && actual == effectiveYear) } ?: 0
+                    .maxOfOrNull { candidate -> comparisonTitles.maxOfOrNull {
+                        titleRank(candidate, it, effectiveYear != null && actual == effectiveYear)
+                    } ?: 0 } ?: 0
                 val ids = (hit["genre_ids"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }
                 hit to listOf(matchRank, yearRank(actual, providerYear),
                     yearRank(actual, validMetadataYear(detailYear)), yearRank(actual, titleYear),
@@ -181,7 +198,11 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                     put("language", language)
                     if (filterYear != null) put(if (type == "movie") "primary_release_year" else "first_air_date_year", filterYear.toString())
                 }, options.credential)
-            }, { it.items("results").isNotEmpty() }).items("results")
+            }, { data -> data.items("results").any { hit ->
+                listOfNotNull(hit.text(titleKey), hit.text("original_$titleKey")).any { candidate ->
+                    titleRank(candidate, query, false) > 0
+                }
+            } }).items("results")
         fun safeSearch(filterYear: Int?, language: String, query: String = name): List<JsonObject> = try {
             searchHits(filterYear, language, query)
         } catch (e: CancellationException) { throw e }
@@ -201,12 +222,31 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             catch (failure: IOException) { if (strict) throw failure; /* Continue with the remaining search languages. */ }
         }
         (choose(all, effectiveYear != null) ?: choose(all, false))?.let { return it }
-        for (query in tmdbSearchQueries(name).drop(1)) {
+        val queries = (tmdbSearchQueries(name) + comparisonTitles + detailTitle?.let(::tmdbSearchQueries).orEmpty())
+            .filter { it.isNotBlank() && it != name }.distinct()
+        for (query in queries) {
             for (language in tmdbLanguageFallbacks(options.language)) {
                 all += safeSearch(effectiveYear, language, query)
                 if (effectiveYear != null) all += safeSearch(null, language, query)
             }
             (choose(all, effectiveYear != null) ?: choose(all, false))?.let { return it }
+        }
+        return null
+    }
+
+    internal fun resolvePoster(title: String, year: Int?, imdbId: String?, options: MetadataOptions,
+                               detailTitle: String? = null): String? {
+        val id = resolve(Kind.SERIES, title, year, imdbId, options, detailTitle = detailTitle) ?: return null
+        for (language in tmdbLanguageFallbacks(options.language)) {
+            try {
+                val data = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|detail|$language", {
+                    request("tv/$id", mapOf("language" to language), options.credential)
+                }, { !it.text("poster_path").isNullOrBlank() || !it.text("overview").isNullOrBlank() })
+                data.text("poster_path")?.takeIf { it.startsWith("/") && it.length > 1 }?.let {
+                    return "https://image.tmdb.org/t/p/w500$it"
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (e: IOException) { if (strict) throw e }
         }
         return null
     }
@@ -232,7 +272,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
                     request("tv/$id", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
                 }, { !it.text("overview").isNullOrBlank() })
                 if (data.text("id") != id) continue
-                val seasons = episodes.map { it.season }.filter { it > 0 }.distinct()
+                val seasons = episodes.map { episodeCoordinates(it.season, it.number, it.title).first }.filter { it > 0 }.distinct()
                 if (seasons.isEmpty()) return id
                 for (season in seasons) {
                     val seasonData = cached("$TMDB_CACHE_VERSION|tmdb|tv|$id|season|$season|$language", {
@@ -251,21 +291,24 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     }
 
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }, providerTmdbId: Int? = null): MetadataResult {
+        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }, providerTmdbId: Int? = null, detailTitle: String? = null): MetadataResult {
         val id = (if (kind == Kind.SERIES) providerSeriesId(providerTmdbId, if (descriptionOnly) emptyList() else episodes, options) else null)
-            ?: resolve(kind, title, year, imdbId, options, detailYear, genre) ?: return MetadataResult(plot, episodes)
+            ?: resolve(kind, title, year, imdbId, options, detailYear, genre, detailTitle) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         var translatedPlot: String? = null
         var plotLanguage: String? = null
         var resolvedImdb = imdbId?.takeIf { Regex("tt\\d+").matches(it) }
         var originalTitle: String? = null
+        var posterUrl: String? = null
         for (language in tmdbLanguageFallbacks(options.language)) {
             try {
                 val data = cached("$TMDB_CACHE_VERSION|tmdb|$type|$id|detail|$language", {
                     request("$type/$id", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
-                }, { !it.text("overview").isNullOrBlank() })
+                }, { !it.text("overview").isNullOrBlank() || !it.text("poster_path").isNullOrBlank() })
                 resolvedImdb = data.text("imdb_id")?.takeIf { Regex("tt\\d+").matches(it) } ?: (data["external_ids"] as? JsonObject)?.text("imdb_id")?.takeIf { Regex("tt\\d+").matches(it) } ?: resolvedImdb
                 originalTitle = data.text("original_title") ?: data.text("original_name")
+                posterUrl = data.text("poster_path")?.takeIf { it.startsWith("/") && it.length > 1 }
+                    ?.let { "https://image.tmdb.org/t/p/w500$it" } ?: posterUrl
                 translatedPlot = data.text("overview")?.takeIf { it.isNotBlank() }
                 if (translatedPlot != null) { plotLanguage = language; break }
             } catch (e: CancellationException) { throw e }
@@ -273,26 +316,31 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         }
         onPlot(translatedPlot ?: plot)
         val selected = transformPlot(MetadataResult(translatedPlot ?: plot, episodes,
-            if (translatedPlot != null) PlotSource.TMDB else PlotSource.PROVIDER, plotLanguage, tmdbId = id.toLongOrNull(), imdbId = resolvedImdb, originalTitle = originalTitle))
+            if (translatedPlot != null) PlotSource.TMDB else PlotSource.PROVIDER, plotLanguage, tmdbId = id.toLongOrNull(), imdbId = resolvedImdb,
+            originalTitle = originalTitle, posterUrl = posterUrl))
         val origins = mutableMapOf<String, EpisodeDescription>()
         return selected.copy(episodeDescriptions = origins, episodes =
             if (kind == Kind.SERIES && !descriptionOnly) enrichEpisodes(id, episodes, covers, options, origins) else episodes)
     }
 
     internal fun enrich(title: String, year: Int?, imdbId: String?, episodes: List<Episode>,
-        covers: Collection<String?>, options: MetadataOptions): List<Episode> {
+        covers: Collection<String?>, options: MetadataOptions, detailTitle: String? = null): List<Episode> {
         if (episodes.isEmpty()) return episodes
-        val id = resolve(Kind.SERIES, title, year, imdbId, options) ?: return episodes
+        val id = resolve(Kind.SERIES, title, year, imdbId, options, detailTitle = detailTitle) ?: return episodes
         return enrichEpisodes(id, episodes, covers, options)
     }
 
     private fun enrichEpisodes(id: String, episodes: List<Episode>, covers: Collection<String?>,
         options: MetadataOptions, origins: MutableMap<String, EpisodeDescription> = mutableMapOf()): List<Episode> {
         val placeholders = placeholderImageUrls(episodes, covers)
-        var result = episodes.map { if (it.thumb?.trim() in placeholders) it.copy(thumb = null) else it }
+        var result = episodes.map { episode ->
+            val (season, number) = episodeCoordinates(episode.season, episode.number, episode.title)
+            episode.copy(season = season, number = number,
+                thumb = if (episode.thumb?.trim() in placeholders) null else episode.thumb)
+        }
         val translated = mutableSetOf<Pair<Int, Int>>()
         val languages = tmdbLanguageFallbacks(options.language)
-        for (season in episodes.map { it.season }.filter { it > 0 }.distinct()) {
+        for (season in result.map { it.season }.filter { it > 0 }.distinct()) {
             for (language in languages) {
                 val needsText = result.any { it.season == season && (it.season to it.number) !in translated }
                 val needsImage = result.any { it.season == season && it.thumb.isNullOrBlank() }
