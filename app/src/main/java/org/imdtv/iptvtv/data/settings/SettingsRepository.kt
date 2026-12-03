@@ -31,6 +31,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val confirmExit = booleanPreferencesKey("confirm_exit")
     private val zapLeftRight = booleanPreferencesKey("zap_left_right")
     private val dpadKeys = stringPreferencesKey("dpad_keys")
+    private val multiPip = booleanPreferencesKey("multi_pip")
     private val backToFullScreen = booleanPreferencesKey("back_to_full_screen")
     private val backToCategories = booleanPreferencesKey("back_to_categories")
     private val showChannelNumbers = booleanPreferencesKey("show_channel_numbers")
@@ -190,6 +191,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             confirmExit = this[confirmExit] ?: d.confirmExit,
             zapLeftRight = this[zapLeftRight] ?: d.zapLeftRight,
             dpadKeys = this[dpadKeys] ?: d.dpadKeys,
+            multiPip = this[multiPip] ?: d.multiPip,
             backToFullScreen = this[backToFullScreen] ?: d.backToFullScreen,
             backToCategories = this[backToCategories] ?: d.backToCategories,
             showChannelNumbers = this[showChannelNumbers] ?: d.showChannelNumbers,
@@ -296,6 +298,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[confirmExit] = s.confirmExit
         this[zapLeftRight] = s.zapLeftRight
         this[dpadKeys] = s.dpadKeys
+        this[multiPip] = s.multiPip
         this[backToFullScreen] = s.backToFullScreen
         this[backToCategories] = s.backToCategories
         this[showChannelNumbers] = s.showChannelNumbers

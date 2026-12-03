@@ -140,4 +140,12 @@
     <string name="live_parental_locked_ok">Druk op OK om de pincode in te voeren.</string>
     <string name="live_menu_audio_sync">Audiosynchronisatie: %1$s</string>
     <string name="live_menu_audio_sync_settings">Zoals in Instellingen (%1$s)</string>
+    <string name="multi_add">Toevoegen aan Multi-Watch</string>
+    <string name="multi_remove">Verwijderen uit Multi-Watch</string>
+    <string name="multi_hint">OK op een tegel › Zender toevoegen · Terug om te sluiten</string>
+    <string name="multi_add_channel">Zender toevoegen</string>
+    <string name="multi_locked">Vergrendeld</string>
+    <string name="multi_layout_pip">Indeling: beeld in beeld</string>
+    <string name="multi_layout_grid">Indeling: tegels</string>
+    <string name="multi_make_main">Als hoofdbeeld</string>
 </resources>

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -98,6 +99,7 @@ fun LiveOverlay(
     onTimeshift: () -> Unit,
     onMenuOpen: (Boolean) -> Unit = {},
     infoReadMode: Boolean = false,
+    onMultiWatch: ((ChannelEntity) -> Unit)? = null,
 ) {
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
@@ -302,6 +304,14 @@ fun LiveOverlay(
                         onClick = settingsMenu,
                     )
                 }
+                item(key = "multi-watch") {
+                    OverlayActionPill(
+                        label = "Multiview",
+                        icon = Icons.Rounded.Add,
+                        modifier = Modifier.focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                        onClick = { onMultiWatch?.invoke(ch) },
+                    )
+                }
                 if (liveSports.loaded) {
                     item(key = "live-sports") {
                         OverlayActionPill(
@@ -406,7 +416,7 @@ private fun LiveSportsQuickSwitcher(
     }
 }
 
-private val ACTION_HEIGHT = 42.dp
+private val ACTION_HEIGHT = 36.dp
 private val ACTION_SPACING = 10.dp
 private val ROW_HEIGHT = 78.dp
 private val ROW_BOTTOM = 24.dp
@@ -434,11 +444,11 @@ private fun OverlayActionPill(
 ) {
     val colors = LocalTheme.current.colors
     val shape = RoundedCornerShape(ACTION_HEIGHT / 2)
-    FocusBox(onClick = onClick, modifier = modifier.height(ACTION_HEIGHT).wrapContentWidth()) { focused ->
+    FocusBox(onClick = onClick, modifier = modifier.width(118.dp).height(ACTION_HEIGHT)) { focused ->
         val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
         val foreground = if (focused) colors.onFocus else colors.text
         Row(
-            Modifier.wrapContentWidth().fillMaxHeight().clip(shape)
+            Modifier.fillMaxSize().clip(shape)
                 .then(
                     when {
                         focused -> Modifier.background(colors.accent)
@@ -447,19 +457,20 @@ private fun OverlayActionPill(
                     },
                 )
                 .border(1.dp, if (focused) colors.accent else colors.outline, shape)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             if (icon != null) {
-                androidx.tv.material3.Icon(icon, label, tint = foreground, modifier = Modifier.size(18.dp))
+                androidx.tv.material3.Icon(icon, label, tint = foreground, modifier = Modifier.size(16.dp))
             }
             if (iconRes != null) {
                 androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(iconRes), label,
-                    tint = foreground, modifier = Modifier.size(18.dp))
+                    tint = foreground, modifier = Modifier.size(16.dp))
             }
-            Text(label, color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, softWrap = false)
+            Text(label, modifier = Modifier.weight(1f), color = foreground, fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
     }
 }

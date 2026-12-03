@@ -118,7 +118,7 @@ enum class DpadAction(@StringRes val labelRes: Int) {
     WATCHED_BACK(R.string.set_b_dpad_watched_back), WATCHED_FORWARD(R.string.set_b_dpad_watched_forward),
     GUIDE(R.string.live_tv_guide), CATEGORIES(R.string.set_a_page_categories), INFO(R.string.set_b_dpad_info),
     INFO_READ_OSD(R.string.set_b_dpad_info_read),
-    SETTINGS(R.string.set_b_settings), NOTHING(R.string.set_b_dpad_nothing),
+    SETTINGS(R.string.set_b_settings), MULTI_WATCH(R.string.multi_add), NOTHING(R.string.set_b_dpad_nothing),
 }
 
 /** "LEFT=GUIDE,UP=INFO" → the arrows set; unknown names are skipped, so an old or hand-edited value can't break the keys. */
@@ -235,6 +235,8 @@ data class AppSettings(
     val zapLeftRight: Boolean = false,
     /** Arrow actions full screen (#21), as [encodeDpadKeys] writes them; "" = every arrow DEFAULT. */
     val dpadKeys: String = "",
+    /** Multi-Watch uses picture-in-picture instead of the tile grid. */
+    val multiPip: Boolean = false,
     /** Back in the live TV guide opens the playing channel full screen instead of going to the menu. */
     val backToFullScreen: Boolean = false,
     /** Back in a guide with a category rail opens the rail; Back there goes on to the menu (#31). Only while [backToFullScreen] is off. */

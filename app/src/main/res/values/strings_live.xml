@@ -156,4 +156,12 @@
     <string name="ts_badge_cache">Cache</string>
     <string name="ts_single_fallback">Provider limited the second stream. Timeshift now uses one connection.</string>
     <string name="ts_preparing">Preparing timeshift buffer…</string>
+    <string name="multi_add">Add to Multi-Watch</string>
+    <string name="multi_remove">Remove from Multi-Watch</string>
+    <string name="multi_hint">OK on a tile › Add channel · Back to leave</string>
+    <string name="multi_add_channel">Add channel</string>
+    <string name="multi_locked">Locked</string>
+    <string name="multi_layout_pip">Layout: picture in picture</string>
+    <string name="multi_layout_grid">Layout: tiles</string>
+    <string name="multi_make_main">Make main picture</string>
 </resources>

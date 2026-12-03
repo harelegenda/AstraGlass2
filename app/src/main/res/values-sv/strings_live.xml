@@ -140,4 +140,12 @@
     <string name="live_parental_locked_ok">Tryck på OK för att ange PIN-koden.</string>
     <string name="live_menu_audio_sync">Ljudsynk: %1$s</string>
     <string name="live_menu_audio_sync_settings">Som i Inställningar (%1$s)</string>
+    <string name="multi_add">Lägg till i Multi-Watch</string>
+    <string name="multi_remove">Ta bort från Multi-Watch</string>
+    <string name="multi_hint">OK på en ruta › Lägg till kanal · Tillbaka för att lämna</string>
+    <string name="multi_add_channel">Lägg till kanal</string>
+    <string name="multi_locked">Låst</string>
+    <string name="multi_layout_pip">Layout: bild i bild</string>
+    <string name="multi_layout_grid">Layout: rutor</string>
+    <string name="multi_make_main">Gör till huvudbild</string>
 </resources>

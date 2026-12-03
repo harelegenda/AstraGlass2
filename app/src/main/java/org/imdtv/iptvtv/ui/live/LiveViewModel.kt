@@ -212,6 +212,25 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val liveSportsMatches = c.liveSportsMatches.liveMatches
+    val multiWatch = kotlinx.coroutines.flow.MutableSharedFlow<ChannelEntity>(extraBufferCapacity = 1)
+
+    fun tilePlayer(): org.imdtv.iptvtv.player.PlayerManager =
+        org.imdtv.iptvtv.player.PlayerManager(getApplication()).also {
+            it.resolveLink = c.stalkerLinks::resolve
+            it.setAudioDecoder(settings.value.audioDecoder)
+        }
+
+    suspend fun playInTile(pm: org.imdtv.iptvtv.player.PlayerManager, ch: ChannelEntity): Boolean {
+        val on = if (c.settings.settings.first().parentalOn) onNow(ch) else null
+        if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: System.currentTimeMillis() + 3_600_000L, ask = true)) return false
+        val provider = c.db.providerDao().get(ch.providerId) ?: return false
+        val source = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(
+            c.db, c.http, ch, settings.value.mergeBy, provider.userAgent, provider.login()
+        ) else ch
+        pm.play(source.streamUrl, provider.userAgent, provider.login(), drm = source.drm(),
+            channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
+        return true
+    }
 
     /** Called only when the Guide or live OSD opens; the shared service enforces its five-minute cache. */
     fun refreshLiveMatchesIfStale() {

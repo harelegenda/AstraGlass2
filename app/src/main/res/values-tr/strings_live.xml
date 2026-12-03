@@ -140,4 +140,12 @@
     <string name="live_parental_locked_ok">PIN girmek için Tamam\'a basın.</string>
     <string name="live_menu_audio_sync">Ses senkronu: %1$s</string>
     <string name="live_menu_audio_sync_settings">Ayarlar\'daki gibi (%1$s)</string>
+    <string name="multi_add">Multi-Watch\'a ekle</string>
+    <string name="multi_remove">Multi-Watch\'tan kaldır</string>
+    <string name="multi_hint">Bir kutucukta OK › Kanal ekle · Çıkmak için Geri</string>
+    <string name="multi_add_channel">Kanal ekle</string>
+    <string name="multi_locked">Kilitli</string>
+    <string name="multi_layout_pip">Düzen: resim içinde resim</string>
+    <string name="multi_layout_grid">Düzen: kutular</string>
+    <string name="multi_make_main">Ana görüntü yap</string>
 </resources>

@@ -156,4 +156,12 @@
     <string name="ts_badge_cache">Predm.</string>
     <string name="ts_single_fallback">Pružatelj je ograničio drugi tok. Timeshift sada koristi jednu vezu.</string>
     <string name="ts_preparing">Priprema timeshift međuspremnika…</string>
+    <string name="multi_add">Dodaj u Multi-Watch</string>
+    <string name="multi_remove">Ukloni iz Multi-Watch</string>
+    <string name="multi_hint">OK na pločici › Dodaj kanal · Nazad za izlaz</string>
+    <string name="multi_add_channel">Dodaj kanal</string>
+    <string name="multi_locked">Zaključano</string>
+    <string name="multi_layout_pip">Raspored: slika u slici</string>
+    <string name="multi_layout_grid">Raspored: pločice</string>
+    <string name="multi_make_main">Postavi kao glavnu sliku</string>
 </resources>

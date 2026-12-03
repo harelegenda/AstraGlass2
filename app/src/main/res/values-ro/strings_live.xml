@@ -140,4 +140,12 @@
     <string name="live_parental_locked_ok">Apasă OK pentru a introduce PIN-ul.</string>
     <string name="live_menu_audio_sync">Sincronizare audio: %1$s</string>
     <string name="live_menu_audio_sync_settings">Ca în Setări (%1$s)</string>
+    <string name="multi_add">Adaugă la Multi-Watch</string>
+    <string name="multi_remove">Elimină din Multi-Watch</string>
+    <string name="multi_hint">OK pe o casetă › Adaugă canal · Înapoi pentru a ieși</string>
+    <string name="multi_add_channel">Adaugă canal</string>
+    <string name="multi_locked">Blocat</string>
+    <string name="multi_layout_pip">Aspect: imagine în imagine</string>
+    <string name="multi_layout_grid">Aspect: mozaic</string>
+    <string name="multi_make_main">Setează ca imagine principală</string>
 </resources>

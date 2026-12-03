@@ -156,4 +156,12 @@
     <string name="ts_badge_cache">Cache</string>
     <string name="ts_single_fallback">Der Anbieter begrenzt den zweiten Stream. Timeshift nutzt jetzt eine Verbindung.</string>
     <string name="ts_preparing">Timeshift-Puffer wird aufgebaut…</string>
+    <string name="multi_add">Zu Multi-Watch hinzufügen</string>
+    <string name="multi_remove">Aus Multi-Watch entfernen</string>
+    <string name="multi_hint">OK auf einer Kachel › Sender hinzufügen · Zurück zum Verlassen</string>
+    <string name="multi_add_channel">Sender hinzufügen</string>
+    <string name="multi_locked">Gesperrt</string>
+    <string name="multi_layout_pip">Layout: Bild im Bild</string>
+    <string name="multi_layout_grid">Layout: Kacheln</string>
+    <string name="multi_make_main">Als Hauptbild</string>
 </resources>

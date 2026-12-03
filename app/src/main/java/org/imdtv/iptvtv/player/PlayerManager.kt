@@ -23,6 +23,7 @@ import org.imdtv.iptvtv.data.source.drmSpec
 import org.imdtv.iptvtv.data.source.isStalkerLink
 import org.imdtv.iptvtv.data.source.StreamRequest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManager
 import androidx.media3.exoplayer.drm.DefaultDrmSessionManagerProvider
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
@@ -241,6 +242,12 @@ class PlayerManager(private val context: Context) {
     /** Rebuilt when the audio decoder changes: read it at use time, don't keep a reference. */
     var player: ExoPlayer = build(audioDecoder, bufferSeconds)
         private set
+    private var desiredVolume: Float = 1f
+
+    fun setVolume(volume: Float) {
+        desiredVolume = volume.coerceIn(0f, 1f)
+        player.volume = desiredVolume
+    }
 
     private fun build(d: AudioDecoder, bufferS: Int): ExoPlayer = ExoPlayer.Builder(
         context,
@@ -301,6 +308,7 @@ class PlayerManager(private val context: Context) {
         val old = player
         old.removeListener(listener)
         player = build(wantedDecoder, wantedBufferSeconds).also { it.addListener(listener); it.addAnalyticsListener(diagnostics); applySubtitles(it) }
+        player.volume = desiredVolume
         player.setSeekParameters(SeekParameters.DEFAULT)
         audioDecoder = wantedDecoder
         bufferSeconds = wantedBufferSeconds
@@ -743,7 +751,7 @@ class PlayerManager(private val context: Context) {
         if (!canStart()) return
         require(purpose == PlaybackPurpose.NORMAL) { "Use startVodPreview for preview playback" }
         previewSession?.let(::stopVodPreview)
-        player.volume = 1f
+        player.volume = desiredVolume
         sideSubs = subtitles
         channelDelayMs = channelAudioDelayMs
         fallback = fallbackUrl
@@ -800,7 +808,7 @@ class PlayerManager(private val context: Context) {
         retries = 0
         applyDecoder() // a new stream: a pending decoder change takes effect now, before playWhenReady is set on it
         player.setSeekParameters(if (purpose == PlaybackPurpose.VOD_PREVIEW) SeekParameters.CLOSEST_SYNC else SeekParameters.DEFAULT)
-        player.volume = if (purpose == PlaybackPurpose.VOD_PREVIEW && previewMuted) 0f else 1f
+        player.volume = if (purpose == PlaybackPurpose.VOD_PREVIEW && previewMuted) 0f else desiredVolume
         player.playWhenReady = true
         this.vod = vod
         applySubtitles(player) // a new title follows the setting again, not the last title's subtitles-button choice
@@ -1136,8 +1144,18 @@ class PlayerManager(private val context: Context) {
         reload(r.url, r.userAgent, r.login, r.vod, r.drm, r.positionMs, r.providerId)
     }
 
+    fun forgetResume() {
+        resume = null
+    }
+
     /** Called before every stop (Back, the app leaving the screen, a tab change) while the stream is still loaded. */
     var beforeStop: () -> Unit = {}
+
+    fun release() {
+        stop()
+        scope.cancel()
+        player.release()
+    }
     var beforePreview: () -> Unit = {}
 
     /** UI gates only; no series policy lives in PlayerManager. */

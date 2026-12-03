@@ -140,4 +140,12 @@
     <string name="live_parental_locked_ok">Naciśnij OK, aby wpisać PIN.</string>
     <string name="live_menu_audio_sync">Synchronizacja dźwięku: %1$s</string>
     <string name="live_menu_audio_sync_settings">Jak w Ustawieniach (%1$s)</string>
+    <string name="multi_add">Dodaj do Multi-Watch</string>
+    <string name="multi_remove">Usuń z Multi-Watch</string>
+    <string name="multi_hint">OK na kafelku › Dodaj kanał · Wstecz, aby wyjść</string>
+    <string name="multi_add_channel">Dodaj kanał</string>
+    <string name="multi_locked">Zablokowany</string>
+    <string name="multi_layout_pip">Układ: obraz w obrazie</string>
+    <string name="multi_layout_grid">Układ: kafelki</string>
+    <string name="multi_make_main">Ustaw jako główny obraz</string>
 </resources>

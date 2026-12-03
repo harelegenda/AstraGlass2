@@ -140,4 +140,12 @@
     <string name="live_parental_locked_ok">Πατήστε OK για να εισαγάγετε το PIN.</string>
     <string name="live_menu_audio_sync">Συγχρονισμός ήχου: %1$s</string>
     <string name="live_menu_audio_sync_settings">Όπως στις Ρυθμίσεις (%1$s)</string>
+    <string name="multi_add">Προσθήκη στο Multi-Watch</string>
+    <string name="multi_remove">Αφαίρεση από το Multi-Watch</string>
+    <string name="multi_hint">OK σε ένα πλακίδιο › Προσθήκη καναλιού · Πίσω για έξοδο</string>
+    <string name="multi_add_channel">Προσθήκη καναλιού</string>
+    <string name="multi_locked">Κλειδωμένο</string>
+    <string name="multi_layout_pip">Διάταξη: εικόνα μέσα σε εικόνα</string>
+    <string name="multi_layout_grid">Διάταξη: πλακίδια</string>
+    <string name="multi_make_main">Ορισμός ως κύρια εικόνα</string>
 </resources>

@@ -38,6 +38,7 @@ sealed interface Screen {
     data object Recordings : Screen
     data object Sports : Screen
     data class SportsMatch(val game: org.imdtv.iptvtv.data.sports.Game) : Screen
+    data object MultiWatch : Screen
 }
 
 enum class RootBack { FOCUS_MENU, SHOW_HINT, EXIT }
@@ -77,6 +78,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     /** Set once at launch when the app opens full screen on the last channel; the activity hands it to LiveViewModel. */
     val startChannel = MutableStateFlow<ChannelEntity?>(null)
+    val multiChannels = MutableStateFlow<List<ChannelEntity>>(emptyList())
+    var pickingMulti = false
+        private set
     private var hasProvider = false
 
     init {
@@ -145,6 +149,56 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live))
 
+    fun addToMulti(ch: ChannelEntity) {
+        multiChannels.value = withMulti(multiChannels.value, ch)
+        if (stack.value.lastOrNull() != Screen.MultiWatch) {
+            player.toBackground()
+            push(Screen.MultiWatch)
+        }
+    }
+
+    fun removeFromMulti(ch: ChannelEntity) {
+        multiChannels.value = multiChannels.value.filterNot { it.id == ch.id }
+        if (multiChannels.value.isEmpty() && stack.value.lastOrNull() == Screen.MultiWatch) back()
+    }
+
+    fun makeMultiMain(ch: ChannelEntity) {
+        multiChannels.value = listOf(ch) + multiChannels.value.filterNot { it.id == ch.id }
+    }
+
+    fun setMultiPip(on: Boolean) {
+        viewModelScope.launch { c.settings.update { it.copy(multiPip = on) } }
+    }
+
+    fun pickForMulti() {
+        if (stack.value.lastOrNull() != Screen.MultiWatch) return
+        player.forgetResume()
+        pickingMulti = true
+        selectTab(Tab.LIVE)
+    }
+
+    fun takeMultiPick(ch: ChannelEntity): Boolean {
+        if (!pickingMulti) return false
+        pickingMulti = false
+        addToMulti(ch)
+        return true
+    }
+
+    fun cancelMultiPick(): Boolean {
+        if (!pickingMulti) return false
+        pickingMulti = false
+        if (multiChannels.value.isEmpty()) return false
+        player.toBackground()
+        push(Screen.MultiWatch)
+        return true
+    }
+
+    fun leaveMulti() {
+        if (stack.value.lastOrNull() != Screen.MultiWatch) return
+        player.forgetResume()
+        stack.value = leftMulti(stack.value)
+    }
+
     /** Replace the visible VOD title without adding a navigation entry. */
     fun updatePlayerTitle(title: String) {
         val current = stack.value
@@ -176,6 +230,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (top is Screen.Player && !top.live) player.stop()
         stack.value = stack.value.dropLast(1)
+        if (top == Screen.MultiWatch) player.toForeground()
         // A channel played from search: there is no preview to return to.
         if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()
         // Catch-up opened from live full screen: back to the live stream.
@@ -184,6 +239,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (top is Screen.Settings && stack.value == listOf(Screen.Setup())) viewModelScope.launch {
             if (c.providerRepository.activeProviderId.first() != null && stack.value == listOf(Screen.Setup())) done()
         }
+
         return true
     }
 
@@ -272,4 +328,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun done() { form.value = FormState(); tab.value = Tab.LIVE; stack.value = listOf(Screen.Live) }
 
+}
+
+const val MULTI_MAX = 4
+
+private fun withMulti(list: List<ChannelEntity>, ch: ChannelEntity): List<ChannelEntity> =
+    if (list.any { it.id == ch.id }) list
+    else (if (list.size >= MULTI_MAX) list.dropLast(1) else list) + ch
+
+private fun leftMulti(stack: List<Screen>): List<Screen> = stack.dropLast(1).let { screens ->
+    if ((screens.lastOrNull() as? Screen.Player)?.live == true && screens.size > 1) screens.dropLast(1) else screens
 }

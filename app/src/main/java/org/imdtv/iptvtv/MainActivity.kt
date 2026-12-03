@@ -207,6 +207,7 @@ class MainActivity : ComponentActivity() {
                 }
                 BackHandler {
                     when {
+                        app.cancelMultiPick() -> Unit
                         // Back in the live guide opens the playing channel (menu focused keeps the usual Back).
                         inGuide && settings.backToFullScreen && !menuFocused -> guideToFull()
                         top == Screen.Vod && grid != null && settings.theme != ThemeId.XCUBE_180 && settings.theme != ThemeId.GAMESTATION -> vod.closeCategory()
@@ -263,11 +264,24 @@ class MainActivity : ComponentActivity() {
                 }) {
                     // A catch-up programme picked in a guide menu opens with the movie controls (pause, seek).
                     androidx.compose.runtime.LaunchedEffect(live) { live.openCatchUp.collect { app.playFullScreen(it, live = false) } }
+                    androidx.compose.runtime.LaunchedEffect(live) { live.multiWatch.collect(app::addToMulti) }
                     app.resumeLive = { live.focused.value?.let(live::preview) }
                     val full: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
-                        live.preview(ch)
-                        live.watched(ch)
-                        app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                        if (!app.takeMultiPick(ch)) {
+                            live.preview(ch)
+                            live.watched(ch)
+                            app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                        }
+                    }
+                    val multiWatchHost = @androidx.compose.runtime.Composable {
+                        val channels by app.multiChannels.collectAsState()
+                        org.imdtv.iptvtv.ui.MultiWatchScreen(
+                            channels, live, settings.multiPip, onPip = app::setMultiPip,
+                            onMain = app::makeMultiMain,
+                            onFull = { ch -> app.leaveMulti(); searchChannel(ch) },
+                            onRemove = app::removeFromMulti,
+                            onAdd = app::pickForMulti,
+                        )
                     }
                     val screens = @androidx.compose.runtime.Composable { card: XcubeCard? ->
                     when (top) {
@@ -301,6 +315,7 @@ class MainActivity : ComponentActivity() {
                         // SportsHub (#26): one Glass layout for every theme for now; full size where the theme has no top nav.
                         Screen.Sports -> org.imdtv.iptvtv.ui.sports.SportsScreen(sportsVm, live, nav, { ch -> sportsVm.returning = true; full(ch) }, { g -> sportsVm.returning = true; app.openMatch(g) })
                         is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game, full)
+                        Screen.MultiWatch -> multiWatchHost()
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
                             vod.play(url, top.item, episode, startMs)
                             app.playFullScreen(title, live = false)
@@ -364,7 +379,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        app.player.toForeground()
+        if (app.stack.value.lastOrNull() != Screen.MultiWatch) app.player.toForeground()
         (application as IptvApp).container.sync.onForeground()
         org.imdtv.iptvtv.work.EpgRefreshWorker.runOverdue(this)
     }
