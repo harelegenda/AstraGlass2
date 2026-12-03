@@ -321,4 +321,17 @@
     <string name="set_a_update_playlists_every">Ενημέρωση λιστών κάθε</string>
     <string name="set_a_update_playlists_every_expl">Πόσο συχνά κάθε λίστα, συμπεριλαμβανομένων των διακομιστών Plex και Jellyfin, ξαναλαμβάνεται στο παρασκήνιο</string>
     <string name="set_a_deleting">Διαγραφή…</string>
+    <string name="set_a_global_time_offset">Καθολική χρονική μετατόπιση</string>
+    <string name="set_a_global_time_offset_expl">Προστίθεται στη μετατόπιση καναλιού ή πηγής για όλους τους οδηγούς.</string>
+    <string name="set_a_xtream_account">Λογαριασμός Xtream</string>
+    <string name="set_a_xtream_status">Κατάσταση</string>
+    <string name="set_a_xtream_expiry">Λήξη</string>
+    <string name="set_a_xtream_expiry_unlimited">Χωρίς όριο</string>
+    <string name="set_a_xtream_connections_label">Συνδέσεις</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Ενεργός</string>
+    <string name="set_a_xtream_status_expired">Έχει λήξει</string>
+    <string name="set_a_xtream_status_unknown">Άγνωστη</string>
+    <string name="set_a_xtream_account_loading">Φόρτωση πληροφοριών λογαριασμού…</string>
+    <string name="set_a_xtream_account_unavailable">Οι πληροφορίες λογαριασμού δεν είναι διαθέσιμες</string>
 </resources>

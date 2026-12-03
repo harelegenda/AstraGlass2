@@ -84,7 +84,8 @@ class SearchRepository(private val db: AppDatabase) {
      */
     suspend fun guide(providerId: Long, strip: List<String>, query: String, now: Long, cap: Int = 300,
                       /** SportsHub: descriptions count too, and only programmes starting by [startsBy] (and at most a day before). */
-                      inDesc: Boolean = false, startsBy: Long = Long.MAX_VALUE / 2, sports: Boolean = false): List<GuideHit> = withContext(Dispatchers.Default) {
+                      inDesc: Boolean = false, startsBy: Long = Long.MAX_VALUE / 2, sports: Boolean = false,
+                      globalOffsetMinutes: Int = 0): List<GuideHit> = withContext(Dispatchers.Default) {
         val words = queryWords(if (sports) foldForSports(query) else query)
         if (words.isEmpty()) return@withContext emptyList()
         val order = index(providerId, Kind.LIVE, strip).withIndex().associate { (i, e) -> e.id to i }
@@ -97,14 +98,15 @@ class SearchRepository(private val db: AppDatabase) {
         val pattern = "%" + longest.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         val sources = db.epgDao().sources(providerId).associateBy { it.id }
         // Rows are on the guide's clock until shifted below: widen by the largest offset, so none ending "now" is missed.
-        val slack = maxOf(db.channelDao().maxEpgOffset(providerId), sources.values.maxOfOrNull { kotlin.math.abs(it.offsetMinutes) } ?: 0) * 60_000L
+        val maxExistingOffset = maxOf(db.channelDao().maxEpgOffset(providerId), sources.values.maxOfOrNull { kotlin.math.abs(it.offsetMinutes) } ?: 0)
+        val slack = (maxExistingOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L
         // Sports: select the bounded time window before folding; raw SQL LIKE cannot fold diacritics.
         val rows = byKey.keys.chunked(SQL_CHUNK).flatMap { if (inDesc) db.programmeDao().searchWithDesc(it, now - slack, if (sports) "%" else pattern, if (sports) Int.MAX_VALUE else cap, startsBy - 86_400_000L - slack, startsBy + slack) else db.programmeDao().search(it, now - slack, pattern, cap) }
             .filter { matchesAll((if (sports) ::foldForSports else ::foldForSearch)(if (inDesc) it.title + " " + it.desc.orEmpty() else it.title), words) }
         val channels = rows.mapNotNull { byKey[it.epgChannelKey]?.channelId }.distinct().chunked(SQL_CHUNK).flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
         rows.mapNotNull { r ->
             val ch = channels[byKey[r.epgChannelKey]?.channelId] ?: return@mapNotNull null
-            val off = sources[r.sourceId]?.let { effectiveOffsetMinutes(ch, it) * 60_000L } ?: 0L
+            val off = sources[r.sourceId]?.let { (effectiveOffsetMinutes(ch, it) + globalOffsetMinutes) * 60_000L } ?: 0L
             GuideHit(ch, org.imdtv.iptvtv.data.repo.GuideProgramme(r.title, r.desc, r.episodeNum, r.start + off, r.stop + off, r.ageRating))
         }.filter { it.p.stop > now }.sortedBy { it.p.start }.take(cap)
     }

@@ -321,4 +321,17 @@
     <string name="set_a_update_playlists_every">Oynatma listelerini şu sıklıkla güncelle</string>
     <string name="set_a_update_playlists_every_expl">Plex ve Jellyfin sunucuları dahil her oynatma listesinin arka planda ne sıklıkla yeniden indirileceği</string>
     <string name="set_a_deleting">Siliniyor…</string>
+    <string name="set_a_global_time_offset">Genel saat farkı</string>
+    <string name="set_a_global_time_offset_expl">Tüm rehberlerde kanal veya kaynak saat farkına eklenir.</string>
+    <string name="set_a_xtream_account">Xtream hesabı</string>
+    <string name="set_a_xtream_status">Durum</string>
+    <string name="set_a_xtream_expiry">Son kullanma tarihi</string>
+    <string name="set_a_xtream_expiry_unlimited">Sınırsız</string>
+    <string name="set_a_xtream_connections_label">Bağlantılar</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Etkin</string>
+    <string name="set_a_xtream_status_expired">Süresi dolmuş</string>
+    <string name="set_a_xtream_status_unknown">Bilinmiyor</string>
+    <string name="set_a_xtream_account_loading">Hesap bilgileri yükleniyor…</string>
+    <string name="set_a_xtream_account_unavailable">Hesap bilgileri kullanılamıyor</string>
 </resources>

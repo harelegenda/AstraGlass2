@@ -69,6 +69,8 @@ data class XServerInfo(val timezone: LString = null)
 
 @Serializable
 data class XUserInfo(val auth: LInt = null, val status: LString = null, val message: LString = null,
+                     @SerialName("exp_date") val expDate: LString = null,
+                     @SerialName("active_cons") val activeCons: LInt = null,
                      @SerialName("max_connections") val maxConnections: LInt = null)
 
 @Serializable

@@ -33,7 +33,7 @@ import org.imdtv.iptvtv.data.settings.LogoKind
  * A [version] change (catalogue write: hide, rename, sync) re-runs the same query so shown results never go stale.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-fun <T> searchFlow(query: Flow<String>, version: Flow<Long> = kotlinx.coroutines.flow.flowOf(0L), search: suspend (String) -> T): Flow<T?> =
+fun <T> searchFlow(query: Flow<String>, version: Flow<*> = kotlinx.coroutines.flow.flowOf(0L), search: suspend (String) -> T): Flow<T?> =
     query.debounce { if (queryWords(it).isEmpty()) 0L else 300L }
         .distinctUntilChanged()
         .combine(version) { q, v -> q to v }
@@ -46,8 +46,14 @@ data class GuideResults(val today: Section<GuideHit>, val later: Section<GuideHi
 
 /** [hits] (soonest first) split at the end of [now]'s day, at most [cap] shown in each. */
 fun guideResults(hits: List<GuideHit>, now: Long, cap: Int = 50): GuideResults {
-    val midnight = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).toLocalDate().plusDays(1)
-        .atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+    val midnight = java.util.Calendar.getInstance().apply {
+        timeInMillis = now
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+        add(java.util.Calendar.DAY_OF_MONTH, 1)
+    }.timeInMillis
     val (today, later) = hits.partition { it.p.start < midnight }
     return GuideResults(Section(today.take(cap), today.size), Section(later.take(cap), later.size))
 }
@@ -66,11 +72,15 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Guide (EPG) matches, split at midnight: airing or starting today, and later. Its own flow, so the slower guide never holds up the rest. */
-    val guide: StateFlow<GuideResults?> = searchFlow(query, c.search.version) { q ->
+    val guideRevision = combine(c.search.version, c.settings.settings.map { it.epgTimeOffsetMinutes }.distinctUntilChanged()) { version, offset ->
+        version to offset
+    }.distinctUntilChanged()
+    val guide: StateFlow<GuideResults?> = searchFlow(query, guideRevision) { q ->
         val p = c.providerRepository.activeProviderId.first() ?: return@searchFlow GuideResults.EMPTY
-        val strip = org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(p)?.nameStrip, c.settings.settings.first().removeNameSymbols)
+        val settings = c.settings.settings.first()
+        val strip = org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(p)?.nameStrip, settings.removeNameSymbols)
         val now = System.currentTimeMillis()
-        guideResults(c.search.guide(p, strip, q, now), now)
+        guideResults(c.search.guide(p, strip, q, now, globalOffsetMinutes = settings.epgTimeOffsetMinutes), now)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val logoSource: StateFlow<List<LogoKind>> = c.settings.settings.map { it.logoOrder }.distinctUntilChanged()

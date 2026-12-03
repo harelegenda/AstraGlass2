@@ -321,4 +321,17 @@
     <string name="set_a_update_playlists_every">Uppdatera spellistor var</string>
     <string name="set_a_update_playlists_every_expl">Hur ofta varje spellista, inklusive Plex- och Jellyfin-servrar, laddas ned igen i bakgrunden</string>
     <string name="set_a_deleting">Tar bort…</string>
+    <string name="set_a_global_time_offset">Global tidsförskjutning</string>
+    <string name="set_a_global_time_offset_expl">Läggs till kanalens eller källans tidsförskjutning i alla guider.</string>
+    <string name="set_a_xtream_account">Xtream-konto</string>
+    <string name="set_a_xtream_status">Status</string>
+    <string name="set_a_xtream_expiry">Utgångsdatum</string>
+    <string name="set_a_xtream_expiry_unlimited">Obegränsad</string>
+    <string name="set_a_xtream_connections_label">Anslutningar</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Aktivt</string>
+    <string name="set_a_xtream_status_expired">Utgånget</string>
+    <string name="set_a_xtream_status_unknown">Okänt</string>
+    <string name="set_a_xtream_account_loading">Läser in kontoinformation…</string>
+    <string name="set_a_xtream_account_unavailable">Kontoinformationen är inte tillgänglig</string>
 </resources>

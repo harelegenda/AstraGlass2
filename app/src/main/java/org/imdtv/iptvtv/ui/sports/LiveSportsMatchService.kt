@@ -41,7 +41,8 @@ class LiveSportsMatchService(
     private val db: AppDatabase,
     private val scope: CoroutineScope,
 ) {
-    private val tvCache = HashMap<String, Triple<Long, Long, List<MatchedChannel>>>()
+    private data class TvCache(val loadedAt: Long, val version: Long, val globalOffsetMinutes: Int, val matches: List<MatchedChannel>)
+    private val tvCache = HashMap<String, TvCache>()
     private val categoryNames = HashMap<Long, String?>()
     private val inFlight = HashMap<String, Deferred<List<MatchedChannel>>>()
     private val cacheMutex = Mutex()
@@ -115,9 +116,12 @@ class LiveSportsMatchService(
 
     private suspend fun lookup(game: Game, strip: List<String>): List<MatchedChannel> {
         val now = System.currentTimeMillis()
+        val globalOffset = settings.settings.first().epgTimeOffsetMinutes
         val version = search.writesTo("category")
         cacheMutex.withLock {
-            tvCache[game.id]?.takeIf { now - it.first < CACHE_MS && it.second == version }?.third
+            tvCache[game.id]?.takeIf {
+                now - it.loadedAt < CACHE_MS && it.version == version && it.globalOffsetMinutes == globalOffset
+            }?.matches
         }?.let { return it }
         val providerId = providers.activeProviderId.first() ?: return emptyList()
         val at = maxOf(now, game.start)
@@ -139,7 +143,7 @@ class LiveSportsMatchService(
         for (query in names) {
             searchOrEmpty {
                 search.guide(providerId, strip, query, at, cap = 300, inDesc = true,
-                    startsBy = at + 10 * 60_000, sports = regional)
+                    startsBy = at + 10 * 60_000, sports = regional, globalOffsetMinutes = globalOffset)
             }
                 .filter { it.p.start <= at + 10 * 60_000 && it.p.stop > at }
                 .also { on ->
@@ -226,7 +230,7 @@ class LiveSportsMatchService(
             .map { (hit, _, _) ->
                 MatchedChannel(OnTv(hit.ch, hit.p), hit.ch.id !in syntheticChannels)
             }
-        cacheMutex.withLock { tvCache[game.id] = Triple(now, version, found) }
+        cacheMutex.withLock { tvCache[game.id] = TvCache(now, version, globalOffset, found) }
         return found
     }
 

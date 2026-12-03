@@ -321,4 +321,17 @@
     <string name="set_a_update_playlists_every">Afspeellijsten bijwerken elke</string>
     <string name="set_a_update_playlists_every_expl">Hoe vaak elke afspeellijst, inclusief Plex- en Jellyfin-servers, op de achtergrond opnieuw wordt gedownload</string>
     <string name="set_a_deleting">Verwijderen…</string>
+    <string name="set_a_global_time_offset">Globale tijdsverschuiving</string>
+    <string name="set_a_global_time_offset_expl">Wordt bij de kanaal- of bronverschuiving opgeteld voor alle gidsen.</string>
+    <string name="set_a_xtream_account">Xtream-account</string>
+    <string name="set_a_xtream_status">Status</string>
+    <string name="set_a_xtream_expiry">Vervaldatum</string>
+    <string name="set_a_xtream_expiry_unlimited">Onbeperkt</string>
+    <string name="set_a_xtream_connections_label">Verbindingen</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Actief</string>
+    <string name="set_a_xtream_status_expired">Verlopen</string>
+    <string name="set_a_xtream_status_unknown">Onbekend</string>
+    <string name="set_a_xtream_account_loading">Accountgegevens laden…</string>
+    <string name="set_a_xtream_account_unavailable">Accountgegevens niet beschikbaar</string>
 </resources>

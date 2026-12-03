@@ -11,13 +11,15 @@ data class GuideProgramme(val title: String, val desc: String?, val episodeNum: 
 
 class GuideRepository(private val db: AppDatabase) {
     /** Programmes overlapping [from, to) per channel id, in start order. Unlinked channels are absent. */
-    suspend fun programmes(providerId: Long, channels: List<ChannelEntity>, from: Long, to: Long): Map<Long, List<GuideProgramme>> {
+    suspend fun programmes(
+        providerId: Long, channels: List<ChannelEntity>, from: Long, to: Long, globalOffsetMinutes: Int = 0,
+    ): Map<Long, List<GuideProgramme>> {
         val links = channels.map { it.id }.chunked(SQL_CHUNK).flatMap { db.epgDao().linksFor(it) }.associateBy { it.channelId }
         val sources = db.epgDao().sources(providerId).associateBy { it.id }
         val offsets = channels.mapNotNull { c ->
             val l = links[c.id] ?: return@mapNotNull null
             val s = sources[l.sourceId] ?: return@mapNotNull null
-            c.id to (ProgrammeEntity.key(l.sourceId, l.xmltvId) to effectiveOffsetMinutes(c, s) * MIN)
+            c.id to (ProgrammeEntity.key(l.sourceId, l.xmltvId) to (globalOffsetMinutes + effectiveOffsetMinutes(c, s)) * MIN)
         }.toMap()
         if (offsets.isEmpty()) return emptyMap()
         val slack = offsets.values.maxOf { kotlin.math.abs(it.second) }

@@ -324,4 +324,17 @@
 
     <string name="set_a_theme_astra_autumn">Astra Autumn</string>
     <string name="set_a_autumn_mode_expl">Hell verwendet warmes Pergament, Dunkel tiefes Espresso.</string>
+    <string name="set_a_global_time_offset">Globaler Zeitversatz</string>
+    <string name="set_a_global_time_offset_expl">Wird bei allen Guides zum Kanal- oder Quellversatz addiert.</string>
+    <string name="set_a_xtream_account">Xtream-Konto</string>
+    <string name="set_a_xtream_status">Status</string>
+    <string name="set_a_xtream_expiry">Ablaufdatum</string>
+    <string name="set_a_xtream_expiry_unlimited">Unbegrenzt</string>
+    <string name="set_a_xtream_connections_label">Verbindungen</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Aktiv</string>
+    <string name="set_a_xtream_status_expired">Abgelaufen</string>
+    <string name="set_a_xtream_status_unknown">Unbekannt</string>
+    <string name="set_a_xtream_account_loading">Kontoinformationen werden geladen…</string>
+    <string name="set_a_xtream_account_unavailable">Kontoinformationen nicht verfügbar</string>
 </resources>

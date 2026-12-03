@@ -58,6 +58,7 @@ import org.imdtv.iptvtv.work.EpgRefreshWorker
 data class CategoryRow(val category: CategoryEntity, val count: Int)
 data class CountryRow(val country: String?, val label: String, val shown: Boolean)
 data class LanguageRow(val language: String, val countries: List<CountryRow>)
+data class XtreamAccountState(val loading: Boolean = false, val info: org.imdtv.iptvtv.data.source.XUserInfo? = null, val unavailable: Boolean = false)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModel(app: Application) : AndroidViewModel(app) {
@@ -155,6 +156,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Progress, then the result line, of "Update playlist now", per playlist. */
     val playlistUpdate = MutableStateFlow<Map<Long, String>>(emptyMap())
+    val xtreamAccounts = MutableStateFlow<Map<Long, XtreamAccountState>>(emptyMap())
+    private val xtreamAccountRequests = mutableMapOf<Long, Long>()
+    private var nextXtreamAccountRequest = 0L
     private val updating = mutableSetOf<Long>()
     /** Asked for again while updating (e.g. Movies then Series switched on): the running update read the old switches. */
     private val again = mutableSetOf<Long>()
@@ -200,6 +204,34 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
             } finally {
                 updating.remove(id)
                 if (again.remove(id)) updatePlaylist(id)
+            }
+            refreshXtreamAccount(id, force = true)
+        }
+    }
+
+    /** Fetches only this playlist's Xtream account information; errors never expose response text or credentials. */
+    fun refreshXtreamAccount(id: Long, force: Boolean = false) {
+        if (!force && id in xtreamAccountRequests) return
+        val requestId = ++nextXtreamAccountRequest
+        xtreamAccountRequests[id] = requestId
+        xtreamAccounts.value = xtreamAccounts.value + (id to XtreamAccountState(loading = true))
+        viewModelScope.launch {
+            try {
+                val p = c.db.providerDao().get(id)?.takeIf { it.type == org.imdtv.iptvtv.data.db.ProviderType.XTREAM }
+                    ?: throw IllegalStateException("Xtream playlist unavailable")
+                val source = c.sourceFor(p) as org.imdtv.iptvtv.data.source.XtreamSource
+                val info = source.accountInfo()
+                if (xtreamAccountRequests[id] == requestId)
+                    xtreamAccounts.value = xtreamAccounts.value + (id to XtreamAccountState(info = info))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                if (xtreamAccountRequests[id] == requestId)
+                    xtreamAccounts.value = xtreamAccounts.value + (id to XtreamAccountState(unavailable = true))
+                throw e
+            } catch (_: Exception) {
+                if (xtreamAccountRequests[id] == requestId)
+                    xtreamAccounts.value = xtreamAccounts.value + (id to XtreamAccountState(unavailable = true))
+            } finally {
+                if (xtreamAccountRequests[id] == requestId) xtreamAccountRequests.remove(id)
             }
         }
     }

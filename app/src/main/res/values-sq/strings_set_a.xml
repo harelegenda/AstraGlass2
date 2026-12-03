@@ -322,4 +322,17 @@
     <string name="set_a_update_playlists_every">Përditëso listat çdo</string>
     <string name="set_a_update_playlists_every_expl">Sa shpesh shkarkohet sërish në sfond çdo listë, përfshirë serverat Plex dhe Jellyfin</string>
     <string name="set_a_deleting">Po fshihet…</string>
+    <string name="set_a_global_time_offset">Zhvendosja globale e kohës</string>
+    <string name="set_a_global_time_offset_expl">I shtohet zhvendosjes së kanalit ose burimit në çdo udhëzues.</string>
+    <string name="set_a_xtream_account">Llogaria Xtream</string>
+    <string name="set_a_xtream_status">Statusi</string>
+    <string name="set_a_xtream_expiry">Skadimi</string>
+    <string name="set_a_xtream_expiry_unlimited">Pa kufi</string>
+    <string name="set_a_xtream_connections_label">Lidhjet</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Aktive</string>
+    <string name="set_a_xtream_status_expired">E skaduar</string>
+    <string name="set_a_xtream_status_unknown">E panjohur</string>
+    <string name="set_a_xtream_account_loading">Po ngarkohen të dhënat e llogarisë…</string>
+    <string name="set_a_xtream_account_unavailable">Të dhënat e llogarisë nuk janë të disponueshme</string>
 </resources>

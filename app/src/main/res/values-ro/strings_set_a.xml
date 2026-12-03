@@ -332,4 +332,17 @@
     <string name="set_a_update_playlists_every">Actualizează playlisturile la fiecare</string>
     <string name="set_a_update_playlists_every_expl">Cât de des este descărcat din nou în fundal fiecare playlist, inclusiv serverele Plex și Jellyfin</string>
     <string name="set_a_deleting">Se șterge…</string>
+    <string name="set_a_global_time_offset">Decalaj orar global</string>
+    <string name="set_a_global_time_offset_expl">Se adaugă la decalajul canalului sau al sursei pentru toate ghidurile.</string>
+    <string name="set_a_xtream_account">Cont Xtream</string>
+    <string name="set_a_xtream_status">Stare</string>
+    <string name="set_a_xtream_expiry">Expirare</string>
+    <string name="set_a_xtream_expiry_unlimited">Nelimitat</string>
+    <string name="set_a_xtream_connections_label">Conexiuni</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Activ</string>
+    <string name="set_a_xtream_status_expired">Expirat</string>
+    <string name="set_a_xtream_status_unknown">Necunoscut</string>
+    <string name="set_a_xtream_account_loading">Se încarcă informațiile contului…</string>
+    <string name="set_a_xtream_account_unavailable">Informațiile contului nu sunt disponibile</string>
 </resources>

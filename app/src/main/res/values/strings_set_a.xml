@@ -325,4 +325,17 @@
 
     <string name="set_a_theme_astra_autumn">Astra Autumn</string>
     <string name="set_a_autumn_mode_expl">Light uses warm parchment; Dark uses deep espresso.</string>
+    <string name="set_a_global_time_offset">Global time offset</string>
+    <string name="set_a_global_time_offset_expl">Added to the channel or source offset for every guide.</string>
+    <string name="set_a_xtream_account">Xtream account</string>
+    <string name="set_a_xtream_status">Status</string>
+    <string name="set_a_xtream_expiry">Expiry</string>
+    <string name="set_a_xtream_expiry_unlimited">Unlimited</string>
+    <string name="set_a_xtream_connections_label">Connections</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Active</string>
+    <string name="set_a_xtream_status_expired">Expired</string>
+    <string name="set_a_xtream_status_unknown">Unknown</string>
+    <string name="set_a_xtream_account_loading">Loading account information…</string>
+    <string name="set_a_xtream_account_unavailable">Account information unavailable</string>
 </resources>

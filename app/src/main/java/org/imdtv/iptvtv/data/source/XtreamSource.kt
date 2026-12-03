@@ -60,7 +60,9 @@ class XtreamSource(
         withBody(action, *params) { it.readUtf8() }
 
     /** Runs [read] on the response body stream, so large lists are decoded without a full String copy. */
-    private suspend fun <T> withBody(action: String?, vararg params: Pair<String, String>, read: (BufferedSource) -> T): T =
+    private suspend fun <T> withBody(
+        action: String?, vararg params: Pair<String, String>, logFailures: Boolean = true, read: (BufferedSource) -> T,
+    ): T =
         withContext(Dispatchers.IO) {
             val url = "$base/player_api.php".toHttpUrl().newBuilder()
                 .addQueryParameter("username", username)
@@ -74,23 +76,24 @@ class XtreamSource(
                 if (resp.code == 401 || resp.code == 403) {
                     throw XtreamAuthException("Login rejected by server (HTTP ${resp.code})", R.string.set_b_xt_rejected, listOf(resp.code))
                 }
-                if (!resp.isSuccessful) { logRefusal(url, req, resp); throw UiIOException("Xtream request failed: HTTP ${resp.code} ${resp.message}", R.string.set_b_xt_request_failed, listOf(resp.code, resp.message)) }
+                if (!resp.isSuccessful) {
+                    if (logFailures) logRefusal(url, req, resp)
+                    throw UiIOException("Xtream request failed: HTTP ${resp.code} ${resp.message}", R.string.set_b_xt_request_failed, listOf(resp.code, resp.message))
+                }
                 read(resp.body!!.source())
             }
         }
 
     /**
-     * For Send logs: what the panel answered and how it could be reached. A playlist refused on one network but not another
-     * (issue: HTTP 512 on a 5G router) points at IPv6 or the user agent. No login: the URL isn't logged.
+     * For Send logs: response metadata and network reachability, without logging response bodies, credentials or URLs.
+     * A playlist refused on one network but not another (issue: HTTP 512 on a 5G router) points at IPv6 or the user agent.
      */
     private fun logRefusal(url: okhttp3.HttpUrl, req: Request, resp: okhttp3.Response) {
-        val body = runCatching { resp.peekBody(300).string() }.getOrDefault("").replace(Regex("\\s+"), " ")
-            .let { if (username.isNotEmpty()) it.replace(username, "<user>") else it }.let { if (password.isNotEmpty()) it.replace(password, "<pass>") else it }
         val server = runCatching { java.net.InetAddress.getAllByName(url.host).joinToString { it.hostAddress.orEmpty() } }.getOrDefault("?")
         val boxV6 = runCatching { java.net.NetworkInterface.getNetworkInterfaces().toList().flatMap { it.inetAddresses.toList() }
             .any { it is java.net.Inet6Address && !it.isLinkLocalAddress && !it.isLoopbackAddress } }.getOrDefault(false)
         android.util.Log.w("Xtream", "HTTP ${resp.code} '${resp.message}' from ${url.host}:${url.port} [$server], box IPv6 ${if (boxV6) "yes" else "no"}, " +
-            "${resp.protocol}, server '${resp.header("Server")}', agent '${req.header("User-Agent") ?: "default"}', body: $body")
+            "${resp.protocol}, server '${resp.header("Server")}', agent '${req.header("User-Agent") ?: "default"}', response body omitted")
     }
 
     private suspend fun ensureAuth() = authMutex.withLock {
@@ -108,6 +111,13 @@ class XtreamSource(
     suspend fun maxConnections(): Int? = try {
         json.decodeFromString(XAuthResponse.serializer(), get(null)).userInfo?.maxConnections?.takeIf { it > 0 }
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
+
+    /** Fetches account details without an action; the response and credential-bearing URL are never logged. */
+    suspend fun accountInfo(): XUserInfo {
+        val body = withBody(null, logFailures = false) { it.readUtf8() }
+        return json.decodeFromString(XAuthResponse.serializer(), body).userInfo
+            ?: throw IOException("Xtream account information unavailable")
+    }
 
     /** The server's time zone (server_info.timezone), which catch-up start times are in; null when unknown or the call fails. */
     suspend fun serverTimeZone(): java.util.TimeZone? = try {

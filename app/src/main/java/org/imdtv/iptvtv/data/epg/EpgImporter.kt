@@ -35,8 +35,8 @@ class EpgImporter(
     suspend fun import(source: EpgSourceEntity, daysToKeep: Int, pastDays: Int, batchSize: Int = 2000): Int =
         withContext(GuideWork) {
             val t = now()
-            val from = t - pastDays * DAY
-            val to = t + daysToKeep * DAY
+            val from = t - pastDays * DAY - MAX_OFFSET_BUFFER
+            val to = t + daysToKeep * DAY + MAX_OFFSET_BUFFER
             // Spool to a temp file first so the DB write lock is never held during network I/O.
             val file = File.createTempFile("epg-${source.id}-", ".xml")
             try {
@@ -119,6 +119,8 @@ class EpgImporter(
         /** Xtream EPG URLs carry the username and password in the query. */
         fun logUrl(url: String) = url.substringBefore('?')
         private const val DAY = 86_400_000L
+        /** Covers a 12-hour channel/source offset plus the independent 12-hour global offset. */
+        private const val MAX_OFFSET_BUFFER = 24 * 60 * 60_000L
 
         /** Gzip is detected by magic bytes, not by URL or headers. */
         internal fun maybeGunzip(input: InputStream): InputStream {

@@ -336,4 +336,17 @@
 
     <string name="set_a_theme_astra_autumn">Astra Autumn</string>
     <string name="set_a_autumn_mode_expl">Svijetli način koristi tople tonove pergamenta, a tamni duboke tonove espressa.</string>
+    <string name="set_a_global_time_offset">Globalni vremenski pomak</string>
+    <string name="set_a_global_time_offset_expl">Dodaje se pomaku kanala ili izvora za svaki vodič.</string>
+    <string name="set_a_xtream_account">Xtream račun</string>
+    <string name="set_a_xtream_status">Status</string>
+    <string name="set_a_xtream_expiry">Ističe</string>
+    <string name="set_a_xtream_expiry_unlimited">Neograničeno</string>
+    <string name="set_a_xtream_connections_label">Veze</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Aktivan</string>
+    <string name="set_a_xtream_status_expired">Istekao</string>
+    <string name="set_a_xtream_status_unknown">Nepoznato</string>
+    <string name="set_a_xtream_account_loading">Učitavanje informacija o računu…</string>
+    <string name="set_a_xtream_account_unavailable">Informacije o računu nisu dostupne</string>
 </resources>

@@ -321,4 +321,17 @@
     <string name="set_a_update_playlists_every">Aggiorna le playlist ogni</string>
     <string name="set_a_update_playlists_every_expl">Con quale frequenza ogni playlist, inclusi i server Plex e Jellyfin, viene scaricata di nuovo in background</string>
     <string name="set_a_deleting">Eliminazione…</string>
+    <string name="set_a_global_time_offset">Scostamento orario globale</string>
+    <string name="set_a_global_time_offset_expl">Si aggiunge allo scostamento del canale o della sorgente in tutte le guide.</string>
+    <string name="set_a_xtream_account">Account Xtream</string>
+    <string name="set_a_xtream_status">Stato</string>
+    <string name="set_a_xtream_expiry">Scadenza</string>
+    <string name="set_a_xtream_expiry_unlimited">Illimitata</string>
+    <string name="set_a_xtream_connections_label">Connessioni</string>
+    <string name="set_a_xtream_connections">%1$s / %2$s</string>
+    <string name="set_a_xtream_status_active">Attivo</string>
+    <string name="set_a_xtream_status_expired">Scaduto</string>
+    <string name="set_a_xtream_status_unknown">Sconosciuto</string>
+    <string name="set_a_xtream_account_loading">Caricamento delle informazioni dell’account…</string>
+    <string name="set_a_xtream_account_unavailable">Informazioni dell’account non disponibili</string>
 </resources>
