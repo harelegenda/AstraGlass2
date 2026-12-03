@@ -231,6 +231,9 @@ class AppContainer(context: Context) {
     val updater: org.imdtv.iptvtv.data.update.Updater by lazy { org.imdtv.iptvtv.data.update.Updater(appContext, http, json, prefs, settings) }
 
     val search: org.imdtv.iptvtv.data.search.SearchRepository by lazy { org.imdtv.iptvtv.data.search.SearchRepository(db) }
+    val liveSportsMatches by lazy {
+        org.imdtv.iptvtv.ui.sports.LiveSportsMatchService(sports, search, providerRepository, settings, db, background)
+    }
 
     private val player = lazy {
         PlayerManager(appContext).also { p ->

@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Escalações a qualquer momento</string>
     <string name="sports_more_from_leagues">Mais das suas competições</string>
     <string name="sports_live_now">Ao vivo agora</string>
+    <string name="sports_live_games_now">Jogos ao vivo agora</string>
+    <string name="sports_live_games_empty">Não há jogos ao vivo nos seus canais</string>
+    <string name="sports_live_switch_to">Mudar para %1$s em %2$s</string>
     <string name="sports_ok_watch">OK para assistir</string>
     <string name="sports_team_results">Resultados de hoje</string>
     <string name="sports_team_results_expl">O jogo de uma equipa favorita fica nos favoritos após o apito final. Desligado: desce para a sua liga.</string>

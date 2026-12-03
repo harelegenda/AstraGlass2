@@ -4,7 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,8 +24,6 @@ import org.imdtv.iptvtv.data.sports.Side
 import org.imdtv.iptvtv.data.sports.Sport
 import org.imdtv.iptvtv.data.sports.Table
 import org.imdtv.iptvtv.data.sports.favouritesFirst
-import org.imdtv.iptvtv.data.sports.teamNames
-import org.imdtv.iptvtv.data.sports.gameMatch
 import java.time.LocalDate
 
 enum class SportsPage { GAMES, TEAMS, LEAGUES, STANDINGS, SETTINGS }
@@ -142,102 +139,9 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { pane.value = Pane(g, onTv(g, strip), true) }
     }
 
-    /** Per game: (time, category writes, channels): a category hidden or shown drops out at once; a single hidden channel within 5 min. */
-    private val tvCache = HashMap<String, Triple<Long, Long, List<OnTv>>>()
-    private val categoryNames = HashMap<Long, String?>()
-
-    /**
-     * EPG lookup: a programme on at kick-off (or now) naming both teams in its title or description, on a channel in a shown
-     * category (the search index leaves hidden ones out). Title matches beat description ones; then a channel in the TV's
-     * language (from its name or category, e.g. "FR| Canal+ Sport"); then the earliest start.
-     * Cached 5 min per game: auto-play asks for every favourite on each live poll.
-     */
+    /** SportsHub retains its Where to watch API; matching and its five-minute cache are shared with Live TV. */
     suspend fun onTv(g: Game, strip: List<String>): OnTv? = whereToWatch(g, strip).firstOrNull()
-
-    /** A failed search counts as no hits, but a cancelled one stops the lookup: caching it as "no channel" hid games for 5 min. */
-    private inline fun <T> searchOrEmpty(block: () -> List<T>): List<T> =
-        try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { emptyList() }
-
-    /** Nothing left to watch: an hour after the game ended (finished, and an hour past its usual end). */
-    private fun over(g: Game) = g.state == GameState.POST && System.currentTimeMillis() > org.imdtv.iptvtv.data.sports.usualEnd(g) + 3_600_000L
-
-    private val inFlight = HashMap<String, kotlinx.coroutines.Deferred<List<OnTv>>>()
-
-    /** Every channel showing [g], best first (the match page's Where to watch row). Callers asking for the same game at once
-     *  (auto-play and the focused card) share one lookup, run in the ViewModel so one caller leaving doesn't cancel it. */
-    suspend fun whereToWatch(g: Game, strip: List<String>): List<OnTv> = if (over(g)) emptyList() else
-        // LAZY: Main.immediate would run a cached lookup to the end (and its remove) before getOrPut stores it.
-        inFlight.getOrPut(g.id) { viewModelScope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) { try { lookup(g, strip) } finally { inFlight.remove(g.id) } } }.await()
-
-    private suspend fun lookup(g: Game, strip: List<String>): List<OnTv> {
-        val now = System.currentTimeMillis()
-        val version = c.search.writesTo("category") // a hidden/shown category; not every channel write (guide/logo updates re-ran each hover)
-        tvCache[g.id]?.takeIf { now - it.first < 5 * 60_000 && it.second == version }?.let { return it.third }
-        val pid = c.providerRepository.activeProviderId.first() ?: return emptyList()
-        val at = maxOf(now, g.start)
-        // Per channel: the best programme and its match strength (0 = the game as the only fixture named).
-        val hits = LinkedHashMap<Long, Pair<org.imdtv.iptvtv.data.search.GuideHit, Int>>()
-        // Every name, the full one too: a common short one ("villa") can fill a cap the full one ("aston villa") isn't caught by.
-        // F1: programmes naming Formula 1 and the place ("Formula 1: Qatar Grand Prix Qualifying"), scored by session.
-        val regional = org.imdtv.iptvtv.data.sports.regionalTvNames(g.league)
-        val race = g.race
-        val sdb = g.league.sdbWords?.takeIf { race != null }
-        val names = when {
-            sdb != null -> sdb.toSet()
-            race != null -> listOf("formula 1", "f1", "grand prix")
-            else -> teamNames(g.home, regional)
-        }
-        fun strength(text: String) = when {
-            sdb != null -> org.imdtv.iptvtv.data.sports.sdbMatch(text, g)
-            race != null -> org.imdtv.iptvtv.data.sports.raceMatch(text, race)
-            else -> gameMatch(text, g.home, g.away, regional)
-        }
-        for (q in names) {
-            // From kick-off (not now), so earlier mentions of a common word ("Villa") can't use up the cap before the game.
-            searchOrEmpty { c.search.guide(pid, strip, q, at, cap = 300, inDesc = true, startsBy = at + 10 * 60_000, sports = regional) }
-                .filter { it.p.start <= at + 10 * 60_000 && it.p.stop > at }
-                // For Send logs: what the guide has for this team at kick-off, so a miss can be explained from the user's own guide.
-                .also { on -> android.util.Log.i("SportsHub", "${g.home.name} v ${g.away.name} \"$q\": ${on.size} on at kick-off; " + on.take(8).joinToString(" / ") { "${it.ch.name}: ${it.p.title} — ${it.p.desc.orEmpty().take(80)}" }) }
-                .forEach { h ->
-                    val m = strength(h.p.title + " " + h.p.desc.orEmpty()) ?: return@forEach
-                    if (hits[h.ch.id].let { it == null || m < it.second }) hits[h.ch.id] = h to m
-                }
-        }
-        // The same channel in other categories ("TNT Sports 1" as HD, RAW, VIP…): often only one copy carries the guide; list each.
-        val sameName = HashMap<String, List<ChannelEntity>>()
-        for ((h, m) in hits.values.toList()) {
-            val key = org.imdtv.iptvtv.data.logos.logoKey(h.ch.name)?.key ?: continue
-            sameName.getOrPut(key) { searchOrEmpty { c.search.universal(pid, strip, key.replace('-', ' '), cap = 100, vod = { emptyList() }).channels.items } }
-                // Not another country's channel of that name: "DE: Sky Sport Mix" isn't "UK: Sky Sport Mix" (26 Nov).
-                .filter { !hits.containsKey(it.id) && org.imdtv.iptvtv.data.logos.logoKey(it.name)?.key == key &&
-                    sameCountry(org.imdtv.iptvtv.data.catalogue.detectCountry(it.name), org.imdtv.iptvtv.data.catalogue.detectCountry(h.ch.name)) }
-                .forEach { hits[it.id] = org.imdtv.iptvtv.data.search.GuideHit(it, h.p) to m }
-        }
-        // Event channels with no guide, named for the game ("EPL 03: Wolves v Leeds"): on from kick-off for 3 hours.
-        for (q in names) {
-            searchOrEmpty { c.search.universal(pid, strip, q, cap = 100, vod = { emptyList() }, sports = regional).channels.items }
-                .filter { !hits.containsKey(it.id) }
-                .forEach { ch -> val m = strength(ch.name) ?: return@forEach; hits[ch.id] = org.imdtv.iptvtv.data.search.GuideHit(ch, GuideProgramme(ch.name, null, null, g.start, g.start + 3 * 3_600_000L)) to m }
-        }
-        val lang = org.imdtv.iptvtv.data.catalogue.tvLanguage()
-        val home = java.util.Locale.getDefault().country // "GB": a UK channel beats an Australian one, though both are English
-        /** 0 = the TV's country, 1 = its language, 2 = elsewhere. */
-        suspend fun place(ch: ChannelEntity): Int {
-            val cat = ch.categoryId?.let { id -> categoryNames.getOrPut(id) { c.db.categoryDao().get(id)?.name } }
-            val country = org.imdtv.iptvtv.data.catalogue.detectCountry(ch.name) ?: cat?.let { org.imdtv.iptvtv.data.catalogue.detectCountry(it) }
-            return when { country != null && country == home -> 0; org.imdtv.iptvtv.data.catalogue.languageOf(country) == lang -> 1; else -> 2 }
-        }
-        // The game as the only fixture named; then on now (not a show starting in 10 min); then the TV's country, language; then start.
-        // "Match TV language": a channel named for another language ("CY| Cytavision Sports") stays out, even in a shown category.
-        val keep = settings.value.matchTvLanguage
-        val found = hits.values.filter { (h, _) -> !keep || org.imdtv.iptvtv.data.catalogue.matchesLanguage(org.imdtv.iptvtv.data.catalogue.detectCountry(h.ch.name), lang) }
-            .map { (h, m) -> Triple(h, m, place(h.ch)) }
-            .sortedWith(compareBy({ it.second }, { it.first.p.start > now }, { it.third }, { it.first.p.start }))
-            .also { r -> android.util.Log.i("SportsHub", "${g.home.name} v ${g.away.name}: " + r.joinToString { "${it.first.ch.name} (match ${it.second}, place ${it.third})" }.ifEmpty { "no channel" }) }
-            .map { OnTv(it.first.ch, it.first.p) }
-        tvCache[g.id] = Triple(now, version, found)
-        return found
-    }
+    suspend fun whereToWatch(g: Game, strip: List<String>): List<OnTv> = c.liveSportsMatches.whereToWatch(g, strip)
 
     /** The favourite team's card focused: its game in the preview (playing if on now, else its score card). */
     fun focusHero(g: Game, strip: List<String>) {

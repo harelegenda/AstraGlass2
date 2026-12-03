@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Formacionet së shpejti</string>
     <string name="sports_more_from_leagues">Më shumë nga kompeticionet e tua</string>
     <string name="sports_live_now">Live tani</string>
+    <string name="sports_live_games_now">Ndeshjet drejtpërdrejt tani</string>
+    <string name="sports_live_games_empty">Nuk ka ndeshje drejtpërdrejt në kanalet e tua</string>
+    <string name="sports_live_switch_to">Kalo te %1$s në %2$s</string>
     <string name="sports_ok_watch">OK për ta parë</string>
     <string name="sports_team_results">Rezultatet e sotme</string>
     <string name="sports_team_results_expl">Ndeshja e një ekipi të preferuar mbetet te të preferuarat pas fundit. Joaktiv: zbret te kampionati i saj.</string>

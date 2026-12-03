@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Aufstellungen jeden Moment</string>
     <string name="sports_more_from_leagues">Mehr aus deinen Wettbewerben</string>
     <string name="sports_live_now">Jetzt live</string>
+    <string name="sports_live_games_now">Live-Spiele jetzt</string>
+    <string name="sports_live_games_empty">Keine Live-Spiele auf deinen Sendern</string>
+    <string name="sports_live_switch_to">Zu %1$s auf %2$s wechseln</string>
     <string name="sports_ok_watch">OK zum Ansehen</string>
     <string name="sports_team_results">Heutige Ergebnisse</string>
     <string name="sports_team_results_expl">Das Spiel eines Lieblingsteams bleibt nach Abpfiff im Favoritenbereich. Aus: Es rückt zu seiner Liga.</string>

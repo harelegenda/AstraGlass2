@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Οι ενδεκάδες βγαίνουν από λεπτό σε λεπτό</string>
     <string name="sports_more_from_leagues">Περισσότερα από τις διοργανώσεις σου</string>
     <string name="sports_live_now">Ζωντανά τώρα</string>
+    <string name="sports_live_games_now">Ζωντανοί αγώνες τώρα</string>
+    <string name="sports_live_games_empty">Δεν υπάρχουν ζωντανοί αγώνες στα κανάλια σου</string>
+    <string name="sports_live_switch_to">Μετάβαση στο %1$s στο %2$s</string>
     <string name="sports_ok_watch">OK για προβολή</string>
     <string name="sports_team_results">Σημερινά αποτελέσματα</string>
     <string name="sports_team_results_expl">Ο αγώνας αγαπημένης ομάδας μένει στα αγαπημένα μετά τη λήξη. Ανενεργό: μετακινείται στη διοργάνωσή του.</string>

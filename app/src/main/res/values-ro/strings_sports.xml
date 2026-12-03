@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Echipele de start în curând</string>
     <string name="sports_more_from_leagues">Mai multe din competițiile tale</string>
     <string name="sports_live_now">Acum live</string>
+    <string name="sports_live_games_now">Meciuri live acum</string>
+    <string name="sports_live_games_empty">Nu sunt meciuri live pe canalele tale</string>
+    <string name="sports_live_switch_to">Comută la %1$s pe %2$s</string>
     <string name="sports_ok_watch">OK pentru a urmări</string>
     <string name="sports_team_results">Rezultatele de azi</string>
     <string name="sports_team_results_expl">Meciul unei echipe favorite rămâne la favorite după final. Oprit: coboară la liga sa.</string>

@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.repo.GuideProgramme
@@ -204,6 +206,12 @@ fun GuideGrid(
     val recordingOnChannel by vm.recordingOnChannel.collectAsState()
     val catchUpCount by vm.catchUpCount.collectAsState()
     val catchUpOnly by vm.catchUpOnly.collectAsState()
+    val liveSports by vm.liveSportsMatches.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(vm) { vm.refreshLiveMatchesIfStale() }
+    val sportsByChannel = remember(liveSports.matches, now) {
+        liveSports.matches.filter { it.game.state == org.imdtv.iptvtv.data.sports.GameState.IN && it.onTv.liveAt(now) }
+            .groupBy { it.onTv.ch.id }
+    }
     Column(modifier) {
         if (settings.catchUpOn && catchUpCount > 0) {
             Row(Modifier.fillMaxWidth().height(29.dp).padding(end = 10.dp), horizontalArrangement = Arrangement.End,
@@ -244,6 +252,7 @@ fun GuideGrid(
                     GuideRow(
                         ch, (if (moving && merging == null) "↕ " else "") + ch.displayName(strip), programmes[ch.id].orEmpty(), now, at, windowStart, style,
                         isFocused = hasFocus && !state.railOpen && state.heldFocus == null, focusArea = guideFocus, moving = moving, logos = logos, display = display,
+                        sportsMatches = sportsByChannel[ch.id].orEmpty(),
                         marked = { p -> (ch.id to p.start) in marks || ch.id in recordingOnChannel && p.start <= now && now < p.stop },
                         modifier = (if (focusTarget) Modifier.focusRequester(state.rowFocus) else Modifier)
                             .onPreviewKeyEvent { e ->
@@ -432,10 +441,12 @@ private fun GuideRow(
     /** Non-null: the channel's logo replaces its name (Settings › Channels › Logos instead of names, issue #13). */
     logos: List<org.imdtv.iptvtv.data.settings.LogoKind>? = null,
     display: org.imdtv.iptvtv.data.settings.GuideChannelDisplay = org.imdtv.iptvtv.data.settings.GuideChannelDisplay.NAME,
+    sportsMatches: List<org.imdtv.iptvtv.ui.sports.MatchedLiveGame> = emptyList(),
     /** Touch (#29): a tap on the programmes, with the time under the finger. */
     onTapAt: ((Long) -> Unit)? = null,
 ) {
     val colors = LocalTheme.current.colors
+    val sportChannelHint = stringResource(R.string.sports_on_channel, ch.name)
     Row(Modifier.height(style.rowHeight).then(if (style.rowDividers) Modifier.drawBehind {
         drawRect(Color(0x40FFFFFF), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx()))
     } else Modifier)) {
@@ -492,6 +503,13 @@ private fun GuideRow(
                     }
                     number?.let { Text("  $it", fontSize = style.sp(12f), color = fg.copy(alpha = .85f)) }
                 }
+                if (sportsMatches.isNotEmpty()) {
+                    val label = stringResource(R.string.sports_live_now)
+                    Text(label.uppercase(), fontSize = style.sp(8.5f), fontWeight = FontWeight.Bold, color = colors.onFocus,
+                        modifier = Modifier.padding(start = 5.dp).background(colors.accent, RoundedCornerShape(3.dp))
+                            .semantics { contentDescription = sportChannelHint }
+                            .padding(horizontal = 4.dp, vertical = 2.dp))
+                }
             }
         }
         Spacer(Modifier.width(5.dp))
@@ -538,6 +556,9 @@ private fun GuideRow(
                 val runsBefore = style.overflowArrows && from < windowStart
                 val runsAfter = style.overflowArrows && p.stop > end
                 val rec = marked(p)
+                val liveSportProgram = sportsMatches.any {
+                    it.isEpgProgramMatch && it.onTv.p == p
+                }
                 Box(
                     Modifier.offset(x = style.dpPerMin * span.offsetMin).fillMaxHeight().then(cell)
                         // Separator (flat) or ◀ ▶ overflow marks (boxed), drawn in the same pass: no extra nodes.
@@ -554,8 +575,18 @@ private fun GuideRow(
                 ) {
                     Text(p.title, fontSize = style.sp(12.5f) * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = if (focusedNow) FontWeight.SemiBold else FontWeight.Normal,
                         color = (if (focusedNow) colors.onFocus else if (colors.contrastAware) colors.text else Color.White).copy(alpha = if (past && !focusedNow && !colors.contrastAware) .55f else 1f), maxLines = style.lines, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = 10.dp, end = if (replayAvailable) 22.dp else 10.dp))
+                        modifier = Modifier.padding(start = 10.dp, end = when {
+                            replayAvailable && liveSportProgram -> 50.dp
+                            liveSportProgram -> 48.dp
+                            replayAvailable -> 22.dp
+                            else -> 10.dp
+                        }))
                     if (replayAvailable) CatchUpClock(colors.accent, Modifier.align(Alignment.CenterEnd).padding(end = 5.dp))
+                    if (liveSportProgram) {
+                        Text(stringResource(R.string.sports_live_now).uppercase(), fontSize = style.sp(8.5f), fontWeight = FontWeight.Bold,
+                            color = colors.accent, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp)
+                                .semantics { contentDescription = sportChannelHint })
+                    }
                 }
             }
         }

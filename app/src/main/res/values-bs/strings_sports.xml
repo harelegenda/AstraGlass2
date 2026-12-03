@@ -54,6 +54,9 @@
     <string name="sports_lineups_due">Sastavi se očekuju svakog trenutka</string>
     <string name="sports_more_from_leagues">Još iz vaših takmičenja</string>
     <string name="sports_live_now">Trenutno uživo</string>
+    <string name="sports_live_games_now">Utakmice uživo sada</string>
+    <string name="sports_live_games_empty">Nema utakmica uživo na tvojim kanalima</string>
+    <string name="sports_live_switch_to">Prebaci na %1$s na kanalu %2$s</string>
     <string name="sports_ok_watch">OK za gledanje</string>
     <string name="sports_team_results">Današnji rezultati</string>
     <string name="sports_team_results_expl">Zadrži utakmicu omiljenog tima među omiljenima nakon završetka. Isključeno: premješta se u svoju ligu.</string>

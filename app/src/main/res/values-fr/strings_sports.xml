@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Compositions imminentes</string>
     <string name="sports_more_from_leagues">Plus de vos compétitions</string>
     <string name="sports_live_now">En direct</string>
+    <string name="sports_live_games_now">Matchs en direct</string>
+    <string name="sports_live_games_empty">Aucun match en direct sur vos chaînes</string>
+    <string name="sports_live_switch_to">Passer à %1$s sur %2$s</string>
     <string name="sports_ok_watch">OK pour regarder</string>
     <string name="sports_team_results">Résultats du jour</string>
     <string name="sports_team_results_expl">Le match d\'une équipe favorite reste dans les favoris après le coup de sifflet final. Désactivé : il descend dans sa ligue.</string>

@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Kadrolar her an açıklanabilir</string>
     <string name="sports_more_from_leagues">Yarışmalarından daha fazlası</string>
     <string name="sports_live_now">Şimdi canlı</string>
+    <string name="sports_live_games_now">Şu anki canlı maçlar</string>
+    <string name="sports_live_games_empty">Kanallarında canlı maç yok</string>
+    <string name="sports_live_switch_to">%1$s maçı için %2$s kanalına geç</string>
     <string name="sports_ok_watch">İzlemek için OK</string>
     <string name="sports_team_results">Bugünün sonuçları</string>
     <string name="sports_team_results_expl">Favori takımın maçı bitiş düdüğünden sonra favorilerde kalır. Kapalı: kendi ligine taşınır.</string>

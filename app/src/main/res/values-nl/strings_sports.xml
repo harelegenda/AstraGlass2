@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Opstellingen elk moment</string>
     <string name="sports_more_from_leagues">Meer uit je competities</string>
     <string name="sports_live_now">Nu live</string>
+    <string name="sports_live_games_now">Livewedstrijden nu</string>
+    <string name="sports_live_games_empty">Geen livewedstrijden op je zenders</string>
+    <string name="sports_live_switch_to">Schakel over naar %1$s op %2$s</string>
     <string name="sports_ok_watch">OK om te kijken</string>
     <string name="sports_team_results">Uitslagen van vandaag</string>
     <string name="sports_team_results_expl">De wedstrijd van een favoriet team blijft na afloop bij favorieten. Uit: hij gaat naar zijn competitie.</string>

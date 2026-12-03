@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import androidx.activity.compose.BackHandler
 import org.imdtv.iptvtv.ui.hasCatchUp
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
@@ -31,7 +32,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +98,10 @@ fun LiveOverlay(
     val formats by vm.player.formats.collectAsState()
     val timeshift by vm.player.timeshiftUiState.collectAsState()
     val settings by vm.settings.collectAsState()
+    val liveSports by vm.liveSportsMatches.collectAsState()
+    var quickSwitcherOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(vm) { vm.refreshLiveMatchesIfStale() }
+    BackHandler(enabled = quickSwitcherOpen) { quickSwitcherOpen = false }
     val ch = channels.find { it.id == focused?.id } ?: focused ?: return
     val progs = programmes[ch.id] ?: recentProgs[ch.id].orEmpty()
     val cur = progs.firstOrNull { it.start <= now && now < it.stop }
@@ -209,10 +216,94 @@ fun LiveOverlay(
                 }
             }
             item(key = "settings") { OverlayCog(stringResource(R.string.live_overlay_settings), Modifier.focusRequester(settingsFocus), settingsMenu) }
+            if (liveSports.loaded) {
+                item(key = "live-sports") {
+                    OverlayCard(onClick = { quickSwitcherOpen = true }, width = 156.dp) { focusedButton ->
+                        val colors = LocalTheme.current.colors
+                        Text(stringResource(R.string.sports_live_games_now),
+                            color = if (focusedButton) colors.onFocus else colors.accent,
+                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
+                            textAlign = TextAlign.Center, lineHeight = 14.sp,
+                            modifier = Modifier.fillMaxSize().wrapContentSize(Alignment.Center).padding(horizontal = 5.dp))
+                    }
+                }
+            }
             if (small && recents.isNotEmpty()) item(key = "line") { Box(Modifier.padding(horizontal = 4.dp, vertical = 12.dp).width(1.dp).fillMaxHeight().background(Color(0x4DFFFFFF))) }
             items(recents, key = { it.id }) { r ->
                 val rp = recentProgs[r.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
                 OverlayCard(onClick = { onPick(r) }) { f -> RecentCard(r, r.displayName(strip), rp, f, logoSource) }
+            }
+        }
+        if (quickSwitcherOpen) {
+            LiveSportsQuickSwitcher(
+                matches = liveSports.matches,
+                onPick = { onPick(it) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LiveSportsQuickSwitcher(
+    matches: List<org.imdtv.iptvtv.ui.sports.MatchedLiveGame>,
+    onPick: (ChannelEntity) -> Unit,
+) {
+    val colors = LocalTheme.current.colors
+    val firstFocus = remember { FocusRequester() }
+    LaunchedEffect(matches) {
+        if (matches.isNotEmpty()) {
+            withFrameNanos { }
+            runCatching { firstFocus.requestFocus() }
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = .78f))
+            .focusGroup(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.fillMaxWidth(.78f).fillMaxHeight(.82f)
+                .clip(RoundedCornerShape(14.dp)).background(colors.panel)
+                .border(1.dp, colors.accent.copy(alpha = .65f), RoundedCornerShape(14.dp))
+                .padding(18.dp),
+        ) {
+            Text(stringResource(R.string.sports_live_games_now), fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                color = colors.accent, modifier = Modifier.padding(bottom = 12.dp))
+            if (matches.isEmpty()) {
+                Text(stringResource(R.string.sports_live_games_empty), fontSize = 16.sp, color = colors.muted)
+            } else {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    itemsIndexed(matches, key = { index, match -> "${match.game.id}:${match.onTv.ch.id}:$index" }) { index, match ->
+                        val game = match.game
+                        val score = if (game.home.score != null || game.away.score != null)
+                            "${game.home.score.orEmpty()} : ${game.away.score.orEmpty()}" else null
+                        val teams = "${game.home.name} – ${game.away.name}"
+                        val status = game.detail.takeIf { it.isNotBlank() } ?: stringResource(R.string.sports_live_now)
+                        val accessibility = stringResource(R.string.sports_live_switch_to, teams, match.onTv.ch.name)
+                        FocusBox(
+                            onClick = { onPick(match.onTv.ch) },
+                            modifier = (if (index == 0) Modifier.focusRequester(firstFocus) else Modifier)
+                                .fillMaxWidth().height(68.dp).semantics { contentDescription = accessibility },
+                        ) { focused ->
+                            Row(
+                                Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp))
+                                    .background(if (focused) colors.focus else colors.cell)
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(teams + (score?.let { "  $it" } ?: ""), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                        color = if (focused) colors.onFocus else colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(status, fontSize = 13.sp,
+                                        color = if (focused) colors.onFocus.copy(alpha = .8f) else colors.muted, maxLines = 1)
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Text(stringResource(R.string.sports_on_channel, match.onTv.ch.name), fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                                    color = if (focused) colors.onFocus else colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Startelvor när som helst</string>
     <string name="sports_more_from_leagues">Mer från dina tävlingar</string>
     <string name="sports_live_now">Direkt nu</string>
+    <string name="sports_live_games_now">Matcher live nu</string>
+    <string name="sports_live_games_empty">Inga matcher live på dina kanaler</string>
+    <string name="sports_live_switch_to">Byt till %1$s på %2$s</string>
     <string name="sports_ok_watch">OK för att titta</string>
     <string name="sports_team_results">Dagens resultat</string>
     <string name="sports_team_results_expl">Ett favoritlags match stannar bland favoriter efter slutsignalen. Av: den flyttas ner till sin liga.</string>

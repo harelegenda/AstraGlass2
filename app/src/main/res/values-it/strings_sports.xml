@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Formazioni a momenti</string>
     <string name="sports_more_from_leagues">Altro dalle tue competizioni</string>
     <string name="sports_live_now">In diretta ora</string>
+    <string name="sports_live_games_now">Partite in diretta ora</string>
+    <string name="sports_live_games_empty">Nessuna partita in diretta sui tuoi canali</string>
+    <string name="sports_live_switch_to">Passa a %1$s su %2$s</string>
     <string name="sports_ok_watch">OK per guardare</string>
     <string name="sports_team_results">Risultati di oggi</string>
     <string name="sports_team_results_expl">La partita di una squadra preferita resta nei preferiti dopo il fischio finale. Off: scende nel suo campionato.</string>

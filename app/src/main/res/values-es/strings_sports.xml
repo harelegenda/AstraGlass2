@@ -52,6 +52,9 @@
     <string name="sports_lineups_due">Alineaciones en breve</string>
     <string name="sports_more_from_leagues">Más de tus competiciones</string>
     <string name="sports_live_now">En directo</string>
+    <string name="sports_live_games_now">Partidos en directo ahora</string>
+    <string name="sports_live_games_empty">No hay partidos en directo en tus canales</string>
+    <string name="sports_live_switch_to">Cambiar a %1$s en %2$s</string>
     <string name="sports_ok_watch">OK para ver</string>
     <string name="sports_team_results">Resultados de hoy</string>
     <string name="sports_team_results_expl">El partido de un equipo favorito sigue en favoritos tras el final. Desactivado: baja a su liga.</string>

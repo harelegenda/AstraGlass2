@@ -209,6 +209,26 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val liveSportsMatches = c.liveSportsMatches.liveMatches
+
+    /** Called only when the Guide or live OSD opens; the shared service enforces its five-minute cache. */
+    fun refreshLiveMatchesIfStale() {
+        viewModelScope.launch {
+            try {
+                val activeProvider = provider.filterNotNull().first()
+                val currentSettings = c.settings.settings.first()
+                val currentStrip = org.imdtv.iptvtv.data.catalogue.channelStrip(
+                    activeProvider.nameStrip, currentSettings.removeNameSymbols,
+                )
+                c.liveSportsMatches.refreshLiveMatchesIfStale(currentStrip)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.w("SportsHub", "Could not refresh live sports matches", e)
+            }
+        }
+    }
+
     val guideUpdating: StateFlow<Boolean> = org.imdtv.iptvtv.work.EpgRefreshWorker.updating(app).stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val logoSource: StateFlow<List<LogoKind>> = c.settings.settings.map { it.logoOrder }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings().logoOrder)
