@@ -9,13 +9,20 @@
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
 AstraGlass2 IPTV plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
 > AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in 0.9.5
+
+- **SportsHub live match switching:** live-sport badges appear on channels and matching TV Guide programme cells. The Live TV OSD's **Live matches now** switcher shows the score and match minute/status and switches to the selected channel in one click.
+- **Improved Live TV OSD and EPG reading:** a compact, two-row glass-pill action bar focuses directly on **Start from beginning** for catch-up channels. The channel/programme info card has a high-contrast, theme-adapted background. The 15-second `INFO_READ_OSD` mode shows the full, scrollable EPG description and can be assigned to D-pad Right or another D-pad button.
+- **Clearer Guide navigation and catch-up listings:** Left in the channel column always opens the category rail, separately from navigation along the EPG timeline. The channel context menu lists catch-up programmes chronologically with date, 24-hour time and title.
+- **Series artwork fallbacks:** asynchronous TMDB/TVmaze lookups fill missing or invalid series posters and episode stills, with poster results persisted in Room. Title normalization handles common abbreviations, prefixes and special characters more reliably.
 
 ## New in 0.9.4
 
@@ -70,12 +77,16 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - Favourites, custom categories, hidden channels/categories, custom channel numbers and ordering.
 - Merge duplicate HD, 4K and RAW channels; choose logo sources and guide text sizing.
 - Provider-dependent catch-up and restart for supported Xtream/M3U channels, with an **All / Catch-up (N)** quick filter, highlighted catch-up/replay badges and a **Start from beginning** action in the Live TV OSD.
+- Live-sport badges on channels and matching EPG programmes, plus a Live TV OSD switcher for current matches.
+- Precise D-pad navigation between the channel column and EPG timeline, and chronological catch-up listings in the channel context menu.
 - HLS, DASH and MPEG-TS playback; supported M3U DRM configuration with ClearKey or Widevine.
 - Audio/subtitle selection where available, aspect-ratio controls and an optional player clock.
 
 ### Movies and series
 
 - Posters, film details, seasons, episodes, resume playback and Continue watching.
+- Asynchronous TMDB/TVmaze fallbacks for missing or invalid series posters and episode stills, with series poster persistence.
+- Improved title normalization for artwork matching, including common abbreviations, prefixes and special characters.
 - VOD next-episode overlay with immediate focus and one-click start (`OK` / D-pad Right) or close (D-pad Down / Back).
 - Category preview rails with **Show all › / Alle anzeigen ›** to browse the full category.
 - Sorting by playlist order, alphabetical order or recently added, plus search across playlists and media servers.
@@ -85,7 +96,7 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 ### SportsHub
 
-Follow competitions and favourite teams, browse fixtures and results, and open available match details, standings and form. SportsHub matches events to channels in your own playlist/EPG; a fixture does not guarantee that your provider carries the broadcast.
+Follow competitions and favourite teams, browse fixtures and results, and open available match details, standings and form. Live matches can be matched to channels in your playlist/EPG and switched to from the Live TV OSD; a fixture does not guarantee that your provider carries the broadcast.
 
 All **nine sports** and their configured competitions:
 
@@ -161,7 +172,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording; individual controls may differ in 0.9.4.
+Existing screenshots illustrate the guide, library browsing and recording; individual controls may differ in 0.9.5.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -218,7 +229,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.4 uses versionCode 20.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.5 uses versionCode 21.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
