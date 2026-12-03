@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">Επαναφέρθηκαν %1$d ρυθμίσεις, παραλείφθηκαν %2$d που δεν υπάρχουν πλέον. Διακομιστές πολυμέσων: επαναφέρθηκαν %3$d, απαιτούν σύνδεση %4$d. Δεν επαναφέρθηκαν: %5$s</string>
     <string name="set_b_media_servers_connect">Σύνδεση διακομιστών πολυμέσων</string>
     <string name="set_b_media_servers_connect_expl">%1$d διακομιστές που επαναφέρθηκαν απαιτούν σύνδεση. Ανοίξτε τις ρυθμίσεις διακομιστών πολυμέσων για να συνδεθείτε.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Σύνδεση</string>
+    <string name="backup_drive_connected">Σε σύνδεση</string>
+    <string name="backup_drive_not_connected">Δεν είναι συνδεδεμένο</string>
+    <string name="backup_drive_disconnect">Αποσύνδεση από το Google Drive</string>
+    <string name="backup_drive_connect">Σύνδεση στο Google Drive</string>
+    <string name="backup_drive_client_id_missing">Η σύνδεση στο Google Drive δεν έχει ρυθμιστεί. Προσθέστε το GOOGLE_DRIVE_CLIENT_ID στο local.properties ή ως ιδιότητα Gradle.</string>
+    <string name="backup_drive_connect_expl">Σαρώστε τον κωδικό QR και έπειτα εισαγάγετε τον παρακάτω κωδικό.</string>
+    <string name="backup_drive_login_title">Σύνδεση Google Drive</string>
+    <string name="backup_drive_open_device">Στο τηλέφωνό σας, ανοίξτε το google.com/device</string>
+    <string name="backup_drive_user_code">Κωδικός: %1$s</string>
+    <string name="backup_drive_login_error">Η σύνδεση στο Google Drive απέτυχε. Κλείστε αυτό το παράθυρο και δοκιμάστε ξανά.</string>
+    <string name="backup_drive_waiting">Αναμονή επιβεβαίωσης στο τηλέφωνό σας…</string>
 </resources>

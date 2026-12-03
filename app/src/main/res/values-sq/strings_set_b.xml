@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">U rikthyen %1$d cilësime dhe u anashkaluan %2$d që nuk ekzistojnë më. Serverët e medias: u rikthyen %3$d, kërkojnë lidhje dhe hyrje %4$d. Nuk u rikthyen: %5$s</string>
     <string name="set_b_media_servers_connect">Lidh serverët e medias</string>
     <string name="set_b_media_servers_connect_expl">%1$d serverë të rikthyer kërkojnë hyrje. Hap cilësimet e serverëve të medias për t\'i lidhur.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Lidhja</string>
+    <string name="backup_drive_connected">U lidh</string>
+    <string name="backup_drive_not_connected">Nuk është lidhur</string>
+    <string name="backup_drive_disconnect">Shkëput Google Drive</string>
+    <string name="backup_drive_connect">Lidh Google Drive</string>
+    <string name="backup_drive_client_id_missing">Hyrja në Google Drive nuk është konfiguruar. Shto GOOGLE_DRIVE_CLIENT_ID te local.properties ose si veti Gradle.</string>
+    <string name="backup_drive_connect_expl">Skano kodin QR dhe më pas fut kodin më poshtë.</string>
+    <string name="backup_drive_login_title">Lidh Google Drive</string>
+    <string name="backup_drive_open_device">Në telefon, hap google.com/device</string>
+    <string name="backup_drive_user_code">Kodi: %1$s</string>
+    <string name="backup_drive_login_error">Hyrja në Google Drive dështoi. Mbylle këtë dritare dhe provo sërish.</string>
+    <string name="backup_drive_waiting">Në pritje të konfirmimit në telefon…</string>
 </resources>

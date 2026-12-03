@@ -4,9 +4,15 @@ import org.imdtv.iptvtv.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,11 +27,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.tv.material3.Text
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.data.backup.Backup
 import org.imdtv.iptvtv.data.settings.themeIdOf
+import org.imdtv.iptvtv.ui.MenuFrame
+import org.imdtv.iptvtv.ui.MenuItem
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 /**
@@ -40,6 +56,7 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () ->
     val running by vm.restoreRunning.collectAsState()
     var listing by remember { mutableStateOf(false) }
     var browsing by remember { mutableStateOf<BrowseMode?>(null) }
+    var driveLoginOpen by remember { mutableStateOf(false) }
     val settings by vm.settings.collectAsState()
     val folderRow = remember { FocusRequester() }
     // Rows below come and go; focus parks on "Backup folder" (always there) first, or it falls to the group list.
@@ -57,12 +74,27 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () ->
             stringResource(R.string.set_b_backup_media_servers_expl), settings.backupMediaServers) { enabled ->
             vm.update { it.copy(backupMediaServers = enabled) }
         }
-        ChoiceRow(stringResource(R.string.backup_storage), stringResource(R.string.backup_storage_hint), listOf("internal", "usb", "smb"), target,
-            { stringResource(when(it) { "usb" -> R.string.backup_usb; "smb" -> R.string.backup_smb; else -> R.string.backup_device }) }) { next ->
+        ChoiceRow(stringResource(R.string.backup_storage), stringResource(R.string.backup_storage_hint), listOf("internal", "usb", "smb", "drive"), target,
+            { stringResource(when(it) { "usb" -> R.string.backup_usb; "smb" -> R.string.backup_smb; "drive" -> R.string.backup_drive; else -> R.string.backup_device }) }) { next ->
             val drives = org.imdtv.iptvtv.data.backup.backupUsbDirs(context)
             if (next == "usb" && drives.isEmpty()) vm.notice(context.getString(R.string.backup_no_usb))
             else { target = next; vm.backupTarget = next; listing = false; vm.cancelRestore()
                 if (next == "usb" && vm.backupUsbPath == null) vm.backupUsbPath = drives.first().path }
+        }
+        if (target == "drive") {
+            val connected by vm.driveConnected.collectAsState()
+            SettingRow(stringResource(R.string.backup_drive_status),
+                stringResource(if (connected) R.string.backup_drive_connected else R.string.backup_drive_not_connected), null) {}
+            if (!vm.driveClientConfigured) {
+                Text(stringResource(R.string.backup_drive_client_id_missing), fontSize = 13.sp,
+                    color = LocalTheme.current.colors.muted, modifier = Modifier.padding(bottom = 6.dp))
+            }
+            SettingRow(stringResource(if (connected) R.string.backup_drive_disconnect else R.string.backup_drive_connect),
+                stringResource(R.string.backup_drive_connect_expl), null,
+                enabled = connected || vm.driveClientConfigured) {
+                if (connected) vm.disconnectDrive() else driveLoginOpen = true
+            }
+            if (driveLoginOpen) DriveLoginDialog(vm) { driveLoginOpen = false }
         }
         if (target == "usb") org.imdtv.iptvtv.data.backup.backupUsbDirs(context).forEach { drive ->
             SettingRow(drive.path, if (vm.backupUsbPath == drive.path) "OK" else "", null) { vm.backupUsbPath = drive.path; listing = false }
@@ -99,6 +131,52 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () ->
             if (files.isEmpty() && status == null) Text(stringResource(R.string.set_b_no_backups), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
             SettingRow(stringResource(R.string.set_b_browse_backup), stringResource(R.string.set_b_browse_backup_expl), "›") { park(); browsing = BrowseMode.RESTORE }
         }
+    }
+}
+
+@Composable
+private fun DriveLoginDialog(vm: SettingsViewModel, onClose: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    var deviceCode by remember { mutableStateOf<org.imdtv.iptvtv.data.backup.DriveDeviceCode?>(null) }
+    var qr by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try {
+            val code = vm.requestDriveDeviceCode()
+            deviceCode = code
+            val verificationUri = android.net.Uri.parse(code.verificationUrl)
+            val qrUrl = if (verificationUri.getQueryParameter("user_code").isNullOrBlank()) {
+                verificationUri.buildUpon().appendQueryParameter("user_code", code.userCode).build().toString()
+            } else code.verificationUrl
+            qr = withContext(Dispatchers.Default) { qrImage(qrUrl) }
+            vm.pollDriveDeviceCode(code)
+            onClose()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
+    }
+    MenuFrame(stringResource(R.string.backup_drive_login_title), onDismiss = onClose) { first ->
+        val image = qr
+        if (image != null) {
+            Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                Image(image, contentDescription = stringResource(R.string.backup_drive),
+                    filterQuality = FilterQuality.None,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color.White).padding(12.dp).size(200.dp))
+            }
+        }
+        Text(stringResource(R.string.backup_drive_open_device), fontSize = 16.sp, color = colors.text,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+        deviceCode?.let {
+            Text(stringResource(R.string.backup_drive_user_code, it.userCode), fontSize = 30.sp,
+                fontWeight = FontWeight.Bold, color = colors.text, textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+        }
+        Text(stringResource(if (failed) R.string.backup_drive_login_error else R.string.backup_drive_waiting),
+            fontSize = 14.sp, color = if (failed) colors.accent else colors.muted,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
+        MenuItem(stringResource(R.string.set_b_cancel), Modifier.focusRequester(first), onClick = onClose)
     }
 }
 

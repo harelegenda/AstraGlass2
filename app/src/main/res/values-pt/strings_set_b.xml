@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">%1$d definições restauradas, %2$d inexistentes ignoradas. Servidores multimédia: %3$d restaurados, %4$d por ligar (autenticação necessária). Não restaurados: %5$s</string>
     <string name="set_b_media_servers_connect">Ligar servidores multimédia</string>
     <string name="set_b_media_servers_connect_expl">%1$d servidores restaurados requerem autenticação. Abra as definições dos servidores multimédia para os ligar.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Ligação</string>
+    <string name="backup_drive_connected">Ligado</string>
+    <string name="backup_drive_not_connected">Desligado</string>
+    <string name="backup_drive_disconnect">Desligar o Google Drive</string>
+    <string name="backup_drive_connect">Ligar ao Google Drive</string>
+    <string name="backup_drive_client_id_missing">O início de sessão do Google Drive não está configurado. Adicione GOOGLE_DRIVE_CLIENT_ID a local.properties ou a uma propriedade Gradle.</string>
+    <string name="backup_drive_connect_expl">Leia o código QR e introduza o código abaixo.</string>
+    <string name="backup_drive_login_title">Ligar ao Google Drive</string>
+    <string name="backup_drive_open_device">No telemóvel, abra google.com/device</string>
+    <string name="backup_drive_user_code">Código: %1$s</string>
+    <string name="backup_drive_login_error">Não foi possível iniciar sessão no Google Drive. Feche este diálogo e tente novamente.</string>
+    <string name="backup_drive_waiting">A aguardar confirmação no telemóvel…</string>
 </resources>

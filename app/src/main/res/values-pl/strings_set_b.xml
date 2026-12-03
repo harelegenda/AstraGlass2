@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">Przywrócono ustawienia: %1$d; pominięto nieistniejące: %2$d. Serwery multimediów: przywrócono %3$d, do połączenia i zalogowania: %4$d. Nie przywrócono: %5$s</string>
     <string name="set_b_media_servers_connect">Połącz serwery multimediów</string>
     <string name="set_b_media_servers_connect_expl">%1$d przywróconych serwerów wymaga logowania. Otwórz ustawienia serwerów multimediów, aby je połączyć.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Połączenie</string>
+    <string name="backup_drive_connected">Połączono</string>
+    <string name="backup_drive_not_connected">Nie połączono</string>
+    <string name="backup_drive_disconnect">Rozłącz Google Drive</string>
+    <string name="backup_drive_connect">Połącz z Google Drive</string>
+    <string name="backup_drive_client_id_missing">Logowanie do Google Drive nie jest skonfigurowane. Dodaj GOOGLE_DRIVE_CLIENT_ID do local.properties lub właściwości Gradle.</string>
+    <string name="backup_drive_connect_expl">Zeskanuj kod QR, a następnie wpisz poniższy kod.</string>
+    <string name="backup_drive_login_title">Połącz Google Drive</string>
+    <string name="backup_drive_open_device">Otwórz google.com/device na telefonie</string>
+    <string name="backup_drive_user_code">Kod: %1$s</string>
+    <string name="backup_drive_login_error">Logowanie do Google Drive nie powiodło się. Zamknij okno i spróbuj ponownie.</string>
+    <string name="backup_drive_waiting">Oczekiwanie na potwierdzenie na telefonie…</string>
 </resources>

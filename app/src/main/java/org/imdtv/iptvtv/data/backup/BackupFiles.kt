@@ -8,6 +8,13 @@ import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.data.files.SharedFile
 import org.imdtv.iptvtv.recording.SmbSettings
 import org.imdtv.iptvtv.recording.SmbStore
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -68,6 +75,105 @@ class SmbBackupStorage(private val settings: SmbSettings) : BackupStorage {
     override suspend fun list() = withContext(Dispatchers.IO) { store.listBackups() }
     override suspend fun read(file: SharedFile) = withContext(Dispatchers.IO) { store.readBackup(file.uri.toString()) }
 }
+
+class DriveBackupStorage(private val http: OkHttpClient, private val oauth: DriveOAuth) : BackupStorage {
+    override suspend fun save(json: String): SharedFile =
+        save(backupFileName(LocalDate.now()), json.toByteArray(Charsets.UTF_8))
+
+    suspend fun save(name: String, bytes: ByteArray): SharedFile = withContext(Dispatchers.IO) {
+        require(isBackupName(name)) { "Invalid backup filename" }
+        if (bytes.size > MAX_BACKUP_BYTES) throw IOException("Backup exceeds size limit")
+        val metadata = JSONObject().put("name", name).put("mimeType", "application/json")
+            .toString().toRequestBody(JSON_MEDIA_TYPE)
+        val related = MultipartBody.Builder()
+            .setType("multipart/related".toMediaType())
+            .addPart(metadata)
+            .addPart(bytes.toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        val request = authorizedRequest(UPLOAD_URL).post(related).build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Google Drive upload failed (HTTP ${response.code})")
+            val result = parseDriveJson(response.body?.string().orEmpty())
+            val id = result.optString("id")
+            if (id.isBlank()) throw IOException("Google Drive returned no file ID")
+            SharedFile(
+                result.optString("name").ifBlank { name },
+                driveUri(id),
+                "Google Drive",
+                result.optString("size").toLongOrNull() ?: bytes.size.toLong()
+            )
+        }
+    }
+
+    override suspend fun list(): List<SharedFile> = withContext(Dispatchers.IO) {
+        val results = mutableListOf<SharedFile>()
+        var pageToken: String? = null
+        do {
+            val url = FILES_URL.toHttpUrl().newBuilder()
+                .addQueryParameter("q", "trashed = false and name contains 'iptv-backup-'")
+                .addQueryParameter("pageSize", "1000")
+                .addQueryParameter("orderBy", "modifiedTime desc")
+                .addQueryParameter("fields", "nextPageToken,files(id,name,size,modifiedTime)")
+                .apply { pageToken?.let { addQueryParameter("pageToken", it) } }
+                .build()
+            val request = authorizedRequest(url.toString()).get().build()
+            http.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Google Drive listing failed (HTTP ${response.code})")
+                val payload = parseDriveJson(response.body?.string().orEmpty())
+                val files = payload.optJSONArray("files")
+                if (files != null) for (index in 0 until files.length()) {
+                    val item = files.optJSONObject(index) ?: continue
+                    val name = item.optString("name")
+                    val id = item.optString("id")
+                    if (isBackupName(name) && id.isNotBlank()) {
+                        results += SharedFile(
+                            name, driveUri(id), "Google Drive",
+                            item.optString("size").toLongOrNull() ?: 0L
+                        )
+                    }
+                }
+                pageToken = payload.optString("nextPageToken").takeIf { it.isNotBlank() }
+            }
+        } while (pageToken != null)
+        results
+    }
+
+    override suspend fun read(file: SharedFile): String = withContext(Dispatchers.IO) {
+        if (file.size > MAX_BACKUP_BYTES) throw IOException("Backup exceeds size limit")
+        val fileId = file.uri.host?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Invalid Google Drive backup URI")
+        if (!fileId.matches(Regex("[A-Za-z0-9_-]+"))) throw IOException("Invalid Google Drive file ID")
+        val url = FILES_URL.toHttpUrl().newBuilder()
+            .addPathSegment(fileId)
+            .addQueryParameter("alt", "media")
+            .build()
+        val request = authorizedRequest(url.toString()).get().build()
+        http.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Google Drive download failed (HTTP ${response.code})")
+            val body = response.body ?: throw IOException("Google Drive returned an empty backup")
+            if (body.contentLength() > MAX_BACKUP_BYTES) throw IOException("Backup exceeds size limit")
+            body.byteStream().use(::readLimitedBackup)
+        }
+    }
+
+    private suspend fun authorizedRequest(url: String): Request.Builder =
+        Request.Builder().url(url).header("Authorization", "Bearer ${oauth.getValidAccessToken()}")
+
+    private fun driveUri(fileId: String) = android.net.Uri.Builder().scheme("gdrive").authority(fileId).build()
+
+    private fun parseDriveJson(text: String): JSONObject = try {
+        JSONObject(text)
+    } catch (e: Exception) {
+        throw IOException("Google Drive returned an invalid response", e)
+    }
+
+    private companion object {
+        const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
+        const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size"
+        val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    }
+}
+
 fun backupFilesIn(dir: File, label: String = dir.path): List<SharedFile> =
     (dir.listFiles() ?: throw IOException("Cannot list backup folder")).filter { it.isFile && isBackupName(it.name) }
         .map { SharedFile(it.name, Uri.fromFile(it), label, it.length(), it.lastModified()) }.sortedByDescending { it.modified }

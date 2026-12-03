@@ -10,7 +10,10 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+
+data class DriveStoredTokens(val refreshToken: String, val accessToken: String, val expiresAtMs: Long)
 
 /** AppSettings in the app's DataStore, alongside ProviderRepository's "active_provider_id". */
 class SettingsRepository(private val prefs: DataStore<Preferences>) {
@@ -113,6 +116,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val subtitlesOn = booleanPreferencesKey("subtitles_on")
     private val subtitleLanguage = stringPreferencesKey("subtitle_language")
     private val smbBackupFolder = stringPreferencesKey("smb_backup_folder")
+    private val driveRefreshToken = stringPreferencesKey("drive_refresh_token")
+    private val driveAccessToken = stringPreferencesKey("drive_access_token")
+    private val driveExpiresAt = stringPreferencesKey("drive_expires_at_ms")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val backupMediaServers = booleanPreferencesKey("backup_media_servers")
     private val recordingOn = booleanPreferencesKey("recording_on")
@@ -132,6 +138,35 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val timeshiftTarget = stringPreferencesKey("timeshift_target")
 
     val settings: Flow<AppSettings> = prefs.data.map { it.toSettings() }.distinctUntilChanged()
+    val driveConnected: Flow<Boolean> = prefs.data.map {
+        !org.imdtv.iptvtv.data.security.Secrets.decrypt(it[driveRefreshToken]).isNullOrEmpty()
+    }.distinctUntilChanged()
+
+    suspend fun driveTokens(): DriveStoredTokens? {
+        val values = prefs.data.first()
+        val refresh = org.imdtv.iptvtv.data.security.Secrets.decrypt(values[driveRefreshToken])
+        val access = org.imdtv.iptvtv.data.security.Secrets.decrypt(values[driveAccessToken])
+        val expires = org.imdtv.iptvtv.data.security.Secrets.decrypt(values[driveExpiresAt])?.toLongOrNull()
+        if (refresh.isNullOrEmpty() || access == null || expires == null) return null
+        return DriveStoredTokens(refresh, access, expires)
+    }
+
+    suspend fun saveDriveTokens(refreshToken: String, accessToken: String, expiresAtMs: Long) {
+        require(refreshToken.isNotBlank() && accessToken.isNotBlank())
+        prefs.edit {
+            it[driveRefreshToken] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(refreshToken)
+            it[driveAccessToken] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(accessToken)
+            it[driveExpiresAt] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(expiresAtMs.toString())
+        }
+    }
+
+    suspend fun disconnectDrive() {
+        prefs.edit {
+            it.remove(driveRefreshToken)
+            it.remove(driveAccessToken)
+            it.remove(driveExpiresAt)
+        }
+    }
 
     suspend fun update(change: (AppSettings) -> AppSettings) {
         prefs.edit { p -> p.write(change(p.toSettings()).clamped()) }

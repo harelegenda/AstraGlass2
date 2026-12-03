@@ -179,6 +179,10 @@ class AppContainer(context: Context) {
     val logos: LogoRepository by lazy { LogoRepository(db, http, logoDir) }
     val logoPack: LogoPackRepository by lazy { LogoPackRepository(db, logoDir) }
     val settings: SettingsRepository by lazy { SettingsRepository(prefs) }
+    val driveOAuth: org.imdtv.iptvtv.data.backup.DriveOAuth by lazy {
+        org.imdtv.iptvtv.data.backup.DriveOAuth(http, settings, BuildConfig.GOOGLE_DRIVE_CLIENT_ID,
+            BuildConfig.GOOGLE_DRIVE_CLIENT_SECRET)
+    }
     val parental by lazy { org.imdtv.iptvtv.data.parental.ParentalGate(settings) }
     val epgImporter: EpgImporter by lazy { EpgImporter(db, http, XmltvParser()) }
     val epgMatcher: EpgMatcher by lazy { EpgMatcher(db, settings = { settings.settings.first() }, ownUrls = { providerRepository.playlistGuideUrls(it) }) }
@@ -198,6 +202,7 @@ class AppContainer(context: Context) {
     fun backupStorage(target: String, usbPath: String? = null): org.imdtv.iptvtv.data.backup.BackupStorage {
         val context = appContext
         return when (target) {
+            "drive" -> driveBackupStorage()
             "usb" -> {
                 val dir = org.imdtv.iptvtv.data.backup.backupUsbDirs(context).firstOrNull { it.path == usbPath }
                     ?: throw java.io.IOException("USB storage unavailable")
@@ -208,6 +213,8 @@ class AppContainer(context: Context) {
             else -> org.imdtv.iptvtv.data.backup.LocalBackupStorage(java.io.File(context.filesDir, "backups"))
         }
     }
+
+    fun driveBackupStorage() = org.imdtv.iptvtv.data.backup.DriveBackupStorage(http, driveOAuth)
 
     val backup: org.imdtv.iptvtv.data.backup.BackupRepository by lazy {
         org.imdtv.iptvtv.data.backup.BackupRepository(db, settings, providerRepository)

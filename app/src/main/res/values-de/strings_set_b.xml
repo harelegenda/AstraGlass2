@@ -425,4 +425,17 @@
     <string name="set_b_restored_failed_media_servers">%1$d Einstellungen wiederhergestellt, %2$d nicht mehr vorhandene übersprungen. Medienserver: %3$d übernommen, %4$d müssen verbunden werden (Anmeldung erforderlich). Nicht wiederhergestellt: %5$s</string>
     <string name="set_b_media_servers_connect">Medienserver verbinden</string>
     <string name="set_b_media_servers_connect_expl">%1$d wiederhergestellte Server erfordern eine Anmeldung. Öffne die Medienserver-Einstellungen, um sie zu verbinden.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Verbindung</string>
+    <string name="backup_drive_connected">Verbunden</string>
+    <string name="backup_drive_not_connected">Nicht verbunden</string>
+    <string name="backup_drive_disconnect">Google Drive trennen</string>
+    <string name="backup_drive_connect">Mit Google Drive verbinden</string>
+    <string name="backup_drive_client_id_missing">Die Google-Drive-Anmeldung ist nicht konfiguriert. Füge GOOGLE_DRIVE_CLIENT_ID zu local.properties oder als Gradle-Property hinzu.</string>
+    <string name="backup_drive_connect_expl">Scanne den QR-Code und gib anschließend den Code unten ein.</string>
+    <string name="backup_drive_login_title">Google Drive verbinden</string>
+    <string name="backup_drive_open_device">Öffne auf deinem Smartphone google.com/device</string>
+    <string name="backup_drive_user_code">Code: %1$s</string>
+    <string name="backup_drive_login_error">Die Anmeldung bei Google Drive ist fehlgeschlagen. Schließe den Dialog und versuche es erneut.</string>
+    <string name="backup_drive_waiting">Warte auf Bestätigung auf dem Smartphone…</string>
 </resources>

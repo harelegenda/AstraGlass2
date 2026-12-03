@@ -427,4 +427,17 @@
     <string name="set_b_restored_failed_media_servers">Vraćeno postavki: %1$d; preskočeno nepostojećih: %2$d. Medijski serveri: vraćeno %3$d, čeka povezivanje/prijavu %4$d. Nije vraćeno: %5$s</string>
     <string name="set_b_media_servers_connect">Poveži medijske servere</string>
     <string name="set_b_media_servers_connect_expl">%1$d vraćenih servera zahteva prijavu. Otvorite postavke medijskih servera da biste ih povezali.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Veza</string>
+    <string name="backup_drive_connected">Povezano</string>
+    <string name="backup_drive_not_connected">Nije povezano</string>
+    <string name="backup_drive_disconnect">Prekini vezu s Google Driveom</string>
+    <string name="backup_drive_connect">Poveži Google Drive</string>
+    <string name="backup_drive_client_id_missing">Prijava na Google Drive nije podešena. Dodaj GOOGLE_DRIVE_CLIENT_ID u local.properties ili Gradle postavku.</string>
+    <string name="backup_drive_connect_expl">Skeniraj QR kod, a zatim unesi kod ispod.</string>
+    <string name="backup_drive_login_title">Poveži Google Drive</string>
+    <string name="backup_drive_open_device">Na telefonu otvori google.com/device</string>
+    <string name="backup_drive_user_code">Kod: %1$s</string>
+    <string name="backup_drive_login_error">Prijava na Google Drive nije uspjela. Zatvori ovaj dijalog i pokušaj ponovo.</string>
+    <string name="backup_drive_waiting">Čekanje potvrde na telefonu…</string>
 </resources>

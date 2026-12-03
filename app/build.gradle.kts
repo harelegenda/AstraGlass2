@@ -21,6 +21,20 @@ android {
         targetSdk = 35
         versionCode = 19
         versionName = "0.9.3"
+        val localProps = Properties().apply {
+            val localFile = rootProject.file("local.properties")
+            if (localFile.isFile) localFile.inputStream().use(::load)
+        }
+        fun configuredValue(name: String): String =
+            providers.gradleProperty(name).orElse(localProps.getProperty(name, "")).get()
+                .also { require(it.none { ch -> ch == '\r' || ch == '\n' }) { "Invalid $name" } }
+        fun buildConfigString(value: String) = "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+
+        val driveClientId = configuredValue("GOOGLE_DRIVE_CLIENT_ID")
+        val driveClientSecret = configuredValue("GOOGLE_DRIVE_CLIENT_SECRET")
+        buildConfigField("String", "GOOGLE_DRIVE_CLIENT_ID", buildConfigString(driveClientId))
+        buildConfigField("String", "GOOGLE_DRIVE_CLIENT_SECRET", buildConfigString(driveClientSecret))
+
         val tmdbToken = providers.gradleProperty("TMDB_API_TOKEN").orElse("").get()
         buildConfigField("String", "TMDB_API_TOKEN", "\"${tmdbToken.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         val goalApiKey = providers.gradleProperty("GOAL_API_KEY").orElse("").get()

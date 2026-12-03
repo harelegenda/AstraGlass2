@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">%1$d instellingen hersteld, %2$d niet meer bestaande overgeslagen. Mediaservers: %3$d hersteld, %4$d moeten nog worden verbonden (aanmelden vereist). Niet hersteld: %5$s</string>
     <string name="set_b_media_servers_connect">Mediaservers verbinden</string>
     <string name="set_b_media_servers_connect_expl">%1$d herstelde servers vereisen aanmelding. Open de mediaserverinstellingen om ze te verbinden.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Verbinding</string>
+    <string name="backup_drive_connected">Verbonden</string>
+    <string name="backup_drive_not_connected">Niet verbonden</string>
+    <string name="backup_drive_disconnect">Verbinding met Google Drive verbreken</string>
+    <string name="backup_drive_connect">Verbinden met Google Drive</string>
+    <string name="backup_drive_client_id_missing">Inloggen bij Google Drive is niet ingesteld. Voeg GOOGLE_DRIVE_CLIENT_ID toe aan local.properties of een Gradle-eigenschap.</string>
+    <string name="backup_drive_connect_expl">Scan de QR-code en voer daarna de code hieronder in.</string>
+    <string name="backup_drive_login_title">Google Drive verbinden</string>
+    <string name="backup_drive_open_device">Open google.com/device op je telefoon</string>
+    <string name="backup_drive_user_code">Code: %1$s</string>
+    <string name="backup_drive_login_error">Inloggen bij Google Drive is mislukt. Sluit dit venster en probeer het opnieuw.</string>
+    <string name="backup_drive_waiting">Wachten op bevestiging op je telefoon…</string>
 </resources>

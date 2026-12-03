@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">%1$d ayar geri yüklendi, artık mevcut olmayan %2$d öğe atlandı. Medya sunucuları: %3$d geri yüklendi, %4$d bağlantı ve oturum açma bekliyor. Geri yüklenemedi: %5$s</string>
     <string name="set_b_media_servers_connect">Medya sunucularını bağla</string>
     <string name="set_b_media_servers_connect_expl">Geri yüklenen %1$d sunucuda oturum açılması gerekiyor. Bağlamak için medya sunucusu ayarlarını açın.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Bağlantı</string>
+    <string name="backup_drive_connected">Bağlandı</string>
+    <string name="backup_drive_not_connected">Bağlı değil</string>
+    <string name="backup_drive_disconnect">Google Drive bağlantısını kes</string>
+    <string name="backup_drive_connect">Google Drive’a bağlan</string>
+    <string name="backup_drive_client_id_missing">Google Drive oturum açma ayarlanmamış. GOOGLE_DRIVE_CLIENT_ID değerini local.properties dosyasına veya Gradle özelliği olarak ekleyin.</string>
+    <string name="backup_drive_connect_expl">QR kodunu tarayın, ardından aşağıdaki kodu girin.</string>
+    <string name="backup_drive_login_title">Google Drive’a bağlan</string>
+    <string name="backup_drive_open_device">Telefonunuzda google.com/device adresini açın</string>
+    <string name="backup_drive_user_code">Kod: %1$s</string>
+    <string name="backup_drive_login_error">Google Drive oturumu açılamadı. Bu iletişim kutusunu kapatıp tekrar deneyin.</string>
+    <string name="backup_drive_waiting">Telefonda onay bekleniyor…</string>
 </resources>

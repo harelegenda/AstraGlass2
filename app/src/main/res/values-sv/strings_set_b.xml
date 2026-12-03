@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">%1$d inställningar återställdes, %2$d som inte längre finns hoppades över. Medieservrar: %3$d återställda, %4$d behöver anslutas och loggas in. Återställdes inte: %5$s</string>
     <string name="set_b_media_servers_connect">Anslut medieservrar</string>
     <string name="set_b_media_servers_connect_expl">%1$d återställda servrar kräver inloggning. Öppna medieserverinställningarna för att ansluta dem.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Anslutning</string>
+    <string name="backup_drive_connected">Ansluten</string>
+    <string name="backup_drive_not_connected">Inte ansluten</string>
+    <string name="backup_drive_disconnect">Koppla från Google Drive</string>
+    <string name="backup_drive_connect">Anslut till Google Drive</string>
+    <string name="backup_drive_client_id_missing">Inloggning till Google Drive är inte konfigurerad. Lägg till GOOGLE_DRIVE_CLIENT_ID i local.properties eller som en Gradle-egenskap.</string>
+    <string name="backup_drive_connect_expl">Skanna QR-koden och ange sedan koden nedan.</string>
+    <string name="backup_drive_login_title">Anslut Google Drive</string>
+    <string name="backup_drive_open_device">Öppna google.com/device på telefonen</string>
+    <string name="backup_drive_user_code">Kod: %1$s</string>
+    <string name="backup_drive_login_error">Det gick inte att logga in på Google Drive. Stäng dialogrutan och försök igen.</string>
+    <string name="backup_drive_waiting">Väntar på bekräftelse på telefonen…</string>
 </resources>

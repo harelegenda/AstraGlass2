@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">Ripristinate %1$d impostazioni, ignorate %2$d non più esistenti. Server multimediali: %3$d ripristinati, %4$d da connettere (accesso richiesto). Non ripristinati: %5$s</string>
     <string name="set_b_media_servers_connect">Connetti i server multimediali</string>
     <string name="set_b_media_servers_connect_expl">%1$d server ripristinati richiedono l’accesso. Apri le impostazioni dei server multimediali per connetterli.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Connessione</string>
+    <string name="backup_drive_connected">Connesso</string>
+    <string name="backup_drive_not_connected">Non connesso</string>
+    <string name="backup_drive_disconnect">Disconnetti Google Drive</string>
+    <string name="backup_drive_connect">Connetti Google Drive</string>
+    <string name="backup_drive_client_id_missing">L’accesso a Google Drive non è configurato. Aggiungi GOOGLE_DRIVE_CLIENT_ID a local.properties o a una proprietà Gradle.</string>
+    <string name="backup_drive_connect_expl">Scansiona il codice QR, poi inserisci il codice qui sotto.</string>
+    <string name="backup_drive_login_title">Connetti Google Drive</string>
+    <string name="backup_drive_open_device">Sul telefono, apri google.com/device</string>
+    <string name="backup_drive_user_code">Codice: %1$s</string>
+    <string name="backup_drive_login_error">Accesso a Google Drive non riuscito. Chiudi questa finestra e riprova.</string>
+    <string name="backup_drive_waiting">In attesa di conferma sul telefono…</string>
 </resources>

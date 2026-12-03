@@ -426,4 +426,17 @@
     <string name="set_b_restored_failed_media_servers">Restored %1$d settings, skipped %2$d that no longer exist. Media servers: %3$d restored, %4$d need sign-in. Not restored: %5$s</string>
     <string name="set_b_media_servers_connect">Connect media servers</string>
     <string name="set_b_media_servers_connect_expl">%1$d restored server(s) need sign-in. Open Media servers settings to connect them.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Connection</string>
+    <string name="backup_drive_connected">Connected</string>
+    <string name="backup_drive_not_connected">Not connected</string>
+    <string name="backup_drive_disconnect">Disconnect from Google Drive</string>
+    <string name="backup_drive_connect">Connect to Google Drive</string>
+    <string name="backup_drive_client_id_missing">Google Drive sign-in is not configured. Add GOOGLE_DRIVE_CLIENT_ID to local.properties or a Gradle property.</string>
+    <string name="backup_drive_connect_expl">Scan the QR code, then enter the code below.</string>
+    <string name="backup_drive_login_title">Connect Google Drive</string>
+    <string name="backup_drive_open_device">On your phone, open google.com/device</string>
+    <string name="backup_drive_user_code">Code: %1$s</string>
+    <string name="backup_drive_login_error">Google Drive sign-in failed. Close this dialog and try again.</string>
+    <string name="backup_drive_waiting">Waiting for confirmation on your phone…</string>
 </resources>

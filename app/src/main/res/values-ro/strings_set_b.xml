@@ -377,4 +377,17 @@
     <string name="set_b_restored_failed_media_servers">%1$d setări restaurate, %2$d inexistente omise. Servere media: %3$d restaurate, %4$d necesită conectare și autentificare. Nerestaurate: %5$s</string>
     <string name="set_b_media_servers_connect">Conectează serverele media</string>
     <string name="set_b_media_servers_connect_expl">%1$d servere restaurate necesită autentificare. Deschide setările serverelor media pentru a le conecta.</string>
+    <string name="backup_drive">Google Drive</string>
+    <string name="backup_drive_status">Conexiune</string>
+    <string name="backup_drive_connected">Conectat</string>
+    <string name="backup_drive_not_connected">Neconectat</string>
+    <string name="backup_drive_disconnect">Deconectează Google Drive</string>
+    <string name="backup_drive_connect">Conectează Google Drive</string>
+    <string name="backup_drive_client_id_missing">Conectarea la Google Drive nu este configurată. Adaugă GOOGLE_DRIVE_CLIENT_ID în local.properties sau ca proprietate Gradle.</string>
+    <string name="backup_drive_connect_expl">Scanează codul QR, apoi introdu codul de mai jos.</string>
+    <string name="backup_drive_login_title">Conectare Google Drive</string>
+    <string name="backup_drive_open_device">Deschide google.com/device pe telefon</string>
+    <string name="backup_drive_user_code">Cod: %1$s</string>
+    <string name="backup_drive_login_error">Conectarea la Google Drive a eșuat. Închide acest dialog și încearcă din nou.</string>
+    <string name="backup_drive_waiting">Se așteaptă confirmarea pe telefon…</string>
 </resources>

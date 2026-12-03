@@ -74,6 +74,12 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     private val categoryRepo = CategoryRepository(c.db)
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val driveConnected: StateFlow<Boolean> = c.driveOAuth.connected.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val driveClientConfigured get() = org.imdtv.iptvtv.BuildConfig.GOOGLE_DRIVE_CLIENT_ID.isNotBlank()
+
+    suspend fun requestDriveDeviceCode() = c.driveOAuth.requestDeviceCode()
+    suspend fun pollDriveDeviceCode(code: org.imdtv.iptvtv.data.backup.DriveDeviceCode) = c.driveOAuth.pollForToken(code)
+    fun disconnectDrive() { viewModelScope.launch { c.driveOAuth.disconnect() } }
 
     val metadataCacheBytes get() = c.metadataCache.bytes
     val metadataCacheStatus = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
@@ -471,7 +477,11 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         pendingRestore.value = null
         viewModelScope.launch {
             try {
-                val text = if (f.uri.scheme == "smb") backupStorage().read(f) else readBackup(getApplication(), f.uri)
+                val text = when (f.uri.scheme) {
+                    "smb" -> backupStorage().read(f)
+                    "gdrive" -> c.driveBackupStorage().read(f)
+                    else -> readBackup(getApplication(), f.uri)
+                }
                 pendingRestore.value = kotlinx.coroutines.withContext(Dispatchers.Default) { decodeBackup(text) }
                 backupStatus.value = null
             } catch (e: BackupException) {
