@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraGlass2 IPTV logo"></a>
 </p>
 
@@ -18,6 +18,9 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 > AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
 ## New in 0.9.5
+
+- **Multi-Watch (Grid & Picture-in-Picture):** watch up to 4 live channels simultaneously in a 2×2 grid or Picture-in-Picture layout, swap the main stream without restarting playback, keep audio focused exclusively on the active tile, and launch directly from the Live TV OSD **Multiview** pill, channel menu, or D-pad key mapping.
+- **Xtream account status & global EPG time offset:** view subscription status, expiration date, and active/max connections directly in Xtream playlist settings, plus configure a single global EPG time offset (-12h to +12h) across all guides at once.
 
 - **SportsHub live match switching:** live-sport badges appear on channels and matching TV Guide programme cells. The Live TV OSD's **Live matches now** switcher shows the score and match minute/status and switches to the selected channel in one click.
 - **Improved Live TV OSD and EPG reading:** a compact, two-row glass-pill action bar focuses directly on **Start from beginning** for catch-up channels. The channel/programme info card has a high-contrast, theme-adapted background. The 15-second `INFO_READ_OSD` mode shows the full, scrollable EPG description and can be assigned to D-pad Right or another D-pad button.
