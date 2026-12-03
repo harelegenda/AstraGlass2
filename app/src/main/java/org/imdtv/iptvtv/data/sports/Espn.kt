@@ -732,6 +732,8 @@ fun gameMatch(text: String, home: Side, away: Side): Int? {
 // --- Network + cache. ---
 
 private val DAY = DateTimeFormatter.BASIC_ISO_DATE
+private const val ESPN_API = "https://site.api.espn.com"
+private const val ESPN_WEB = "https://site.web.api.espn.com"
 private const val SDB = "https://www.thesportsdb.com/api/v1/json/123"
 private val USER_AGENT = "IMD TV/${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} (Android; +https://github.com/majorleeevil/imd-tv)"
 
@@ -766,7 +768,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     private val espnLimit = RequestLimit(max = Int.MAX_VALUE)
     /** When the leagues left out by TheSportsDB's limit can be asked for; in the past = none were. */
     val limitedUntil: Long get() = sdbLimit.until
-    private val site = "https://site.api.espn.com/apis/site/v2/sports"
+    private val site = "$ESPN_WEB/apis/site/v2/sports"
 
     /** The URL's body, cached per URL; on failure the last good copy (stale), else the error. */
     /** [cacheOnly]: the last saved answer (stale), no network; throws when there is none. */
@@ -781,7 +783,10 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             val limit = if (sdb) sdbLimit else espnLimit.takeIf { ".espn.com/" in url }
             if (limit?.take(System.currentTimeMillis()) == false) throw java.io.IOException("request limit")
             // #58: say who is asking, honestly, rather than pass as a browser.
-            val body = http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use { r ->
+            fun ask(u: String) = http.newCall(Request.Builder().url(u).header("User-Agent", USER_AGENT).build()).execute()
+            // 3 Dec 2026: ESPN's site.api host refuses VPN addresses (403); site.web.api serves the same answers. Either host refusing tries the other.
+            val other = when { url.startsWith(ESPN_WEB) -> ESPN_API + url.removePrefix(ESPN_WEB); url.startsWith(ESPN_API) -> ESPN_WEB + url.removePrefix(ESPN_API); else -> null }
+            val body = ask(url).let { r -> if (r.code == 403 && other != null) { r.close(); ask(other) } else r }.use { r ->
                 if (r.code == 429 || r.code == 403 && !sdb) limit?.refused(System.currentTimeMillis(), r.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 600) ?: 120)
                 if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
                 r.body!!.string()
@@ -815,7 +820,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
                     if (l.sport == Sport.CRICKET && day > LocalDate.now()) (-1L..1L).mapNotNull { d ->
                         runCatching { get("https://site.web.api.espn.com/apis/site/v2/sports/cricket/scorepanel?dates=${DAY.format(day.plusDays(d))}", cacheOnly, 30 * 60_000L) }.getOrNull()
                     }.let { fs -> Fetched(fs.flatMap { parseCricketPanel(it.value, l) }.filter { localDay(it.start, zone) == day }.distinctBy { it.id }, fs.minOf { it.updatedAt }, fs.any { it.stale }) }
-                    else if (l.sport == Sport.CRICKET) get("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge(l)).let { f ->
+                    else if (l.sport == Sport.CRICKET) get("$ESPN_WEB/apis/personalized/v2/scoreboard/header?sport=cricket&region=gb", cacheOnly, maxAge(l)).let { f ->
                         Fetched(parseCricket(f.value, l).filter { cricketOn(it, day, LocalDate.now(), java.time.ZoneId.systemDefault()) }, f.updatedAt, f.stale)
                     } else if (l.sport == Sport.F1) get("$site/${l.sport.path}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge(l)).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
@@ -876,7 +881,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     suspend fun match(g: Game): Fetched<Match> = get("$site/${g.league.sport.path}/${g.series ?: g.league.slug}/summary?event=${g.id}").let { Fetched(parseSummary(it.value, g.league), it.updatedAt, it.stale) }
 
     suspend fun standings(l: League): Fetched<List<Table>> =
-        get("https://site.api.espn.com/apis/v2/sports/${l.sport.path}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
+        get("$ESPN_WEB/apis/v2/sports/${l.sport.path}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
 
     suspend fun teams(l: League): List<Side> =
         // shortcut: golfers and fighters can't be favourites yet (no ESPN team list); add an athlete picker if asked for.
