@@ -9,13 +9,20 @@
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
 AstraGlass2 IPTV plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
 > AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in 0.9.4
+
+- **Catch-up & restart controls:** filter channels by category or **All / Catch-up (N)**, spot highlighted catch-up and replay badges on channels and past EPG programmes, and use **Start from beginning** in the Live TV OSD.
+- **PVR comfort manager:** automatic `.json` sidecar metadata for local, USB and SMB/NAS recordings, matched against the catalog; D-pad sorting by newest, alphabetically or channel; recording details with EPG descriptions; and automatic resume with watched status.
+- **Expanded backup & restore:** Google Drive is a fourth backup destination, using a privacy-friendly OAuth 2.0 Device Flow with phone QR-code login and only the `drive.file` scope. Optionally back up Plex, Jellyfin, Emby, Stremio and SMB configurations—never credentials or tokens.
+- **VOD next-episode overlay:** focus moves to the overlay as soon as it appears, with one-click controls: `OK` or D-pad Right to start, D-pad Down or Back to close.
 
 ## New in 0.9.3
 
@@ -62,13 +69,14 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - Configurable guide retention, programme search, reminders and EPG recording actions.
 - Favourites, custom categories, hidden channels/categories, custom channel numbers and ordering.
 - Merge duplicate HD, 4K and RAW channels; choose logo sources and guide text sizing.
-- Provider-dependent catch-up and restart for supported Xtream/M3U channels.
+- Provider-dependent catch-up and restart for supported Xtream/M3U channels, with an **All / Catch-up (N)** quick filter, highlighted catch-up/replay badges and a **Start from beginning** action in the Live TV OSD.
 - HLS, DASH and MPEG-TS playback; supported M3U DRM configuration with ClearKey or Widevine.
 - Audio/subtitle selection where available, aspect-ratio controls and an optional player clock.
 
 ### Movies and series
 
 - Posters, film details, seasons, episodes, resume playback and Continue watching.
+- VOD next-episode overlay with immediate focus and one-click start (`OK` / D-pad Right) or close (D-pad Down / Back).
 - Category preview rails with **Show all › / Alle anzeigen ›** to browse the full category.
 - Sorting by playlist order, alphabetical order or recently added, plus search across playlists and media servers.
 - TMDB metadata lookup with language-aware fallbacks, including the streamlined Bosnian cascade.
@@ -107,6 +115,8 @@ Data comes from ESPN, OpenLigaDB (3. Liga), GOAL API (HNL/BiH), EuroLeague servi
 
 - Record immediately or schedule from the EPG.
 - Save to internal storage, USB storage or an SMB network share.
+- Automatic `.json` sidecar metadata for local, USB and SMB/NAS recordings, matched against the catalog.
+- Sort recordings with the D-pad by newest first, alphabetically or channel; open details with the EPG description, resume automatically and track watched status.
 - Browse SMB folders, including compatible FRITZ!NAS shares, from recording settings.
 - Configure early starts, late finishes and keeping the box awake.
 - Recording runs in an Android foreground service while the app UI is in the background, with recovery of unfinished recordings when the service resumes.
@@ -124,14 +134,15 @@ Local and USB recordings use the app's storage and are removed on uninstall; rec
 
 Stremio plays direct HTTP/HTTPS streams only; there is no torrent engine or stream picker. The first direct link in add-on order is used. Each catalog is capped at 500 titles, and Continue watching covers titles in the selected catalogs.
 
-Media-server connections are excluded from backup files and must be added again after restore. Initial imports of large libraries can take time.
+Media-server configurations can optionally be included in backups; credentials and tokens are never included. Initial imports of large libraries can take time.
 
 ### Setup, protection and sync
 
 - Add or edit a playlist from a phone using the TV's QR form.
 - Remote playlist setup through **[astraflow.stream/upload](https://astraflow.stream/upload)** using the device ID and device key shown on the TV.
 - PIN parental controls with a backup word, rating/category/channel locks and configurable unlock duration.
-- Backup and restore using device storage, USB drives or SMB/NAS shares, without exporting playlist login credentials.
+- Backup and restore using device storage, USB drives, SMB/NAS shares or Google Drive. Google Drive uses an OAuth 2.0 Device Flow with QR-code login and only the `drive.file` scope. Playlist login credentials are never exported.
+- Optionally include Plex, Jellyfin, Emby, Stremio and SMB media-server configurations in backups, strictly without credentials or tokens.
 - Master-/follower-sync between boxes on your home network, including playlists, credentials and settings after pairing.
 - Optional startup when the TV box starts.
 - Built-in GitHub in-app updater: check for releases and install APK updates from within the app.
@@ -150,7 +161,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording; individual controls may differ in 0.9.0.
+Existing screenshots illustrate the guide, library browsing and recording; individual controls may differ in 0.9.4.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -207,7 +218,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.0 uses versionCode 16.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.4 uses versionCode 20.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
