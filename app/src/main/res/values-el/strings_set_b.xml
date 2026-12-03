@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Πίσω στα κανάλια που παρακολουθήσατε</string>
     <string name="set_b_dpad_watched_forward">Εμπρός στα κανάλια που παρακολουθήσατε</string>
     <string name="set_b_dpad_info">Επικάλυψη πληροφοριών</string>
+    <string name="set_b_dpad_info_read">Πληροφορίες προγράμματος (λειτουργία ανάγνωσης)</string>
     <string name="set_b_dpad_nothing">Τίποτα</string>
     <string name="set_b_recording">Εγγραφή</string>
     <string name="set_b_recording_expl">Εγγραφή live TV στη συσκευή, σε μονάδα USB ή σε κοινόχρηστο δίκτυο</string>

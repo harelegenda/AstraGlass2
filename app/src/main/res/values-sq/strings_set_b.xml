@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Prapa nëpër kanalet e parë</string>
     <string name="set_b_dpad_watched_forward">Përpara nëpër kanalet e parë</string>
     <string name="set_b_dpad_info">Mbivendosja e informacionit</string>
+    <string name="set_b_dpad_info_read">Informacioni i programit (modaliteti i leximit)</string>
     <string name="set_b_dpad_nothing">Asgjë</string>
     <string name="set_b_recording">Regjistrimi</string>
     <string name="set_b_recording_expl">Regjistroni TV live në pajisje, në një disk USB ose në një ndarje rrjeti</string>

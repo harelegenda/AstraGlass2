@@ -89,9 +89,9 @@ import org.imdtv.iptvtv.ui.live.TimeshiftOnlyOverlay
 
 private val OK = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
-private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY }
+private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY, INFO_READ_OSD }
 
-/** Full-screen playback. Live ([liveVm] set) adds the info overlay (OK opens, Back closes, 5s auto-hide) and Up/Down (or Left/Right) zapping. */
+/** Full-screen playback. Live ([liveVm] set) adds the info overlay and Up/Down (or Left/Right) zapping. */
 @Composable
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null,
@@ -234,12 +234,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var menuOpen by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     val leftHeld = remember { BooleanArray(1) }
+    var infoReadOpenedKey by remember { mutableStateOf<Key?>(null) }
+    var infoReadDismissKey by remember { mutableStateOf<Key?>(null) }
     BackHandler(enabled = overlayMode != LiveOverlayMode.HIDDEN) { overlayMode = LiveOverlayMode.HIDDEN }
     LaunchedEffect(overlayMode, lastKey, menuOpen, timeshift.isPaused, timeshift.isPreparing) {
         if (overlayMode != LiveOverlayMode.HIDDEN) {
             // A focused timeshift control must not keep running playback out of full screen.
             if (!menuOpen && !timeshift.isPaused && !timeshift.isPreparing) {
-                delay(5_000)
+                delay(if (overlayMode == LiveOverlayMode.INFO_READ_OSD) 15_000 else 5_000)
                 overlayMode = LiveOverlayMode.HIDDEN
             }
         } else if (live) { withFrameNanos { }; runCatching { keys.requestFocus() } }
@@ -283,6 +285,18 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 if (pillFocused && event.type == KeyEventType.KeyDown) introInteraction++
                 // Preview runs before child controls consume D-pad/OK, restarting the idle timer.
                 lastKey = System.nanoTime()
+                if (live && infoReadDismissKey == event.key) {
+                    if (event.type == KeyEventType.KeyUp) infoReadDismissKey = null
+                    return@onPreviewKeyEvent true
+                }
+                if (live && overlayMode == LiveOverlayMode.INFO_READ_OSD &&
+                    (event.key == Key.DirectionRight || event.key == infoReadOpenedKey || event.key == Key.Back)) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        overlayMode = LiveOverlayMode.HIDDEN
+                        infoReadDismissKey = event.key
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 val code = event.nativeKeyEvent.keyCode
                 if (live && (timeshift.isActive || timeshift.isPreparing) && code in setOf(
                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
@@ -399,6 +413,16 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (first) onGuide()
                     org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (first) onCategories()
                     org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first) overlayMode = LiveOverlayMode.NORMAL_OSD
+                    org.imdtv.iptvtv.data.settings.DpadAction.INFO_READ_OSD ->
+                        if (first && overlayMode == LiveOverlayMode.HIDDEN && !leftHeld[0]) {
+                            overlayMode = LiveOverlayMode.INFO_READ_OSD
+                            infoReadOpenedKey = when (k) {
+                                org.imdtv.iptvtv.data.settings.Dpad.UP -> Key.DirectionUp
+                                org.imdtv.iptvtv.data.settings.Dpad.DOWN -> Key.DirectionDown
+                                org.imdtv.iptvtv.data.settings.Dpad.LEFT -> Key.DirectionLeft
+                                org.imdtv.iptvtv.data.settings.Dpad.RIGHT -> Key.DirectionRight
+                            }
+                        }
                     org.imdtv.iptvtv.data.settings.DpadAction.SETTINGS -> if (first) onSettings()
                     else -> Unit
                 }
@@ -462,6 +486,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     onMenuOpen = { menuOpen = it },
                 )
                 LiveOverlayMode.TIMESHIFT_ONLY -> TimeshiftOnlyOverlay(player)
+                LiveOverlayMode.INFO_READ_OSD -> LiveOverlay(
+                    liveVm,
+                    onGuide = onGuide,
+                    onPick = { liveVm.switchTo(it); overlayMode = LiveOverlayMode.HIDDEN },
+                    onTimeshift = { overlayMode = LiveOverlayMode.TIMESHIFT_ONLY },
+                    onMenuOpen = { menuOpen = it },
+                    infoReadMode = true,
+                )
             }
         }
         if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)

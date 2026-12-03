@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Reculer dans les chaînes regardées</string>
     <string name="set_b_dpad_watched_forward">Avancer dans les chaînes regardées</string>
     <string name="set_b_dpad_info">Incrustation d\'infos</string>
+    <string name="set_b_dpad_info_read">Infos du programme (mode lecture)</string>
     <string name="set_b_dpad_nothing">Rien</string>
     <string name="set_b_recording">Enregistrement</string>
     <string name="set_b_recording_expl">Enregistrer la TV en direct sur le boîtier, un disque USB ou un partage réseau</string>

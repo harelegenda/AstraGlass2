@@ -59,6 +59,7 @@
     <string name="set_b_dpad_watched_back">Zurück durch gesehene Sender</string>
     <string name="set_b_dpad_watched_forward">Vor durch gesehene Sender</string>
     <string name="set_b_dpad_info">Info-Overlay</string>
+    <string name="set_b_dpad_info_read">Sendungsinfo (Lesemodus)</string>
     <string name="set_b_dpad_nothing">Nichts</string>
     <string name="set_b_recording">Aufnahme</string>
     <string name="set_b_recording_expl">Live-TV auf der Box, einem USB-Laufwerk oder einer Netzwerkfreigabe aufnehmen</string>

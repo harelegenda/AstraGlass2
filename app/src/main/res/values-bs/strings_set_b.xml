@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Nazad kroz gledane kanale</string>
     <string name="set_b_dpad_watched_forward">Naprijed kroz gledane kanale</string>
     <string name="set_b_dpad_info">Prikaz informacija</string>
+    <string name="set_b_dpad_info_read">Info o emisiji (čitanje)</string>
     <string name="set_b_dpad_nothing">Bez radnje</string>
     <string name="set_b_recording">Snimanje</string>
     <string name="set_b_recording_expl">Snimajte TV uživo na uređaj, USB ili mrežnu dijeljenu mapu</string>

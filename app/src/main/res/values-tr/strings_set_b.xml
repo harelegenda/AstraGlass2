@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">İzlenen kanallarda geri</string>
     <string name="set_b_dpad_watched_forward">İzlenen kanallarda ileri</string>
     <string name="set_b_dpad_info">Bilgi katmanı</string>
+    <string name="set_b_dpad_info_read">Program bilgisi (okuma modu)</string>
     <string name="set_b_dpad_nothing">Hiçbir şey</string>
     <string name="set_b_recording">Kayıt</string>
     <string name="set_b_recording_expl">Canlı TV\'yi kutuya, USB belleğe veya ağ paylaşımına kaydedin</string>

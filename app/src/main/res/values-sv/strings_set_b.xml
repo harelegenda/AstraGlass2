@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Bakåt bland sedda kanaler</string>
     <string name="set_b_dpad_watched_forward">Framåt bland sedda kanaler</string>
     <string name="set_b_dpad_info">Informationsöverlägg</string>
+    <string name="set_b_dpad_info_read">Programinformation (läsläge)</string>
     <string name="set_b_dpad_nothing">Ingenting</string>
     <string name="set_b_recording">Inspelning</string>
     <string name="set_b_recording_expl">Spela in live-tv till boxen, en USB-enhet eller en nätverksresurs</string>

@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Înapoi prin canalele vizionate</string>
     <string name="set_b_dpad_watched_forward">Înainte prin canalele vizionate</string>
     <string name="set_b_dpad_info">Suprapunere cu informații</string>
+    <string name="set_b_dpad_info_read">Informații despre program (mod de citire)</string>
     <string name="set_b_dpad_nothing">Nimic</string>
     <string name="set_b_recording">Înregistrare</string>
     <string name="set_b_recording_expl">Înregistrează TV live pe aparat, pe o unitate USB sau pe o resursă de rețea</string>

@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Wstecz po oglądanych kanałach</string>
     <string name="set_b_dpad_watched_forward">Naprzód po oglądanych kanałach</string>
     <string name="set_b_dpad_info">Nakładka informacyjna</string>
+    <string name="set_b_dpad_info_read">Informacje o programie (tryb czytania)</string>
     <string name="set_b_dpad_nothing">Nic</string>
     <string name="set_b_recording">Nagrywanie</string>
     <string name="set_b_recording_expl">Nagrywaj telewizję na żywo na dekoder, dysk USB lub udział sieciowy</string>

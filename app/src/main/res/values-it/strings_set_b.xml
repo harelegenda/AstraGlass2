@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Indietro nei canali guardati</string>
     <string name="set_b_dpad_watched_forward">Avanti nei canali guardati</string>
     <string name="set_b_dpad_info">Sovrimpressione informazioni</string>
+    <string name="set_b_dpad_info_read">Info programma (modalità lettura)</string>
     <string name="set_b_dpad_nothing">Niente</string>
     <string name="set_b_recording">Registrazione</string>
     <string name="set_b_recording_expl">Registra la TV live sul box, su un\'unità USB o su una condivisione di rete</string>

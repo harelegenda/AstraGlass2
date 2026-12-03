@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,6 +39,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +65,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,6 +78,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.ui.ChannelLogo
@@ -89,6 +97,7 @@ fun LiveOverlay(
     onPick: (ChannelEntity) -> Unit,
     onTimeshift: () -> Unit,
     onMenuOpen: (Boolean) -> Unit = {},
+    infoReadMode: Boolean = false,
 ) {
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
@@ -103,6 +112,7 @@ fun LiveOverlay(
     val timeshift by vm.player.timeshiftUiState.collectAsState()
     val settings by vm.settings.collectAsState()
     val liveSports by vm.liveSportsMatches.collectAsState()
+    val colors = LocalTheme.current.colors
     var quickSwitcherOpen by remember { mutableStateOf(false) }
     LaunchedEffect(vm) { vm.refreshLiveMatchesIfStale() }
     BackHandler(enabled = quickSwitcherOpen) { quickSwitcherOpen = false }
@@ -129,6 +139,9 @@ fun LiveOverlay(
         showTimeshift -> timeshiftActionFocus
         else -> settingsFocus
     }
+    val infoCardFocus = remember { FocusRequester() }
+    val descriptionScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
     var initialFocusSet by remember { mutableStateOf(false) }
     val menus = remember(vm) { GuideState(vm, 0, androidx.compose.foundation.lazy.LazyListState(), false, previews = false) }
     // The player menu opens above the Settings button, not mid-screen (#28).
@@ -147,26 +160,60 @@ fun LiveOverlay(
     val menuOpen = menus.menu != null
     LaunchedEffect(menuOpen) { onMenuOpen(menuOpen) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onMenuOpen(false) } }
-    LaunchedEffect(showRestart, showTimeshift) {
-        if (initialFocusSet) return@LaunchedEffect
+    LaunchedEffect(showRestart, showTimeshift, infoReadMode) {
+        if (initialFocusSet || infoReadMode) return@LaunchedEffect
         withFrameNanos { }
         runCatching { initialActionFocus.requestFocus() }
         initialFocusSet = true
     }
+    LaunchedEffect(infoReadMode) {
+        if (infoReadMode) {
+            withFrameNanos { }
+            runCatching { infoCardFocus.requestFocus() }
+        }
+    }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { overlayHeightPx = it.size.height }) {
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), .18f to Color.Transparent)))
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, .75f to Color(0xD9000000), 1f to Color(0xF2000000))))
-        Text(entry?.title.orEmpty(), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 28.dp))
+        if (!infoReadMode) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), .18f to Color.Transparent)))
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.45f to Color.Transparent, .75f to Color(0xD9000000), 1f to Color(0xF2000000))))
+            Text(entry?.title.orEmpty(), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
+                modifier = Modifier.align(Alignment.TopStart).padding(start = 48.dp, top = 28.dp))
+        }
         Text(clockTime(now), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 26.dp))
 
         Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = 64.dp)) {
-            // Liquid Glass: the info sits on smoked glass (spec §6A.6); other themes keep the plain scrim.
             val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
-            Row(if (liquid) Modifier.padding(horizontal = 36.dp).glass(RoundedCornerShape(14.dp), smoked = true).padding(12.dp)
-                else Modifier.padding(horizontal = 48.dp), verticalAlignment = Alignment.Top) {
+            val cardShape = RoundedCornerShape(14.dp)
+            val themeCardColor = lerp(colors.bg.first(), colors.cell, .18f).copy(alpha = 1f)
+            val cardBackground = (if (themeCardColor.luminance() > .35f) {
+                Color.Black.copy(alpha = .72f).compositeOver(themeCardColor)
+            } else themeCardColor).copy(alpha = .92f)
+            val cardModifier = Modifier
+                .padding(horizontal = if (liquid) 36.dp else 48.dp)
+                .clip(cardShape)
+                .background(cardBackground, cardShape)
+                .then(if (liquid) Modifier.glass(cardShape, smoked = true) else Modifier)
+                .border(1.dp, colors.accent.copy(alpha = .40f), cardShape)
+                .padding(12.dp)
+                .then(if (infoReadMode) Modifier
+                    .focusRequester(infoCardFocus)
+                    .focusable()
+                    .onPreviewKeyEvent { event ->
+                        if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                            (event.key == androidx.compose.ui.input.key.Key.DirectionUp ||
+                                event.key == androidx.compose.ui.input.key.Key.DirectionDown)) {
+                            val amount = if (event.key == androidx.compose.ui.input.key.Key.DirectionUp) -56 else 56
+                            scope.launch {
+                                descriptionScroll.scrollTo(
+                                    (descriptionScroll.value + amount).coerceIn(0, descriptionScroll.maxValue),
+                                )
+                            }
+                            true
+                        } else false
+                    } else Modifier)
+            Row(cardModifier, verticalAlignment = Alignment.Top) {
                 Box(Modifier.size(84.dp, 60.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
                     ChannelLogo(ch, logoSource, Modifier.fillMaxSize().padding(6.dp), fontSize = 18.sp)
                 }
@@ -192,9 +239,12 @@ fun LiveOverlay(
                                 modifier = Modifier.border(1.dp, Color(0xB3FFFFFF), RoundedCornerShape(3.dp)).padding(horizontal = 5.dp, vertical = 1.dp))
                         }
                     }
-                    cur?.desc?.let {
-                        Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = Color(0xFFDDE3F0), maxLines = if (plus) 2 else 3, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 6.dp).fillMaxWidth(.75f))
+                    cur?.desc?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, fontSize = 13.sp, lineHeight = 18.sp, color = Color(0xFFDDE3F0),
+                            maxLines = if (infoReadMode) Int.MAX_VALUE else if (plus) 2 else 3,
+                            overflow = if (infoReadMode) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp).fillMaxWidth(.75f)
+                                .then(if (infoReadMode) Modifier.heightIn(max = 260.dp).verticalScroll(descriptionScroll) else Modifier))
                     }
                     next?.let {
                         Text(stringResource(R.string.live_overlay_next, clockTime(it.start), it.title), fontSize = 13.sp, color = LocalTheme.current.colors.muted, maxLines = 1,
@@ -203,12 +253,12 @@ fun LiveOverlay(
                 }
             }
         }
-        if (!plus) Box(Modifier.align(Alignment.BottomStart)
+        if (!infoReadMode && !plus) Box(Modifier.align(Alignment.BottomStart)
             .padding(bottom = ROW_BOTTOM + ACTION_HEIGHT + (if (recents.isNotEmpty()) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 14.dp)
             .fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
             if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
         }
-        Column(
+        if (!infoReadMode) Column(
             Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = ROW_BOTTOM)
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(ACTION_SPACING),
@@ -281,7 +331,7 @@ fun LiveOverlay(
                 }
             }
         }
-        if (quickSwitcherOpen) {
+        if (!infoReadMode && quickSwitcherOpen) {
             LiveSportsQuickSwitcher(
                 matches = liveSports.matches,
                 onPick = { onPick(it) },

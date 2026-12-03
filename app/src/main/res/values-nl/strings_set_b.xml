@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Terug door bekeken zenders</string>
     <string name="set_b_dpad_watched_forward">Vooruit door bekeken zenders</string>
     <string name="set_b_dpad_info">Info-overlay</string>
+    <string name="set_b_dpad_info_read">Programma-informatie (leesmodus)</string>
     <string name="set_b_dpad_nothing">Niets</string>
     <string name="set_b_recording">Opnemen</string>
     <string name="set_b_recording_expl">Neem live tv op naar de box, een USB-schijf of een netwerkshare</string>

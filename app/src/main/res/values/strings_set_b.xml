@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Back through watched channels</string>
     <string name="set_b_dpad_watched_forward">Forward through watched channels</string>
     <string name="set_b_dpad_info">Info overlay</string>
+    <string name="set_b_dpad_info_read">Program info (Read mode)</string>
     <string name="set_b_dpad_nothing">Nothing</string>
     <string name="set_b_recording">Recording</string>
     <string name="set_b_recording_expl">Record live TV to the box, a USB drive or a network share</string>

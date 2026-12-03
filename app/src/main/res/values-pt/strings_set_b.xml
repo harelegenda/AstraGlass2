@@ -57,6 +57,7 @@
     <string name="set_b_dpad_watched_back">Voltar pelos canais vistos</string>
     <string name="set_b_dpad_watched_forward">Avançar pelos canais vistos</string>
     <string name="set_b_dpad_info">Sobreposição de informação</string>
+    <string name="set_b_dpad_info_read">Informação do programa (modo de leitura)</string>
     <string name="set_b_dpad_nothing">Nada</string>
     <string name="set_b_recording">Gravação</string>
     <string name="set_b_recording_expl">Gravar TV em direto no equipamento, numa unidade USB ou numa partilha de rede</string>
