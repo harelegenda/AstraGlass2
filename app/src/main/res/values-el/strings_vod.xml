@@ -193,4 +193,5 @@
     <string name="vod_search_no_programmes">Δεν βρέθηκαν προγράμματα</string>
     <string name="vod_search_on_now">Παίζει τώρα</string>
     <string name="vod_stremio_no_stream">Δεν υπάρχει ροή για αναπαραγωγή: τα πρόσθετα αυτού του τίτλου προσφέρουν μόνο torrent ή τίποτα</string>
+    <string name="vod_external_none">Καμία εφαρμογή στη συσκευή δεν μπορεί να το αναπαράγει</string>
 </resources>

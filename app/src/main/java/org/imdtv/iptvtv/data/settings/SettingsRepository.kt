@@ -111,6 +111,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val showRecent = booleanPreferencesKey("show_recent")
     private val railHoldJump = booleanPreferencesKey("rail_hold_jump")
     private val wideGuideNames = booleanPreferencesKey("wide_guide_names")
+    private val externalPlayer = booleanPreferencesKey("external_player")
     private val guideRows = intPreferencesKey("guide_rows")
     private val multiLineGuide = booleanPreferencesKey("multi_line_guide")
     private val openSubtitlesApiKey = stringPreferencesKey("opensubtitles_api_key")
@@ -260,6 +261,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             showRecent = this[showRecent] ?: d.showRecent,
             railHoldJump = this[railHoldJump] ?: d.railHoldJump,
             wideGuideNames = this[wideGuideNames] ?: d.wideGuideNames,
+            externalPlayer = this[externalPlayer] ?: d.externalPlayer,
             guideRows = this[guideRows] ?: d.guideRows,
             multiLineGuide = this[multiLineGuide] ?: d.multiLineGuide,
             openSubtitlesApiKey = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[openSubtitlesApiKey]).orEmpty(),
@@ -362,6 +364,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[showRecent] = s.showRecent
         this[railHoldJump] = s.railHoldJump
         this[wideGuideNames] = s.wideGuideNames
+        this[externalPlayer] = s.externalPlayer
         val cleanSubtitleKey = org.imdtv.iptvtv.data.subtitles.OnlineSubtitleRepository.cleanApiKey(s.openSubtitlesApiKey)
         if (cleanSubtitleKey.isEmpty()) remove(openSubtitlesApiKey)
         else if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[openSubtitlesApiKey]).orEmpty() != cleanSubtitleKey)

@@ -241,4 +241,5 @@
     <string name="vod_os_set_now">Auf jetzt setzen</string>
     <string name="vod_os_sync_range">Versatz überschreitet ±600 s. Anderen Text auswählen.</string>
     <string name="vod_os_timing_reset">Reset (0,0 s)</string>
+    <string name="vod_external_none">Keine App auf diesem Gerät kann das abspielen</string>
 </resources>

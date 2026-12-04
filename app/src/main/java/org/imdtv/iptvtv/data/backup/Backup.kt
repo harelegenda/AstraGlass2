@@ -33,7 +33,9 @@ data class Backup(
     val mediaServers: List<BMediaServer> = emptyList(),
 )
 
-/** Media-server catalogue choices only. Never add credentials or account identifiers here. */
+/** Media-server catalogue choices only. Never add credentials or account identifiers here.
+ * Stremio URL add-ons use only the stremio:addons marker; manifest URLs stay in local credentials.
+ */
 @Serializable
 data class BMediaServer(
     val name: String,
@@ -192,6 +194,7 @@ data class BSettings(
     val showRecent: Boolean = AppSettings().showRecent,
     val railHoldJump: Boolean = AppSettings().railHoldJump,
     val wideGuideNames: Boolean = AppSettings().wideGuideNames,
+    val externalPlayer: Boolean = AppSettings().externalPlayer,
     val headerSize: String = AppSettings().headerSize.name,
     val previewFade: Boolean = AppSettings().previewFade,
     val themeDark: Boolean = AppSettings().themeDark,
@@ -214,7 +217,7 @@ data class BSettings(
             confirmExit = confirmExit,
             zapLeftRight = zapLeftRight, dpadKeys = dpadKeys, multiPip = multiPip, backToFullScreen = backToFullScreen, backToCategories = backToCategories, showChannelNumbers = showChannelNumbers, clock24h = clock24h,
             playerClock = PlayerClock.entries.find { it.name == playerClockMode } ?: if (playerClock) PlayerClock.ALL else PlayerClock.OFF,
-            showDate = showDate, themeLooks = themeLooks, guidesOff = guidesOff.toSet(), liveSubtitlesOn = liveSubtitlesOn, showRecent = showRecent, railHoldJump = railHoldJump, wideGuideNames = wideGuideNames,
+            showDate = showDate, themeLooks = themeLooks, guidesOff = guidesOff.toSet(), liveSubtitlesOn = liveSubtitlesOn, showRecent = showRecent, railHoldJump = railHoldJump, wideGuideNames = wideGuideNames, externalPlayer = externalPlayer,
             videoAspect = org.imdtv.iptvtv.data.settings.VideoAspect.entries.find { it.name == videoAspect } ?: org.imdtv.iptvtv.data.settings.VideoAspect.AUTO,
             vodTwoRows = vodTwoRows,
             vodPreviewMode = org.imdtv.iptvtv.data.settings.VodPreviewMode.entries.find { it.name == vodPreviewMode }
@@ -276,7 +279,7 @@ data class BSettings(
             seriesAutoNextMode = s.seriesAutoNextMode.name,
             seriesIntroSkipButton = s.seriesIntroSkipButton,
             zapLeftRight = s.zapLeftRight, dpadKeys = s.dpadKeys, multiPip = s.multiPip, backToFullScreen = s.backToFullScreen, backToCategories = s.backToCategories, showChannelNumbers = s.showChannelNumbers, clock24h = s.clock24h,
-            playerClockMode = s.playerClock.name, showDate = s.showDate, themeLooks = s.themeLooks, guidesOff = s.guidesOff.toList(), liveSubtitlesOn = s.liveSubtitlesOn, showRecent = s.showRecent, railHoldJump = s.railHoldJump, wideGuideNames = s.wideGuideNames, videoAspect = s.videoAspect.name, vodTwoRows = s.vodTwoRows, titleSize = s.titleSize.name, vodTitleSize = s.vodTitleSize.name, epgTextSize = s.epgTextSize.name, guideDisplay = s.guideDisplay.name, vodSort = s.vodSort.name, parentalOn = s.parentalOn, parentalPin = s.parentalPin, parentalWord = s.parentalWord, ageLimit = s.ageLimit.name, unlockFor = s.unlockFor.name, catchUpOn = s.catchUpOn, holdBackOther = s.holdBackOther, guideTimeoutMin = s.guideTimeoutMin, favouritesSortBy = s.favouritesSortBy?.name,
+            playerClockMode = s.playerClock.name, showDate = s.showDate, themeLooks = s.themeLooks, guidesOff = s.guidesOff.toList(), liveSubtitlesOn = s.liveSubtitlesOn, showRecent = s.showRecent, railHoldJump = s.railHoldJump, wideGuideNames = s.wideGuideNames, externalPlayer = s.externalPlayer, videoAspect = s.videoAspect.name, vodTwoRows = s.vodTwoRows, titleSize = s.titleSize.name, vodTitleSize = s.vodTitleSize.name, epgTextSize = s.epgTextSize.name, guideDisplay = s.guideDisplay.name, vodSort = s.vodSort.name, parentalOn = s.parentalOn, parentalPin = s.parentalPin, parentalWord = s.parentalWord, ageLimit = s.ageLimit.name, unlockFor = s.unlockFor.name, catchUpOn = s.catchUpOn, holdBackOther = s.holdBackOther, guideTimeoutMin = s.guideTimeoutMin, favouritesSortBy = s.favouritesSortBy?.name,
             headerSize = s.headerSize.name, previewFade = s.previewFade, themeDark = s.themeDark, guideKinds = s.guideOrder.map { it.name },
             removeNameSymbols = s.removeNameSymbols, mergeChannels = s.mergeChannels, mergeAcross = s.mergeAcross, mergeBy = s.mergeBy.name,
             recordingOn = s.recordingOn, recordTo = s.recordTo.name, startEarlyMin = s.startEarlyMin, endLateMin = s.endLateMin,

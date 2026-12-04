@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Code : %1$s</string>
     <string name="backup_drive_login_error">La connexion à Google Drive a échoué. Fermez cette fenêtre et réessayez.</string>
     <string name="backup_drive_waiting">En attente de confirmation sur le téléphone…</string>
+    <string name="set_b_external_player">Lecteur externe</string>
+    <string name="set_b_external_player_expl">Ouvrir films et séries dans une autre application vidéo. Chaînes en direct : maintenez OK › Lecteur externe. La position n’est pas enregistrée</string>
+    <string name="set_b_stremio_addon_add">Ajouter des extensions par URL</string>
+    <string name="set_b_stremio_addon_add_expl">Pour Nuvio et les autres utilisateurs d\'extensions Stremio : sans compte</string>
+    <string name="set_b_stremio_addon">Adresse de l\'extension</string>
+    <string name="set_b_stremio_addon_expl">Le lien de l\'extension, se terminant par manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Aucune extension Stremio n\'a répondu à cette adresse</string>
+    <string name="set_b_stremio_addons">Extensions Stremio</string>
+    <string name="set_b_stremio_addon_another">Ajouter une autre extension</string>
+    <string name="set_b_stremio_addons_done">Continuer</string>
 </resources>

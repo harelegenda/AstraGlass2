@@ -302,7 +302,7 @@ class PlayerManager(private val context: Context) {
         val live = DefaultLoadControl.Builder().setAllocator(allocator)
             .setBufferDurationsMs(maxOf(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, stall),
                 maxOf(DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, stall), 750, stall).build()
-        setLoadControl(PurposeLoadControl(normal, preview, live, { fullScreen && mainLive }) { purpose })
+        setLoadControl(PurposeLoadControl(normal, preview, live, { mainLive }) { purpose })
     }.build()
 
     fun setAudioDecoder(d: AudioDecoder) { wantedDecoder = d; rebuildIfIdle() }
@@ -837,7 +837,7 @@ class PlayerManager(private val context: Context) {
         player.playWhenReady = true
         this.vod = vod
         mainLive = !vod && purpose == PlaybackPurpose.NORMAL && sharedTsIngest != null
-        if (fullScreen) view?.setKeepContentOnPlayerReset(mainLive)
+        if (fullScreen || sharedTsIngest != null) view?.setKeepContentOnPlayerReset(mainLive)
         _renderedFirstFrame.value = false
         applySubtitles(player) // a new title follows the setting again, not the last title's subtitles-button choice
         this.url = url
@@ -917,8 +917,9 @@ class PlayerManager(private val context: Context) {
         val sharedIngest = sharedTsIngest?.takeIf {
             url?.let(::isStalkerLink) != true && isHttpDirectTs(req.url)
         }
-        // Guide previews retain their existing startup path. Only full-screen zaps defer segmentation.
-        val sharedDirect = fullScreen && sharedIngest != null
+        // The main live player starts directly in both the guide and full screen. Timeshift
+        // attaches to the same ingest after the first frame and the zap settling delay.
+        val sharedDirect = mainLive && sharedIngest != null
         dualTimeshift = !forceSingle && !dualBlocked(provider) && when (settings.timeshiftConnectionMode) {
             org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.AUTO -> timeshiftDualAvailable(provider)
             org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.DUAL -> true
@@ -1116,7 +1117,7 @@ class PlayerManager(private val context: Context) {
         _playbackOwner.value = PlaybackOwner(null, PlaybackPurpose.NORMAL)
         if (delayedTimeshift != null) disposeTimeshift()
         mainLive = false
-        if (fullScreen) view?.setKeepContentOnPlayerReset(false)
+        if (fullScreen || sharedTsIngest != null) view?.setKeepContentOnPlayerReset(false)
         _renderedFirstFrame.value = false
         playbackGeneration++; clearOnlineSubtitle()
         fallback = null; clipMs = 0; channelDelayMs = null
@@ -1156,9 +1157,9 @@ class PlayerManager(private val context: Context) {
                 surface.post { surface.invalidate() }
             }
         }
-        if (this.fullScreen) this.view?.setKeepContentOnPlayerReset(false)
+        if (this.fullScreen || sharedTsIngest != null) this.view?.setKeepContentOnPlayerReset(false)
         this.fullScreen = fullScreen
-        if (fullScreen) view.setKeepContentOnPlayerReset(mainLive && url != null)
+        if (fullScreen || sharedTsIngest != null) view.setKeepContentOnPlayerReset(mainLive && url != null)
         attachedAt = android.os.SystemClock.elapsedRealtime()
         PlayerView.switchTargetView(player, this.view, view)
         this.view?.keepScreenOn = false
@@ -1169,7 +1170,7 @@ class PlayerManager(private val context: Context) {
     fun detach(view: PlayerView) {
         Log.i(TAG, "detach ${view.hashCode()} (current ${this.view?.hashCode()})")
         if (this.view !== view) return
-        if (fullScreen) view.setKeepContentOnPlayerReset(false)
+        if (fullScreen || sharedTsIngest != null) view.setKeepContentOnPlayerReset(false)
         fullScreen = false
         view.player = null
         view.keepScreenOn = false
@@ -1222,7 +1223,7 @@ class PlayerManager(private val context: Context) {
     val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
-        if (fullScreen) {
+        if (fullScreen || sharedTsIngest != null) {
             view?.setKeepContentOnPlayerReset(false)
             view?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_shutter)?.visibility = android.view.View.VISIBLE
         }

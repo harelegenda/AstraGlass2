@@ -33,6 +33,7 @@ data class MediaServerRestoreResult(val restored: Int, val needsConnection: Int)
 data class MirrorResult(val added: List<Long>, val failed: List<String>, val guideChanged: Boolean)
 
 internal fun safeMediaServerEndpoint(endpoint: String, type: ProviderType): String? {
+    if (type == ProviderType.STREMIO && endpoint == "stremio:addons") return endpoint
     val httpUrl = endpoint.toHttpUrlOrNull()
     if (httpUrl != null) {
         if (type == ProviderType.SMB) return null
@@ -49,6 +50,7 @@ internal fun safeMediaServerEndpoint(endpoint: String, type: ProviderType): Stri
 
 internal fun normalizedMediaServerEndpoint(endpoint: String, type: ProviderType): String? {
     val safe = safeMediaServerEndpoint(endpoint, type) ?: return null
+    if (type == ProviderType.STREMIO && safe == "stremio:addons") return safe
     val httpUrl = safe.toHttpUrlOrNull()
     if (httpUrl != null) return httpUrl.toString().removeSuffix("/")
     val uri = try { URI(safe) } catch (_: java.net.URISyntaxException) { return null }

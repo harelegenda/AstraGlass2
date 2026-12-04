@@ -252,4 +252,5 @@
     <string name="vod_os_set_now">Set to now</string>
     <string name="vod_os_sync_range">Offset exceeds ±600 s. Select another cue.</string>
     <string name="vod_os_timing_reset">Reset (0.0 s)</string>
+    <string name="vod_external_none">No app on this device can play this</string>
 </resources>

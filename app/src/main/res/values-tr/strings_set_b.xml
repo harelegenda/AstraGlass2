@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Kod: %1$s</string>
     <string name="backup_drive_login_error">Google Drive oturumu açılamadı. Bu iletişim kutusunu kapatıp tekrar deneyin.</string>
     <string name="backup_drive_waiting">Telefonda onay bekleniyor…</string>
+    <string name="set_b_external_player">Harici oynatıcı</string>
+    <string name="set_b_external_player_expl">Filmleri ve dizileri başka bir video uygulamasında aç. Canlı kanallar: OK basılı tut › Harici oynatıcı. Kaldığınız yer kaydedilmez</string>
+    <string name="set_b_stremio_addon_add">URL ile eklenti ekle</string>
+    <string name="set_b_stremio_addon_add_expl">Nuvio ve diğer Stremio eklentisi kullanıcıları için: hesap gerekmez</string>
+    <string name="set_b_stremio_addon">Eklenti adresi</string>
+    <string name="set_b_stremio_addon_expl">Eklentinin bağlantısı, manifest.json ile biter</string>
+    <string name="set_b_stremio_addon_bad">Bu adreste hiçbir Stremio eklentisi yanıt vermedi</string>
+    <string name="set_b_stremio_addons">Stremio eklentileri</string>
+    <string name="set_b_stremio_addon_another">Başka eklenti ekle</string>
+    <string name="set_b_stremio_addons_done">Devam</string>
 </resources>

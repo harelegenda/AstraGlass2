@@ -205,6 +205,8 @@ data class AppSettings(
     val multiLineGuide: Boolean = false,
     /** Twice the guide's channel column, and the channel name beside the header logo (#20). */
     val wideGuideNames: Boolean = false,
+    /** Open detail-page movies and episodes in another video player app. */
+    val externalPlayer: Boolean = false,
     /** Device-local credential; deliberately excluded from backup DTOs. */
     /** Empty restores keyless mode after removing the personal key. */
     val openSubtitlesApiKey: String = "",

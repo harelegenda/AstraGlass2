@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Código: %1$s</string>
     <string name="backup_drive_login_error">Não foi possível iniciar sessão no Google Drive. Feche este diálogo e tente novamente.</string>
     <string name="backup_drive_waiting">A aguardar confirmação no telemóvel…</string>
+    <string name="set_b_external_player">Leitor externo</string>
+    <string name="set_b_external_player_expl">Abrir filmes e séries noutra aplicação de vídeo. Canais em direto: mantenha OK › Leitor externo. O ponto onde ficou não é guardado</string>
+    <string name="set_b_stremio_addon_add">Adicionar extensões por URL</string>
+    <string name="set_b_stremio_addon_add_expl">Para Nuvio e outros utilizadores de extensões Stremio: sem conta</string>
+    <string name="set_b_stremio_addon">Endereço da extensão</string>
+    <string name="set_b_stremio_addon_expl">O link da extensão, termina em manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Nenhuma extensão Stremio respondeu nesse endereço</string>
+    <string name="set_b_stremio_addons">Extensões Stremio</string>
+    <string name="set_b_stremio_addon_another">Adicionar outra extensão</string>
+    <string name="set_b_stremio_addons_done">Continuar</string>
 </resources>

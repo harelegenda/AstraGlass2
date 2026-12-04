@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Kod: %1$s</string>
     <string name="backup_drive_login_error">Logowanie do Google Drive nie powiodło się. Zamknij okno i spróbuj ponownie.</string>
     <string name="backup_drive_waiting">Oczekiwanie na potwierdzenie na telefonie…</string>
+    <string name="set_b_external_player">Zewnętrzny odtwarzacz</string>
+    <string name="set_b_external_player_expl">Otwieraj filmy i seriale w innej aplikacji wideo. Kanały na żywo: przytrzymaj OK › Zewnętrzny odtwarzacz. Miejsce oglądania nie jest zapisywane</string>
+    <string name="set_b_stremio_addon_add">Dodaj dodatki przez URL</string>
+    <string name="set_b_stremio_addon_add_expl">Dla użytkowników Nuvio i innych dodatków Stremio: bez konta</string>
+    <string name="set_b_stremio_addon">Adres dodatku</string>
+    <string name="set_b_stremio_addon_expl">Link dodatku, kończący się na manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Pod tym adresem nie odpowiedział żaden dodatek Stremio</string>
+    <string name="set_b_stremio_addons">Dodatki Stremio</string>
+    <string name="set_b_stremio_addon_another">Dodaj kolejny dodatek</string>
+    <string name="set_b_stremio_addons_done">Kontynuuj</string>
 </resources>

@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Κωδικός: %1$s</string>
     <string name="backup_drive_login_error">Η σύνδεση στο Google Drive απέτυχε. Κλείστε αυτό το παράθυρο και δοκιμάστε ξανά.</string>
     <string name="backup_drive_waiting">Αναμονή επιβεβαίωσης στο τηλέφωνό σας…</string>
+    <string name="set_b_external_player">Εξωτερικό πρόγραμμα αναπαραγωγής</string>
+    <string name="set_b_external_player_expl">Άνοιγμα ταινιών και σειρών σε άλλη εφαρμογή βίντεο. Ζωντανά κανάλια: κρατήστε OK › Εξωτερικό πρόγραμμα αναπαραγωγής. Το σημείο που μείνατε δεν αποθηκεύεται</string>
+    <string name="set_b_stremio_addon_add">Προσθήκη πρόσθετων με URL</string>
+    <string name="set_b_stremio_addon_add_expl">Για Nuvio και άλλους χρήστες πρόσθετων Stremio: χωρίς λογαριασμό</string>
+    <string name="set_b_stremio_addon">Διεύθυνση πρόσθετου</string>
+    <string name="set_b_stremio_addon_expl">Ο σύνδεσμος του πρόσθετου, τελειώνει σε manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Κανένα πρόσθετο Stremio δεν απάντησε σε αυτή τη διεύθυνση</string>
+    <string name="set_b_stremio_addons">Πρόσθετα Stremio</string>
+    <string name="set_b_stremio_addon_another">Προσθήκη άλλου πρόσθετου</string>
+    <string name="set_b_stremio_addons_done">Συνέχεια</string>
 </resources>

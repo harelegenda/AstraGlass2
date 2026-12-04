@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Codice: %1$s</string>
     <string name="backup_drive_login_error">Accesso a Google Drive non riuscito. Chiudi questa finestra e riprova.</string>
     <string name="backup_drive_waiting">In attesa di conferma sul telefono…</string>
+    <string name="set_b_external_player">Lettore esterno</string>
+    <string name="set_b_external_player_expl">Apri film e serie in un’altra app video. Canali in diretta: tieni premuto OK › Lettore esterno. La posizione non viene salvata</string>
+    <string name="set_b_stremio_addon_add">Aggiungi componenti tramite URL</string>
+    <string name="set_b_stremio_addon_add_expl">Per Nuvio e altri utenti di componenti Stremio: senza account</string>
+    <string name="set_b_stremio_addon">Indirizzo del componente</string>
+    <string name="set_b_stremio_addon_expl">Il link del componente, termina con manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Nessun componente Stremio ha risposto a quell\'indirizzo</string>
+    <string name="set_b_stremio_addons">Componenti Stremio</string>
+    <string name="set_b_stremio_addon_another">Aggiungi un altro componente</string>
+    <string name="set_b_stremio_addons_done">Continua</string>
 </resources>

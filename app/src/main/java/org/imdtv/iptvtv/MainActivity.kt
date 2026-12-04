@@ -318,8 +318,11 @@ class MainActivity : ComponentActivity() {
                         is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game, full)
                         Screen.MultiWatch -> multiWatchHost()
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
-                            vod.play(url, top.item, episode, startMs)
-                            app.playFullScreen(title, live = false)
+                            val external = settings.externalPlayer && (org.imdtv.iptvtv.player.canOpenExternally(url) ||
+                                url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) || org.imdtv.iptvtv.data.source.isStalkerLink(url))
+                            vod.play(url, top.item, episode, startMs,
+                                external = title.takeIf { external })
+                            if (!external) app.playFullScreen(title, live = false)
                         }, onOpen = app::open)
                         // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
                         is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
@@ -378,9 +381,14 @@ class MainActivity : ComponentActivity() {
         (application as IptvApp).container.parental.relock() // "Until the app closes"
     }
 
+    // The app chooser only pauses us. Restore the stream immediately when it is cancelled.
+    override fun onResume() {
+        super.onResume()
+        if (app.stack.value.lastOrNull() != Screen.MultiWatch) app.player.toForeground()
+    }
+
     override fun onStart() {
         super.onStart()
-        if (app.stack.value.lastOrNull() != Screen.MultiWatch) app.player.toForeground()
         (application as IptvApp).container.sync.onForeground()
         org.imdtv.iptvtv.work.EpgRefreshWorker.runOverdue(this)
     }

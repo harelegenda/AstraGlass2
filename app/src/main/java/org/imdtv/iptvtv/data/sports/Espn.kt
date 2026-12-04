@@ -631,6 +631,8 @@ fun gameMatch(text: String, home: Side, away: Side, regional: Boolean = false): 
 // --- Network + cache. ---
 
 private val DAY = DateTimeFormatter.BASIC_ISO_DATE
+private const val ESPN_API = "https://site.api.espn.com"
+private const val ESPN_WEB = "https://site.web.api.espn.com"
 private val USER_AGENT = "AstraGlass2/${org.imdtv.iptvtv.BuildConfig.VERSION_NAME} (Android)"
 private const val SDB = "https://www.thesportsdb.com/api/v1/json/123"
 
@@ -681,7 +683,7 @@ internal fun roundPerEvent(rounds: List<Pair<String, String>>) = rounds.size >= 
 private const val SDB_MORE_CARDS = 4
 
 class EspnClient(private val http: OkHttpClient, private val json: Json, private val cacheDir: File) {
-    private val site = "https://site.api.espn.com/apis/site/v2/sports"
+    private val site = "$ESPN_WEB/apis/site/v2/sports"
     private val sdbLimit = RequestLimit()
 
     /** The URL's body, cached per URL; on failure the last good copy (stale), else the error. */
@@ -695,7 +697,14 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
             val sdb = url.startsWith(SDB)
             val now = System.currentTimeMillis()
             if (sdb && !sdbLimit.take(now)) throw java.io.IOException("request limit")
-            val body = http.newCall(Request.Builder().url(url).header("User-Agent", USER_AGENT).build()).execute().use { r ->
+            fun ask(u: String) = http.newCall(Request.Builder().url(u).header("User-Agent", USER_AGENT).build()).execute()
+            // ESPN may refuse VPN addresses on either host; retry the same path on the other host on 403.
+            val other = when {
+                url.startsWith("$ESPN_WEB/") -> ESPN_API + url.removePrefix(ESPN_WEB)
+                url.startsWith("$ESPN_API/") -> ESPN_WEB + url.removePrefix(ESPN_API)
+                else -> null
+            }
+            val body = ask(url).let { r -> if (r.code == 403 && other != null) { r.close(); ask(other) } else r }.use { r ->
                 if (r.code == 429 && sdb) sdbLimit.refused(now, r.header("Retry-After")?.toLongOrNull()?.coerceIn(1, 600) ?: 120)
                 if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
                 r.body!!.string()
@@ -780,7 +789,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
     }
 
     suspend fun standings(l: League): Fetched<List<Table>> =
-        get("https://site.api.espn.com/apis/v2/sports/${l.sport.key}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
+        get("$ESPN_WEB/apis/v2/sports/${l.sport.key}/${l.slug}/standings", maxAgeMs = 15 * 60_000L).let { Fetched(parseStandings(it.value), it.updatedAt, it.stale) }
 
     suspend fun teams(l: League): List<Side> =
         if (l.sport == Sport.TENNIS || l.sdb) emptyList() else parseTeams(get("$site/${l.sport.key}/${l.slug}/teams", maxAgeMs = 24 * 3_600_000L).value)

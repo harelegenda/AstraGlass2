@@ -575,12 +575,12 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
      * Plays [url] from [startMs]; for [item] (the movie, or the series [episode] belongs to: its remoteId) remembers
      * the picture height once known, and where it's left (see WatchProgress).
      */
-    fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0) {
-        launchPlay(url, item, episode, startMs)
+    fun play(url: String, item: VodItem? = null, episode: String = "", startMs: Long = 0, external: String? = null) {
+        launchPlay(url, item, episode, startMs, external = external)
     }
 
     private fun launchPlay(url: String, item: VodItem?, episode: String, startMs: Long,
-                           transition: SeriesPlaybackController.Session? = null, autoCompleted: Boolean = false) {
+                           transition: SeriesPlaybackController.Session? = null, autoCompleted: Boolean = false, external: String? = null) {
         val request = ++playRequestGeneration
         val dismissal = seriesPlayback.dismissalGeneration
         fun current() = request == playRequestGeneration && (transition == null ||
@@ -608,6 +608,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     runCatching { (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.stream(url) }.getOrNull()
                         ?: return@launch run { android.widget.Toast.makeText(app, R.string.vod_stremio_no_stream, android.widget.Toast.LENGTH_LONG).show() }
                 } else url
+                if (!current()) return@launch
+                if (external != null) {
+                    val link = if (org.imdtv.iptvtv.data.source.isStalkerLink(real)) runCatching { c.stalkerLinks.resolve(real) }.getOrNull() else real
+                    if (!current()) return@launch
+                    val request = link?.let { org.imdtv.iptvtv.data.source.streamRequest(it, p?.userAgent, p?.login()) }
+                    val opened = request != null && org.imdtv.iptvtv.player.canOpenExternally(request.url) &&
+                        org.imdtv.iptvtv.player.openExternally(app, request, external, startMs)
+                    if (!opened) android.widget.Toast.makeText(app, R.string.vod_external_none, android.widget.Toast.LENGTH_LONG).show()
+                    return@launch
+                }
                 // #47: Plex keeps sidecar subtitles as separate streams; a failed lookup just plays without them.
                 val subs = if (p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX && item != null)
                     runCatching { source(p).subtitles(episode.ifEmpty { item.remoteId }) }.getOrDefault(emptyList()) else emptyList()
@@ -618,7 +628,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (!current()) return@launch
                 startPlay(p, real, item, episode, startMs, subs, episodes, transition != null, ::current)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { Log.w("IptvVod", "Playback start failed", e) }
+            catch (e: Exception) { Log.w("IptvVod", "Playback start failed") }
             finally { transition?.let(seriesPlayback::finishNext) }
         }
     }

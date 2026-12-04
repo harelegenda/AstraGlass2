@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Kodi: %1$s</string>
     <string name="backup_drive_login_error">Hyrja në Google Drive dështoi. Mbylle këtë dritare dhe provo sërish.</string>
     <string name="backup_drive_waiting">Në pritje të konfirmimit në telefon…</string>
+    <string name="set_b_external_player">Luajtës i jashtëm</string>
+    <string name="set_b_external_player_expl">Hap filmat dhe serialet në një aplikacion tjetër video. Kanalet live: mbaj OK › Luajtës i jashtëm. Vendi ku mbetët nuk ruhet</string>
+    <string name="set_b_stremio_addon_add">Shto shtesa me URL</string>
+    <string name="set_b_stremio_addon_add_expl">Për Nuvio dhe përdorues të tjerë të shtesave Stremio: pa llogari</string>
+    <string name="set_b_stremio_addon">Adresa e shtesës</string>
+    <string name="set_b_stremio_addon_expl">Lidhja e shtesës, mbaron me manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Asnjë shtesë Stremio nuk u përgjigj në atë adresë</string>
+    <string name="set_b_stremio_addons">Shtesat Stremio</string>
+    <string name="set_b_stremio_addon_another">Shto një shtesë tjetër</string>
+    <string name="set_b_stremio_addons_done">Vazhdo</string>
 </resources>

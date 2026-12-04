@@ -93,8 +93,10 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
                     useController = false
+                    setKeepContentOnPlayerReset(true)
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT // the video surface isn't clipped to the box: zoom would spill a 4:3 picture outside it
-                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    // stop() closes this shutter even with frame hold, including before a PIN dialog.
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
                     vm.player.attach(this)
                 } },
                 onRelease = { vm.player.detach(it) },

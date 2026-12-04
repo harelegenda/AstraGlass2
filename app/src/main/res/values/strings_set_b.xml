@@ -440,4 +440,14 @@
     <string name="backup_drive_user_code">Code: %1$s</string>
     <string name="backup_drive_login_error">Google Drive sign-in failed. Close this dialog and try again.</string>
     <string name="backup_drive_waiting">Waiting for confirmation on your phone…</string>
+    <string name="set_b_external_player">External player</string>
+    <string name="set_b_external_player_expl">Open movies and series in another video player app. Live channels: hold OK › External player. Where you left off isn\'t saved</string>
+    <string name="set_b_stremio_addon_add">Add add-ons by URL</string>
+    <string name="set_b_stremio_addon_add_expl">For Nuvio and other Stremio add-on users: no account needed</string>
+    <string name="set_b_stremio_addon">Add-on address</string>
+    <string name="set_b_stremio_addon_expl">The add-on\'s link, ending in manifest.json</string>
+    <string name="set_b_stremio_addon_bad">No Stremio add-on answered at that address</string>
+    <string name="set_b_stremio_addons">Stremio add-ons</string>
+    <string name="set_b_stremio_addon_another">Add another add-on</string>
+    <string name="set_b_stremio_addons_done">Continue</string>
 </resources>

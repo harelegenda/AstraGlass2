@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Code: %1$s</string>
     <string name="backup_drive_login_error">Inloggen bij Google Drive is mislukt. Sluit dit venster en probeer het opnieuw.</string>
     <string name="backup_drive_waiting">Wachten op bevestiging op je telefoon…</string>
+    <string name="set_b_external_player">Externe speler</string>
+    <string name="set_b_external_player_expl">Open films en series in een andere video-app. Live zenders: houd OK ingedrukt › Externe speler. Waar je was wordt niet bewaard</string>
+    <string name="set_b_stremio_addon_add">Add-ons via URL toevoegen</string>
+    <string name="set_b_stremio_addon_add_expl">Voor Nuvio en andere gebruikers van Stremio-add-ons: geen account nodig</string>
+    <string name="set_b_stremio_addon">Adres van de add-on</string>
+    <string name="set_b_stremio_addon_expl">De link van de add-on, eindigend op manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Geen Stremio-add-on antwoordde op dat adres</string>
+    <string name="set_b_stremio_addons">Stremio-add-ons</string>
+    <string name="set_b_stremio_addon_another">Nog een add-on toevoegen</string>
+    <string name="set_b_stremio_addons_done">Doorgaan</string>
 </resources>

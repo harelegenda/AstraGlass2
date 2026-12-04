@@ -439,4 +439,14 @@
     <string name="backup_drive_user_code">Code: %1$s</string>
     <string name="backup_drive_login_error">Die Anmeldung bei Google Drive ist fehlgeschlagen. Schließe den Dialog und versuche es erneut.</string>
     <string name="backup_drive_waiting">Warte auf Bestätigung auf dem Smartphone…</string>
+    <string name="set_b_external_player">Externer Player</string>
+    <string name="set_b_external_player_expl">Filme und Serien in einer anderen Player-App öffnen. Live-Sender: OK halten › Externer Player. Die Position wird nicht gespeichert</string>
+    <string name="set_b_stremio_addon_add">Add-ons per URL hinzufügen</string>
+    <string name="set_b_stremio_addon_add_expl">Für Nuvio und andere Nutzer von Stremio-Add-ons: ohne Konto</string>
+    <string name="set_b_stremio_addon">Add-on-Adresse</string>
+    <string name="set_b_stremio_addon_expl">Der Link des Add-ons, endet auf manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Unter dieser Adresse hat kein Stremio-Add-on geantwortet</string>
+    <string name="set_b_stremio_addons">Stremio-Add-ons</string>
+    <string name="set_b_stremio_addon_another">Weiteres Add-on hinzufügen</string>
+    <string name="set_b_stremio_addons_done">Weiter</string>
 </resources>

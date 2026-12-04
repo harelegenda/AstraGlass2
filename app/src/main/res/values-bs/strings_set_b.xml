@@ -441,4 +441,14 @@
     <string name="backup_drive_user_code">Kod: %1$s</string>
     <string name="backup_drive_login_error">Prijava na Google Drive nije uspjela. Zatvori ovaj dijalog i pokušaj ponovo.</string>
     <string name="backup_drive_waiting">Čekanje potvrde na telefonu…</string>
+    <string name="set_b_external_player">Vanjski reproduktor</string>
+    <string name="set_b_external_player_expl">Otvorite filmove i serije u drugoj aplikaciji za reprodukciju videa. Kanale možete otvoriti iz njihovog menija.</string>
+    <string name="set_b_stremio_addon_add">Dodaj dodatke putem URL-a</string>
+    <string name="set_b_stremio_addon_add_expl">Dodajte Stremio dodatke putem adrese manifesta, bez Stremio računa.</string>
+    <string name="set_b_stremio_addon">Adresa dodatka</string>
+    <string name="set_b_stremio_addon_expl">Unesite adresu manifesta dodatka (manifest.json).</string>
+    <string name="set_b_stremio_addon_bad">Dodatak nije moguće učitati. Provjerite adresu i pokušajte ponovo.</string>
+    <string name="set_b_stremio_addons">Stremio dodaci</string>
+    <string name="set_b_stremio_addon_another">Dodaj još jedan dodatak</string>
+    <string name="set_b_stremio_addons_done">Završi dodavanje dodataka</string>
 </resources>

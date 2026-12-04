@@ -391,4 +391,14 @@
     <string name="backup_drive_user_code">Cod: %1$s</string>
     <string name="backup_drive_login_error">Conectarea la Google Drive a eșuat. Închide acest dialog și încearcă din nou.</string>
     <string name="backup_drive_waiting">Se așteaptă confirmarea pe telefon…</string>
+    <string name="set_b_external_player">Player extern</string>
+    <string name="set_b_external_player_expl">Deschide filmele și serialele în altă aplicație video. Canale live: ține apăsat OK › Player extern. Poziția nu se salvează</string>
+    <string name="set_b_stremio_addon_add">Adaugă extensii prin URL</string>
+    <string name="set_b_stremio_addon_add_expl">Pentru Nuvio și alți utilizatori de extensii Stremio: fără cont</string>
+    <string name="set_b_stremio_addon">Adresa extensiei</string>
+    <string name="set_b_stremio_addon_expl">Linkul extensiei, se termină cu manifest.json</string>
+    <string name="set_b_stremio_addon_bad">Nicio extensie Stremio nu a răspuns la această adresă</string>
+    <string name="set_b_stremio_addons">Extensii Stremio</string>
+    <string name="set_b_stremio_addon_another">Adaugă altă extensie</string>
+    <string name="set_b_stremio_addons_done">Continuă</string>
 </resources>

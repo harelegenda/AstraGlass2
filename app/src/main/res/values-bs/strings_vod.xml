@@ -254,4 +254,5 @@
     <string name="vod_os_set_now">Postavi na sada</string>
     <string name="vod_os_sync_range">Pomak prelazi ±600 s. Odaberite drugi titl.</string>
     <string name="vod_os_timing_reset">Poništi (0,0 s)</string>
+    <string name="vod_external_none">Nije pronađena aplikacija za reprodukciju videa.</string>
 </resources>

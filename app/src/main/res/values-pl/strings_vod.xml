@@ -197,4 +197,5 @@
     <string name="vod_search_no_programmes">Nie znaleziono programów</string>
     <string name="vod_search_on_now">Teraz</string>
     <string name="vod_stremio_no_stream">Brak strumienia do odtworzenia: dodatki tego tytułu oferują tylko torrenty albo nic</string>
+    <string name="vod_external_none">Żadna aplikacja na tym urządzeniu nie może tego odtworzyć</string>
 </resources>

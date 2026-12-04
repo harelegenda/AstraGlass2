@@ -86,6 +86,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
     val favourites by vm.favouriteIds.collectAsState()
     val groups by vm.groups.collectAsState()
     val rail by vm.rail.collectAsState()
+    val settings by vm.settings.collectAsState()
     val recordingOn by vm.recordingOn.collectAsState()
     val recordingOnChannel by vm.recordingOnChannel.collectAsState()
     val marks by vm.marks.collectAsState()
@@ -101,6 +102,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 if (fav && entry == RailEntry.Favourites) state.refocusOnChange = true
                 vm.toggleFavourite(m.ch); state.menu = null
             })
+            if (settings.externalPlayer && m.ch.drmType == null) add(stringResource(R.string.set_b_external_player) to { vm.openExternally(m.ch); state.menu = null })
             if (m.ch.hasCatchUp) add(stringResource(R.string.live_menu_catchup) to { state.menu = GuideMenu.CatchUp(m.ch) })
             add(stringResource(R.string.live_menu_add_to_category) to { state.menu = GuideMenu.AddTo(m.ch) })
             (entry as? RailEntry.Custom)?.let { e ->

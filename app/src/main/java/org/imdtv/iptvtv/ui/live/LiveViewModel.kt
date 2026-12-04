@@ -456,6 +456,21 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         if (!s.parentalOn) return false
         return s.parentalLocked(ch.parentalLock || ch.categoryId?.let { c.db.categoryDao().get(it) }?.parentalLock == true, on?.ageRating)
     }
+    /** Release our connection before handing a permitted, unencrypted channel to another app. */
+    fun openExternally(ch: ChannelEntity) {
+        if (ch.drmType != null) return
+        viewModelScope.launch {
+            val on = onNow(ch)
+            if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}", on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return@launch
+            val prov = c.db.providerDao().get(ch.providerId)
+            val link = if (org.imdtv.iptvtv.data.source.isStalkerLink(ch.streamUrl)) runCatching { c.stalkerLinks.resolve(ch.streamUrl) }.getOrNull() else ch.streamUrl
+            player.toBackground()
+            val opened = link != null && org.imdtv.iptvtv.player.canOpenExternally(link) && org.imdtv.iptvtv.player.openExternally(c.appContext,
+                org.imdtv.iptvtv.data.source.streamRequest(link, prov?.userAgent, prov?.login()), ch.displayName(strip.value))
+            if (!opened) { player.toForeground(); android.widget.Toast.makeText(c.appContext, R.string.vod_external_none, android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
+
     private suspend fun onNow(ch: ChannelEntity): GuideProgramme? = System.currentTimeMillis().let { now ->
         guide.programmes(ch.providerId, listOf(ch), now, now + 1,
             c.settings.settings.first().epgTimeOffsetMinutes)[ch.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
@@ -491,7 +506,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login()) else ch
-            if (previewed.value?.id == ch.id) { previewedUrl.value = src.streamUrl; player.liveProviderId = ch.providerId; player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(), channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId) }
+            if (previewed.value?.id == ch.id) {
+                previewedUrl.value = src.streamUrl
+                // Guide and full screen share the main live player's fast start and delayed ingest attach.
+                player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(),
+                    channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId,
+                    canStart = { previewed.value?.id == ch.id })
+            }
             saveLast(ch, key)
         }
     }
