@@ -192,13 +192,20 @@ class SeriesPlaybackController(
         if (!eligible) elapsedMs = 0L
         // ENDED inherently has isPlaying=false; playWhenReady distinguishes it from an explicit pause.
         val running = available && eligible && (p.isPlaying || (ended && p.playWhenReady))
-        if (running) elapsedMs = (elapsedMs + delta).coerceAtMost(10_000L)
+        val countdownToEnd = settings.seriesAutoNextMode == SeriesAutoNextMode.COUNTDOWN
+        if (running && !countdownToEnd) elapsedMs = (elapsedMs + delta).coerceAtMost(10_000L)
+        // Follow media time through pauses, buffering, seeks and playback-speed changes.
+        val remainingSeconds = if (countdownToEnd)
+            ((duration - position) / 1000L).toInt().coerceAtLeast(1)
+        else ((10_000L - elapsedMs + 999L) / 1000L).toInt()
+        val progress = if (countdownToEnd) (1f - (duration - position) / 40_000f).coerceIn(0f, 1f)
+            else (elapsedMs / 10_000f).coerceIn(0f, 1f)
         mutableState.value = SeriesOverlayState(
             nextEpisodePrompt = if (available && eligible) NextEpisodePrompt(next!!,
-                ((10_000L - elapsedMs + 999L) / 1000L).toInt(), (elapsedMs / 10_000f).coerceIn(0f, 1f)) else null,
+                remainingSeconds, progress) else null,
             introSkipPrompt = intro,
         )
-        if (running && elapsedMs >= 10_000L) autoNext()
+        if (running && (if (countdownToEnd) ended else elapsedMs >= 10_000L)) autoNext()
     }
 }
 

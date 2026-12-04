@@ -416,7 +416,7 @@ private fun LiveSportsQuickSwitcher(
     }
 }
 
-private val ACTION_HEIGHT = 36.dp
+private val ACTION_HEIGHT = 32.dp
 private val ACTION_SPACING = 10.dp
 private val ROW_HEIGHT = 78.dp
 private val ROW_BOTTOM = 24.dp
@@ -444,7 +444,7 @@ private fun OverlayActionPill(
 ) {
     val colors = LocalTheme.current.colors
     val shape = RoundedCornerShape(ACTION_HEIGHT / 2)
-    FocusBox(onClick = onClick, modifier = modifier.width(118.dp).height(ACTION_HEIGHT)) { focused ->
+    FocusBox(onClick = onClick, modifier = modifier.width(96.dp).height(ACTION_HEIGHT)) { focused ->
         val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
         val foreground = if (focused) colors.onFocus else colors.text
         Row(
@@ -457,18 +457,18 @@ private fun OverlayActionPill(
                     },
                 )
                 .border(1.dp, if (focused) colors.accent else colors.outline, shape)
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             if (icon != null) {
-                androidx.tv.material3.Icon(icon, label, tint = foreground, modifier = Modifier.size(16.dp))
+                androidx.tv.material3.Icon(icon, label, tint = foreground, modifier = Modifier.size(14.dp))
             }
             if (iconRes != null) {
                 androidx.tv.material3.Icon(androidx.compose.ui.res.painterResource(iconRes), label,
-                    tint = foreground, modifier = Modifier.size(16.dp))
+                    tint = foreground, modifier = Modifier.size(14.dp))
             }
-            Text(label, modifier = Modifier.weight(1f), color = foreground, fontSize = 11.sp,
+            Text(label, modifier = Modifier.weight(1f), color = foreground, fontSize = 10.5.sp,
                 fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
                 maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         }
