@@ -81,14 +81,20 @@ private val LIVE_CAPTIONS = listOf(
 internal fun readAheadFor(availRam: Long, maxHeap: Long): Long = minOf(availRam / 4, maxHeap - (256L shl 20)).coerceIn(16L shl 20, 256L shl 20)
 
 
-/** Keep both delegate lifecycles in sync; StateFlow safely exposes Main's owner to the playback thread. */
+/** Keep delegate lifecycles in sync; select the policy without rebuilding the player. */
 @OptIn(UnstableApi::class)
 private class PurposeLoadControl(
     private val normal: DefaultLoadControl,
     private val preview: DefaultLoadControl,
+    private val live: DefaultLoadControl,
+    private val fastLive: () -> Boolean,
     private val purpose: () -> PlaybackPurpose,
 ) : LoadControl {
-    private val active get() = if (purpose() == PlaybackPurpose.VOD_PREVIEW) preview else normal
+    private val active get() = when {
+        purpose() == PlaybackPurpose.VOD_PREVIEW -> preview
+        fastLive() -> live
+        else -> normal
+    }
 
     // Kotlin delegation leaves Java default methods on LoadControl itself. Media3's
     // back-buffer defaults throw, so forward its current API explicitly (also in debug).
@@ -101,22 +107,26 @@ private class PurposeLoadControl(
     override fun onPrepared(playerId: PlayerId) {
         normal.onPrepared(playerId)
         preview.onPrepared(playerId)
+        live.onPrepared(playerId)
     }
 
     override fun onTracksSelected(parameters: LoadControl.Parameters, trackGroups: TrackGroupArray,
         trackSelections: Array<out ExoTrackSelection?>) {
         normal.onTracksSelected(parameters, trackGroups, trackSelections)
         preview.onTracksSelected(parameters, trackGroups, trackSelections)
+        live.onTracksSelected(parameters, trackGroups, trackSelections)
     }
 
     override fun onStopped(playerId: PlayerId) {
         normal.onStopped(playerId)
         preview.onStopped(playerId)
+        live.onStopped(playerId)
     }
 
     override fun onReleased(playerId: PlayerId) {
         normal.onReleased(playerId)
         preview.onReleased(playerId)
+        live.onReleased(playerId)
     }
 
     override fun shouldContinueLoading(parameters: LoadControl.Parameters) = active.shouldContinueLoading(parameters)
@@ -242,6 +252,8 @@ class PlayerManager(private val context: Context) {
     /** Rebuilt when the audio decoder changes: read it at use time, don't keep a reference. */
     var player: ExoPlayer = build(audioDecoder, bufferSeconds)
         private set
+    @Volatile private var fullScreen = false
+    @Volatile private var mainLive = false
     private var desiredVolume: Float = 1f
 
     fun setVolume(volume: Float) {
@@ -276,7 +288,7 @@ class PlayerManager(private val context: Context) {
             else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
         ),
     ).apply {
-        // Both policies use the allocator ExoPlayer reads from. Purpose changes need no rebuild.
+        // All policies use the allocator ExoPlayer reads from. Policy changes need no rebuild.
         val allocator = DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE)
         val normal = DefaultLoadControl.Builder().setAllocator(allocator).apply {
             bufferMs(bufferS)?.let { (start, stall) ->
@@ -286,7 +298,11 @@ class PlayerManager(private val context: Context) {
         }.build()
         val preview = DefaultLoadControl.Builder().setAllocator(allocator)
             .setBufferDurationsMs(5_000, 10_000, 600, 1_500).build()
-        setLoadControl(PurposeLoadControl(normal, preview) { purpose })
+        val stall = bufferMs(bufferS)?.second ?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+        val live = DefaultLoadControl.Builder().setAllocator(allocator)
+            .setBufferDurationsMs(maxOf(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, stall),
+                maxOf(DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, stall), 750, stall).build()
+        setLoadControl(PurposeLoadControl(normal, preview, live, { fullScreen && mainLive }) { purpose })
     }.build()
 
     fun setAudioDecoder(d: AudioDecoder) { wantedDecoder = d; rebuildIfIdle() }
@@ -340,6 +356,8 @@ class PlayerManager(private val context: Context) {
     private var timeshiftSettings = org.imdtv.iptvtv.data.settings.AppSettings()
     private var timeshift: org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine? = null
     private var timeshiftTransition: kotlinx.coroutines.Job? = null
+    private var delayedTimeshift: kotlinx.coroutines.Job? = null
+    private var timeshiftFirstFrame: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     private var timeshiftCleanup: kotlinx.coroutines.Job? = null
     @Volatile var activeTimeshiftTsRequest: org.imdtv.iptvtv.data.source.StreamRequest? = null
         private set
@@ -381,7 +399,7 @@ class PlayerManager(private val context: Context) {
     }
     private var pausedTimeshiftPosition: Long? = null
     fun setTimeshiftPaused(paused: Boolean) {
-        if (timeshift == null && timeshiftTransition?.isActive != true) return
+        if (timeshift == null && timeshiftTransition?.isActive != true && delayedTimeshift?.isActive != true) return
         if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) {
             if (paused) switchToLocal(true, 0) else {
                 pendingLocalPause = false
@@ -395,7 +413,7 @@ class PlayerManager(private val context: Context) {
     }
     fun togglePause() { setTimeshiftPaused(player.playWhenReady) }
     fun seekRelativeMs(deltaMs: Long) {
-        if (timeshift == null && timeshiftTransition?.isActive != true) return
+        if (timeshift == null && timeshiftTransition?.isActive != true && delayedTimeshift?.isActive != true) return
         if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) {
             if (deltaMs < 0) switchToLocal(false, deltaMs)
             return
@@ -471,6 +489,8 @@ class PlayerManager(private val context: Context) {
     private fun timeshiftNotice(id: Int) { android.widget.Toast.makeText(context, id, android.widget.Toast.LENGTH_LONG).show() }
     private fun disposeTimeshift(): kotlinx.coroutines.Job? {
         timeshiftGeneration++
+        delayedTimeshift?.cancel(); delayedTimeshift = null
+        timeshiftFirstFrame?.cancel(); timeshiftFirstFrame = null
         val pendingTransition = timeshiftTransition
         val old = timeshift; timeshift = null
         activeTimeshiftTsRequest = null
@@ -511,6 +531,8 @@ class PlayerManager(private val context: Context) {
     private val _buffering = MutableStateFlow(false)
     /** Loading (a new stream starting or a rebuffer): full screen shows a spinner instead of a bare black screen. */
     val buffering: StateFlow<Boolean> = _buffering
+    private val _renderedFirstFrame = MutableStateFlow(false)
+    val renderedFirstFrame: StateFlow<Boolean> = _renderedFirstFrame
 
     private val _formats = MutableStateFlow(StreamFormats.UNKNOWN)
     /** The selected video/audio formats of the stream playing now; all-null after [play] of a new URL and [stop]. */
@@ -594,6 +616,8 @@ class PlayerManager(private val context: Context) {
             override fun onPlayerError(error: PlaybackException) = streamError(error)
 
             override fun onRenderedFirstFrame() {
+                _renderedFirstFrame.value = true
+                timeshiftFirstFrame?.complete(Unit)
                 if (attachedAt > 0) Log.i(TAG, "first frame ${android.os.SystemClock.elapsedRealtime() - attachedAt} ms after attach")
                 attachedAt = 0
             }
@@ -675,6 +699,7 @@ class PlayerManager(private val context: Context) {
     var liveFailure: ((Long?, () -> Unit) -> Boolean)? = null
 
     internal fun streamError(error: PlaybackException) {
+        if (delayedTimeshift != null) disposeTimeshift()
         if (purpose == PlaybackPurpose.VOD_PREVIEW) { finishPreview(PreviewPlaybackState.Failed); return }
         if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
             _timeshiftUiState.value = _timeshiftUiState.value.copy(bufferTrimmedNotice = true)
@@ -792,10 +817,10 @@ class PlayerManager(private val context: Context) {
             onStarted?.invoke()
             return
         }
-        if (timeshift != null) {
+        if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL) {
             player.stop(); player.clearMediaItems()
         }
-        if (timeshift != null || timeshiftTransition?.isActive == true) disposeTimeshift()
+        if (timeshift != null || timeshiftTransition?.isActive == true || delayedTimeshift != null) disposeTimeshift()
         val retryPlay = { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext, providerId, purpose, forceRestart, canStart, onStarted) }
         if (guarded && vod && (providerGuard?.invoke(providerId, retryPlay) ?: guard?.invoke(retryPlay)) == true) return
         _playbackOwner.value = PlaybackOwner(providerId, purpose)
@@ -811,6 +836,9 @@ class PlayerManager(private val context: Context) {
         player.volume = if (purpose == PlaybackPurpose.VOD_PREVIEW && previewMuted) 0f else desiredVolume
         player.playWhenReady = true
         this.vod = vod
+        mainLive = !vod && purpose == PlaybackPurpose.NORMAL && sharedTsIngest != null
+        if (fullScreen) view?.setKeepContentOnPlayerReset(mainLive)
+        _renderedFirstFrame.value = false
         applySubtitles(player) // a new title follows the setting again, not the last title's subtitles-button choice
         this.url = url
         this.userAgent = userAgent
@@ -885,80 +913,102 @@ class PlayerManager(private val context: Context) {
         val playback = playbackGeneration
         val provider = liveProviderId
         val settings = timeshiftSettings
+        val req = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
+        val sharedIngest = sharedTsIngest?.takeIf {
+            url?.let(::isStalkerLink) != true && isHttpDirectTs(req.url)
+        }
+        // Guide previews retain their existing startup path. Only full-screen zaps defer segmentation.
+        val sharedDirect = fullScreen && sharedIngest != null
         dualTimeshift = !forceSingle && !dualBlocked(provider) && when (settings.timeshiftConnectionMode) {
             org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.AUTO -> timeshiftDualAvailable(provider)
             org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.DUAL -> true
             org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.SINGLE -> false
         }
-        val dual = dualTimeshift
+        val dual = dualTimeshift && !sharedDirect
         _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState(
             isPreparing = true, storageTarget = settings.timeshiftTarget)
-        if (dual) loadDirect(address) else {
+        val firstFrame = if (sharedDirect) kotlinx.coroutines.CompletableDeferred<Unit>().also {
+            timeshiftFirstFrame = it
+        } else null
+        if (dual || sharedDirect) loadDirect(address) else {
             player.stop(); player.clearMediaItems()
             timeshiftPlaybackMode = TimeshiftPlaybackMode.SWITCHING_TO_LOCAL
             pendingLocalPause = false; pendingLocalDelta = 0
             _buffering.value = true
         }
-        timeshiftTransition = scope.launch {
-            // A single connection must release the old provider request before opening its replacement.
-            // Dual playback has already started; slow NAS cleanup cannot delay the picture.
-            if (!dual) cleanup?.join()
-            timeshiftStartupCleanup?.join()
-            if (generation != timeshiftGeneration || playback != playbackGeneration || url == null) return@launch
-            val req = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
-            val engine = try {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    try { createTimeshiftEngine(context, settings, req) }
-                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (e: Exception) {
-                        if (settings.timeshiftTarget == org.imdtv.iptvtv.data.settings.TimeshiftTarget.DEVICE) throw e
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { timeshiftNotice(R.string.ts_fallback) }
-                        createTimeshiftEngine(context,
-                            settings.copy(timeshiftTarget = org.imdtv.iptvtv.data.settings.TimeshiftTarget.DEVICE), req)
+        val beginTimeshift: () -> Unit = {
+            timeshiftTransition = scope.launch {
+                // A single connection must release the old provider request before opening its replacement.
+                // Dual playback has already started; slow NAS cleanup cannot delay the picture.
+                if (!dual) cleanup?.join()
+                timeshiftStartupCleanup?.join()
+                if (generation != timeshiftGeneration || playback != playbackGeneration || url == null) return@launch
+                val engine = try {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        try { createTimeshiftEngine(context, settings, req) }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (e: Exception) {
+                            if (settings.timeshiftTarget == org.imdtv.iptvtv.data.settings.TimeshiftTarget.DEVICE) throw e
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { timeshiftNotice(R.string.ts_fallback) }
+                            createTimeshiftEngine(context,
+                                settings.copy(timeshiftTarget = org.imdtv.iptvtv.data.settings.TimeshiftTarget.DEVICE), req)
+                        }
                     }
-                }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) {
-                if (generation == timeshiftGeneration) {
-                    timeshiftNotice(R.string.ts_failed)
-                    val wasDirect = timeshiftPlaybackMode == TimeshiftPlaybackMode.DIRECT
-                    disposeTimeshift()
-                    if (!wasDirect) loadDirect(address)
-                }
-                return@launch
-            }
-            if (generation != timeshiftGeneration) { engine.close(); return@launch }
-            val sharedIngest = if (url?.let(::isStalkerLink) == true) null else sharedTsIngest
-            engine.shareDirectTs(sharedIngest, provider)
-            activeTimeshiftTsRequest = req.takeIf {
-                sharedIngest != null && isHttpDirectTs(it.url)
-            }
-            timeshift = engine
-            view?.keepScreenOn = true
-            engine.start(ready = {
-                if (timeshift === engine && playback == playbackGeneration) {
-                    timeshiftAvailable = true
-                    if (timeshiftPlaybackMode == TimeshiftPlaybackMode.SWITCHING_TO_LOCAL) attachLocal()
-                    updateTimeshiftState()
-                    scope.launch {
-                        while (timeshift === engine) { updateTimeshiftState(); kotlinx.coroutines.delay(500) }
-                    }
-                }
-            }, failed = { failure ->
-                if (timeshift === engine && playback == playbackGeneration) {
-                    if (dual && failure.connectionRejected) {
-                        dualBlockedProviders += provider
-                        timeshiftNotice(R.string.ts_single_fallback)
-                        player.stop(); player.clearMediaItems()
-                        loadTimeshift(address, forceSingle = true)
-                    } else {
-                        val wasDirect = timeshiftPlaybackMode == TimeshiftPlaybackMode.DIRECT
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) {
+                    if (generation == timeshiftGeneration) {
                         timeshiftNotice(R.string.ts_failed)
+                        val wasDirect = timeshiftPlaybackMode == TimeshiftPlaybackMode.DIRECT
                         disposeTimeshift()
-                        if (!wasDirect) { player.stop(); player.clearMediaItems(); loadDirect(address) }
+                        if (!wasDirect) loadDirect(address)
                     }
+                    return@launch
                 }
-            })
+                if (generation != timeshiftGeneration) { engine.close(); return@launch }
+                val engineIngest = if (url?.let(::isStalkerLink) == true) null else sharedTsIngest
+                engine.shareDirectTs(engineIngest, provider)
+                activeTimeshiftTsRequest = req.takeIf {
+                    engineIngest != null && isHttpDirectTs(it.url)
+                }
+                timeshift = engine
+                if (sharedDirect) delayedTimeshift = null
+                view?.keepScreenOn = true
+                engine.start(ready = {
+                    if (timeshift === engine && playback == playbackGeneration) {
+                        timeshiftAvailable = true
+                        if (timeshiftPlaybackMode == TimeshiftPlaybackMode.SWITCHING_TO_LOCAL) attachLocal()
+                        updateTimeshiftState()
+                        scope.launch {
+                            while (timeshift === engine) { updateTimeshiftState(); kotlinx.coroutines.delay(500) }
+                        }
+                    }
+                }, failed = { failure ->
+                    if (timeshift === engine && playback == playbackGeneration) {
+                        if (dual && failure.connectionRejected) {
+                            dualBlockedProviders += provider
+                            timeshiftNotice(R.string.ts_single_fallback)
+                            player.stop(); player.clearMediaItems()
+                            loadTimeshift(address, forceSingle = true)
+                        } else {
+                            val wasDirect = timeshiftPlaybackMode == TimeshiftPlaybackMode.DIRECT
+                            timeshiftNotice(R.string.ts_failed)
+                            disposeTimeshift()
+                            if (!wasDirect) { player.stop(); player.clearMediaItems(); loadDirect(address) }
+                        }
+                    }
+                })
+            }
+        }
+        if (firstFrame == null) beginTimeshift() else {
+            delayedTimeshift = scope.launch {
+                firstFrame.await()
+                kotlinx.coroutines.delay(7_500L)
+                if (generation != timeshiftGeneration || playback != playbackGeneration ||
+                    activeSharedTsRequest != req || resolvedAddress != address || url == null ||
+                    sharedTsIngest !== sharedIngest || player.playerError != null) return@launch
+                timeshiftFirstFrame = null
+                beginTimeshift()
+            }
         }
     }
 
@@ -1064,6 +1114,10 @@ class PlayerManager(private val context: Context) {
     fun playRecording(location: String, startMs: Long) {
         previewSession?.let(::stopVodPreview)
         _playbackOwner.value = PlaybackOwner(null, PlaybackPurpose.NORMAL)
+        if (delayedTimeshift != null) disposeTimeshift()
+        mainLive = false
+        if (fullScreen) view?.setKeepContentOnPlayerReset(false)
+        _renderedFirstFrame.value = false
         playbackGeneration++; clearOnlineSubtitle()
         fallback = null; clipMs = 0; channelDelayMs = null
         handler.removeCallbacks(retry)
@@ -1094,7 +1148,7 @@ class PlayerManager(private val context: Context) {
     }
 
     /** Moves the player to [view] without re-preparing, so playback continues uninterrupted. */
-    fun attach(view: PlayerView) {
+    fun attach(view: PlayerView, fullScreen: Boolean = false) {
         Log.i(TAG, "attach ${view.hashCode()} (was ${this.view?.hashCode()}, window ${view.isAttachedToWindow})")
         if (this.view === view) return
         view.videoSurfaceView?.addOnLayoutChangeListener { surface, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
@@ -1102,6 +1156,9 @@ class PlayerManager(private val context: Context) {
                 surface.post { surface.invalidate() }
             }
         }
+        if (this.fullScreen) this.view?.setKeepContentOnPlayerReset(false)
+        this.fullScreen = fullScreen
+        if (fullScreen) view.setKeepContentOnPlayerReset(mainLive && url != null)
         attachedAt = android.os.SystemClock.elapsedRealtime()
         PlayerView.switchTargetView(player, this.view, view)
         this.view?.keepScreenOn = false
@@ -1112,6 +1169,8 @@ class PlayerManager(private val context: Context) {
     fun detach(view: PlayerView) {
         Log.i(TAG, "detach ${view.hashCode()} (current ${this.view?.hashCode()})")
         if (this.view !== view) return
+        if (fullScreen) view.setKeepContentOnPlayerReset(false)
+        fullScreen = false
         view.player = null
         view.keepScreenOn = false
         this.view = null
@@ -1163,6 +1222,12 @@ class PlayerManager(private val context: Context) {
     val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
+        if (fullScreen) {
+            view?.setKeepContentOnPlayerReset(false)
+            view?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_shutter)?.visibility = android.view.View.VISIBLE
+        }
+        mainLive = false
+        _renderedFirstFrame.value = false
         playbackGeneration++
         activeSharedTsRequest = null
         clearOnlineSubtitle()

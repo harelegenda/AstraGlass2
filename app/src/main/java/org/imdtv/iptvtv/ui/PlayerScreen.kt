@@ -228,6 +228,18 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     // The view model's value, not the composed one: a zap sets it, then plays, before the next recomposition.
     LaunchedEffect(Unit) { player.errors.collect { failure = liveVm?.focused?.value?.id to context.getString(R.string.live_err_cant_play, shownName, org.imdtv.iptvtv.player.playErrorText(context, it)) } }
     val error = failure?.takeIf { it.first == focused?.id }?.second
+    val buffering by player.buffering.collectAsState()
+    val playingUrl by player.playingUrl.collectAsState()
+    val renderedFirstFrame by player.renderedFirstFrame.collectAsState()
+    val lockedChannel = liveVm?.lockedChannel?.collectAsState()?.value
+    var delayedSpinner by remember(playingUrl) { mutableStateOf(false) }
+    LaunchedEffect(live, playingUrl, buffering, renderedFirstFrame, lockedChannel, error) {
+        delayedSpinner = false
+        if (buffering && error == null && lockedChannel == null) {
+            if (live && playingUrl != null && !renderedFirstFrame) delay(900L)
+            delayedSpinner = true
+        }
+    }
 
     var overlayMode by remember { mutableStateOf(LiveOverlayMode.HIDDEN) }
     var lastKey by remember { mutableLongStateOf(0L) }
@@ -336,6 +348,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
         AndroidView(
             factory = { ctx -> PlayerView(ctx).also {
+                it.setKeepContentOnPlayerReset(true)
                 it.useController = !live
                 if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { (pillVisible && pillFocused) || onlineOpen }, onVisibilityChanged = { visible ->
                     controlsVisible = visible
@@ -348,7 +361,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         setOnClickListener { vod?.setDialogOpen(true); onlineOpen = true }
                     }.also { button -> bar?.addView(button, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
                 }
-                player.attach(it)
+                player.attach(it, fullScreen = true)
                 if (live) it.isFocusable = false else it.requestFocus()
             } },
             update = {
@@ -499,7 +512,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 )
             }
         }
-        if (player.buffering.collectAsState().value && error == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
+        if (buffering && delayedSpinner && error == null && lockedChannel == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
         if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
         error?.let {
             Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(24.dp))
