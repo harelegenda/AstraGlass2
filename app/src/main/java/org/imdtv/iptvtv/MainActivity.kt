@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
                 val previewingId by live.previewingId.collectAsState()
                 val inGuide = top == Screen.Live && tab == Tab.LIVE && previewingId != null &&
                     (settings.theme != ThemeId.CELESTIAL_RETRO || live.retroGuideOpen)
+                val guidePickerOpen by live.guidePickerOpen.collectAsState()
                 val guideToFull = {
                     live.previewing?.let { playing ->
                         live.focused.value = playing; live.watched(playing)
@@ -195,8 +196,8 @@ class MainActivity : ComponentActivity() {
                 val lastKey = remember { longArrayOf(0) }
                 // Hold Back: 1 = pressed, 2 = held (the other action done; its release must not also be a Back).
                 val backHold = remember { IntArray(1) }
-                LaunchedEffect(inGuide, settings.guideTimeoutMin) {
-                    if (!inGuide || settings.guideTimeoutMin == 0) return@LaunchedEffect
+                LaunchedEffect(inGuide, settings.guideTimeoutMin, guidePickerOpen) {
+                    if (!inGuide || settings.guideTimeoutMin == 0 || guidePickerOpen) return@LaunchedEffect
                     val timeout = settings.guideTimeoutMin * 60_000L
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
                     while (true) {

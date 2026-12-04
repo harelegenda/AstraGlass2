@@ -44,7 +44,7 @@ fun GuidePicker(vm: LiveViewModel, ch: ChannelEntity, strip: List<String>, onDis
         }
     }
     androidx.compose.runtime.DisposableEffect(ch.id) { onDispose { vm.clearDonors() } }
-    MenuFrame(stringResource(R.string.live_picker_title, ch.displayName(strip)), onDismiss) { first ->
+    MenuFrame(stringResource(R.string.live_picker_title, ch.displayName(strip)), onDismiss, dismissOnClickOutside = false) { first ->
         if (manual) MenuItem(stringResource(R.string.live_picker_automatic), Modifier.focusRequester(first)) { vm.useAutomaticGuide(ch); onDismiss() }
         if (link?.isNoGuide == false) MenuItem(stringResource(R.string.live_picker_remove_guide), Modifier) { vm.removeGuide(ch); onDismiss() }
         // A row that opens the box on OK, so scrolling past it never opens the keyboard (user, 2026-11-10).

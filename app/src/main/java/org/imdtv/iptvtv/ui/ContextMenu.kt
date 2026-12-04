@@ -83,7 +83,12 @@ fun TextPrompt(title: String, initial: String, hint: String, onSave: (String) ->
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
 @Composable
-internal fun MenuFrame(title: String, onDismiss: () -> Unit, content: @Composable (FocusRequester) -> Unit) {
+internal fun MenuFrame(
+    title: String,
+    onDismiss: () -> Unit,
+    dismissOnClickOutside: Boolean = true,
+    content: @Composable (FocusRequester) -> Unit,
+) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     // A long OK opens this menu while the button is still down: its repeats and release must not pick an item.
@@ -109,8 +114,12 @@ internal fun MenuFrame(title: String, onDismiss: () -> Unit, content: @Composabl
             content(first)
         }
     }
-    if (anchor == null) Dialog(onDismissRequest = onDismiss) { body() }
-    else Popup(Alignment.BottomStart, anchor, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) { body() }
+    if (anchor == null) Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(
+        dismissOnClickOutside = dismissOnClickOutside,
+    )) { body() }
+    else Popup(Alignment.BottomStart, anchor, onDismissRequest = onDismiss, properties = PopupProperties(
+        focusable = true, dismissOnClickOutside = dismissOnClickOutside,
+    )) { body() }
 }
 
 @Composable

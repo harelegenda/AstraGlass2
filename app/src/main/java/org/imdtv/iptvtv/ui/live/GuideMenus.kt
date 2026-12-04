@@ -5,6 +5,8 @@ import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -75,7 +77,10 @@ internal sealed interface GuideMenu {
 /** The long-press menus of a channel row and a rail category, shared by every theme. */
 @Composable
 fun GuideMenus(vm: LiveViewModel, state: GuideState) {
-    val m = state.menu ?: return
+    val m = state.menu
+    SideEffect { vm.guidePickerOpen.value = m is GuideMenu.UseGuideFrom }
+    DisposableEffect(vm) { onDispose { vm.guidePickerOpen.value = false } }
+    if (m == null) return
     val strip by vm.strip.collectAsState()
     val entry by vm.entry.collectAsState()
     val favourites by vm.favouriteIds.collectAsState()

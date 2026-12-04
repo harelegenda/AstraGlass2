@@ -186,7 +186,7 @@ class SeriesPlaybackController(
         val next = nextEpisode(current)
         val ended = p.playbackState == Player.STATE_ENDED
         val inWindow = ended || (settings.seriesAutoNextMode == SeriesAutoNextMode.COUNTDOWN &&
-            duration > 0 && position >= duration - 20_000L && position < duration)
+            duration > 45_000L && position >= duration - 40_000L && position < duration)
         val eligible = regular && next != null && settings.seriesAutoNextMode != SeriesAutoNextMode.OFF &&
             cancelledForEpisodeId != current.episode.remoteId && inWindow
         if (!eligible) elapsedMs = 0L

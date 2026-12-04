@@ -110,6 +110,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val entry = MutableStateFlow<RailEntry?>(null)
+    val guidePickerOpen = MutableStateFlow(false)
 
     /** The rail's sections for the other playlists (Live on), and which are opened (this session only). */
     val otherPlaylists: StateFlow<List<org.imdtv.iptvtv.data.repo.OtherPlaylist>> =

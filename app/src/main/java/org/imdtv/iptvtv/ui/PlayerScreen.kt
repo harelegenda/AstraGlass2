@@ -34,6 +34,7 @@ import androidx.compose.ui.window.DialogProperties
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 import org.imdtv.iptvtv.ui.theme.themeBackground
 import org.imdtv.iptvtv.ui.theme.glass
+import org.imdtv.iptvtv.data.settings.ThemeId
 import org.imdtv.iptvtv.data.subtitles.*
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -531,29 +532,34 @@ private fun SeriesHudPill(
         String.format(java.util.Locale.ROOT, "S%02dE%02d", ep.season, ep.number) +
             ep.title.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
     }
-    Box(modifier.widthIn(max = 420.dp).height(if (next == null) 34.dp else 38.dp)
-        .clip(shape).background(colors.panel.copy(alpha = .82f))
-        .border(1.dp, if (mainFocused || cancelFocused) colors.accent else colors.text.copy(alpha = .24f), shape)) {
-        Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f, fill = false).fillMaxHeight()
+    val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
+    val surface = if (liquid) colors.panel.copy(alpha = .82f) else
+        androidx.compose.ui.graphics.lerp(colors.vodCard, Color.Black, .22f).copy(alpha = .96f)
+    Box(modifier.widthIn(max = 280.dp).height(34.dp)
+        .clip(shape)
+        .background(surface, shape)
+        .then(if (liquid) Modifier.glass(shape, smoked = true) else Modifier)
+        .border(1.dp, if (mainFocused || cancelFocused) colors.accent else colors.accent.copy(alpha = .42f), shape)) {
+        Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).fillMaxHeight()
                 .focusRequester(focusRequester).onFocusChanged { mainFocused = it.isFocused }
                 .semantics { contentDescription = if (next == null) skipLabel else "$nextLabel, $episodeLabel, ${next.remainingSeconds}s" }
                 .background(if (mainFocused) colors.focus else Color.Transparent)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onPlay)
-                .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(episodeLabel ?: skipLabel, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (mainFocused) colors.onFocus else colors.text, modifier = Modifier.weight(1f, fill = false))
-                Text(next?.let { "${it.remainingSeconds}s" } ?: "›", fontSize = if (next == null) 19.sp else 12.sp,
+                .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(episodeLabel ?: skipLabel, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (mainFocused) colors.onFocus else colors.text, modifier = Modifier.weight(1f))
+                Text(next?.let { "${it.remainingSeconds}s" } ?: "›", fontSize = if (next == null) 17.sp else 12.sp,
                     color = if (mainFocused) colors.onFocus else colors.accent)
             }
             if (next != null) {
-                Box(Modifier.width(34.dp).fillMaxHeight().onFocusChanged { cancelFocused = it.isFocused }
+                Box(Modifier.width(28.dp).fillMaxHeight().onFocusChanged { cancelFocused = it.isFocused }
                     .semantics { contentDescription = cancelLabel }
                     .background(if (cancelFocused) colors.focus else Color.Transparent)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onDismiss),
                     contentAlignment = Alignment.Center) {
-                    Text("✕", fontSize = 12.sp, color = if (cancelFocused) colors.onFocus else colors.muted)
+                    Text("✕", fontSize = 11.sp, color = if (cancelFocused) colors.onFocus else colors.muted)
                 }
             }
         }
