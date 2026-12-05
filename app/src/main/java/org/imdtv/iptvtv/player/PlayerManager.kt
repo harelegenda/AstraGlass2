@@ -38,6 +38,7 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.DefaultLoadControl
@@ -561,6 +562,44 @@ class PlayerManager(private val context: Context) {
         }
     }
     private var userAgent: String? = null
+    private data class AgentKey(val providerId: Long?, val host: String, val port: Int)
+    private val successfulAgents = mutableMapOf<AgentKey, String>()
+    private var agentRequest: StreamRequest? = null
+    private var agentKey: AgentKey? = null
+    private var agentGeneration = -1L
+    private val attemptedAgents = mutableSetOf<String>()
+
+    private fun automaticAgentRequest(address: String): StreamRequest {
+        val request = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
+        if (!userAgent.isNullOrBlank() || !request.headers["User-Agent"].isNullOrBlank()) return request
+        val uri = android.net.Uri.parse(request.url)
+        if (uri.scheme != "http" && uri.scheme != "https") return request
+        val key = AgentKey(playbackOwner.value?.providerId, uri.host ?: return request, uri.port)
+        return successfulAgents[key]?.let { request.copy(headers = request.headers + ("User-Agent" to it)) } ?: request
+    }
+
+    /** Retry the same resolved request, without re-entering play(), guards or portal resolution. */
+    private fun retryAutomaticAgent(error: PlaybackException): Boolean {
+        if (!userAgent.isNullOrBlank() || agentGeneration != playbackGeneration || url == null ||
+            timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return false
+        val request = agentRequest ?: return false
+        val key = agentKey ?: return false
+        val rejected = generateSequence<Throwable>(error) { it.cause }.take(16)
+            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+            .any { it.responseCode in AGENT_RESPONSE_CODES && it.dataSpec.uri.toString() == request.url }
+        if (!rejected) return false
+        request.headers["User-Agent"]?.let { attemptedAgents.add(it) }
+        successfulAgents.remove(key)
+        val agent = IPTV_AGENTS.firstOrNull { it !in attemptedAgents } ?: return false
+        attemptedAgents.add(agent)
+        val address = resolvedAddress ?: return false
+        handler.removeCallbacks(retry)
+        startAt = if (vod) player.currentPosition.coerceAtLeast(0) else 0
+        loadDirect(address, request.copy(headers = request.headers + ("User-Agent" to agent)))
+        stall.reset()
+        return true
+    }
+
     private var retries = 0
     // A portal link is usually good for one connection: a retry asks the portal again.
     private val retry = Runnable { if (url?.let(::isStalkerLink) == true) start() else player.prepare() }
@@ -577,7 +616,14 @@ class PlayerManager(private val context: Context) {
     private val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 Log.i(TAG, "state ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[state]} ${tail(url)}")
-                if (state == Player.STATE_READY) retries = 0
+                if (state == Player.STATE_READY) {
+                    retries = 0
+                    if (agentGeneration == playbackGeneration) {
+                        val key = agentKey
+                        val agent = agentRequest?.headers?.get("User-Agent")
+                        if (key != null && agent in IPTV_AGENTS) successfulAgents[key] = agent!!
+                    }
+                }
                 _buffering.value = state == Player.STATE_BUFFERING
                 if (purpose == PlaybackPurpose.VOD_PREVIEW) {
                     val id = previewSession ?: return
@@ -699,6 +745,7 @@ class PlayerManager(private val context: Context) {
     var liveFailure: ((Long?, () -> Unit) -> Boolean)? = null
 
     internal fun streamError(error: PlaybackException) {
+        if (retryAutomaticAgent(error)) return
         if (delayedTimeshift != null) disposeTimeshift()
         if (purpose == PlaybackPurpose.VOD_PREVIEW) { finishPreview(PreviewPlaybackState.Failed); return }
         if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -734,7 +781,7 @@ class PlayerManager(private val context: Context) {
             }
         }
 
-        Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${retries + 1}/$MAX_RETRIES)", error)
+        Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${retries + 1}/$MAX_RETRIES)")
         fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false, providerId = playbackOwner.value?.providerId) }
         if (!scheduleRetry()) _errors.tryEmit(error)
     }
@@ -752,7 +799,7 @@ class PlayerManager(private val context: Context) {
     private val diagnostics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
         override fun onLoadError(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, l: androidx.media3.exoplayer.source.LoadEventInfo,
             m: androidx.media3.exoplayer.source.MediaLoadData, e: java.io.IOException, wasCanceled: Boolean) =
-            Log.w(TAG, "load error (retried by the player) ${tail(url)}: $e").let { }
+            Log.w(TAG, "load error (retried by the player) ${tail(url)}: ${e.javaClass.simpleName}").let { }
         override fun onAudioUnderrun(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, bufferSize: Int, bufferSizeMs: Long, elapsedSinceLastFeedMs: Long) =
             Log.w(TAG, "audio underrun ${elapsedSinceLastFeedMs} ms since last feed ${tail(url)}").let { }
         override fun onDroppedVideoFrames(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) =
@@ -826,6 +873,7 @@ class PlayerManager(private val context: Context) {
         _playbackOwner.value = PlaybackOwner(providerId, purpose)
         if (!vod) liveProviderId = providerId
         playbackGeneration++
+        attemptedAgents.clear(); agentRequest = null; agentKey = null
         clearOnlineSubtitle()
         _subtitleSearchContext.value = subtitleContext?.copy(generation = playbackGeneration)
         startAt = startMs
@@ -913,7 +961,7 @@ class PlayerManager(private val context: Context) {
         val playback = playbackGeneration
         val provider = liveProviderId
         val settings = timeshiftSettings
-        val req = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
+        val req = automaticAgentRequest(address)
         val sharedIngest = sharedTsIngest?.takeIf {
             url?.let(::isStalkerLink) != true && isHttpDirectTs(req.url)
         }
@@ -1019,10 +1067,17 @@ class PlayerManager(private val context: Context) {
             uri.lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
     }
 
-    private fun loadDirect(address: String) {
+    private fun loadDirect(address: String, retryRequest: StreamRequest? = null) {
         resolvedAddress = address
         // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
-        val req = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
+        val original = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
+        val req = retryRequest ?: automaticAgentRequest(address)
+        agentRequest = req
+        agentGeneration = playbackGeneration
+        val uri = android.net.Uri.parse(req.url)
+        agentKey = if (userAgent.isNullOrBlank() && original.headers["User-Agent"].isNullOrBlank() &&
+            (uri.scheme == "http" || uri.scheme == "https"))
+            uri.host?.let { AgentKey(playbackOwner.value?.providerId, it, uri.port) } else null
         // Some providers send live streams in bursts ~10 s apart: Media3's 8 s default dropped the connection in each gap.
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000).setReadTimeoutMs(READ_TIMEOUT_MS)
@@ -1254,6 +1309,8 @@ class PlayerManager(private val context: Context) {
     }
 
     private companion object {
+        val IPTV_AGENTS = listOf("TiviMate/4.7.0 (Linux; Android 11)", "VLC/3.0.20 LibVLC/3.0.20", "IPTVSmartersPro")
+        val AGENT_RESPONSE_CODES = setOf(452, 403, 406, 451)
         const val ONLINE_LABEL = "AstraGlass2-online-subtitle"
         const val MAX_RETRIES = 3
         /** Longer than the gaps of providers that send in bursts, short enough that a dead stream is retried within the buffer. */
@@ -1265,7 +1322,7 @@ class PlayerManager(private val context: Context) {
         const val START_STALL_MS = 12_000L
         const val TAG = "IptvPlayer"
         /** Last path segment only: Xtream URLs carry the username and password. */
-        fun tail(url: String?) = url?.substringBefore('|')?.substringAfterLast('/') // headers may hold tokens too
+        fun tail(url: String?) = url?.let { "[stream]" } // Never expose URL credentials, query tokens or path tokens.
     }
 }
 
