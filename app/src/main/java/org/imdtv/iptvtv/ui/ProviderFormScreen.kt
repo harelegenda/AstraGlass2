@@ -1,6 +1,7 @@
 package org.imdtv.iptvtv.ui
 
 import org.imdtv.iptvtv.R
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -72,6 +73,31 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
     val state by vm.form.collectAsState()
     var type by rememberSaveable { mutableStateOf(editing?.type ?: ProviderType.XTREAM) }
     var url by rememberSaveable { mutableStateOf(editing?.url.orEmpty()) }
+    var importing by remember { mutableStateOf(false) }
+    var fileError by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val invalidFile = stringResource(R.string.set_b_m3u_invalid_file)
+    val noPicker = stringResource(R.string.set_b_m3u_no_picker)
+    val latestUrl by androidx.compose.runtime.rememberUpdatedState(url)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose { vm.releasePlaylistFile(latestUrl) }
+    }
+    fun replaceUrl(value: String) {
+        if (url != value) vm.releasePlaylistFile(url)
+        url = value
+        fileError = null
+    }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null && !state.busy && !importing) scope.launch {
+            importing = true
+            try { replaceUrl(vm.importPlaylistFile(uri)) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { fileError = invalidFile }
+            finally { importing = false }
+        }
+    }
     var user by rememberSaveable { mutableStateOf(editing?.username.orEmpty()) }
     var pass by rememberSaveable { mutableStateOf(editing?.password.orEmpty().substringBefore('\n')) }
     // Stalker keeps "serial\ndeviceId\ndeviceId2\nmodel" in the password column (StalkerLogin); the form shows them as separate fields.
@@ -98,7 +124,7 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
         val x = ProviderType.XTREAM; val m = ProviderType.M3U; val st = ProviderType.STALKER
         val fields = listOf(
             f("xurl", stringResource(R.string.set_b_server_url), url.takeIf { type == x }.orEmpty(), false, x),
-            f("murl", stringResource(R.string.set_b_playlist_url), url.takeIf { type == m }.orEmpty(), edit, m), // an M3U address often holds the login
+            f("murl", stringResource(R.string.set_b_playlist_url), url.takeIf { type == m && (edit || !org.imdtv.iptvtv.data.source.LocalPlaylistStore.isReference(it)) }.orEmpty(), edit, m), // an M3U address often holds the login
             f("surl", stringResource(R.string.set_b_portal_url), url.takeIf { type == st }.orEmpty(), false, st),
             f("user", stringResource(R.string.set_b_username), user.takeIf { type == x }.orEmpty(), false, x),
             f("pass", stringResource(R.string.set_b_password), "", true, x),
@@ -115,15 +141,18 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
             if (editing == null) stringResource(R.string.set_b_add_playlist) else stringResource(R.string.set_b_edit_playlist, editing.name),
             if (edit) emptyList() else FORM_TYPES.map { it.name }, type.name, fields,
             onSubmit = { form ->
-                if (state.busy) return@PhoneFormQr
+                if (vm.form.value.busy || importing) {
+                    if (edit && type != ProviderType.M3U) return@PhoneFormQr
+                    error("Form busy")
+                }
                 fun get(k: String) = form[k]?.trim().orEmpty()
                 fun secret(k: String, old: String) = get(k).ifEmpty { if (edit) old else "" }
                 if (!edit) type = FORM_TYPES.find { it.name == form["type"] } ?: type
                 when (type) {
-                    ProviderType.XTREAM -> { url = get("xurl"); user = get("user"); pass = secret("pass", pass) }
-                    ProviderType.M3U -> { url = secret("murl", url); epg = get("epg") }
+                    ProviderType.XTREAM -> { replaceUrl(get("xurl")); user = get("user"); pass = secret("pass", pass) }
+                    ProviderType.M3U -> { replaceUrl(secret("murl", url)); epg = get("epg") }
                     ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> Unit // added under Media servers, never by this form
-                    ProviderType.STALKER -> { url = get("surl"); user = secret("mac", user); pass = secret("serial", pass)
+                    ProviderType.STALKER -> { replaceUrl(get("surl")); user = secret("mac", user); pass = secret("serial", pass)
                         deviceId = secret("deviceId", deviceId); deviceId2 = secret("deviceId2", deviceId2); model = get("model") }
                 }
                 agent = get("agent"); name = get("name")
@@ -145,11 +174,22 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
             }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (editing == null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     FORM_TYPES.forEach { t ->
-                        FormButton(onClick = { type = t }) { Text((if (t == type) "● " else "○ ") + t.name) }
+                        FormButton(onClick = { if (!importing) type = t }, enabled = !importing) { Text((if (t == type) "● " else "○ ") + t.name) }
                     }
                 }
                 FormField(stringResource(when (type) { ProviderType.XTREAM -> R.string.set_b_server_url; ProviderType.M3U -> R.string.set_b_playlist_url; ProviderType.PLEX, ProviderType.JELLYFIN, ProviderType.STREMIO, ProviderType.EMBY, ProviderType.SMB -> R.string.set_b_server_url; ProviderType.STALKER -> R.string.set_b_portal_url }),
-                    url, KeyboardType.Uri) { url = it }
+                    url, KeyboardType.Uri) { if (!importing) replaceUrl(it) }
+                if (type == ProviderType.M3U && !ready) {
+                    FormButton(onClick = {
+                        if (!state.busy && !importing) {
+                            try { picker.launch(arrayOf("*/*")) }
+                            catch (_: android.content.ActivityNotFoundException) { fileError = noPicker }
+                            catch (_: SecurityException) { fileError = noPicker }
+                        }
+                    }, enabled = !state.busy && !importing) { Text(stringResource(R.string.set_b_m3u_choose_device_file)) }
+                    Text(stringResource(R.string.set_b_m3u_url_or_file), color = Color.LightGray, fontSize = 12.sp)
+                    fileError?.let { Text(it, color = Color(0xFFFF8A80), fontSize = 13.sp) }
+                }
                 if (type == ProviderType.STALKER) {
                     FormField(stringResource(R.string.set_b_mac_form), user, KeyboardType.Password) { user = it }
                     FormField(stringResource(R.string.set_b_serial_optional), pass, KeyboardType.Password) { pass = it }
@@ -171,7 +211,7 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
                 if (!ready) {
                     // The buttons stay while busy: if Save left the screen, focus fell to the top and the error showed off screen.
                     FormButton(onClick = {
-                        if (state.busy) return@FormButton
+                        if (state.busy || importing) return@FormButton
                         val secret = if (type == ProviderType.STALKER) org.imdtv.iptvtv.data.source.StalkerLogin(user, pass, deviceId, deviceId2, model).packed().orEmpty() else pass
                         vm.save(type, url, user, secret, epg, agent, editing, name)
                     }, Modifier.fillMaxWidth().focusRequester(save)) {

@@ -4,6 +4,8 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
+import org.imdtv.iptvtv.MainActivity
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -49,7 +51,7 @@ class RecordingScheduler(
 
     fun arm(r: RecordingEntity) {
         alarms.cancel(intent(r.id, warn = true)) // Remove legacy warning alarms.
-        set(r.scheduledStart, intent(r.id, warn = false))
+        set(r.id, r.scheduledStart, intent(r.id, warn = false))
     }
 
     fun cancel(id: Long) {
@@ -61,14 +63,32 @@ class RecordingScheduler(
     suspend fun rearm(running: () -> Set<Long>) = rearmLock.withLock {
         val rows = dao.withStatus(RecStatus.SCHEDULED, RecStatus.RECORDING)
         val plan = planOnRearm(rows, now(), running())
-        plan.orphaned.forEach { dao.update(it.copy(status = RecStatus.STOPPED, statusReason = "Stopped — app was closed", actualEnd = it.actualEnd ?: now())) }
-        plan.missed.forEach { dao.update(it.copy(status = RecStatus.MISSED, statusReason = "Missed — the box was off")) }
+        plan.orphaned.forEach { Log.i("IptvRecord", "id=${it.id} status=expired_after_restart"); dao.update(it.copy(status = RecStatus.STOPPED, statusReason = "Stopped — app was closed", actualEnd = it.actualEnd ?: now())) }
+        plan.missed.forEach { Log.i("IptvRecord", "id=${it.id} status=missed_expired_after_restart"); dao.update(it.copy(status = RecStatus.MISSED, statusReason = "Missed — the box was off")) }
         plan.arm.forEach(::arm)
-        plan.startNow.forEach { startNow(it.id) }
+        plan.startNow.forEach {
+            Log.i("IptvRecord", "id=${it.id} status=rearm_start")
+            startNow(it.id)
+        }
     }
 
-    private fun set(at: Long, pi: PendingIntent) {
-        alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    private fun set(id: Long, at: Long, pi: PendingIntent) {
+        val showIntent = PendingIntent.getActivity(context, id.toInt(),
+            Intent(context, MainActivity::class.java).putExtra(RecordingReceiver.EXTRA_ID, id),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        try {
+            alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent), pi)
+            Log.i("IptvRecord", "id=$id status=alarm_clock_armed")
+        } catch (_: SecurityException) {
+            Log.w("IptvRecord", "id=$id status=alarm_clock_denied")
+            try {
+                alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+                Log.i("IptvRecord", "id=$id status=exact_idle_armed")
+            } catch (_: SecurityException) {
+                Log.e("IptvRecord", "id=$id status=exact_alarm_denied")
+                throw SecurityException("Exact recording alarm permission denied")
+            }
+        }
     }
 
     private fun intent(id: Long, warn: Boolean): PendingIntent = PendingIntent.getBroadcast(

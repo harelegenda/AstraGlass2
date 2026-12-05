@@ -401,4 +401,9 @@
     <string name="set_b_stremio_addons">Dodatki Stremio</string>
     <string name="set_b_stremio_addon_another">Dodaj kolejny dodatek</string>
     <string name="set_b_stremio_addons_done">Kontynuuj</string>
+    <string name="set_b_m3u_choose_device_file">Wybierz plik z urządzenia</string>
+    <string name="set_b_m3u_phone_file">Plik playlisty z telefonu</string>
+    <string name="set_b_m3u_url_or_file">Wpisz adres URL lub wybierz jeden plik M3U.</string>
+    <string name="set_b_m3u_invalid_file">Nieprawidłowy plik playlisty. Wybierz plik M3U lub M3U8 do 20 MiB z co najmniej jednym prawidłowym wpisem.</string>
+    <string name="set_b_m3u_no_picker">Na tym urządzeniu nie ma dostępnego selektora plików.</string>
 </resources>

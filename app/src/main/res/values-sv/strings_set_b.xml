@@ -401,4 +401,9 @@
     <string name="set_b_stremio_addons">Stremio-tillägg</string>
     <string name="set_b_stremio_addon_another">Lägg till ett tillägg till</string>
     <string name="set_b_stremio_addons_done">Fortsätt</string>
+    <string name="set_b_m3u_choose_device_file">Välj fil från enheten</string>
+    <string name="set_b_m3u_phone_file">Spellistefil från telefonen</string>
+    <string name="set_b_m3u_url_or_file">Ange en URL eller välj en M3U-fil.</string>
+    <string name="set_b_m3u_invalid_file">Ogiltig spellistefil. Välj en M3U- eller M3U8-fil på högst 20 MiB med minst en giltig post.</string>
+    <string name="set_b_m3u_no_picker">Ingen filväljare finns tillgänglig på den här enheten.</string>
 </resources>

@@ -401,4 +401,9 @@
     <string name="set_b_stremio_addons">Complementos de Stremio</string>
     <string name="set_b_stremio_addon_another">Añadir otro complemento</string>
     <string name="set_b_stremio_addons_done">Continuar</string>
+    <string name="set_b_m3u_choose_device_file">Elegir archivo del dispositivo</string>
+    <string name="set_b_m3u_phone_file">Archivo de lista del teléfono</string>
+    <string name="set_b_m3u_url_or_file">Introduce una URL o elige un archivo M3U.</string>
+    <string name="set_b_m3u_invalid_file">Archivo de lista no válido. Elige un archivo M3U o M3U8 de hasta 20 MiB con al menos una entrada válida.</string>
+    <string name="set_b_m3u_no_picker">No hay un selector de archivos disponible en este dispositivo.</string>
 </resources>

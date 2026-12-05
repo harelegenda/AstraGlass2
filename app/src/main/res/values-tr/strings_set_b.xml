@@ -401,4 +401,9 @@
     <string name="set_b_stremio_addons">Stremio eklentileri</string>
     <string name="set_b_stremio_addon_another">Başka eklenti ekle</string>
     <string name="set_b_stremio_addons_done">Devam</string>
+    <string name="set_b_m3u_choose_device_file">Cihazdan dosya seç</string>
+    <string name="set_b_m3u_phone_file">Telefondan oynatma listesi dosyası</string>
+    <string name="set_b_m3u_url_or_file">Bir URL girin veya bir M3U dosyası seçin.</string>
+    <string name="set_b_m3u_invalid_file">Geçersiz oynatma listesi dosyası. En az bir geçerli kayıt içeren, en fazla 20 MiB boyutunda bir M3U veya M3U8 dosyası seçin.</string>
+    <string name="set_b_m3u_no_picker">Bu cihazda dosya seçici bulunmuyor.</string>
 </resources>

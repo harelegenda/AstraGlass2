@@ -39,6 +39,7 @@ import java.util.concurrent.TimeUnit
 /** Manual dependency wiring. */
 class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
+    val localPlaylists by lazy { org.imdtv.iptvtv.data.source.LocalPlaylistStore(appContext) }
     val db: AppDatabase by lazy { AppDatabase.create(appContext) }
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -90,7 +91,7 @@ class AppContainer(context: Context) {
         ProviderType.XTREAM -> XtreamSource(
             p.url, p.username.orEmpty(), p.password.orEmpty(), p.streamFormat, http, json, p.userAgent,
         )
-        ProviderType.M3U -> M3uSource(p.url, p.epgOverrideUrls, http, p.userAgent)
+        ProviderType.M3U -> M3uSource(p.url, p.epgOverrideUrls, http, p.userAgent, localPlaylists)
         ProviderType.STALKER -> org.imdtv.iptvtv.data.source.StalkerSource(p.id, stalkerLinks.client(p))
         ProviderType.PLEX -> org.imdtv.iptvtv.data.source.PlexSource(p.url, p.password.orEmpty(), plexClientId,
             p.skipLibraries.split(',').filter { it.isNotEmpty() }.toSet(), http, json)
@@ -123,10 +124,10 @@ class AppContainer(context: Context) {
     }
     val providerRepository: ProviderRepository by lazy {
         // Logo matching runs after the sync result is shown, and one step failing doesn't skip the others.
-        ProviderRepository(db, catalogueSync, ::sourceFor, prefs, afterSync = { id ->
+        ProviderRepository(db, catalogueSync, ::sourceFor, prefs, localPlaylists = localPlaylists, afterSync = { id ->
             metadataPrefetch.restart()
             background.launch {
-                fun failed(what: String, e: Exception) = android.util.Log.w("AppContainer", "$what after sync failed: $e")
+                fun failed(what: String, e: Exception) = android.util.Log.w("AppContainer", "$what after sync failed: ${e.javaClass.simpleName}")
                 try { logoPack.rematch(id) } catch (e: Exception) { if (e is kotlinx.coroutines.CancellationException) throw e; failed("pack rematch", e) }
                 try { if (LogoKind.OPEN_SOURCE in settings.settings.first().logoOrder) logos.refreshBuiltin(id) } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e; failed("tv-logos match", e)

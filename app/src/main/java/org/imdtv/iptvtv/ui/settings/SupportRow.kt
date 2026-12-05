@@ -128,6 +128,15 @@ fun PhoneFormQr(path: String, title: String, types: List<String>, type: String, 
     val send = stringResource(R.string.set_b_phone_send)
     val now by androidx.compose.runtime.rememberUpdatedState(Triple(fields, type, onSubmit))
     val scope = rememberCoroutineScope()
+    val container = (LocalContext.current.applicationContext as IptvApp).container
+    val fileLabel = stringResource(R.string.set_b_m3u_phone_file)
+    val choiceLabel = stringResource(R.string.set_b_m3u_url_or_file)
+    val invalidText = stringResource(R.string.set_b_m3u_invalid_file)
+    val playlistUpload = if ((type == "M3U" || "M3U" in types) && fields.any { it.key == "murl" }) org.imdtv.iptvtv.data.support.PhonePlaylistUpload(
+        fileLabel, choiceLabel, invalidText,
+        importFile = container.localPlaylists::import,
+        discardFile = { reference -> kotlinx.coroutines.runBlocking { container.providerRepository.discardLocalPlaylist(reference) } },
+    ) else null
     LaunchedEffect(gen) {
         var opened: org.imdtv.iptvtv.data.support.PhoneFormServer? = null
         qr = null
@@ -136,14 +145,21 @@ fun PhoneFormQr(path: String, title: String, types: List<String>, type: String, 
             val s = withContext(Dispatchers.IO) {
                 runCatching {
                     val addr = lanAddress() ?: return@runCatching null
-                    org.imdtv.iptvtv.data.support.PhoneFormServer(addr, path, title, types, now.second, now.first, send, done) { form ->
-                        scope.launch { now.third(form); gen++ }
+                    org.imdtv.iptvtv.data.support.PhoneFormServer(addr, path, title, types, now.second, now.first, send, done, playlistUpload) { form ->
+                        if (playlistUpload == null) scope.launch { now.third(form); gen++ }
+                        else kotlinx.coroutines.runBlocking {
+                            withContext(scope.coroutineContext) { now.third(form); gen++ }
+                        }
                     }.also { opened = it }
                 }.getOrNull()
             }
             server = s
             qr = s?.let { qrImage(it.url) }
             failed = s == null
+            if (playlistUpload != null && s != null) {
+                delay(10 * 60_000L)
+                gen++
+            }
             kotlinx.coroutines.awaitCancellation()
         } finally {
             // Also runs if the dialog closes while the server is being created on IO.

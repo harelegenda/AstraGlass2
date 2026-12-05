@@ -2,6 +2,11 @@ package org.imdtv.iptvtv.recording
 
 import android.app.Notification
 import android.app.Service
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import android.content.Context
 import android.content.Intent
 import android.net.wifi.WifiManager
@@ -26,6 +31,7 @@ class RecordingService : Service() {
     private val jobs = HashMap<Long, Job>() // main thread only
     private val explicitStops = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
     @Volatile private var destroying = false
+    private var latestStartId = 0 // main thread only
     private var recovery: Job? = null
     private var spoolCleanup: Job? = null
     private var wake: PowerManager.WakeLock? = null
@@ -35,23 +41,45 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        holdLocks(true) // Before DataStore, Room, link resolution or network I/O.
-        notify(container.recordings.running.value.values.map { it.title })
+        notify(emptyList()) // Foreground before container initialization, Room or network I/O.
+        holdLocks(true)
+        latestStartId = startId
         val id = intent?.getLongExtra(EXTRA_ID, -1L) ?: -1L
+        Log.i("IptvRecord", "id=$id status=service_started")
         when (intent?.action) {
             null, ACTION_RECOVER -> recover()
-            ACTION_START -> if (id >= 0 && id !in jobs) start(id)
+            ACTION_SCHEDULED -> if (id >= 0 && id !in jobs) start(id, scheduled = true)
+            ACTION_START -> if (id >= 0 && id !in jobs) start(id, scheduled = id !in container.recordings.running.value)
             ACTION_STOP -> { explicitStops += id; jobs[id]?.cancel() }
         }
         if (jobs.isEmpty()) finishIfIdle()
         return START_STICKY
     }
 
-    private fun start(id: Long) {
+    private fun start(id: Long, scheduled: Boolean = false) {
         val repo = container.recordings
         val cleanup = ensureSpoolCleanup()
         val job = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             try {
+                if (scheduled) {
+                    var accepted = false
+                    repo.prepareStart(id) { row ->
+                        repo.running.update { it + (id to row) }
+                        accepted = true
+                        true
+                    }
+                    if (!accepted) {
+                        Log.i("IptvRecord", "id=$id status=start_not_eligible")
+                        return@launch
+                    }
+                }
+                val initial = container.db.recordingDao().get(id) ?: return@launch
+                if (initial.scheduledEnd <= System.currentTimeMillis()) {
+                    Log.i("IptvRecord", "id=$id status=expired_before_start")
+                    container.db.recordingDao().update(initial.copy(status = RecStatus.MISSED,
+                        statusReason = "Missed \u2014 programme already ended"))
+                    return@launch
+                }
                 cleanup.join()
                 val s = container.settings.settings.first()
                 val store = container.recordingStore(s)
@@ -59,6 +87,7 @@ class RecordingService : Service() {
                     container.db.recordingDao().get(id)?.let {
                         container.db.recordingDao().update(it.copy(status = RecStatus.FAILED, statusReason = "Failed \u2014 no USB drive found"))
                     }
+                    Log.e("IptvRecord", "id=$id status=storage_unavailable")
                     repo.prompt.value = Prompt.Notice(getString(R.string.vod_rec_notice_no_usb))
                     return@launch
                 }
@@ -68,6 +97,7 @@ class RecordingService : Service() {
                 }
                 withContext(Dispatchers.Main) { notify(repo.running.value.values.map { it.title }) }
                 var retries = 0
+                var retryDeadline = SystemClock.elapsedRealtime() + 60_000L
                 while (true) {
                     var retryCategory = RetryCategory.NEVER
                     val capture = StreamCapture(container.http, sharedTsIngest = container.sharedTsIngest).apply {
@@ -75,15 +105,31 @@ class RecordingService : Service() {
                     }
                     val status = runRecording(id, container.db, store, capture,
                         otherStreams = { repo.running.value.size > 1 || container.isWatching() },
-                        resolve = container.stalkerLinks::resolve, onRetryCategory = { retryCategory = it })
+                        resolve = container.stalkerLinks::resolve, onRetryCategory = { retryCategory = it },
+                        preparationTimeoutMs = (retryDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
                     val row = container.db.recordingDao().get(id) ?: break
-                    if (retries < 3 && row.scheduledEnd > System.currentTimeMillis() && retryRecording(retryCategory)) {
+                    // A later stream outage gets its own bounded recovery window.
+                    if (row.bytes > 0) retryDeadline = SystemClock.elapsedRealtime() + 60_000L
+                    val remaining = minOf(retryDeadline - SystemClock.elapsedRealtime(),
+                        row.scheduledEnd - System.currentTimeMillis())
+                    if (remaining > 0 && retryRecording(retryCategory)) {
+                        Log.w("IptvRecord", "id=$id status=network_or_link_retry")
                         // Persist recovery intent before waiting so a killed process can resume it too.
                         container.db.recordingDao().update(row.copy(status = RecStatus.RECORDING))
-                        kotlinx.coroutines.delay(1_000L shl retries++)
-                        prepareRecordingPart(id, container.db, System.currentTimeMillis())
-                        continue
+                        kotlinx.coroutines.delay(minOf(remaining, 1_000L shl retries.coerceAtMost(3)))
+                        retries++
+                        if (SystemClock.elapsedRealtime() < retryDeadline && System.currentTimeMillis() < row.scheduledEnd) {
+                            prepareRecordingPart(id, container.db, System.currentTimeMillis())
+                            continue
+                        }
+                        container.db.recordingDao().get(id)?.let {
+                            container.db.recordingDao().update(it.copy(status = row.status, statusReason = row.statusReason,
+                                actualEnd = row.actualEnd))
+                        }
                     }
+                    if (retryRecording(retryCategory))
+                        Log.e("IptvRecord", "id=$id status=network_retry_window_exhausted")
+                    Log.i("IptvRecord", "id=$id status=${status.name} category=${retryCategory.name}")
                     if (status == RecStatus.FAILED || row.statusReason != null && status == RecStatus.STOPPED)
                         repo.prompt.value = Prompt.Notice(getString(R.string.vod_rec_notice_title_reason, row.title,
                             row.statusReason?.let { recordingReason(this@RecordingService, it) }.orEmpty()))
@@ -100,9 +146,9 @@ class RecordingService : Service() {
                 throw e
             }
             catch (e: Exception) {
-                Log.e("IptvRecord", "recording failed", e)
+                Log.e("IptvRecord", "id=$id status=start_or_storage_failed")
                 container.db.recordingDao().get(id)?.let {
-                    container.db.recordingDao().update(it.copy(status = RecStatus.FAILED, statusReason = "Failed \u2014 ${e.message}"))
+                    container.db.recordingDao().update(it.copy(status = RecStatus.FAILED, statusReason = "Failed \u2014 recording start or storage error"))
                 }
             } finally {
                 withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
@@ -125,6 +171,10 @@ class RecordingService : Service() {
             try {
                 cleanup.join()
                 container.recordingScheduler.rearm { container.recordings.running.value.keys }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Log.e("IptvRecord", "status=rearm_failed")
             }
             finally { withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) { recovery = null; finishIfIdle() } }
         }.also { it.start() }
@@ -135,17 +185,20 @@ class RecordingService : Service() {
         return scope.launch {
             try {
                 container.pvrSpoolManager.cleanupOrphans()
-            } catch (e: Exception) {
-                Log.e("IptvRecord", "could not clean orphaned PVR spool files", e)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                Log.e("IptvRecord", "status=spool_cleanup_failed")
             }
         }.also { spoolCleanup = it }
     }
 
     private fun finishIfIdle() {
         if (jobs.isNotEmpty() || recovery != null) return
+        // A rearm may already have queued another start that has not reached onStartCommand.
+        if (!stopSelfResult(latestStartId)) return
         releaseLocks()
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
     }
 
     private fun holdLocks(keepAwake: Boolean) {
@@ -154,7 +207,7 @@ class RecordingService : Service() {
         @Suppress("DEPRECATION")
         val mode = WifiManager.WIFI_MODE_FULL_HIGH_PERF
         wifi = runCatching { applicationContext.getSystemService(WifiManager::class.java).createWifiLock(mode, "imdtv:recording").apply { acquire() } }
-            .onFailure { Log.w("IptvRecord", "no Wi-Fi lock: $it") }.getOrNull()
+            .onFailure { Log.w("IptvRecord", "status=wifi_lock_unavailable") }.getOrNull()
     }
 
     private fun releaseLocks() {
@@ -168,7 +221,15 @@ class RecordingService : Service() {
             1 -> getString(R.string.vod_rec_notification_one, titles[0])
             else -> resources.getQuantityString(R.plurals.vod_rec_notification_many, titles.size, titles.size)
         }
-        @Suppress("DEPRECATION") val n = Notification.Builder(this).setSmallIcon(R.drawable.ic_tab_recordings).setContentTitle(text).setOngoing(true).build()
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, getString(R.string.vod_rec_notification_starting), NotificationManager.IMPORTANCE_LOW))
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        val n = builder.setSmallIcon(R.drawable.ic_tab_recordings).setContentTitle(text).setOngoing(true).build()
         startForeground(1, n)
     }
 
@@ -180,13 +241,18 @@ class RecordingService : Service() {
     }
 
     companion object {
+        private const val CHANNEL_ID = "recordings"
+        private const val ACTION_SCHEDULED = "com.astraglass2.iptv.recording.SCHEDULED"
         private const val ACTION_RECOVER = "com.astraglass2.iptv.recording.RECOVER"
         private const val ACTION_START = "com.astraglass2.iptv.recording.RUN"
         private const val ACTION_STOP = "com.astraglass2.iptv.recording.STOP"
         private const val EXTRA_ID = "id"
 
+        internal fun scheduledIntent(context: Context, id: Long) =
+            Intent(context, RecordingService::class.java).setAction(ACTION_SCHEDULED).putExtra(EXTRA_ID, id)
+
         fun start(context: Context, id: Long) = Intent(context, RecordingService::class.java).setAction(ACTION_START).putExtra(EXTRA_ID, id).let {
-            context.startService(it)
+            ContextCompat.startForegroundService(context, it)
         }
 
         fun stop(context: Context, id: Long) = context.startService(

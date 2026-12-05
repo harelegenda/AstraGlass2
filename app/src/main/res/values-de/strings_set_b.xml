@@ -449,4 +449,9 @@
     <string name="set_b_stremio_addons">Stremio-Add-ons</string>
     <string name="set_b_stremio_addon_another">Weiteres Add-on hinzufügen</string>
     <string name="set_b_stremio_addons_done">Weiter</string>
+    <string name="set_b_m3u_choose_device_file">Datei vom Gerät wählen</string>
+    <string name="set_b_m3u_phone_file">Playlist-Datei vom Smartphone</string>
+    <string name="set_b_m3u_url_or_file">Eine URL eingeben oder eine M3U-Datei auswählen.</string>
+    <string name="set_b_m3u_invalid_file">Ungültige Playlist-Datei. Wähle eine M3U- oder M3U8-Datei bis 20 MiB mit mindestens einem gültigen Eintrag.</string>
+    <string name="set_b_m3u_no_picker">Auf diesem Gerät ist kein Dateiwähler verfügbar.</string>
 </resources>

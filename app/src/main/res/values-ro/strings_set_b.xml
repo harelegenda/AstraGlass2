@@ -401,4 +401,9 @@
     <string name="set_b_stremio_addons">Extensii Stremio</string>
     <string name="set_b_stremio_addon_another">Adaugă altă extensie</string>
     <string name="set_b_stremio_addons_done">Continuă</string>
+    <string name="set_b_m3u_choose_device_file">Alege un fișier de pe dispozitiv</string>
+    <string name="set_b_m3u_phone_file">Fișierul listei de pe telefon</string>
+    <string name="set_b_m3u_url_or_file">Introdu o adresă URL sau alege un fișier M3U.</string>
+    <string name="set_b_m3u_invalid_file">Fișier de listă nevalid. Alege un fișier M3U sau M3U8 de maximum 20 MiB cu cel puțin o intrare validă.</string>
+    <string name="set_b_m3u_no_picker">Nu este disponibil un selector de fișiere pe acest dispozitiv.</string>
 </resources>

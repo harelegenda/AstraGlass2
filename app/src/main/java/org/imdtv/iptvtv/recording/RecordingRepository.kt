@@ -302,14 +302,31 @@ class RecordingRepository(
 
     /** A scheduled start: record, skip or fail, by the answer at the warning and the connection limit. */
     suspend fun onStart(id: Long) {
-        val r = dao.get(id) ?: return
-        recordingPriority(r.providerId) { onStartInternal(id) }
+        // Rearm also hands off before provider/Room work, just like an alarm broadcast.
+        try { startService(id) } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            android.util.Log.e(TAG, "id=$id status=foreground_service_start_failed")
+            dao.get(id)?.let { dao.update(it.copy(status = RecStatus.FAILED,
+                statusReason = "Failed \u2014 the recording couldn't start")) }
+        }
     }
 
-    private suspend fun onStartInternal(id: Long) {
+    /** The foreground service supplies its own reservation callback, avoiding a second service start. */
+    internal suspend fun prepareStart(id: Long, accept: suspend (RecordingEntity) -> Boolean) {
+        val r = dao.get(id) ?: return
+        recordingPriority(r.providerId) { onStartInternal(id, accept) }
+    }
+
+    private suspend fun onStartInternal(id: Long, accept: suspend (RecordingEntity) -> Boolean) {
         if (id in running.value) return // the alarm and the app's start-up re-arm can both start it
-        val r = dao.get(id)?.takeIf { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING && it.scheduledEnd > now() } ?: return
-        if (r.status == RecStatus.RECORDING) { started(r); return }
+        val r = dao.get(id)?.takeIf { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING } ?: return
+        if (r.scheduledEnd <= now()) {
+            android.util.Log.i(TAG, "id=$id status=expired_before_start")
+            dao.update(r.copy(status = RecStatus.MISSED, statusReason = "Missed \u2014 programme already ended"))
+            return
+        }
+        if (r.status == RecStatus.RECORDING) { accept(r); return }
         if ((prompt.value as? Prompt.StartsSoon)?.id == id) prompt.value = null
         fun end(status: RecStatus, reason: String) = scope.launch { dao.update(r.copy(status = status, statusReason = reason)) }
         if (r.skipAsked) { dao.update(r.copy(status = RecStatus.SKIPPED, statusReason = "Skipped — you were watching")); return }
@@ -329,7 +346,7 @@ class RecordingRepository(
             Gate.GO -> Unit
         }
         running.value.values.filter { it.channelId == r.channelId && it.id != r.id }.forEach { stopService(it.id) }
-        started(r)
+        accept(r)
     }
 
     /** Counted as running at once, so a second start in the same moment sees the connection taken. False = it couldn't start. */

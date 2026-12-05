@@ -26,6 +26,7 @@ class M3uSource(
     private val epgUrls: List<String>,
     private val http: OkHttpClient,
     private val userAgent: String?,
+    private val localPlaylists: LocalPlaylistStore? = null,
 ) : PlaylistSource {
 
     private class Catalogue(
@@ -46,6 +47,9 @@ class M3uSource(
     }
 
     private suspend fun fetch(): M3uParseResult = withContext(Dispatchers.IO) {
+        if (LocalPlaylistStore.isReference(url)) {
+            return@withContext (localPlaylists ?: throw LocalPlaylistStore.invalidFile()).open(url).use { M3uParser.parse(it) }
+        }
         val req = Request.Builder().url(url).apply { userAgent?.let { header("User-Agent", it) } }.build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw UiIOException("Playlist request failed: HTTP ${resp.code} ${resp.message}", R.string.set_b_m3u_request_failed, listOf(resp.code, resp.message))

@@ -451,4 +451,9 @@
     <string name="set_b_stremio_addons">Stremio dodaci</string>
     <string name="set_b_stremio_addon_another">Dodaj još jedan dodatak</string>
     <string name="set_b_stremio_addons_done">Završi dodavanje dodataka</string>
+    <string name="set_b_m3u_choose_device_file">Odaberi datoteku s uređaja</string>
+    <string name="set_b_m3u_phone_file">Datoteka liste sa telefona</string>
+    <string name="set_b_m3u_url_or_file">Unesite URL ili odaberite jednu M3U datoteku.</string>
+    <string name="set_b_m3u_invalid_file">Neispravna datoteka liste. Odaberite M3U ili M3U8 datoteku do 20 MiB s najmanje jednim važećim unosom.</string>
+    <string name="set_b_m3u_no_picker">Na ovom uređaju nije dostupan birač datoteka.</string>
 </resources>

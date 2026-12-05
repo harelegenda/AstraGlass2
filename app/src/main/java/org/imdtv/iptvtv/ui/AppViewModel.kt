@@ -84,6 +84,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var hasProvider = false
 
     init {
+        viewModelScope.launch { c.providerRepository.cleanupLocalPlaylists() }
         viewModelScope.launch { c.remotePlaylists.fetchOnStart() }
         viewModelScope.launch {
             c.remotePlaylists.state.collect { remote ->
@@ -246,6 +247,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Set by the activity: plays the live channel again (see [back]). */
     var resumeLive: () -> Unit = {}
 
+    /** Copies a document while its temporary read grant is available. */
+    suspend fun importPlaylistFile(uri: android.net.Uri): String {
+        var imported: String? = null
+        try {
+            return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val resolver = getApplication<Application>().contentResolver
+                val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                } ?: throw org.imdtv.iptvtv.data.source.LocalPlaylistStore.invalidFile()
+                val input = resolver.openInputStream(uri) ?: throw org.imdtv.iptvtv.data.source.LocalPlaylistStore.invalidFile()
+                c.localPlaylists.import(input, name).also { imported = it }
+            }
+        } catch (e: Exception) {
+            imported?.let { ref -> kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { c.providerRepository.discardLocalPlaylist(ref) } }
+            throw e
+        }
+    }
+
+    fun releasePlaylistFile(reference: String) {
+        if (!org.imdtv.iptvtv.data.source.LocalPlaylistStore.isReference(reference) || form.value.busy) return
+        c.background.launch { c.providerRepository.discardLocalPlaylist(reference) }
+    }
+
     /** A blank [name] keeps the automatic one: the URL's host. */
     fun save(type: ProviderType, url: String, username: String, password: String, epgUrls: String, userAgent: String, editing: ProviderEntity? = null, name: String = "") {
         val entity = try {
@@ -272,25 +296,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 form.value = FormState(result = r.summary() + " " + str(R.string.set_b_guide_loading).trim())
             } catch (e: Exception) {
                 // Don't leave a half-added provider behind; the user will retry with corrected details.
-                id?.let { c.providerRepository.remove(it) }
-                android.util.Log.w("AppViewModel", "Add ${type.name} playlist failed", e) // for Send logs on the form
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { id?.let { c.providerRepository.remove(it) } }
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                android.util.Log.w("AppViewModel", "Add ${type.name} playlist failed")
                 form.value = FormState(error = loadError(e))
+            } finally {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { c.providerRepository.discardLocalPlaylist(entity.url) }
             }
         }
     }
 
     /** Saves the edit and re-syncs with it; if the playlist no longer loads, the old details are put back. */
     private suspend fun saveEdit(old: ProviderEntity, new: ProviderEntity) {
-        c.providerRepository.update(new)
         try {
+            c.providerRepository.update(new, keepPreviousLocalFile = true)
             val r = c.providerRepository.syncNow(new.id) { step -> form.value = form.value.copy(progress = step) }
             c.epgMatcher.rematch(new.id)
             if (settings.value.epgUpdateOnPlaylistChange) EpgRefreshWorker.runNow(getApplication())
             form.value = FormState(result = r.summary())
         } catch (e: Exception) {
-            c.providerRepository.update(old)
-            android.util.Log.w("AppViewModel", "Edit ${new.type.name} playlist failed", e)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { c.providerRepository.update(old) }
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            android.util.Log.w("AppViewModel", "Edit ${new.type.name} playlist failed")
             form.value = FormState(error = loadError(e) + str(R.string.set_b_not_saved))
+        } finally {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                c.providerRepository.discardLocalPlaylist(new.url)
+                c.providerRepository.discardLocalPlaylist(old.url)
+            }
         }
     }
 

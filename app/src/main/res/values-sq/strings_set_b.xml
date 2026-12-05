@@ -401,4 +401,9 @@
     <string name="set_b_stremio_addons">Shtesat Stremio</string>
     <string name="set_b_stremio_addon_another">Shto një shtesë tjetër</string>
     <string name="set_b_stremio_addons_done">Vazhdo</string>
+    <string name="set_b_m3u_choose_device_file">Zgjidh skedar nga pajisja</string>
+    <string name="set_b_m3u_phone_file">Skedar liste nga telefoni</string>
+    <string name="set_b_m3u_url_or_file">Vendos një URL ose zgjidh një skedar M3U.</string>
+    <string name="set_b_m3u_invalid_file">Skedar liste i pavlefshëm. Zgjidh një skedar M3U ose M3U8 deri në 20 MiB me të paktën një hyrje të vlefshme.</string>
+    <string name="set_b_m3u_no_picker">Në këtë pajisje nuk ka përzgjedhës skedarësh.</string>
 </resources>

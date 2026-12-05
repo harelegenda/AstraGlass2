@@ -23,9 +23,10 @@ fun normalizeProvider(
     name: String? = null, epgUrls: List<String>? = null, old: ProviderEntity? = null,
     streamFormat: StreamFormat = old?.streamFormat ?: StreamFormat.TS,
 ): ProviderEntity {
-    val address = if (type == ProviderType.M3U || type == ProviderType.XTREAM)
+    val local = type == ProviderType.M3U && org.imdtv.iptvtv.data.source.LocalPlaylistStore.isReference(url.trim())
+    val address = if (local) url.trim() else if (type == ProviderType.M3U || type == ProviderType.XTREAM)
         playlistUrl(url.trim()) else url.trim().trimEnd('/')
-    val host = Uri.parse(address).host?.takeIf { it.isNotEmpty() }
+    val host = if (local) "M3U" else Uri.parse(address).host?.takeIf { it.isNotEmpty() }
         ?: throw ProviderInputException("url", ConfigurationErrorReason.MISSING_HOST)
     val login = username?.trim()?.ifEmpty { null }?.let { if (type == ProviderType.STALKER) it.uppercase() else it }
     val pass = password?.ifEmpty { null }

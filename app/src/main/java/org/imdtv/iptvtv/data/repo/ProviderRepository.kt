@@ -39,6 +39,7 @@ class ProviderRepository(
     private val now: () -> Long = System::currentTimeMillis,
     /** Extra work after each catalogue sync (tv-logos matching); a failure here never fails the sync. */
     private val afterSync: suspend (Long) -> Unit = {},
+    private val localPlaylists: org.imdtv.iptvtv.data.source.LocalPlaylistStore? = null,
 ) {
     private val activeKey = longPreferencesKey("active_provider_id")
 
@@ -69,7 +70,7 @@ class ProviderRepository(
         resumeChecked[providerId] = now
         val p = db.providerDao().get(providerId) ?: return
         val points = try { sourceFor(p).resumePoints() } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            Log.w("ProviderRepository", "resume points failed: $e"); return
+            Log.w("ProviderRepository", "resume points failed: ${e.javaClass.simpleName}"); return
         }
         if (points.isEmpty()) return
         fun ids(rows: List<org.imdtv.iptvtv.data.db.RemoteRow>) = rows.associate { it.remoteId to it.id }
@@ -90,7 +91,7 @@ class ProviderRepository(
             else db.seriesDao().byIds(listOf(row.itemId)).firstOrNull()?.let { Triple(it.remoteId, it.name, it.poster) } ?: return
         try {
             sourceFor(p).reportProgress(org.imdtv.iptvtv.data.source.ProgressReport(row.kind, remoteId, row.episode, row.positionMs, row.durationMs, row.completed, title, poster))
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("ProviderRepository", "progress report failed: $e") }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("ProviderRepository", "progress report failed: ${e.javaClass.simpleName}") }
     }
 
     suspend fun setActive(id: Long) {
@@ -111,6 +112,7 @@ class ProviderRepository(
     }
 
     private suspend fun removeNow(id: Long) {
+        val previousUrl = db.providerDao().get(id)?.url
         db.withTransaction {
             db.epgDao().sources(id).forEach { db.programmeDao().deleteForSource(it.id) }
             db.favouriteDao().deleteForProvider(id)
@@ -124,13 +126,26 @@ class ProviderRepository(
         }
         val next = db.providerDao().all().firstOrNull()?.id
         prefs.edit { if (it[activeKey] == id) { if (next != null) it[activeKey] = next else it.remove(activeKey) } }
+        previousUrl?.let { discardLocalPlaylist(it) }
     }
 
     /**
      * Saves edited URL/login/user agent; the catalogue is kept until the next sync. EPG sources the provider
      * itself supplied (Xtream's xmltv.php carries the login) move to the new URLs, keeping id, name and offset.
      */
-    suspend fun update(p: ProviderEntity) = lockFor(p.id).withLock { updateLocked(p) }
+    suspend fun update(p: ProviderEntity, keepPreviousLocalFile: Boolean = false) = lockFor(p.id).withLock {
+        val previousUrl = db.providerDao().get(p.id)?.url
+        updateLocked(p)
+        if (!keepPreviousLocalFile && previousUrl != p.url) previousUrl?.let { discardLocalPlaylist(it) }
+    }
+
+    suspend fun discardLocalPlaylist(reference: String) = withContext(Dispatchers.IO) {
+        localPlaylists?.discard(reference, db.providerDao().all().map { it.url })
+    }
+
+    suspend fun cleanupLocalPlaylists() = withContext(Dispatchers.IO) {
+        localPlaylists?.cleanup(db.providerDao().all().map { it.url })
+    }
 
     private suspend fun updateLocked(p: ProviderEntity) = db.withTransaction {
         val old = db.providerDao().get(p.id) ?: return@withTransaction
@@ -285,6 +300,7 @@ class ProviderRepository(
             }
         }
         if (activeProviderId.first() == null || prefs.data.first()[activeKey] == null) setActive(id)
+        original?.url?.takeIf { it != candidate.url }?.let { discardLocalPlaylist(it) }
         runAfterSync(id)
         id
     }
@@ -295,7 +311,7 @@ class ProviderRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("ProviderRepository", "after-sync work failed: $e")
+            Log.w("ProviderRepository", "after-sync work failed: ${e.javaClass.simpleName}")
         }
     }
 }

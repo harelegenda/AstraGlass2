@@ -401,4 +401,9 @@
     <string name="set_b_stremio_addons">Πρόσθετα Stremio</string>
     <string name="set_b_stremio_addon_another">Προσθήκη άλλου πρόσθετου</string>
     <string name="set_b_stremio_addons_done">Συνέχεια</string>
+    <string name="set_b_m3u_choose_device_file">Επιλογή αρχείου από τη συσκευή</string>
+    <string name="set_b_m3u_phone_file">Αρχείο λίστας από το τηλέφωνο</string>
+    <string name="set_b_m3u_url_or_file">Εισαγάγετε URL ή επιλέξτε ένα αρχείο M3U.</string>
+    <string name="set_b_m3u_invalid_file">Μη έγκυρο αρχείο λίστας. Επιλέξτε αρχείο M3U ή M3U8 έως 20 MiB με τουλάχιστον μία έγκυρη καταχώριση.</string>
+    <string name="set_b_m3u_no_picker">Δεν υπάρχει επιλογέας αρχείων σε αυτή τη συσκευή.</string>
 </resources>
