@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Ange en URL eller välj en M3U-fil.</string>
     <string name="set_b_m3u_invalid_file">Ogiltig spellistefil. Välj en M3U- eller M3U8-fil på högst 20 MiB med minst en giltig post.</string>
     <string name="set_b_m3u_no_picker">Ingen filväljare finns tillgänglig på den här enheten.</string>
+    <string name="set_b_m3u_storage_roots">Lagringsplatser</string>
+    <string name="set_b_m3u_parent_folder">.. Överordnad mapp</string>
+    <string name="set_b_m3u_folder_unreadable">Den här mappen kan inte läsas. Tillåt lagringsåtkomst eller använd systemets filväljare.</string>
+    <string name="set_b_m3u_folder_empty">Inga M3U- eller M3U8-filer i den här mappen.</string>
+    <string name="set_b_m3u_allow_storage">Tillåt åtkomst till alla filer</string>
+    <string name="set_b_m3u_system_picker">Androids systemfilväljare</string>
+    <string name="set_b_m3u_browser_close">Stäng</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Inställningarna för lagringsåtkomst är inte tillgängliga. Använd systemets filväljare.</string>
 </resources>

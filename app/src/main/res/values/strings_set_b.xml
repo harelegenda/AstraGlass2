@@ -455,4 +455,12 @@
     <string name="set_b_m3u_url_or_file">Enter a URL or choose one M3U file.</string>
     <string name="set_b_m3u_invalid_file">Invalid playlist file. Choose an M3U or M3U8 file up to 20 MiB containing at least one valid entry.</string>
     <string name="set_b_m3u_no_picker">No file picker is available on this device.</string>
+    <string name="set_b_m3u_storage_roots">Storage locations</string>
+    <string name="set_b_m3u_parent_folder">.. Parent folder</string>
+    <string name="set_b_m3u_folder_unreadable">This folder cannot be read. Allow storage access or use the system file picker.</string>
+    <string name="set_b_m3u_folder_empty">No M3U or M3U8 files in this folder.</string>
+    <string name="set_b_m3u_allow_storage">Allow access to all files</string>
+    <string name="set_b_m3u_system_picker">Android system file picker</string>
+    <string name="set_b_m3u_browser_close">Close</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Storage access settings are unavailable. Use the system file picker.</string>
 </resources>

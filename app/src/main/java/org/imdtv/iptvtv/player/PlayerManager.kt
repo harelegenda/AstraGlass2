@@ -568,10 +568,16 @@ class PlayerManager(private val context: Context) {
     private var agentKey: AgentKey? = null
     private var agentGeneration = -1L
     private val attemptedAgents = mutableSetOf<String>()
+    private var agentAttempts = 0
+    private var phpRedirectCall: okhttp3.Call? = null
+
+    private fun allowsAutomaticAgent(address: String): Boolean =
+        (userAgent.isNullOrBlank() || userAgent in IPTV_AGENTS) &&
+            !org.imdtv.iptvtv.data.source.splitStreamHeaders(address).second.containsKey("User-Agent")
 
     private fun automaticAgentRequest(address: String): StreamRequest {
         val request = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
-        if (!userAgent.isNullOrBlank() || !request.headers["User-Agent"].isNullOrBlank()) return request
+        if (!allowsAutomaticAgent(address)) return request
         val uri = android.net.Uri.parse(request.url)
         if (uri.scheme != "http" && uri.scheme != "https") return request
         val key = AgentKey(playbackOwner.value?.providerId, uri.host ?: return request, uri.port)
@@ -580,14 +586,13 @@ class PlayerManager(private val context: Context) {
 
     /** Retry the same resolved request, without re-entering play(), guards or portal resolution. */
     private fun retryAutomaticAgent(error: PlaybackException): Boolean {
-        if (!userAgent.isNullOrBlank() || agentGeneration != playbackGeneration || url == null ||
+        if ((!userAgent.isNullOrBlank() && userAgent !in IPTV_AGENTS) || agentGeneration != playbackGeneration || url == null ||
             timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return false
         val request = agentRequest ?: return false
         val key = agentKey ?: return false
         val rejected = generateSequence<Throwable>(error) { it.cause }.take(16)
             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
-            .any { it.responseCode in AGENT_RESPONSE_CODES && it.dataSpec.uri.toString() == request.url }
-        if (!rejected) return false
+            .firstOrNull { it.responseCode in AGENT_RESPONSE_CODES } ?: return false
         request.headers["User-Agent"]?.let { attemptedAgents.add(it) }
         successfulAgents.remove(key)
         val agent = IPTV_AGENTS.firstOrNull { it !in attemptedAgents } ?: return false
@@ -595,6 +600,8 @@ class PlayerManager(private val context: Context) {
         val address = resolvedAddress ?: return false
         handler.removeCallbacks(retry)
         startAt = if (vod) player.currentPosition.coerceAtLeast(0) else 0
+        val profile = IPTV_AGENT_PROFILES.entries.first { it.value == agent }.key
+        Log.i(TAG, "profile=$profile status=${rejected.responseCode} attempt=${++agentAttempts}")
         loadDirect(address, request.copy(headers = request.headers + ("User-Agent" to agent)))
         stall.reset()
         return true
@@ -873,6 +880,8 @@ class PlayerManager(private val context: Context) {
         _playbackOwner.value = PlaybackOwner(providerId, purpose)
         if (!vod) liveProviderId = providerId
         playbackGeneration++
+        cancelPhpRedirect()
+        agentAttempts = 0
         attemptedAgents.clear(); agentRequest = null; agentKey = null
         clearOnlineSubtitle()
         _subtitleSearchContext.value = subtitleContext?.copy(generation = playbackGeneration)
@@ -1067,15 +1076,63 @@ class PlayerManager(private val context: Context) {
             uri.lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
     }
 
+    private fun cancelPhpRedirect() {
+        val call = phpRedirectCall
+        phpRedirectCall = null
+        call?.cancel()
+    }
+
+    /** Resolve PHP entry points like Kodi, without reading the media body or changing the saved link. */
+    private fun resolvePhpRedirect(address: String, request: StreamRequest): Boolean {
+        // Preview connection permits and local timeshift retain their existing data-source lifecycle.
+        if (purpose == PlaybackPurpose.VOD_PREVIEW || timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return false
+        val uri = android.net.Uri.parse(request.url)
+        if ((uri.scheme != "http" && uri.scheme != "https") || uri.path?.endsWith(".php", ignoreCase = true) != true)
+            return false
+        val lookup = try {
+            okhttp3.Request.Builder().url(request.url).apply {
+                request.headers.forEach { (name, value) -> header(name, value) }
+                val streamAgent = org.imdtv.iptvtv.data.source.splitStreamHeaders(address).second["User-Agent"]
+                header("User-Agent", streamAgent ?: FIREFOX_AGENT)
+            }.get().build()
+        } catch (_: IllegalArgumentException) { return false }
+        val generation = playbackGeneration
+        val call = PHP_REDIRECT_HTTP.newCall(lookup)
+        phpRedirectCall = call
+        agentRequest = null; agentKey = null
+        player.stop()
+        fun complete(resolved: StreamRequest) {
+            scope.launch {
+                if (phpRedirectCall !== call) return@launch
+                phpRedirectCall = null
+                if (generation != playbackGeneration || url == null || timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT)
+                    return@launch
+                loadDirect(address, resolved)
+            }
+        }
+        call.enqueue(object : okhttp3.Callback {
+            override fun onFailure(call: okhttp3.Call, e: java.io.IOException) = complete(request)
+            override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                val resolved = runCatching {
+                    response.use { if (it.isSuccessful) request.copy(url = it.request.url.toString()) else request }
+                }.getOrDefault(request)
+                complete(resolved)
+            }
+        })
+        return true
+    }
+
     private fun loadDirect(address: String, retryRequest: StreamRequest? = null) {
+        cancelPhpRedirect()
         resolvedAddress = address
         // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
         val original = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
         val req = retryRequest ?: automaticAgentRequest(address)
+        if (retryRequest == null && resolvePhpRedirect(address, req)) return
         agentRequest = req
         agentGeneration = playbackGeneration
-        val uri = android.net.Uri.parse(req.url)
-        agentKey = if (userAgent.isNullOrBlank() && original.headers["User-Agent"].isNullOrBlank() &&
+        val uri = android.net.Uri.parse(original.url)
+        agentKey = if (allowsAutomaticAgent(address) &&
             (uri.scheme == "http" || uri.scheme == "https"))
             uri.host?.let { AgentKey(playbackOwner.value?.providerId, it, uri.port) } else null
         // Some providers send live streams in bursts ~10 s apart: Media3's 8 s default dropped the connection in each gap.
@@ -1087,7 +1144,8 @@ class PlayerManager(private val context: Context) {
             return fail((e.uiText(context) ?: e.message!!), e, PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED)
         }
         // A live .ts stream reconnects by itself when the provider ends or stalls the connection (LiveTsDataSource).
-        val liveTs = !vod && spec == null && android.net.Uri.parse(req.url).lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
+        // A PHP redirect must not opt the entry point into the shared TS/PVR ingest path.
+        val liveTs = !vod && spec == null && android.net.Uri.parse(original.url).lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
         activeSharedTsRequest = null
         val sharedIngest = sharedTsIngest
         val upstream = when {
@@ -1178,6 +1236,7 @@ class PlayerManager(private val context: Context) {
         fallback = null; clipMs = 0; channelDelayMs = null
         handler.removeCallbacks(retry)
         resolving?.cancel()
+        cancelPhpRedirect()
         retries = 0
         applyDecoder()
         player.volume = 1f
@@ -1297,6 +1356,7 @@ class PlayerManager(private val context: Context) {
         handler.removeCallbacks(retry)
         handler.removeCallbacks(watchdog)
         resolving?.cancel()
+        cancelPhpRedirect()
         retries = 0
         url = null
         _formats.value = StreamFormats.UNKNOWN
@@ -1309,7 +1369,21 @@ class PlayerManager(private val context: Context) {
     }
 
     private companion object {
-        val IPTV_AGENTS = listOf("TiviMate/4.7.0 (Linux; Android 11)", "VLC/3.0.20 LibVLC/3.0.20", "IPTVSmartersPro")
+        const val FIREFOX_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:83.0) Gecko/20100101 Firefox/83.0"
+        val IPTV_AGENT_PROFILES = linkedMapOf(
+            "firefox" to FIREFOX_AGENT,
+            "tivimate" to "TiviMate/4.7.0 (Linux; Android 11)",
+            "vlc" to "VLC/3.0.20 LibVLC/3.0.20",
+            "smarters" to "IPTVSmartersPro",
+        )
+        val IPTV_AGENTS = IPTV_AGENT_PROFILES.values.toList()
+        val PHP_REDIRECT_HTTP by lazy {
+            okhttp3.OkHttpClient.Builder().followRedirects(true).followSslRedirects(true)
+                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .build()
+        }
         val AGENT_RESPONSE_CODES = setOf(452, 403, 406, 451)
         const val ONLINE_LABEL = "AstraGlass2-online-subtitle"
         const val MAX_RETRIES = 3

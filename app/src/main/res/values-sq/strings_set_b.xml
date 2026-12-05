@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Vendos një URL ose zgjidh një skedar M3U.</string>
     <string name="set_b_m3u_invalid_file">Skedar liste i pavlefshëm. Zgjidh një skedar M3U ose M3U8 deri në 20 MiB me të paktën një hyrje të vlefshme.</string>
     <string name="set_b_m3u_no_picker">Në këtë pajisje nuk ka përzgjedhës skedarësh.</string>
+    <string name="set_b_m3u_storage_roots">Vendndodhjet e ruajtjes</string>
+    <string name="set_b_m3u_parent_folder">.. Dosja prind</string>
+    <string name="set_b_m3u_folder_unreadable">Kjo dosje nuk mund të lexohet. Lejoni qasjen në ruajtje ose përdorni përzgjedhësin e skedarëve të sistemit.</string>
+    <string name="set_b_m3u_folder_empty">Nuk ka skedarë M3U ose M3U8 në këtë dosje.</string>
+    <string name="set_b_m3u_allow_storage">Lejo qasjen te të gjithë skedarët</string>
+    <string name="set_b_m3u_system_picker">Përzgjedhësi i skedarëve të sistemit Android</string>
+    <string name="set_b_m3u_browser_close">Mbyll</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Cilësimet e qasjes në ruajtje nuk janë të disponueshme. Përdorni përzgjedhësin e skedarëve të sistemit.</string>
 </resources>

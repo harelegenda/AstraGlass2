@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Bir URL girin veya bir M3U dosyası seçin.</string>
     <string name="set_b_m3u_invalid_file">Geçersiz oynatma listesi dosyası. En az bir geçerli kayıt içeren, en fazla 20 MiB boyutunda bir M3U veya M3U8 dosyası seçin.</string>
     <string name="set_b_m3u_no_picker">Bu cihazda dosya seçici bulunmuyor.</string>
+    <string name="set_b_m3u_storage_roots">Depolama konumları</string>
+    <string name="set_b_m3u_parent_folder">.. Üst klasör</string>
+    <string name="set_b_m3u_folder_unreadable">Bu klasör okunamıyor. Depolama erişimine izin verin veya sistem dosya seçicisini kullanın.</string>
+    <string name="set_b_m3u_folder_empty">Bu klasörde M3U veya M3U8 dosyası yok.</string>
+    <string name="set_b_m3u_allow_storage">Tüm dosyalara erişime izin ver</string>
+    <string name="set_b_m3u_system_picker">Android sistem dosya seçicisi</string>
+    <string name="set_b_m3u_browser_close">Kapat</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Depolama erişim ayarları kullanılamıyor. Sistem dosya seçicisini kullanın.</string>
 </resources>

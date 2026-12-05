@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Inserisci un URL o scegli un file M3U.</string>
     <string name="set_b_m3u_invalid_file">File della playlist non valido. Scegli un file M3U o M3U8 fino a 20 MiB con almeno una voce valida.</string>
     <string name="set_b_m3u_no_picker">Nessun selettore di file disponibile su questo dispositivo.</string>
+    <string name="set_b_m3u_storage_roots">Posizioni di archiviazione</string>
+    <string name="set_b_m3u_parent_folder">.. Cartella superiore</string>
+    <string name="set_b_m3u_folder_unreadable">Impossibile leggere questa cartella. Consenti l’accesso alla memoria o usa il selettore di file di sistema.</string>
+    <string name="set_b_m3u_folder_empty">Nessun file M3U o M3U8 in questa cartella.</string>
+    <string name="set_b_m3u_allow_storage">Consenti l’accesso a tutti i file</string>
+    <string name="set_b_m3u_system_picker">Selettore di file di sistema Android</string>
+    <string name="set_b_m3u_browser_close">Chiudi</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Le impostazioni di accesso alla memoria non sono disponibili. Usa il selettore di file di sistema.</string>
 </resources>

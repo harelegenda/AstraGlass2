@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Εισαγάγετε URL ή επιλέξτε ένα αρχείο M3U.</string>
     <string name="set_b_m3u_invalid_file">Μη έγκυρο αρχείο λίστας. Επιλέξτε αρχείο M3U ή M3U8 έως 20 MiB με τουλάχιστον μία έγκυρη καταχώριση.</string>
     <string name="set_b_m3u_no_picker">Δεν υπάρχει επιλογέας αρχείων σε αυτή τη συσκευή.</string>
+    <string name="set_b_m3u_storage_roots">Τοποθεσίες αποθήκευσης</string>
+    <string name="set_b_m3u_parent_folder">.. Γονικός φάκελος</string>
+    <string name="set_b_m3u_folder_unreadable">Δεν είναι δυνατή η ανάγνωση αυτού του φακέλου. Επιτρέψτε την πρόσβαση στον χώρο αποθήκευσης ή χρησιμοποιήστε τον επιλογέα αρχείων του συστήματος.</string>
+    <string name="set_b_m3u_folder_empty">Δεν υπάρχουν αρχεία M3U ή M3U8 σε αυτόν τον φάκελο.</string>
+    <string name="set_b_m3u_allow_storage">Να επιτρέπεται η πρόσβαση σε όλα τα αρχεία</string>
+    <string name="set_b_m3u_system_picker">Επιλογέας αρχείων συστήματος Android</string>
+    <string name="set_b_m3u_browser_close">Κλείσιμο</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Οι ρυθμίσεις πρόσβασης στον χώρο αποθήκευσης δεν είναι διαθέσιμες. Χρησιμοποιήστε τον επιλογέα αρχείων του συστήματος.</string>
 </resources>

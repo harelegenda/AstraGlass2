@@ -76,6 +76,13 @@ private fun bosniaSourceHint(vararg values: String?): String? =
     }
 
 data class RailCategory(val category: CategoryEntity, val count: Int)
+/** One live playlist section; the active one keeps its full, editable rail. */
+internal data class LivePlaylistSection(
+    val provider: ProviderEntity,
+    val items: List<RailItem>? = null,
+    val categories: List<Pair<CategoryEntity, Int>> = emptyList(),
+)
+
 private data class GuideQuery(val channels: List<ChannelEntity>, val windowStart: Long, val globalOffsetMinutes: Int, val inPast: Boolean)
 
 /** Where the guide list was scrolled when it was left, so coming back from full screen doesn't move it. */
@@ -117,6 +124,30 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         org.imdtv.iptvtv.data.repo.otherPlaylists(c.db, c.providerRepository.activeProviderId, flowOf(Kind.LIVE))
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()) // only while a rail shows: counts re-run on every sync write
     val expandedPlaylists = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** All enabled Live playlists in one order, including the active playlist and empty sections. */
+    internal val playlistSections: StateFlow<List<LivePlaylistSection>> = provider.flatMapLatest { active ->
+        if (active == null) flowOf(emptyList())
+        else combine(
+            railRepo.rail(active.id),
+            org.imdtv.iptvtv.data.repo.otherPlaylists(c.db, flowOf(active.id), flowOf(Kind.LIVE)),
+            c.db.providerDao().observeAll(),
+            c.settings.settings.map { it.showRecent }.distinctUntilChanged(),
+        ) { current, others, providers, recent ->
+            providers.filter { it.enabled && it.loads(Kind.LIVE) }.map { p ->
+                if (p.id == active.id) LivePlaylistSection(p, if (recent) current else current.filter { it.entry != RailEntry.Recent })
+                else LivePlaylistSection(p, categories = others.firstOrNull { it.provider.id == p.id }?.categories.orEmpty())
+            }.sortedWith(compareBy<LivePlaylistSection, String>(String.CASE_INSENSITIVE_ORDER) { it.provider.name }
+                .thenBy { it.provider.id })
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch {
+            providerId.collect { id -> expandedPlaylists.value = expandedPlaylists.value + id }
+        }
+    }
+
     /** The rail entry to open once the playlist switched to by [usePlaylistAt] has loaded its rail. */
     private var pendingEntryKey: String? = null
 

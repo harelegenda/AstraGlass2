@@ -78,6 +78,16 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val invalidFile = stringResource(R.string.set_b_m3u_invalid_file)
     val noPicker = stringResource(R.string.set_b_m3u_no_picker)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val container = (context.applicationContext as org.imdtv.iptvtv.IptvApp).container
+    var localPickerOpen by rememberSaveable { mutableStateOf(false) }
+    var storageRevision by remember { mutableStateOf(0) }
+    val storageSettings = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
+    ) { storageRevision++ }
+    val readPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { localPickerOpen = true; storageRevision++ }
     val latestUrl by androidx.compose.runtime.rememberUpdatedState(url)
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { vm.releasePlaylistFile(latestUrl) }
@@ -98,6 +108,55 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
             finally { importing = false }
         }
     }
+    if (localPickerOpen) LocalFilePickerDialog(
+        revision = storageRevision,
+        onDismiss = { localPickerOpen = false },
+        onSystemPicker = {
+            try { picker.launch(arrayOf("*/*")); localPickerOpen = false }
+            catch (_: android.content.ActivityNotFoundException) { fileError = noPicker; localPickerOpen = false }
+            catch (_: SecurityException) { fileError = noPicker; localPickerOpen = false }
+        },
+        onAllowStorage = {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                try {
+                    storageSettings.launch(android.content.Intent(
+                        android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        android.net.Uri.parse("package:" + context.packageName),
+                    ))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    fileError = stringForStorageSettings(context)
+                    localPickerOpen = false
+                } catch (_: SecurityException) {
+                    fileError = stringForStorageSettings(context)
+                    localPickerOpen = false
+                }
+            }
+        },
+        onFileSelected = { file ->
+            if (!state.busy && !importing) {
+                localPickerOpen = false
+                importing = true
+                scope.launch {
+                    var imported: String? = null
+                    var adopted = false
+                    try {
+                        val reference = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            container.localPlaylists.importFromFile(file).also { imported = it }
+                        }
+                        replaceUrl(reference)
+                        adopted = true
+                    } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { fileError = invalidFile }
+                    finally {
+                        if (!adopted) imported?.let { reference ->
+                            container.background.launch { container.providerRepository.discardLocalPlaylist(reference) }
+                        }
+                        importing = false
+                    }
+                }
+            }
+        },
+    )
     var user by rememberSaveable { mutableStateOf(editing?.username.orEmpty()) }
     var pass by rememberSaveable { mutableStateOf(editing?.password.orEmpty().substringBefore('\n')) }
     // Stalker keeps "serial\ndeviceId\ndeviceId2\nmodel" in the password column (StalkerLogin); the form shows them as separate fields.
@@ -182,9 +241,16 @@ private fun ProviderForm(vm: AppViewModel, editing: ProviderEntity?) {
                 if (type == ProviderType.M3U && !ready) {
                     FormButton(onClick = {
                         if (!state.busy && !importing) {
-                            try { picker.launch(arrayOf("*/*")) }
-                            catch (_: android.content.ActivityNotFoundException) { fileError = noPicker }
-                            catch (_: SecurityException) { fileError = noPicker }
+                            fileError = null
+                            val needsRead = android.os.Build.VERSION.SDK_INT <= 32 &&
+                                !(android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()) &&
+                                androidx.core.content.ContextCompat.checkSelfPermission(context,
+                                    android.Manifest.permission.READ_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (needsRead) {
+                                try { readPermission.launch(android.Manifest.permission.READ_EXTERNAL_STORAGE) }
+                                catch (_: IllegalStateException) { localPickerOpen = true }
+                                catch (_: SecurityException) { localPickerOpen = true }
+                            } else localPickerOpen = true
                         }
                     }, enabled = !state.busy && !importing) { Text(stringResource(R.string.set_b_m3u_choose_device_file)) }
                     Text(stringResource(R.string.set_b_m3u_url_or_file), color = Color.LightGray, fontSize = 12.sp)
@@ -312,3 +378,6 @@ fun Field(
 
 /** The types this form adds (Plex and Jellyfin are added under Settings › Media servers). */
 private val FORM_TYPES = listOf(ProviderType.XTREAM, ProviderType.M3U, ProviderType.STALKER)
+
+private fun stringForStorageSettings(context: android.content.Context): String =
+    context.getString(R.string.set_b_m3u_storage_settings_unavailable)

@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Introdu o adresă URL sau alege un fișier M3U.</string>
     <string name="set_b_m3u_invalid_file">Fișier de listă nevalid. Alege un fișier M3U sau M3U8 de maximum 20 MiB cu cel puțin o intrare validă.</string>
     <string name="set_b_m3u_no_picker">Nu este disponibil un selector de fișiere pe acest dispozitiv.</string>
+    <string name="set_b_m3u_storage_roots">Locații de stocare</string>
+    <string name="set_b_m3u_parent_folder">.. Dosar părinte</string>
+    <string name="set_b_m3u_folder_unreadable">Acest dosar nu poate fi citit. Permiteți accesul la stocare sau folosiți selectorul de fișiere al sistemului.</string>
+    <string name="set_b_m3u_folder_empty">Nu există fișiere M3U sau M3U8 în acest dosar.</string>
+    <string name="set_b_m3u_allow_storage">Permite accesul la toate fișierele</string>
+    <string name="set_b_m3u_system_picker">Selectorul de fișiere al sistemului Android</string>
+    <string name="set_b_m3u_browser_close">Închide</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Setările de acces la stocare nu sunt disponibile. Folosiți selectorul de fișiere al sistemului.</string>
 </resources>

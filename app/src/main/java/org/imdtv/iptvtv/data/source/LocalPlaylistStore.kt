@@ -12,6 +12,16 @@ class LocalPlaylistStore(context: Context) {
     private val directory = File(context.filesDir, "playlists")
     private val pending = mutableSetOf<String>()
 
+    /** Direct storage imports use exactly the same bounded validation as documents and phone uploads. */
+    fun importFromFile(file: File): String = try {
+        require(file.isFile)
+        importFromStream(file.inputStream(), file.name)
+    } catch (_: Exception) {
+        throw invalidFile()
+    }
+
+    fun importFromStream(input: InputStream, displayName: String): String = import(input, displayName)
+
     @Synchronized
     fun import(input: InputStream, displayName: String): String {
         var temporary: File? = null

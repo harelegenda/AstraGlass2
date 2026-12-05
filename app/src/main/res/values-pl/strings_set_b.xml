@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Wpisz adres URL lub wybierz jeden plik M3U.</string>
     <string name="set_b_m3u_invalid_file">Nieprawidłowy plik playlisty. Wybierz plik M3U lub M3U8 do 20 MiB z co najmniej jednym prawidłowym wpisem.</string>
     <string name="set_b_m3u_no_picker">Na tym urządzeniu nie ma dostępnego selektora plików.</string>
+    <string name="set_b_m3u_storage_roots">Lokalizacje pamięci</string>
+    <string name="set_b_m3u_parent_folder">.. Folder nadrzędny</string>
+    <string name="set_b_m3u_folder_unreadable">Nie można odczytać tego folderu. Zezwól na dostęp do pamięci lub użyj systemowego wyboru plików.</string>
+    <string name="set_b_m3u_folder_empty">Brak plików M3U lub M3U8 w tym folderze.</string>
+    <string name="set_b_m3u_allow_storage">Zezwól na dostęp do wszystkich plików</string>
+    <string name="set_b_m3u_system_picker">Systemowy wybór plików Androida</string>
+    <string name="set_b_m3u_browser_close">Zamknij</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Ustawienia dostępu do pamięci są niedostępne. Użyj systemowego wyboru plików.</string>
 </resources>

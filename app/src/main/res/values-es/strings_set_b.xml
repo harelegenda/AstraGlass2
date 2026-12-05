@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Introduce una URL o elige un archivo M3U.</string>
     <string name="set_b_m3u_invalid_file">Archivo de lista no válido. Elige un archivo M3U o M3U8 de hasta 20 MiB con al menos una entrada válida.</string>
     <string name="set_b_m3u_no_picker">No hay un selector de archivos disponible en este dispositivo.</string>
+    <string name="set_b_m3u_storage_roots">Ubicaciones de almacenamiento</string>
+    <string name="set_b_m3u_parent_folder">.. Carpeta superior</string>
+    <string name="set_b_m3u_folder_unreadable">No se puede leer esta carpeta. Permite el acceso al almacenamiento o usa el selector de archivos del sistema.</string>
+    <string name="set_b_m3u_folder_empty">No hay archivos M3U o M3U8 en esta carpeta.</string>
+    <string name="set_b_m3u_allow_storage">Permitir acceso a todos los archivos</string>
+    <string name="set_b_m3u_system_picker">Selector de archivos del sistema Android</string>
+    <string name="set_b_m3u_browser_close">Cerrar</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Los ajustes de acceso al almacenamiento no están disponibles. Usa el selector de archivos del sistema.</string>
 </resources>

@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
-import kotlinx.coroutines.flow.first
 import org.imdtv.iptvtv.ui.AppLogo
 import org.imdtv.iptvtv.ui.onLongOk
 import org.imdtv.iptvtv.data.repo.RailEntry
@@ -63,31 +62,83 @@ private const val RAIL_MARQUEE_TIMES = 3
 /** Rail move mode (spec §4.3): Up/Down moves, OK drops, Back puts it back. [entry] is a provider or your category. */
 internal class RailMove(val entry: RailEntry, val from: Int)
 
+/** The same flattened rows drive lazy item keys, section jumps and focus restoration. */
+private data class PlaylistRailRow(
+    val section: LivePlaylistSection,
+    val item: RailItem? = null,
+    val category: Pair<org.imdtv.iptvtv.data.db.CategoryEntity, Int>? = null,
+) {
+    val header get() = item == null && category == null
+    val key get() = "p${section.provider.id}" + when {
+        item != null -> ":${item.entry.key}"
+        category != null -> ":c${category.first.id}"
+        else -> ""
+    }
+}
+
 @Composable
 internal fun Rail(
-    items: List<RailItem>, selectedKey: String?, focus: FocusRequester, move: RailMove?,
+    selectedKey: String?, focus: FocusRequester, move: RailMove?,
     /** Kept in view (its menu is open); [focusKey] is focused once, then [onFocusKeyDone]. */
     keepKey: String?, focusKey: String?, onFocusKeyDone: () -> Unit,
     onPick: (RailEntry) -> Unit, onLongPress: (RailEntry) -> Unit, onMove: (Int) -> Unit, onMoveEnd: (cancel: Boolean) -> Unit,
     onClose: () -> Unit,
     /** Back; by default it closes the rail as Left does. */
     onBack: () -> Unit = onClose,
-    others: List<org.imdtv.iptvtv.data.repo.OtherPlaylist> = emptyList(), expanded: Set<Long> = emptySet(),
+    sections: List<LivePlaylistSection>, expanded: Set<Long> = emptySet(),
     onToggle: (Long) -> Unit = {}, onPickOther: (org.imdtv.iptvtv.data.db.CategoryEntity) -> Unit = {},
 ) {
-    val start = items.indexOfFirst { it.entry.key == selectedKey }.coerceAtLeast(0)
-    val state = rememberLazyListState(start)
+    val rows = remember(sections, expanded) {
+        sections.flatMap { section ->
+            listOf(PlaylistRailRow(section)) + if (section.provider.id in expanded) {
+                section.items?.map { PlaylistRailRow(section, item = it) }
+                    ?: section.categories.map { PlaylistRailRow(section, category = it) }
+            } else emptyList()
+        }
+    }
+    val keys = remember(rows) { rows.map { it.key } }
+    val activeHeader = rows.firstOrNull { it.header && it.section.items != null }?.key
+    val startKey = rows.firstOrNull { it.item != null && it.item.entry.key == selectedKey }?.key ?: activeHeader ?: keys.firstOrNull()
+    val state = rememberLazyListState(keys.indexOf(startKey).coerceAtLeast(0))
     val movingKey = move?.entry?.key
     val moveFocus = remember { FocusRequester() }
-    val movingIndex = items.indexOfFirst { it.entry.key == (movingKey ?: keepKey) }
+    val movingIndex = rows.indexOfFirst { it.item != null && it.item.entry.key == (movingKey ?: keepKey) }
     val keyFocus = remember { FocusRequester() }
-    LaunchedEffect(movingKey) { if (movingKey != null) { withFrameNanos { }; runCatching { moveFocus.requestFocus() } } }
-    LaunchedEffect(focusKey) { if (focusKey != null) { withFrameNanos { }; runCatching { keyFocus.requestFocus() }; onFocusKeyDone() } }
-    // Hold Up/Down jumps by section: this playlist's categories, then each other playlist (see railJump).
-    val keys = remember(items, others, expanded) { items.map { it.entry.key } + otherPlaylistKeys(others, expanded) }
-    val starts = remember(keys) { keys.indices.filter { it == 0 || keys[it].startsWith("p") && it >= items.size } }
+    val starts = remember(rows) { rows.indices.filter { rows[it].header } }
     val railKeys = rememberRailKeys(state, keys, starts)
-    val track = railKeys::track
+    var focusedRow by remember { androidx.compose.runtime.mutableStateOf<PlaylistRailRow?>(null) }
+    var initialFocusRequested by remember { androidx.compose.runtime.mutableStateOf(false) }
+    val track: (PlaylistRailRow) -> Modifier = { row ->
+        railKeys.track(row.key).onFocusChanged { if (it.hasFocus) focusedRow = row }
+    }
+    LaunchedEffect(keys) {
+        val previous = focusedRow
+        if (previous != null && !previous.header && previous.key !in keys) {
+            val header = "p${previous.section.provider.id}"
+            if (header in keys) railKeys.jumpKey = header
+        } else if (!initialFocusRequested && startKey != null) {
+            railKeys.jumpKey = startKey
+            initialFocusRequested = true
+        }
+    }
+    LaunchedEffect(movingKey, movingIndex) {
+        if (movingKey != null && movingIndex >= 0) {
+            state.scrollToItem((movingIndex - 3).coerceAtLeast(0))
+            withFrameNanos { }
+            runCatching { moveFocus.requestFocus() }
+        }
+    }
+    LaunchedEffect(focusKey, keys) {
+        if (focusKey != null) {
+            val index = rows.indexOfFirst { it.item?.entry?.key == focusKey }
+            if (index >= 0) {
+                state.scrollToItem((index - 3).coerceAtLeast(0))
+                withFrameNanos { }
+                runCatching { keyFocus.requestFocus() }
+                onFocusKeyDone()
+            }
+        }
+    }
     LaunchedEffect(movingIndex) {
         if (movingIndex >= 0 && movingIndex !in state.layoutInfo.visibleItemsInfo.map { it.index }.drop(1).dropLast(1)) {
             state.scrollToItem((movingIndex - 3).coerceAtLeast(0))
@@ -95,6 +146,7 @@ internal fun Rail(
     }
     Column(
         Modifier.fillMaxHeight().width(260.dp).railFocusTrap()
+            .background(LocalTheme.current.colors.panel.copy(alpha = 1f))
             .then(if (LocalGlassBackdrop.current != null) Modifier.glass(RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp))
                 else Modifier.shadow(30.dp).background(LocalTheme.current.colors.panel))
             .padding(horizontal = 20.dp, vertical = 35.dp)
@@ -127,14 +179,35 @@ internal fun Rail(
         if (move != null) Text(stringResource(R.string.live_rail_move_hint), fontSize = 11.sp, color = LocalTheme.current.colors.muted,
             modifier = Modifier.padding(bottom = 8.dp))
         LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            itemsIndexed(items, key = { _, c -> c.entry.key }) { i, rc ->
+            items(rows, key = { it.key }) { row ->
+                val rowModifier = (if (row.key == startKey) Modifier.focusRequester(focus) else Modifier).then(track(row))
+                val rc = row.item
+                if (rc == null) {
+                    val cat = row.category
+                    SectionRowBox(
+                        title = cat?.first?.let { it.name.ifEmpty { stringResource(R.string.live_uncategorised) } } ?: row.section.provider.railTitle(),
+                        trailing = cat?.second?.toString() ?: if (row.section.provider.id in expanded) "\u2303" else "\u2304",
+                        header = row.header, nested = !row.header,
+                        onClick = {
+                            if (cat != null) onPickOther(cat.first) else {
+                                val previous = focusedRow
+                                if (previous != null && !previous.header && previous.section.provider.id == row.section.provider.id) {
+                                    railKeys.jumpKey = row.key
+                                }
+                                onToggle(row.section.provider.id)
+                            }
+                        },
+                        focusBg = LocalTheme.current.colors.focus, focusFg = LocalTheme.current.colors.onFocus,
+                        modifier = rowModifier,
+                    )
+                    return@items
+                }
                 val isMoving = rc.entry.key == movingKey
                 FocusBox(
                     onClick = { if (move != null) onMoveEnd(false) else onPick(rc.entry) }, // touch: a tap drops a move
-                    modifier = (if (i == start) Modifier.focusRequester(focus) else Modifier)
+                    modifier = rowModifier
                         .then(if (isMoving) Modifier.focusRequester(moveFocus).onSwipe(horizontal = false) { _, dy -> onMove(dy) } else Modifier)
                         .then(if (rc.entry.key == focusKey) Modifier.focusRequester(keyFocus) else Modifier)
-                        .then(track(rc.entry.key))
                         // Every entry but Recently watched has a menu.
                         .then(if (rc.entry != RailEntry.Recent) Modifier.onLongOk { onLongPress(rc.entry) } else Modifier)
                         .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onPick(rc.entry); true } else false },
@@ -151,9 +224,6 @@ internal fun Rail(
                         Text(rc.count.toString(), fontSize = 11.sp, color = if (f || isMoving) fg else LocalTheme.current.colors.muted)
                     }
                 }
-            }
-            if (move == null) otherPlaylistItems(others, expanded, onToggle, onPickOther, track) { title, trailing, header, nested, onClick ->
-                SectionRowBox(title, trailing, header, nested, onClick, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus)
             }
         }
     }
@@ -187,10 +257,10 @@ internal fun railMenu(e: RailEntry, horizontal: Boolean = false): GuideMenu? = w
 fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui.focus.FocusRequester, modifier: Modifier = Modifier) {
     val rail by vm.rail.collectAsState()
     val entry by vm.entry.collectAsState()
-    val others by vm.otherPlaylists.collectAsState()
+    val sections by vm.playlistSections.collectAsState()
     val expanded by vm.expandedPlaylists.collectAsState()
     Box(modifier) {
-        Rail(rail.orEmpty(), entry?.key, state.railFocus, state.railMove,
+        Rail(entry?.key, state.railFocus, state.railMove,
             keepKey = when (val m = state.menu) { is GuideMenu.Category -> "c${m.cat.id}"; is GuideMenu.Group -> "g${m.g.id}"; else -> null },
             focusKey = state.railFocusKey,
             onFocusKeyDone = { state.railFocusKey = null },
@@ -201,7 +271,7 @@ fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui
             onClose = { state.railOpen = false; state.refocus() },
             // Back in TV guide › Go to the categories: Back here goes on to the menu, so it never loops with the grid's Back.
             onBack = if (backOpensRail(vm)) { { state.heldFocus = menu; state.railOpen = false } } else { { state.railOpen = false; state.refocus() } },
-            others = others, expanded = expanded, onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
+            sections = sections, expanded = expanded, onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
             onPickOther = { cat -> vm.usePlaylistAt(cat.providerId, cat.id); state.railOpen = false })
     }
 }
@@ -223,8 +293,8 @@ internal fun Modifier.backOpensRail(vm: LiveViewModel, state: GuideState): Modif
 
 /** A playlist header or nested category row in a rail's playlist sections; Right acts like OK, as on the other rows. */
 @Composable
-internal fun SectionRowBox(title: String, trailing: String, header: Boolean, nested: Boolean, onClick: () -> Unit, focusBg: Color, focusFg: Color) {
-    FocusBox(onClick = onClick, modifier = Modifier.padding(top = if (header) 10.dp else 0.dp)
+internal fun SectionRowBox(title: String, trailing: String, header: Boolean, nested: Boolean, onClick: () -> Unit, focusBg: Color, focusFg: Color, modifier: Modifier = Modifier) {
+    FocusBox(onClick = onClick, modifier = modifier.padding(top = if (header) 10.dp else 0.dp)
         .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onClick(); true } else false }) { f ->
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (f && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.focus else if (f) focusBg else Color.Transparent)

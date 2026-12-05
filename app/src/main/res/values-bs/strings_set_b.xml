@@ -456,4 +456,12 @@
     <string name="set_b_m3u_url_or_file">Unesite URL ili odaberite jednu M3U datoteku.</string>
     <string name="set_b_m3u_invalid_file">Neispravna datoteka liste. Odaberite M3U ili M3U8 datoteku do 20 MiB s najmanje jednim važećim unosom.</string>
     <string name="set_b_m3u_no_picker">Na ovom uređaju nije dostupan birač datoteka.</string>
+    <string name="set_b_m3u_storage_roots">Lokacije pohrane</string>
+    <string name="set_b_m3u_parent_folder">.. Nadređena mapa</string>
+    <string name="set_b_m3u_folder_unreadable">Ova mapa se ne može čitati. Dozvolite pristup pohrani ili koristite sistemski birač datoteka.</string>
+    <string name="set_b_m3u_folder_empty">U ovoj mapi nema M3U ili M3U8 datoteka.</string>
+    <string name="set_b_m3u_allow_storage">Dozvoli pristup svim datotekama</string>
+    <string name="set_b_m3u_system_picker">Android sistemski birač datoteka</string>
+    <string name="set_b_m3u_browser_close">Zatvori</string>
+    <string name="set_b_m3u_storage_settings_unavailable">Postavke pristupa pohrani nisu dostupne. Koristite sistemski birač datoteka.</string>
 </resources>

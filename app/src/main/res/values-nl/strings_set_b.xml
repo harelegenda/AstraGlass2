@@ -406,4 +406,12 @@
     <string name="set_b_m3u_url_or_file">Voer een URL in of kies één M3U-bestand.</string>
     <string name="set_b_m3u_invalid_file">Ongeldig afspeellijstbestand. Kies een M3U- of M3U8-bestand van maximaal 20 MiB met minstens één geldig item.</string>
     <string name="set_b_m3u_no_picker">Er is geen bestandskiezer beschikbaar op dit apparaat.</string>
+    <string name="set_b_m3u_storage_roots">Opslaglocaties</string>
+    <string name="set_b_m3u_parent_folder">.. Bovenliggende map</string>
+    <string name="set_b_m3u_folder_unreadable">Deze map kan niet worden gelezen. Sta opslagtoegang toe of gebruik de bestandskiezer van het systeem.</string>
+    <string name="set_b_m3u_folder_empty">Geen M3U- of M3U8-bestanden in deze map.</string>
+    <string name="set_b_m3u_allow_storage">Toegang tot alle bestanden toestaan</string>
+    <string name="set_b_m3u_system_picker">Android-systeembestandskiezer</string>
+    <string name="set_b_m3u_browser_close">Sluiten</string>
+    <string name="set_b_m3u_storage_settings_unavailable">De instellingen voor opslagtoegang zijn niet beschikbaar. Gebruik de bestandskiezer van het systeem.</string>
 </resources>
