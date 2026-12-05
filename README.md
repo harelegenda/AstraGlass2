@@ -19,6 +19,9 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 ## New in 0.9.5
 
+- **Faster channel zapping & refined OSD/VOD overlays:** reduced live start buffer (750 ms) with native frame hold and 7.5s delayed timeshift attach across both full-screen and TV Guide mini-preview, compact uniform 96×32 dp OSD action pills, end-of-episode VOD next-episode countdown, and persistent manual EPG picker.
+- **External player & Stremio add-on URLs:** launch movies, series, or live channels in an external video app (returning cleanly to live playback if canceled), add Stremio add-ons directly via manifest URL without an account, and improved SportsHub ESPN VPN compatibility.
+
 - **Multi-Watch (Grid & Picture-in-Picture):** watch up to 4 live channels simultaneously in a 2×2 grid or Picture-in-Picture layout, swap the main stream without restarting playback, keep audio focused exclusively on the active tile, and launch directly from the Live TV OSD **Multiview** pill, channel menu, or D-pad key mapping.
 - **Xtream account status & global EPG time offset:** view subscription status, expiration date, and active/max connections directly in Xtream playlist settings, plus configure a single global EPG time offset (-12h to +12h) across all guides at once.
 
