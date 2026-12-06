@@ -75,7 +75,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
     val entry by vm.entry.collectAsState()
     val channels by vm.channels.collectAsState()
     val focused by vm.focused.collectAsState()
-    val autoplay = vm.settings.collectAsState().value.autoplayOnScroll
+    val autoplay = vm.restoreComplete.collectAsState().value && vm.settings.collectAsState().value.autoplayOnScroll
     // Back from full screen: restore the exact scroll position, else start on the watched row. Either way the
     // first frame is already in place instead of showing the top of the list and then jumping.
     val saved = remember { vm.guidePos?.takeIf { it.channelId == focused?.id } }

@@ -1,21 +1,30 @@
 ﻿<p align="center">
-<a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraGlass2 IPTV logo"></a>
+<a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraGlass2 IPTV</h1>
+<h1 align="center">AstraFlow v0.9.6</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraglass2-iptv) · [Features](#everything-inside) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
-AstraGlass2 IPTV plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
+AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
-> AstraGlass2 IPTV is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+> AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in 0.9.6
+
+- **SportsHub** finds channels carrying a match across multiple playlists.
+- **M3U file import** lets you pick a file in the TV file browser or scan the TV’s QR code and upload a playlist from your phone.
+- **Live TV guide** pins global favourites, recently watched channels and custom categories above the playlists. Playlists appear in A–Z order and can be expanded or collapsed individually.
+- **Stream playback** resolves `.php` redirects before opening the stream and uses a four-stage User-Agent fallback for provider compatibility.
+- **Playlist storage** supports immediate playlist deletion. AstraFlow cleans up associated data and periodically compacts the database to reclaim space.
+- **Recording playback** shows the duration and lets you seek to a point in the recording.
 
 ## New in 0.9.5
 
@@ -45,7 +54,7 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **New Astra Sage theme & Astra Autumn refinements:** added the pastel-green **Astra Sage** theme (with light/dark modes and custom accent colours) and unified **Astra Autumn** with full accent-colour focus support, a balanced light palette and clearer video previews.
 - **Consistent theme styling:** popups, context menus, dialogs and input fields follow the active theme's colours, while QR codes retain a white background.
 - **VOD auto-preview & episode thumbnails:** 35-second auto-previews on the home screen and series episodes, plus improved TMDB and Xtream episode artwork fallback.
-- **Ko-fi support in About:** open a QR-code popup to support AstraGlass2 development.
+- **Ko-fi support in About:** open a QR-code popup to support AstraFlow development.
 - **Improved GuidePicker EPG search:** matching results appear directly while typing, including for queries such as "ARENA SPORT 5 HD SR".
 - **Smoother TV Guide scrolling** and a **fullscreen video surface fix**.
 - **More reliable EPG refresh after standby.**
@@ -102,7 +111,7 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 ### SportsHub
 
-Follow competitions and favourite teams, browse fixtures and results, and open available match details, standings and form. Live matches can be matched to channels in your playlist/EPG and switched to from the Live TV OSD; a fixture does not guarantee that your provider carries the broadcast.
+Follow competitions and favourite teams, browse fixtures and results, and open available match details, standings and form. SportsHub matches live fixtures to channels using EPG data across your playlists. When a provider carries the broadcast, you can switch to a matching channel from the Live TV OSD.
 
 All **nine sports** and their configured competitions:
 
@@ -178,7 +187,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording; individual controls may differ in 0.9.5.
+Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.6.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -186,7 +195,7 @@ Existing screenshots illustrate the guide, library browsing and recording; indiv
 | SportsHub | Settings / Themes |
 | ![SportsHub](site/img/screen_sportshub.png) | ![Settings and themes](site/img/screen_settings.png) |
 
-## Get AstraGlass2 IPTV
+## Get AstraFlow
 
 | Source | Link | Notes |
 |---|---|---|
@@ -205,11 +214,11 @@ Requires Android TV / Google TV **7.1 or newer (API 25)**, or Fire OS 6 or newer
    adb install -r app-release.apk
    ~~~
 
-3. Open AstraGlass2 IPTV and add your playlist or media server. You can also use the remote upload page linked above.
+3. Open AstraFlow and add your playlist or media server. You can also use the remote upload page linked above.
 
 ## Privacy and external services
 
-AstraGlass2 IPTV has no ads or analytics. Stored credentials are encrypted on the device. No separate AstraGlass2 account is required for local playlist playback; your provider and connected media services may require their own accounts.
+AstraFlow has no ads or analytics. Stored credentials are encrypted on the device. No separate AstraFlow account is required for local playlist playback; your provider and connected media services may require their own accounts.
 
 Network use depends on the features you use:
 
@@ -235,7 +244,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.5 uses versionCode 21.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.6 uses versionCode 22.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
@@ -254,6 +263,6 @@ Optional Gradle properties include TMDB_API_TOKEN for metadata and GOAL_API_KEY 
 
 ## Licence & Credits
 
-- **AstraGlass2** — Copyright © 2026 Astraflow / harelegenda (modifications, themes, SportsHub extensions, VOD translation, PVR improvements, and localization).
+- **AstraFlow** — Copyright © 2026 Astraflow / harelegenda (modifications, themes, SportsHub extensions, VOD translation, PVR improvements, and localization).
 - Based on **[IMD TV](https://github.com/majorleeevil/imd-tv)**, licensed under the GNU General Public License v3.0.
 - Licensed under **[GPL-3.0](LICENSE)**. You may use, study, change and share this software under the terms of that licence.

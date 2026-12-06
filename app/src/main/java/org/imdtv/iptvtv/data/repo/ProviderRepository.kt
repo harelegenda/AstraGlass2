@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.data.repo
 
+import org.imdtv.iptvtv.data.settings.SettingsRepository
 import org.imdtv.iptvtv.data.model.Kind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -137,7 +138,7 @@ class ProviderRepository(
         } catch (_: Exception) {
             Log.w("ProviderRepository", "Logo pack cleanup failed")
         } finally {
-            db.compactDatabase()
+            db.compactDatabase(SettingsRepository(prefs))
         }
     }
 

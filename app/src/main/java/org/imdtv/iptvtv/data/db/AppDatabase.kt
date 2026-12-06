@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.data.db
 
+import org.imdtv.iptvtv.data.settings.SettingsRepository
 import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
@@ -25,10 +26,12 @@ abstract class AppDatabase : RoomDatabase() {
     private val compaction = kotlinx.coroutines.sync.Mutex()
 
     /** Best-effort maintenance outside transactions and off the UI thread. Busy readers can defer it. */
-    suspend fun compactDatabase(): Unit = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    suspend fun compactDatabase(settings: SettingsRepository): Unit = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         if (!compaction.tryLock()) return@withContext
         try {
             runCatching {
+                val now = System.currentTimeMillis()
+                if (now - settings.lastCompactionOrInitialize(now) < 7L * 24 * 60 * 60 * 1000) return@runCatching
                 val db = openHelper.writableDatabase
                 if (db.inTransaction()) return@runCatching
                 val busy = db.query("PRAGMA wal_checkpoint(TRUNCATE)").use {
@@ -36,9 +39,13 @@ abstract class AppDatabase : RoomDatabase() {
                 }
                 if (busy) return@runCatching
                 db.execSQL("VACUUM")
+                settings.recordCompaction(System.currentTimeMillis())
                 // VACUUM itself writes to the WAL; return those pages to the database file too.
                 db.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-            }.onFailure { android.util.Log.w("AppDatabase", "Database compaction deferred") }
+            }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                android.util.Log.w("AppDatabase", "Database compaction deferred")
+            }
         } finally {
             compaction.unlock()
         }

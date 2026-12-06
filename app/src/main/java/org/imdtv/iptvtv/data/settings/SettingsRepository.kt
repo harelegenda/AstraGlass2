@@ -93,6 +93,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val daysToKeep = intPreferencesKey("epg_days_to_keep")
     private val pastDays = intPreferencesKey("epg_past_days")
     private val epgTimeOffset = intPreferencesKey("epg_time_offset_minutes")
+    private val lastCompaction = longPreferencesKey("last_database_compaction_ms")
     private val lastChannel = longPreferencesKey("last_live_channel_id")
     private val lastEntry = stringPreferencesKey("last_live_entry_key")
     private val matchLanguage = booleanPreferencesKey("match_tv_language")
@@ -169,6 +170,13 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             it.remove(driveAccessToken)
             it.remove(driveExpiresAt)
         }
+    }
+
+    suspend fun lastCompactionOrInitialize(now: Long): Long =
+        prefs.edit { if (it[lastCompaction] == null) it[lastCompaction] = now }[lastCompaction]!!
+
+    suspend fun recordCompaction(now: Long) {
+        prefs.edit { it[lastCompaction] = now }
     }
 
     suspend fun update(change: (AppSettings) -> AppSettings) {

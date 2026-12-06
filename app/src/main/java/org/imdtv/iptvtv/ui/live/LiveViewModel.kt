@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.first
 import org.imdtv.iptvtv.data.parental.parentalLocked
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -98,7 +99,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     val player get() = c.playerManager
 
     private val provider: StateFlow<ProviderEntity?> = c.providerRepository.activeProviderId
-        .flatMapLatest { id -> id?.let { c.db.providerDao().observe(it) } ?: flowOf(null) }
+        .flatMapLatest { id -> id?.let { c.db.providerDao().observe(it).onStart { emit(null) } } ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Name clean-up list of the active playlist; edits in Settings show up in the guide at once. */
@@ -114,12 +115,30 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     val userRail: StateFlow<List<RailItem>?> = railRepo.userRail()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val rail: StateFlow<List<RailItem>?> = combine(
-        provider.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
-            id?.let { railRepo.rail(it) } ?: flowOf(emptyList())
-        }, userRail.filterNotNull(),
-    ) { categories, users -> users + categories }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private data class LoadedRail(val providerId: Long, val items: List<RailItem>)
+
+    private val loadedRail = provider.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
+        if (id == null) flowOf(null)
+        else combine(railRepo.rail(id), userRail.filterNotNull()) { categories, users ->
+            LoadedRail(id, users + categories)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val rail = combine(provider, loadedRail) { active, loaded ->
+        loaded?.takeIf { it.providerId == active?.id }?.items
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val restoreComplete = MutableStateFlow(false)
+    private var selectionRevision = 0L
+    private var selectedProvider: Long? = null
+    private var pendingProvider: Long? = null
+
+    private fun LoadedRail.restoreEntry(key: String?, channel: ChannelEntity?): RailEntry? {
+        val entries = items.map { it.entry }
+        return entries.find { it.key == key }
+            ?: entries.find { it is RailEntry.Provider && it.category.id == channel?.categoryId }
+            ?: entries.find { it is RailEntry.Provider }
+    }
 
     val entry = MutableStateFlow<RailEntry?>(null)
     val guidePickerOpen = MutableStateFlow(false)
@@ -158,6 +177,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun usePlaylistAt(providerId: Long, categoryId: Long?) {
         player.stop()
         resetForPlaylistSwitch()
+        pendingProvider = providerId
         pendingEntryKey = categoryId?.let { "c$it" }
         viewModelScope.launch { c.providerRepository.setActive(providerId) }
     }
@@ -322,29 +342,50 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            // A recreated activity (e.g. reopened after Back-exit) gets a fresh view model while the process-wide
-            // player resumes the old stream: open the guide on that channel, or the preview would jump to the top row.
-            val p = provider.filterNotNull().first()
-            // A merged source plays through the channel it's merged into, which is the one the guide shows.
-            val playing = player.currentUrl?.let { c.db.channelDao().byStreamUrl(p.id, it) }?.let { s -> s.mergedInto?.let { c.db.channelDao().get(it) } ?: s }
-            if (playing != null) { focused.value = playing; previewedUrl.value = player.currentUrl; previewed.value = playing }
-            val saved = c.settings.settings.first().let { s -> s.lastLiveEntryKey?.takeIf { s.lastLiveChannelId == playing?.id } }
-            // Also moves off an entry that vanished or belongs to a previously active provider.
-            rail.filterNotNull().collect { list ->
-                val entries = list.map { it.entry }
-                val selected = entries.firstOrNull { it.key == pendingEntryKey }?.also { pendingEntryKey = null }
-                    ?: entries.firstOrNull { it.key == entry.value?.key }
-                    ?: entries.firstOrNull { it.key == saved }
-                    ?: entries.firstOrNull { it is RailEntry.Provider && it.category.id == playing?.categoryId }
-                    ?: entries.firstOrNull()
-                if (selected?.key != entry.value?.key) catchUpOnly.value = false
-                entry.value = selected
+            provider.map { it?.id }.distinctUntilChanged().collectLatest { id ->
+                // A global entry can be picked before the first provider row arrives.
+                if (selectedProvider == null && restoreComplete.value) selectedProvider = id
+                if (selectedProvider != id) restoreComplete.value = false
+                if (id == null) return@collectLatest
+                val saved = c.settings.settings.first()
+                val playing = player.currentUrl?.let { c.db.channelDao().byStreamUrl(id, it) }?.let { source ->
+                    source.mergedInto?.let { c.db.channelDao().get(it) } ?: source
+                }
+                val channel = playing ?: saved.lastLiveChannelId?.let { c.db.channelDao().get(it) }
+                loadedRail.filterNotNull().collect { loaded ->
+                    if (loaded.providerId != id || provider.value?.id != id ||
+                        (pendingProvider != null && pendingProvider != id)) return@collect
+                    val switching = pendingProvider == id
+                    val restoring = !restoreComplete.value || selectedProvider != id
+                    val key = when {
+                        switching -> pendingEntryKey
+                        restoring -> saved.lastLiveEntryKey
+                        else -> entry.value?.key
+                    }
+                    val selected = loaded.restoreEntry(key, if (switching) null else channel)
+                    if (restoring && !switching && channel != null && selected != null &&
+                        (channel.providerId == id || selected.key == saved.lastLiveEntryKey)) {
+                        focused.value = channel
+                        if (playing != null) {
+                            previewedUrl.value = player.currentUrl
+                            previewed.value = playing
+                        }
+                    }
+                    if (selected?.key != entry.value?.key) catchUpOnly.value = false
+                    entry.value = selected
+                    pendingProvider = null
+                    pendingEntryKey = null
+                    selectedProvider = id
+                    restoreComplete.value = true
+                }
             }
         }
     }
 
     /** Before switching playlists: forget the old one's position so the guide opens the new one from the top. */
     fun resetForPlaylistSwitch() {
+        selectionRevision++
+        restoreComplete.value = false
         // Entry null until the new rail arrives: keys such as "recent" exist in every playlist and would keep the old list.
         if (entry.value is RailEntry.Provider) entry.value = null
         catchUpOnly.value = false
@@ -358,6 +399,11 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun select(e: RailEntry) {
+        selectionRevision++
+        pendingProvider = null
+        pendingEntryKey = null
+        selectedProvider = provider.value?.id
+        restoreComplete.value = true
         entry.value = e
         catchUpOnly.value = false
         leavePast()
@@ -516,6 +562,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
     fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch)) {
+        if (!ask && !restoreComplete.value) return
         previewed.value = ch
         previewJob?.cancel() // a latency check for the channel scrolled past stops here
         previewJob = viewModelScope.launch {
@@ -684,14 +731,20 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Launch on the last channel full screen: select its category and focus it so Back lands on it in the guide. */
     fun startOn(ch: ChannelEntity) {
-        focused.value = ch
+        if (selectionRevision != 0L) return
+        val revision = selectionRevision
         viewModelScope.launch {
-            // Read before preview/watched save this channel's list over it.
-            val saved = c.settings.settings.first().let { s -> s.lastLiveEntryKey?.takeIf { s.lastLiveChannelId == ch.id } }
-            preview(ch, key = saved)
-            watched(ch, saved)
-            val entries = rail.filterNotNull().first { it.isNotEmpty() }.map { it.entry }
-            (entries.find { it.key == saved } ?: entries.find { it is RailEntry.Provider && it.category.id == ch.categoryId })?.let { select(it) }
+            val id = provider.filterNotNull().first().id
+            val saved = c.settings.settings.first().let { s -> s.lastLiveEntryKey.takeIf { s.lastLiveChannelId == ch.id } }
+            val loaded = loadedRail.filterNotNull().first { it.providerId == id || provider.value?.id != id }
+            if (selectionRevision != revision || provider.value?.id != id) return@launch
+            val selected = loaded.restoreEntry(saved, ch)
+            entry.value = selected
+            selectedProvider = id
+            restoreComplete.value = true
+            focused.value = ch
+            preview(ch, key = selected?.key)
+            watched(ch, selected?.key)
         }
     }
 

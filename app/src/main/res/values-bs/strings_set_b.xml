@@ -99,9 +99,9 @@
     <string name="set_b_start_boot_expl">Otvori aplikaciju kada se TV uređaj pokrene</string>
     <string name="set_b_allow_overlay">Dozvoli prikaz preko drugih aplikacija</string>
     <string name="set_b_allow_overlay_expl">Android ovo blokira dok ne dozvolite prikaz preko drugih aplikacija — OK otvara tu postavku</string>
-    <string name="set_b_sync_limits">• Oba uređaja moraju biti uključena, a AstraGlass2 IPTV otvoren ili nedavno korišten.\n• Prateći uređaj preuzima promjene glavnog pri sljedećem otvaranju AstraGlass2 IPTV-a (ili unutar 6 sati), ako je glavni uređaj dostupan.\n• Promjene na pratećem uređaju zamjenjuju se pri sljedećoj sinhronizaciji.\n• Podaci za prijavu šalju se samo uparenim uređajima na ovoj mreži.</string>
-    <string name="set_b_master_steps">Ovaj uređaj je sada glavni. Za dodavanje pratećeg uređaja uradite sljedeće na drugom uređaju:\n1. Otvorite AstraGlass2 IPTV › Postavke › Sigurnosna kopija i sinhronizacija › Sinhronizacija.\n2. Postavite ulogu na Prateći uređaj, zatim odaberite Uključi i OK.\n3. Na istom uređaju odaberite Glavni uređaj, pa ovaj uređaj s liste.\n4. Na ovom ekranu pojavit će se šestocifreni kod. Unesite ga na drugom uređaju i odaberite Upari.\nPonovite za koliko god uređaja želite; bit će navedeni ovdje pod Prateći uređaji.</string>
-    <string name="set_b_follower_steps">Ovaj uređaj je sada prateći. Za uparivanje:\n1. Na uređaju koji želite kopirati otvorite AstraGlass2 IPTV › Postavke › Sigurnosna kopija i sinhronizacija › Sinhronizacija i postavite ulogu na Glavni uređaj.\n2. Na ovom uređaju odaberite Glavni uređaj, pa taj uređaj s liste.\n3. Na njegovom ekranu pojavit će se šestocifreni kod. Unesite ga ovdje i odaberite Upari.\nOvaj uređaj zatim kopira glavni pri svakom otvaranju AstraGlass2 IPTV-a i svakih 6 sati.</string>
+    <string name="set_b_sync_limits">• Oba uređaja moraju biti uključena, a AstraFlow otvoren ili nedavno korišten.\n• Prateći uređaj preuzima promjene glavnog pri sljedećem otvaranju AstraFlow-a (ili unutar 6 sati), ako je glavni uređaj dostupan.\n• Promjene na pratećem uređaju zamjenjuju se pri sljedećoj sinhronizaciji.\n• Podaci za prijavu šalju se samo uparenim uređajima na ovoj mreži.</string>
+    <string name="set_b_master_steps">Ovaj uređaj je sada glavni. Za dodavanje pratećeg uređaja uradite sljedeće na drugom uređaju:\n1. Otvorite AstraFlow › Postavke › Sigurnosna kopija i sinhronizacija › Sinhronizacija.\n2. Postavite ulogu na Prateći uređaj, zatim odaberite Uključi i OK.\n3. Na istom uređaju odaberite Glavni uređaj, pa ovaj uređaj s liste.\n4. Na ovom ekranu pojavit će se šestocifreni kod. Unesite ga na drugom uređaju i odaberite Upari.\nPonovite za koliko god uređaja želite; bit će navedeni ovdje pod Prateći uređaji.</string>
+    <string name="set_b_follower_steps">Ovaj uređaj je sada prateći. Za uparivanje:\n1. Na uređaju koji želite kopirati otvorite AstraFlow › Postavke › Sigurnosna kopija i sinhronizacija › Sinhronizacija i postavite ulogu na Glavni uređaj.\n2. Na ovom uređaju odaberite Glavni uređaj, pa taj uređaj s liste.\n3. Na njegovom ekranu pojavit će se šestocifreni kod. Unesite ga ovdje i odaberite Upari.\nOvaj uređaj zatim kopira glavni pri svakom otvaranju AstraFlow-a i svakih 6 sati.</string>
     <string name="set_b_role_off">Isključeno</string>
     <string name="set_b_role_master">Glavni uređaj</string>
     <string name="set_b_role_follower">Prateći uređaj</string>
@@ -123,7 +123,7 @@
     <string name="set_b_choose_box">Odaberite uređaj</string>
     <string name="set_b_master_on_network">Glavni uređaj na ovoj mreži</string>
     <string name="set_b_cant_reach">Nije moguće pristupiti uređaju %1$s</string>
-    <string name="set_b_looking">Traženje glavnih uređaja… (drugi uređaj mora imati ulogu Glavni uređaj i otvoren AstraGlass2 IPTV)</string>
+    <string name="set_b_looking">Traženje glavnih uređaja… (drugi uređaj mora imati ulogu Glavni uređaj i otvoren AstraFlow)</string>
     <string name="set_b_code_shown">Kod prikazan na %1$s</string>
     <string name="set_b_code_expl">Šest cifara na ekranu tog uređaja</string>
     <string name="set_b_not_set">Nije postavljeno</string>
@@ -192,11 +192,11 @@
     <string name="set_b_licence_expl">Slobodni softver otvorenog koda</string>
     <string name="set_b_contact">Kontakt</string>
     <string name="set_b_contact_expl">Pitanja i povratne informacije</string>
-    <string name="set_b_support">Podrži AstraGlass2 IPTV</string>
+    <string name="set_b_support">Podrži AstraFlow</string>
     <string name="set_b_support_expl">Novosti i pomoć</string>
     <string name="set_b_kofi_title">Podrži razvoj</string>
-    <string name="set_b_kofi_expl">Podrži razvoj AstraGlass2 aplikacije putem Ko-fi</string>
-    <string name="set_b_kofi_popup">Sviđa ti se AstraGlass2? Slobodno me počasti hladnim pivom – potpuno dobrovoljno. Hvala!</string>
+    <string name="set_b_kofi_expl">Podrži razvoj AstraFlow aplikacije putem Ko-fi</string>
+    <string name="set_b_kofi_popup">Sviđa ti se AstraFlow? Slobodno me počasti hladnim pivom – potpuno dobrovoljno. Hvala!</string>
     <string name="set_b_version">Verzija</string>
     <string name="set_b_version_available">Verzija %1$s je dostupna. Pritisnite OK za ažuriranje</string>
     <string name="set_b_version_check">Pritisnite OK za provjeru ažuriranja na GitHubu.</string>
@@ -273,7 +273,7 @@
     <string name="set_b_finish">Završi</string>
     <string name="set_b_loading_playlist">Učitavanje liste kanala…</string>
     <string name="set_b_pair_again">Ponovo upari s glavnim uređajem</string>
-    <string name="set_b_unreachable">%1$s nije dostupan: je li uključen i ima li otvoren AstraGlass2 IPTV?</string>
+    <string name="set_b_unreachable">%1$s nije dostupan: je li uključen i ima li otvoren AstraFlow?</string>
     <string name="set_b_not_copied">Nije kopirano: %1$s</string>
     <string name="set_b_no_longer_allows">%1$s više ne dozvoljava ovaj uređaj: ponovo ga odaberite za uparivanje</string>
     <string name="set_b_sync_failed_status">Sinhronizacija nije uspjela (%1$s je odgovorio s %2$d)</string>
@@ -289,14 +289,14 @@
     <string name="set_b_update_failed_retry">Ažuriranje nije uspjelo: %1$s. Provjerite vezu i pokušajte ponovo.</string>
     <string name="set_b_install_failed">Ažuriranje nije instalirano (%1$s).</string>
     <string name="set_b_install_error">greška %1$d</string>
-    <string name="set_b_update_available">AstraGlass2 IPTV %1$s je dostupan</string>
-    <string name="set_b_update_ready">Nova verzija AstraGlass2 IPTV-a spremna je za instaliranje.</string>
+    <string name="set_b_update_available">AstraFlow %1$s je dostupan</string>
+    <string name="set_b_update_ready">Nova verzija AstraFlow-a spremna je za instaliranje.</string>
     <string name="set_b_hide">Sakrij</string>
     <string name="set_b_try_again">Pokušaj ponovo</string>
     <string name="set_b_update_now">Ažuriraj sada</string>
     <string name="set_b_later">Kasnije</string>
-    <string name="set_b_whats_new">Novosti u AstraGlass2 IPTV-u %1$s</string>
-    <string name="updater_notes_0_9_3">• Jedna konekcija za Live TV, Timeshift i PVR: Gledanje uživo, timeshift i snimanje dijele jednu konekciju prema provajderu.\n• Stabilnije PVR i Timeshift baferovanje: Lokalni disk-spoolovi sa kontrolom protoka, MPEG-TS resinhronizacija, dijagnostika snimanja i novi 5-minutni (256 MiB) preset.\n• Pregledniji Live TV OSD: OK otvara OSD sa programom na vrhu i kompaktnim Timeshift dugmetom na dnu; klik na njega ili premotavanje otvara čistu timeshift traku.\n• Nova tema „Astra Sage“ i poboljšanja za „Astra Autumn“: Nova pastelno zelena tema sa svijetlim/tamnim režimom i bojama dizajna, te usklađen svijetli režim, boje fokusa i čist video pregled za Astra Autumn.\n• VOD auto-pregled i slike epizoda: Video pregled od 35 sekundi na početnom ekranu i za epizode serija uz poboljšane TMDB i Xtream slike epizoda.\n• Ko-fi podrška u odjeljku „O aplikaciji“: QR popup za podršku razvoju AstraGlass2 aplikacije.\n• Tečnije pomjeranje kroz TV vodič i popravka prikaza video površine u punom ekranu.\n• Pouzdanije osvježavanje EPG-a nakon stanja pripravnosti.\n• SportsHub: Dodani su boks, pikado i rukomet.</string>
+    <string name="set_b_whats_new">Novosti u AstraFlow-u %1$s</string>
+    <string name="updater_notes_0_9_3">• Jedna konekcija za Live TV, Timeshift i PVR: Gledanje uživo, timeshift i snimanje dijele jednu konekciju prema provajderu.\n• Stabilnije PVR i Timeshift baferovanje: Lokalni disk-spoolovi sa kontrolom protoka, MPEG-TS resinhronizacija, dijagnostika snimanja i novi 5-minutni (256 MiB) preset.\n• Pregledniji Live TV OSD: OK otvara OSD sa programom na vrhu i kompaktnim Timeshift dugmetom na dnu; klik na njega ili premotavanje otvara čistu timeshift traku.\n• Nova tema „Astra Sage“ i poboljšanja za „Astra Autumn“: Nova pastelno zelena tema sa svijetlim/tamnim režimom i bojama dizajna, te usklađen svijetli režim, boje fokusa i čist video pregled za Astra Autumn.\n• VOD auto-pregled i slike epizoda: Video pregled od 35 sekundi na početnom ekranu i za epizode serija uz poboljšane TMDB i Xtream slike epizoda.\n• Ko-fi podrška u odjeljku „O aplikaciji“: QR popup za podršku razvoju AstraFlow aplikacije.\n• Tečnije pomjeranje kroz TV vodič i popravka prikaza video površine u punom ekranu.\n• Pouzdanije osvježavanje EPG-a nakon stanja pripravnosti.\n• SportsHub: Dodani su boks, pikado i rukomet.</string>
     <string name="set_b_drm_unsupported">Nepodržana vrsta DRM-a “%1$s”</string>
     <string name="set_b_drm_widevine_url">Widevine zahtijeva URL licence, a ne ključeve</string>
     <string name="set_b_drm_no_keys">ClearKey kanal bez ključeva</string>
@@ -376,7 +376,7 @@
     <string name="set_b_stremio_limit">Reproduciraju se samo direktne poveznice: naslovi čiji dodaci nude samo torrente ovdje se ne mogu reproducirati.</string>
     <string name="set_b_show">Prikaži</string>
     <string name="set_a_theme_astra_cinema" translatable="false">Astra Cinema</string>
-    <string name="app_name">AstraGlass2 IPTV</string>
+    <string name="app_name">AstraFlow</string>
     <string name="updater_checking">Provjera ažuriranja…</string>
     <string name="updater_permission">U postavkama dozvolite instalaciju iz ove aplikacije pa pokušajte ponovo.</string>
     <string name="updater_open_settings">Otvori postavke</string>

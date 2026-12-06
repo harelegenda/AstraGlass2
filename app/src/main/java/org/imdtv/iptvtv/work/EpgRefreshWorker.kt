@@ -34,7 +34,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             // Same boundary as the importer, including the full day of offset allowance.
             // Prune before any network operation, even when every source fails or none is due.
             c.db.programmeDao().deleteBefore(EpgImporter.cutoffMillis(System.currentTimeMillis(), settings.epgPastDays))
-            c.db.compactDatabase()
+            c.db.compactDatabase(c.settings)
             refresh(queued, settings)
         } }
 

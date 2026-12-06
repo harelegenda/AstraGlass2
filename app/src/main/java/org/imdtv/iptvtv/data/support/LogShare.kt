@@ -24,11 +24,11 @@ fun scrubLog(text: String, literals: Collection<String>): String {
         .replace(MAC, "***").replace(HEADER, "$1: ***")
 }
 
-/** The request line is exactly `GET /<token>/astraglass2-log.txt HTTP/1.x` (no query string). */
+/** The request line is exactly `GET /<token>/astraflow-log.txt HTTP/1.x` (no query string). */
 fun logRequestMatches(requestLine: String, token: String): Boolean {
     val p = requestLine.trimEnd().split(' ')
     return p.size == 3 && p[0] == "GET" && p[2].startsWith("HTTP/1.") &&
-        MessageDigest.isEqual(p[1].toByteArray(), "/$token/astraglass2-log.txt".toByteArray())
+        MessageDigest.isEqual(p[1].toByteArray(), "/$token/astraflow-log.txt".toByteArray())
 }
 
 /** The TV's Wi-Fi or Ethernet IPv4 address on the local network, or null. */
@@ -38,11 +38,11 @@ fun lanAddress(): InetAddress? = runCatching {
         .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
 }.getOrNull()
 
-/** One-shot download server: serves [body] at /<random token>/astraglass2-log.txt on [addr], one request at a time. */
+/** One-shot download server: serves [body] at /<random token>/astraflow-log.txt on [addr], one request at a time. */
 class LogServer(addr: InetAddress, private val body: ByteArray) {
     val token = ByteArray(16).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
     private val socket = ServerSocket(0, 2, addr)
-    val url = "http://${addr.hostAddress}:${socket.localPort}/$token/astraglass2-log.txt"
+    val url = "http://${addr.hostAddress}:${socket.localPort}/$token/astraflow-log.txt"
 
     init { Thread({ loop() }, "log-server").apply { isDaemon = true }.start() }
 
@@ -63,7 +63,7 @@ class LogServer(addr: InetAddress, private val body: ByteArray) {
         val ok = logRequestMatches(head.lineSequence().first(), token)
         val out = c.getOutputStream()
         if (ok) {
-            out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Disposition: attachment; filename=\"astraglass2-log.txt\"\r\n" +
+            out.write(("HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Disposition: attachment; filename=\"astraflow-log.txt\"\r\n" +
                 "Content-Length: ${body.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray())
             out.write(body)
         } else out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())

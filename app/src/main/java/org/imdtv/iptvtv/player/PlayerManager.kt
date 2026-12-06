@@ -1383,9 +1383,9 @@ class PlayerManager(private val context: Context) {
         val IPTV_AGENTS = IPTV_AGENT_PROFILES.values.toList()
         val PHP_REDIRECT_HTTP by lazy {
             okhttp3.OkHttpClient.Builder().followRedirects(true).followSslRedirects(true)
-                .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-                .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-                .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .connectTimeout(3_500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(3_500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .callTimeout(3_500, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
         }
         val AGENT_RESPONSE_CODES = setOf(452, 403, 406, 451)

@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.sports
 
+import androidx.room.InvalidationTracker
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -8,11 +9,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.ChannelEntity
+import org.imdtv.iptvtv.data.catalogue.channelStrip
+import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.search.GuideHit
 import org.imdtv.iptvtv.data.search.SearchRepository
@@ -41,36 +47,81 @@ class LiveSportsMatchService(
     private val db: AppDatabase,
     private val scope: CoroutineScope,
 ) {
-    private data class TvCache(val loadedAt: Long, val version: Long, val globalOffsetMinutes: Int, val matches: List<MatchedChannel>)
-    private val tvCache = HashMap<String, TvCache>()
-    private val categoryNames = HashMap<Long, String?>()
-    private val inFlight = HashMap<String, Deferred<List<MatchedChannel>>>()
-    private val cacheMutex = Mutex()
-    private val inFlightMutex = Mutex()
+    private data class Playlist(val id: Long, val strip: List<String>)
+    private data class SearchContext(
+        val playlists: List<Playlist>,
+        val matchTvLanguage: Boolean,
+        val epgOffsetMin: Int,
+        val generation: Long,
+    )
+    private data class LookupKey(val gameId: String, val context: SearchContext)
+    private data class TvCache(val loadedAt: Long, val matches: List<MatchedChannel>)
+    private val tvCache = HashMap<LookupKey, TvCache>()
+    private val inFlight = HashMap<LookupKey, Deferred<List<MatchedChannel>>>()
+    private val cacheLock = Any()
+    private var generation = 0L
     private val refreshMutex = Mutex()
-    @Volatile
+    private var refreshedContext: SearchContext? = null
     private var refreshedAt = 0L
     private val _liveMatches = MutableStateFlow(LiveSportsSnapshot())
     val liveMatches: StateFlow<LiveSportsSnapshot> = _liveMatches.asStateFlow()
+
+    init {
+        db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(
+            arrayOf("programme", "epg_link", "epg_source", "channel", "provider", "category"),
+        ) {
+            override fun onInvalidated(tables: Set<String>) = invalidate()
+        })
+        scope.launch { providers.activeProviderId.drop(1).collect { invalidate() } }
+    }
+
+    private fun invalidate() = synchronized(cacheLock) {
+        generation++
+        tvCache.clear()
+        refreshedContext = null
+        _liveMatches.value = LiveSportsSnapshot()
+    }
+
+    private suspend fun searchContext(strip: List<String>, preferences: AppSettings): SearchContext {
+        val version = synchronized(cacheLock) { generation }
+        val active = providers.activeProviderId.first()
+        val playlists = db.providerDao().all().filter { it.enabled && !it.type.mediaServer }
+            .sortedWith(compareBy({ it.id != active }, { it.name }, { it.id }))
+            .map { Playlist(it.id, if (it.id == active) strip.toList() else channelStrip(it.nameStrip, preferences.removeNameSymbols)) }
+        return SearchContext(playlists, preferences.matchTvLanguage, preferences.epgTimeOffsetMinutes, version)
+    }
 
     private data class MatchedChannel(val onTv: OnTv, val isEpgProgramMatch: Boolean)
 
     suspend fun onTv(game: Game, strip: List<String>): OnTv? =
         whereToWatch(game, strip).firstOrNull()
 
-    suspend fun whereToWatch(game: Game, strip: List<String>): List<OnTv> =
-        whereToWatchDetailed(game, strip).map { it.onTv }
-
-    private suspend fun whereToWatchDetailed(game: Game, strip: List<String>): List<MatchedChannel> {
+    suspend fun whereToWatch(game: Game, strip: List<String>): List<OnTv> {
         if (over(game)) return emptyList()
-        val pending = inFlightMutex.withLock {
-            inFlight[game.id] ?: scope.async(start = CoroutineStart.LAZY) {
+        return whereToWatchDetailed(game, searchContext(strip, settings.settings.first())).map { it.onTv }
+    }
+
+    private suspend fun whereToWatchDetailed(game: Game, context: SearchContext): List<MatchedChannel> {
+        val key = LookupKey(game.id, context)
+        val now = System.currentTimeMillis()
+        val pending = synchronized(cacheLock) {
+            tvCache[key]?.takeIf { now - it.loadedAt < CACHE_MS }?.let { return it.matches }
+            inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
-                    lookup(game, strip)
+                    val found = context.playlists.flatMap { playlist ->
+                        lookup(game, playlist.id, playlist.strip, context, now)
+                    }.distinctBy { it.onTv.ch.id }
+                    synchronized(cacheLock) {
+                        if (generation == context.generation) {
+                            tvCache.entries.removeAll { now - it.value.loadedAt >= CACHE_MS }
+                            tvCache[key] = TvCache(now, found)
+                        }
+                    }
+                    found
                 } finally {
-                    inFlightMutex.withLock { inFlight.remove(game.id) }
+                    synchronized(cacheLock) { inFlight.remove(key) }
                 }
-            }.also { inFlight[game.id] = it }
+            }.also { inFlight[key] = it }
         }
         return pending.await()
     }
@@ -80,10 +131,12 @@ class LiveSportsMatchService(
      * SportsHub and Live TV share the same per-game lookup cache.
      */
     suspend fun refreshLiveMatchesIfStale(strip: List<String>) {
-        if (System.currentTimeMillis() - refreshedAt < CACHE_MS) return
         refreshMutex.withLock {
-            if (System.currentTimeMillis() - refreshedAt < CACHE_MS) return
             val preferences = settings.settings.first()
+            val context = searchContext(strip, preferences)
+            synchronized(cacheLock) {
+                if (refreshedContext == context && System.currentTimeMillis() - refreshedAt < CACHE_MS) return
+            }
             val active = activeSports(preferences.sports).toSet()
             val leagues = LEAGUES.filter { it.sport in active && (!it.optIn || it.id in preferences.sportsLeagues) }
             val fetched = sports.day(leagues, LocalDate.now())
@@ -92,13 +145,18 @@ class LiveSportsMatchService(
             val games = fetched.value.filter { it.state == GameState.IN }.distinctBy { it.id }
             val found = buildList {
                 for (game in games) {
-                    for (match in whereToWatchDetailed(game, strip)) {
+                    for (match in whereToWatchDetailed(game, context)) {
                         add(MatchedLiveGame(game, match.onTv, match.isEpgProgramMatch))
                     }
                 }
             }
-            _liveMatches.value = LiveSportsSnapshot(loaded = true, matches = found)
-            refreshedAt = now
+            synchronized(cacheLock) {
+                if (generation == context.generation) {
+                    _liveMatches.value = LiveSportsSnapshot(loaded = true, matches = found)
+                    refreshedContext = context
+                    refreshedAt = now
+                }
+            }
         }
     }
 
@@ -114,16 +172,9 @@ class LiveSportsMatchService(
             emptyList()
         }
 
-    private suspend fun lookup(game: Game, strip: List<String>): List<MatchedChannel> {
-        val now = System.currentTimeMillis()
-        val globalOffset = settings.settings.first().epgTimeOffsetMinutes
-        val version = search.writesTo("category")
-        cacheMutex.withLock {
-            tvCache[game.id]?.takeIf {
-                now - it.loadedAt < CACHE_MS && it.version == version && it.globalOffsetMinutes == globalOffset
-            }?.matches
-        }?.let { return it }
-        val providerId = providers.activeProviderId.first() ?: return emptyList()
+    private suspend fun lookup(
+        game: Game, providerId: Long, strip: List<String>, context: SearchContext, now: Long,
+    ): List<MatchedChannel> {
         val at = maxOf(now, game.start)
         val hits = LinkedHashMap<Long, Pair<GuideHit, Int>>()
         val syntheticChannels = HashSet<Long>()
@@ -143,7 +194,7 @@ class LiveSportsMatchService(
         for (query in names) {
             searchOrEmpty {
                 search.guide(providerId, strip, query, at, cap = 300, inDesc = true,
-                    startsBy = at + 10 * 60_000, sports = regional, globalOffsetMinutes = globalOffset)
+                    startsBy = at + 10 * 60_000, sports = regional, globalOffsetMinutes = context.epgOffsetMin)
             }
                 .filter { it.p.start <= at + 10 * 60_000 && it.p.stop > at }
                 .also { on ->
@@ -192,15 +243,11 @@ class LiveSportsMatchService(
         }
         val lang = org.imdtv.iptvtv.data.catalogue.tvLanguage()
         val home = java.util.Locale.getDefault().country
+        val categoryNames = HashMap<Long, String?>()
         suspend fun place(channel: ChannelEntity): Int {
             val category = channel.categoryId?.let { id ->
-                val cached = synchronized(categoryNames) {
-                    if (categoryNames.containsKey(id)) true to categoryNames[id] else false to null
-                }
-                if (cached.first) cached.second
-                else db.categoryDao().get(id)?.name.also { name ->
-                    synchronized(categoryNames) { categoryNames[id] = name }
-                }
+                if (categoryNames.containsKey(id)) categoryNames[id]
+                else db.categoryDao().get(id)?.name.also { categoryNames[id] = it }
             }
             val country = org.imdtv.iptvtv.data.catalogue.detectCountry(channel.name)
                 ?: category?.let { org.imdtv.iptvtv.data.catalogue.detectCountry(it) }
@@ -210,10 +257,9 @@ class LiveSportsMatchService(
                 else -> 2
             }
         }
-        val keepLanguage = settings.settings.first().matchTvLanguage
-        val found = hits.values
+        return hits.values
             .filter { (hit, _) ->
-                !keepLanguage || org.imdtv.iptvtv.data.catalogue.matchesLanguage(
+                !context.matchTvLanguage || org.imdtv.iptvtv.data.catalogue.matchesLanguage(
                     org.imdtv.iptvtv.data.catalogue.detectCountry(hit.ch.name), lang,
                 )
             }
@@ -230,8 +276,6 @@ class LiveSportsMatchService(
             .map { (hit, _, _) ->
                 MatchedChannel(OnTv(hit.ch, hit.p), hit.ch.id !in syntheticChannels)
             }
-        cacheMutex.withLock { tvCache[game.id] = TvCache(now, version, globalOffset, found) }
-        return found
     }
 
     private companion object {
