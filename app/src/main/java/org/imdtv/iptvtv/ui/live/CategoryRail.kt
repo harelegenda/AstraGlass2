@@ -64,12 +64,12 @@ internal class RailMove(val entry: RailEntry, val from: Int)
 
 /** The same flattened rows drive lazy item keys, section jumps and focus restoration. */
 private data class PlaylistRailRow(
-    val section: LivePlaylistSection,
+    val section: LivePlaylistSection? = null,
     val item: RailItem? = null,
     val category: Pair<org.imdtv.iptvtv.data.db.CategoryEntity, Int>? = null,
 ) {
-    val header get() = item == null && category == null
-    val key get() = "p${section.provider.id}" + when {
+    val header get() = section != null && item == null && category == null
+    val key get() = (section?.let { "p${it.provider.id}" } ?: "user") + when {
         item != null -> ":${item.entry.key}"
         category != null -> ":c${category.first.id}"
         else -> ""
@@ -85,11 +85,11 @@ internal fun Rail(
     onClose: () -> Unit,
     /** Back; by default it closes the rail as Left does. */
     onBack: () -> Unit = onClose,
-    sections: List<LivePlaylistSection>, expanded: Set<Long> = emptySet(),
+    sections: List<LivePlaylistSection>, userItems: List<RailItem> = emptyList(), expanded: Set<Long> = emptySet(),
     onToggle: (Long) -> Unit = {}, onPickOther: (org.imdtv.iptvtv.data.db.CategoryEntity) -> Unit = {},
 ) {
-    val rows = remember(sections, expanded) {
-        sections.flatMap { section ->
+    val rows = remember(sections, expanded, userItems) {
+        userItems.map { PlaylistRailRow(item = it) } + sections.flatMap { section ->
             listOf(PlaylistRailRow(section)) + if (section.provider.id in expanded) {
                 section.items?.map { PlaylistRailRow(section, item = it) }
                     ?: section.categories.map { PlaylistRailRow(section, category = it) }
@@ -97,14 +97,14 @@ internal fun Rail(
         }
     }
     val keys = remember(rows) { rows.map { it.key } }
-    val activeHeader = rows.firstOrNull { it.header && it.section.items != null }?.key
+    val activeHeader = rows.firstOrNull { it.header && it.section?.items != null }?.key
     val startKey = rows.firstOrNull { it.item != null && it.item.entry.key == selectedKey }?.key ?: activeHeader ?: keys.firstOrNull()
     val state = rememberLazyListState(keys.indexOf(startKey).coerceAtLeast(0))
     val movingKey = move?.entry?.key
     val moveFocus = remember { FocusRequester() }
     val movingIndex = rows.indexOfFirst { it.item != null && it.item.entry.key == (movingKey ?: keepKey) }
     val keyFocus = remember { FocusRequester() }
-    val starts = remember(rows) { rows.indices.filter { rows[it].header } }
+    val starts = remember(rows) { rows.indices.filter { it == 0 || rows[it].header } }
     val railKeys = rememberRailKeys(state, keys, starts)
     var focusedRow by remember { androidx.compose.runtime.mutableStateOf<PlaylistRailRow?>(null) }
     var initialFocusRequested by remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -114,7 +114,7 @@ internal fun Rail(
     LaunchedEffect(keys) {
         val previous = focusedRow
         if (previous != null && !previous.header && previous.key !in keys) {
-            val header = "p${previous.section.provider.id}"
+            val header = "p${previous.section?.provider?.id}"
             if (header in keys) railKeys.jumpKey = header
         } else if (!initialFocusRequested && startKey != null) {
             railKeys.jumpKey = startKey
@@ -185,16 +185,16 @@ internal fun Rail(
                 if (rc == null) {
                     val cat = row.category
                     SectionRowBox(
-                        title = cat?.first?.let { it.name.ifEmpty { stringResource(R.string.live_uncategorised) } } ?: row.section.provider.railTitle(),
-                        trailing = cat?.second?.toString() ?: if (row.section.provider.id in expanded) "\u2303" else "\u2304",
+                        title = cat?.first?.let { it.name.ifEmpty { stringResource(R.string.live_uncategorised) } } ?: row.section!!.provider.railTitle(),
+                        trailing = cat?.second?.toString() ?: if (row.section!!.provider.id in expanded) "\u2303" else "\u2304",
                         header = row.header, nested = !row.header,
                         onClick = {
                             if (cat != null) onPickOther(cat.first) else {
                                 val previous = focusedRow
-                                if (previous != null && !previous.header && previous.section.provider.id == row.section.provider.id) {
+                                if (previous != null && !previous.header && previous.section?.provider?.id == row.section!!.provider.id) {
                                     railKeys.jumpKey = row.key
                                 }
-                                onToggle(row.section.provider.id)
+                                onToggle(row.section!!.provider.id)
                             }
                         },
                         focusBg = LocalTheme.current.colors.focus, focusFg = LocalTheme.current.colors.onFocus,
@@ -256,6 +256,7 @@ internal fun railMenu(e: RailEntry, horizontal: Boolean = false): GuideMenu? = w
 @Composable
 fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui.focus.FocusRequester, modifier: Modifier = Modifier) {
     val rail by vm.rail.collectAsState()
+    val userItems by vm.userRail.collectAsState()
     val entry by vm.entry.collectAsState()
     val sections by vm.playlistSections.collectAsState()
     val expanded by vm.expandedPlaylists.collectAsState()
@@ -271,7 +272,7 @@ fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui
             onClose = { state.railOpen = false; state.refocus() },
             // Back in TV guide › Go to the categories: Back here goes on to the menu, so it never loops with the grid's Back.
             onBack = if (backOpensRail(vm)) { { state.heldFocus = menu; state.railOpen = false } } else { { state.railOpen = false; state.refocus() } },
-            sections = sections, expanded = expanded, onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
+            sections = sections, userItems = userItems.orEmpty(), expanded = expanded, onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
             onPickOther = { cat -> vm.usePlaylistAt(cat.providerId, cat.id); state.railOpen = false })
     }
 }

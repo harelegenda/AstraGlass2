@@ -10,7 +10,6 @@ import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.CategoryEntity
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.db.CustomGroupEntity
-import org.imdtv.iptvtv.data.db.GroupPlacement
 import org.imdtv.iptvtv.data.model.Kind
 
 /** One entry of the live guide's category rail (spec §4.3). */
@@ -45,29 +44,30 @@ class RailRepository(private val db: AppDatabase) {
         railRaw(providerId),
     ) { strip, items -> if (strip.isEmpty()) items else items.map { i -> (i.entry as? RailEntry.Provider)?.let { RailItem(RailEntry.Provider(it.category.cleaned(strip)), i.count) } ?: i } }
 
-    private fun railRaw(providerId: Long): Flow<List<RailItem>> = combine(
-        combine(db.channelDao().observeFavourites(providerId), db.recentDao().observe(providerId), ::Pair),
-        db.customGroupDao().observe(providerId),
-        db.customGroupDao().observeCounts(providerId),
-        db.categoryDao().observeVisible(providerId, Kind.LIVE),
-        db.channelDao().observeCounts(providerId),
-    ) { (favs, recents), groups, groupCounts, cats, catCounts ->
-        val gn = groupCounts.associate { it.groupId to it.n }
-        val cn = catCounts.associate { it.categoryId to it.n }
+    /** Fixed global user block, independent of playlist selection and group placement. */
+    fun userRail(): Flow<List<RailItem>> = combine(
+        db.channelDao().observeFavourites(), db.recentDao().observeRecent(),
+        db.customGroupDao().observeCustomGroups(), db.customGroupDao().observeCustomGroupCounts(),
+    ) { favs, recents, groups, counts ->
+        val gn = counts.associate { it.groupId to it.n }
         buildList {
-            fun groupsAt(p: GroupPlacement) = groups.filter { it.placement == p }.forEach { add(RailItem(RailEntry.Custom(it), gn[it.id] ?: 0)) }
-            groupsAt(GroupPlacement.TOP)
             add(RailItem(RailEntry.Favourites, favs.size))
             add(RailItem(RailEntry.Recent, recents.size))
-            groupsAt(GroupPlacement.NORMAL)
-            cats.forEach { add(RailItem(RailEntry.Provider(it), cn[it.id] ?: 0)) }
-            groupsAt(GroupPlacement.BOTTOM)
-        }.filter { it.count > 0 }
+            groups.forEach { add(RailItem(RailEntry.Custom(it), gn[it.id] ?: 0)) }
+        }
+    }
+
+    private fun railRaw(providerId: Long): Flow<List<RailItem>> = combine(
+        db.categoryDao().observeVisible(providerId, Kind.LIVE),
+        db.channelDao().observeCounts(providerId),
+    ) { cats, counts ->
+        val cn = counts.associate { it.categoryId to it.n }
+        cats.map { RailItem(RailEntry.Provider(it), cn[it.id] ?: 0) }.filter { it.count > 0 }
     }
 
     fun channels(providerId: Long, entry: RailEntry): Flow<List<ChannelEntity>> = when (entry) {
-        RailEntry.Favourites -> db.channelDao().observeFavourites(providerId)
-        RailEntry.Recent -> db.recentDao().observe(providerId)
+        RailEntry.Favourites -> db.channelDao().observeFavourites()
+        RailEntry.Recent -> db.recentDao().observeRecent()
         is RailEntry.Custom -> db.customGroupDao().observeChannels(entry.group.id)
         is RailEntry.Provider -> db.channelDao().observeByCategory(entry.category.id)
     }

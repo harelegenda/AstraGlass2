@@ -169,13 +169,14 @@ abstract class ChannelDao {
     @Query("SELECT count(DISTINCT packLogo) FROM channel WHERE providerId = :p AND packLogo IS NOT NULL")
     abstract fun observePackCount(p: Long): Flow<Int>
     @Query(
-        // One Favourites for every playlist in use with Live on (issue #12); [providerId] is the active one, always included.
+        // Global favourites from enabled playlists with Live enabled.
         """SELECT ch.* FROM channel ch JOIN favourite f ON f.itemId = ch.id AND f.providerId = ch.providerId AND f.kind = 'LIVE'
            JOIN provider p ON p.id = ch.providerId
-           WHERE (ch.providerId = :providerId OR p.enabled = 1 AND instr(',' || p.contentOff || ',', ',LIVE,') = 0)
+           WHERE p.enabled = 1 AND instr(',' || p.contentOff || ',', ',LIVE,') = 0
              AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY f.sortOrder, f.addedAt DESC"""
     )
-    abstract fun observeFavourites(providerId: Long): Flow<List<ChannelEntity>>
+    abstract fun observeFavourites(): Flow<List<ChannelEntity>>
+    fun observeFavourites(providerId: Long): Flow<List<ChannelEntity>> = observeFavourites()
     /** The largest guide time offset set on one of [providerId]'s channels, in minutes (0 if none). */
     @Query("SELECT coalesce(MAX(ABS(epgOffsetMinutes)), 0) FROM channel WHERE providerId = :providerId")
     abstract suspend fun maxEpgOffset(providerId: Long): Int
@@ -481,6 +482,14 @@ abstract class FavouriteDao {
     abstract suspend fun list(providerId: Long, kind: Kind): List<FavouriteEntity>
     @Query("SELECT * FROM favourite WHERE providerId = :providerId AND kind = :kind ORDER BY sortOrder, addedAt DESC")
     abstract fun observe(providerId: Long, kind: Kind): Flow<List<FavouriteEntity>>
+    @Query("""SELECT f.* FROM favourite f
+        JOIN channel ch ON ch.id = f.itemId AND ch.providerId = f.providerId
+        JOIN provider p ON p.id = ch.providerId
+        WHERE f.kind = 'LIVE' AND p.enabled = 1
+        AND instr(',' || p.contentOff || ',', ',LIVE,') = 0
+        AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY f.sortOrder, f.addedAt DESC""")
+    abstract fun observeLiveFavourites(): Flow<List<FavouriteEntity>>
+
     /** Favourite movies or series of every playlist in use, as live Favourites (issue #12); [active] is always included. */
     @Query("""SELECT f.* FROM favourite f JOIN provider p ON p.id = f.providerId WHERE f.kind = :kind AND (f.providerId = :active OR p.enabled = 1)
            ORDER BY f.sortOrder, f.addedAt DESC""")
@@ -529,6 +538,22 @@ abstract class CustomGroupDao {
     )
     abstract fun observeCounts(providerId: Long): Flow<List<GroupCount>>
 
+    @Query("""SELECT g.* FROM custom_group g JOIN provider p ON p.id = g.providerId
+        WHERE p.enabled = 1 AND instr(',' || p.contentOff || ',', ',LIVE,') = 0
+        ORDER BY g.sortOrder, g.name, g.id""")
+    abstract fun observeCustomGroups(): Flow<List<CustomGroupEntity>>
+
+    @Query("""SELECT gc.groupId, count(*) AS n FROM custom_group_channel gc
+        JOIN channel ch ON ch.id = gc.channelId
+        JOIN provider p ON p.id = ch.providerId
+        JOIN custom_group g ON g.id = gc.groupId
+        JOIN provider owner ON owner.id = g.providerId
+        WHERE ch.hidden = 0 AND ch.mergedInto IS NULL
+        AND p.enabled = 1 AND instr(',' || p.contentOff || ',', ',LIVE,') = 0
+        AND owner.enabled = 1 AND instr(',' || owner.contentOff || ',', ',LIVE,') = 0
+        GROUP BY gc.groupId""")
+    abstract fun observeCustomGroupCounts(): Flow<List<GroupCount>>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE) protected abstract suspend fun insertMember(m: CustomGroupChannelEntity)
     @Query("SELECT coalesce(max(sortOrder) + 1, 0) FROM custom_group_channel WHERE groupId = :groupId")
     protected abstract suspend fun nextMemberOrder(groupId: Long): Int
@@ -546,7 +571,8 @@ abstract class CustomGroupDao {
 
     @Query(
         """SELECT ch.* FROM channel ch JOIN custom_group_channel gc ON gc.channelId = ch.id
-           WHERE gc.groupId = :groupId AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY gc.sortOrder"""
+           JOIN provider p ON p.id = ch.providerId
+           WHERE p.enabled = 1 AND instr(',' || p.contentOff || ',', ',LIVE,') = 0 AND gc.groupId = :groupId AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY gc.sortOrder"""
     )
     abstract fun observeChannels(groupId: Long): Flow<List<ChannelEntity>>
 
@@ -583,6 +609,13 @@ abstract class RecentDao {
            WHERE ch.providerId = :providerId AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY r.watchedAt DESC"""
     )
     abstract fun observe(providerId: Long): Flow<List<ChannelEntity>>
+    @Query("""SELECT ch.* FROM channel ch
+        JOIN recent_channel r ON r.channelId = ch.id AND r.providerId = ch.providerId
+        JOIN provider p ON p.id = ch.providerId
+        WHERE p.enabled = 1 AND instr(',' || p.contentOff || ',', ',LIVE,') = 0
+        AND ch.hidden = 0 AND ch.mergedInto IS NULL ORDER BY r.watchedAt DESC, ch.id""")
+    abstract fun observeRecent(): Flow<List<ChannelEntity>>
+
 }
 
 data class ChannelFromProvider(val id: Long, val name: String, val logo: String?, val number: Int?, val tvgId: String?, val streamUrl: String, val categoryId: Long?,

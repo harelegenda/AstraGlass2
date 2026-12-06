@@ -111,9 +111,14 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     // Counts are observed too: a background re-sync can add categories while the guide is open.
     /** Null until first loaded, so the guide can tell "everything hidden" from "not loaded yet". */
-    val rail: StateFlow<List<RailItem>?> = combine(providerId.flatMapLatest { railRepo.rail(it) }, c.settings.settings.map { it.showRecent }.distinctUntilChanged()) { r, recent ->
-        if (recent) r else r.filter { it.entry != org.imdtv.iptvtv.data.repo.RailEntry.Recent }
-    }
+    val userRail: StateFlow<List<RailItem>?> = railRepo.userRail()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val rail: StateFlow<List<RailItem>?> = combine(
+        provider.map { it?.id }.distinctUntilChanged().flatMapLatest { id ->
+            id?.let { railRepo.rail(it) } ?: flowOf(emptyList())
+        }, userRail.filterNotNull(),
+    ) { categories, users -> users + categories }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val entry = MutableStateFlow<RailEntry?>(null)
@@ -127,15 +132,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** All enabled Live playlists in one order, including the active playlist and empty sections. */
     internal val playlistSections: StateFlow<List<LivePlaylistSection>> = provider.flatMapLatest { active ->
-        if (active == null) flowOf(emptyList())
-        else combine(
-            railRepo.rail(active.id),
-            org.imdtv.iptvtv.data.repo.otherPlaylists(c.db, flowOf(active.id), flowOf(Kind.LIVE)),
+        combine(
+            active?.let { railRepo.rail(it.id) } ?: flowOf(emptyList()),
+            org.imdtv.iptvtv.data.repo.otherPlaylists(c.db, flowOf(active?.id), flowOf(Kind.LIVE)),
             c.db.providerDao().observeAll(),
-            c.settings.settings.map { it.showRecent }.distinctUntilChanged(),
-        ) { current, others, providers, recent ->
+        ) { current, others, providers ->
             providers.filter { it.enabled && it.loads(Kind.LIVE) }.map { p ->
-                if (p.id == active.id) LivePlaylistSection(p, if (recent) current else current.filter { it.entry != RailEntry.Recent })
+                if (p.id == active?.id) LivePlaylistSection(p, current)
                 else LivePlaylistSection(p, categories = others.firstOrNull { it.provider.id == p.id }?.categories.orEmpty())
             }.sortedWith(compareBy<LivePlaylistSection, String>(String.CASE_INSENSITIVE_ORDER) { it.provider.name }
                 .thenBy { it.provider.id })
@@ -343,7 +346,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Before switching playlists: forget the old one's position so the guide opens the new one from the top. */
     fun resetForPlaylistSwitch() {
         // Entry null until the new rail arrives: keys such as "recent" exist in every playlist and would keep the old list.
-        entry.value = null
+        if (entry.value is RailEntry.Provider) entry.value = null
         catchUpOnly.value = false
         focused.value = null
         previewed.value = null
@@ -568,7 +571,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Recently watched channels of the active playlist, newest first (spec §4.2). */
-    val recents: StateFlow<List<ChannelEntity>> = providerId.flatMapLatest { c.db.recentDao().observe(it) }
+    val recents: StateFlow<List<ChannelEntity>> = c.db.recentDao().observeRecent()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** A channel started full screen (or zapped to): Recents and the last channel. Previews only set the last channel. */
@@ -584,7 +587,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     val recentProgrammes: StateFlow<Map<Long, List<GuideProgramme>>> =
         combine(recents, now, c.db.epgDao().observeGuideVersion(),
             c.settings.settings.map { it.epgTimeOffsetMinutes }.distinctUntilChanged()) { r, n, _, offset -> Triple(r, n, offset) }
-            .mapLatest { (r, n, offset) -> provider.value?.let { guide.programmes(it.id, r, n, n + 12 * 3_600_000L, offset) }.orEmpty() } // now and next
+            .mapLatest { (r, n, offset) -> r.groupBy { it.providerId }.flatMap { (id, channels) -> guide.programmes(id, channels, n, n + 12 * 3_600_000L, offset).entries.map { it.key to it.value } }.toMap() } // now and next
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     /** Full screen Up/Down (spec §4.2): the next/previous channel of the selected category, wrapping. */
@@ -697,7 +700,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     val favouriteIds: StateFlow<Set<Long>> = c.db.favouriteDao().observeLiveIds().map { it.toHashSet() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    val groups: StateFlow<List<CustomGroupEntity>> = providerId.flatMapLatest { c.db.customGroupDao().observe(it) }
+    val groups: StateFlow<List<CustomGroupEntity>> = c.db.customGroupDao().observeCustomGroups()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     fun toggleFavourite(ch: ChannelEntity) {
@@ -988,14 +991,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         else -> Unit
     }
 
-    /** Moves one of your categories [delta] steps among those shown in the rail with the same placement. */
+    /** Moves one of your categories [delta] steps among the globally ordered categories shown in the rail. */
     private fun moveGroup(g: CustomGroupEntity, delta: Int) {
         viewModelScope.launch { moveLock.withLock {
             val dao = c.db.customGroupDao()
-            val all = dao.observe(g.providerId).first().sortedBy { it.placement.ordinal } // the rail's order
-            val placement = all.associate { it.id to it.placement }
+            val all = dao.observeCustomGroups().first()
             val shown = rail.value.orEmpty().mapNotNullTo(HashSet()) { (it.entry as? RailEntry.Custom)?.group?.id }
-            val order = stepAmong(all.map { it.id }, g.id, delta) { it in shown && placement[it] == placement[g.id] } ?: return@withLock
+            val order = stepAmong(all.map { it.id }, g.id, delta) { it in shown } ?: return@withLock
             c.db.withTransaction { order.forEachIndexed { n, id -> dao.setSortOrder(id, n) } }
         } }
     }

@@ -32,7 +32,7 @@ object ChannelSort {
     /** Favourites have no stored choice until one is made: Manual once any was moved, else Playlist. */
     fun observe(db: AppDatabase, settings: SettingsRepository, providerId: Long, e: RailEntry): Flow<SortBy> = when (e) {
         RailEntry.Favourites -> combine(settings.settings.map { it.favouritesSortBy },
-            db.favouriteDao().observe(providerId, Kind.LIVE).map { f -> f.any { it.sortOrder != 0 } }) { s, moved -> s ?: if (moved) SortBy.MANUAL else SortBy.PLAYLIST }
+            db.favouriteDao().observeLiveFavourites().map { f -> f.any { it.sortOrder != 0 } }) { s, moved -> s ?: if (moved) SortBy.MANUAL else SortBy.PLAYLIST }
         is RailEntry.Custom -> db.customGroupDao().observeSortBy(e.group.id).map { it ?: SortBy.PLAYLIST }
         is RailEntry.Provider -> db.categoryDao().observeSortBy(e.category.id).map { it ?: SortBy.PLAYLIST }
         RailEntry.Recent -> flowOf(SortBy.MANUAL)
@@ -60,7 +60,7 @@ object ChannelSort {
 
     /** A playlist category's channels include hidden ones, so one shown again keeps its place. */
     private suspend fun channels(db: AppDatabase, providerId: Long, e: RailEntry): List<ChannelEntity> = when (e) {
-        RailEntry.Favourites -> db.channelDao().observeFavourites(providerId).first()
+        RailEntry.Favourites -> db.channelDao().observeFavourites().first()
         is RailEntry.Custom -> db.customGroupDao().observeChannels(e.group.id).first()
         is RailEntry.Provider -> db.channelDao().allByCategory(e.category.id)
         RailEntry.Recent -> emptyList()
