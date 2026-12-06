@@ -41,6 +41,9 @@ class ProviderRepository(
     private val afterSync: suspend (Long) -> Unit = {},
     private val localPlaylists: org.imdtv.iptvtv.data.source.LocalPlaylistStore? = null,
 ) {
+    /** Wired to the app's shared LogoPackRepository, including its import/removal lock. */
+    internal var removeLogoPack: suspend (Long) -> Unit = {}
+
     private val activeKey = longPreferencesKey("active_provider_id")
 
     /**
@@ -127,6 +130,15 @@ class ProviderRepository(
         val next = db.providerDao().all().firstOrNull()?.id
         prefs.edit { if (it[activeKey] == id) { if (next != null) it[activeKey] = next else it.remove(activeKey) } }
         previousUrl?.let { discardLocalPlaylist(it) }
+        try {
+            removeLogoPack(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Log.w("ProviderRepository", "Logo pack cleanup failed")
+        } finally {
+            db.compactDatabase()
+        }
     }
 
     /**

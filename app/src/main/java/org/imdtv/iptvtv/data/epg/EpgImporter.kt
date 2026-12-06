@@ -4,6 +4,7 @@ import android.util.Log
 import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.data.security.withLogin
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.EpgChannelEntity
@@ -33,12 +34,18 @@ class EpgImporter(
 
     /** Returns the number of programmes stored. */
     suspend fun import(source: EpgSourceEntity, daysToKeep: Int, pastDays: Int, batchSize: Int = 2000): Int =
-        withContext(GuideWork) {
+        imports.withLock { withContext(GuideWork) {
             val t = now()
-            val from = t - pastDays * DAY - MAX_OFFSET_BUFFER
+            val from = cutoffMillis(t, pastDays)
             val to = t + daysToKeep * DAY + MAX_OFFSET_BUFFER
             // Spool to a temp file first so the DB write lock is never held during network I/O.
-            val file = File.createTempFile("epg-${source.id}-", ".xml")
+            val tempDir = File(System.getProperty("java.io.tmpdir") ?: throw IOException("Missing temporary directory"))
+            // Reclaim leftovers before allocating a new file (also works when storage is full).
+            // The process-wide import lock excludes live temp files from other importer instances.
+            tempDir.listFiles()?.filter {
+                it.isFile && it.name.startsWith("epg-") && it.name.endsWith(".xml")
+            }?.forEach { stale -> runCatching { stale.delete() } }
+            val file = File.createTempFile("epg-${source.id}-", ".xml", tempDir)
             try {
                 val provider = db.providerDao().get(source.providerId)
                 val url = withLogin(source.url, provider?.login())
@@ -54,18 +61,18 @@ class EpgImporter(
                         break
                     } catch (e: java.net.UnknownHostException) {
                         if (wait < 0) throw e
-                        Log.w(TAG, "DNS miss for ${logUrl(source.url)}, retrying in ${wait / 1000} s")
+                        Log.w(TAG, "DNS miss for source ${source.id}, retrying in ${wait / 1000} s")
                         kotlinx.coroutines.delay(wait)
                     }
                 }
-                Log.i(TAG, "Downloaded ${logUrl(source.url)}: ${file.length() / 1024} KB in ${now() - t} ms")
+                Log.i(TAG, "Downloaded source ${source.id}: ${file.length() / 1024} KB in ${now() - t} ms")
                 // The generation from the database: a caller's copy of the source may be older than the last import.
                 val shown = db.epgDao().source(source.id)?.gen ?: return@withContext 0
                 importFile(source, shown, file, from, to, t, batchSize)
             } finally {
                 file.delete()
             }
-        }
+        } }
 
     /**
      * Writes the next programme generation in [batchSize] batches, each its own short transaction, then switches the
@@ -106,7 +113,7 @@ class EpgImporter(
                 db.epgDao().setGenBlocking(source.id, gen, t)
             }
             dropOtherGens(source.id, gen)
-            Log.i(TAG, "Imported ${logUrl(source.url)}: $stored programmes, $skipped skipped in ${System.currentTimeMillis() - started} ms")
+            Log.i(TAG, "Imported source ${source.id}: $stored programmes, $skipped skipped in ${System.currentTimeMillis() - started} ms")
             stored
         }
 
@@ -115,6 +122,8 @@ class EpgImporter(
     }
 
     companion object {
+        private val imports = kotlinx.coroutines.sync.Mutex()
+        internal fun cutoffMillis(now: Long, pastDays: Int) = now - pastDays * DAY - MAX_OFFSET_BUFFER
         const val TAG = "IptvEpg"
         /** Xtream EPG URLs carry the username and password in the query. */
         fun logUrl(url: String) = url.substringBefore('?')

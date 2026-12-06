@@ -18,11 +18,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.imdtv.iptvtv.data.epg.EpgImporter
 import org.imdtv.iptvtv.data.epg.epgErrorStatus
-import org.imdtv.iptvtv.data.epg.epgOkStatus
 import org.imdtv.iptvtv.data.epg.selectSources
 import org.imdtv.iptvtv.data.db.ORIGIN_EPGSHARE
 import org.imdtv.iptvtv.data.settings.GuideKind
-import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.withLock
@@ -30,11 +28,18 @@ import kotlinx.coroutines.sync.withLock
 /** Imports every EPG source of every provider, then rematches channels to guide entries. */
 class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
-        System.currentTimeMillis().let { queued -> running.withLock { refresh(queued) } }
+        System.currentTimeMillis().let { queued -> running.withLock {
+            val c = (applicationContext as IptvApp).container
+            val settings = c.settings.settings.first()
+            // Same boundary as the importer, including the full day of offset allowance.
+            // Prune before any network operation, even when every source fails or none is due.
+            c.db.programmeDao().deleteBefore(EpgImporter.cutoffMillis(System.currentTimeMillis(), settings.epgPastDays))
+            c.db.compactDatabase()
+            refresh(queued, settings)
+        } }
 
-    private suspend fun refresh(queued: Long): Result {
+    private suspend fun refresh(queued: Long, settings: org.imdtv.iptvtv.data.settings.AppSettings): Result {
         val c = (applicationContext as IptvApp).container
-        val settings = c.settings.settings.first()
         val days = settings.epgDaysToKeep to settings.epgPastDays
         val sameDays = lastDays == days
         lastDays = days
@@ -60,7 +65,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             if (GuideKind.OPEN_SOURCE in mode && p.id == active && !overdueOnly) {
                 runCatching { c.epgShare.sync(p.id) }.onFailure { e ->
                     if (e is CancellationException) throw e // a stopped run must not write "Job was cancelled" as a status
-                    Log.w(EpgImporter.TAG, "epgshare01 list failed", e)
+                    Log.w(EpgImporter.TAG, "epgshare01 list failed: ${e.javaClass.simpleName}")
                     c.db.epgDao().sources(p.id).filter { it.origin == ORIGIN_EPGSHARE }.forEach { c.db.epgDao().setStatus(it.id, epgErrorStatus(e)) }
                 }
             }
@@ -78,11 +83,15 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 attempted++
                 // One bad source must not block the others; keep its previous guide (importer is atomic).
                 runCatching { c.epgImporter.import(s, settings.epgDaysToKeep, settings.epgPastDays) }
-                    .onSuccess { c.db.epgDao().setStatus(s.id, epgOkStatus(applicationContext, System.currentTimeMillis(), it, ZoneId.systemDefault())) }
+                    .onSuccess {
+                        val time = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+                        val count = if (it < 1000) "$it" else "${it / 1000}k"
+                        c.db.epgDao().setStatus(s.id, applicationContext.getString(org.imdtv.iptvtv.R.string.set_a_epg_ok_status, time, count))
+                    }
                     .onFailure {
                         if (it is CancellationException) throw it
                         failed++
-                        Log.w(EpgImporter.TAG, "EPG import failed for ${EpgImporter.logUrl(s.url)}", it)
+                        Log.w(EpgImporter.TAG, "EPG import failed for source ${s.id}: ${it.javaClass.simpleName}")
                         c.db.epgDao().setStatus(s.id, epgErrorStatus(it))
                     }
             }

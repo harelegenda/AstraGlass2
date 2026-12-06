@@ -21,6 +21,8 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        container.providerRepository.removeLogoPack = { id -> container.logoPack.remove(id) }
+        startup.launch { container.updater.cleanupInstalledApk() }
         container.startMetadataPrefetch()
         // Recovery must not wait for metadata, sync or login migration.
         startup.launch {
@@ -57,6 +59,9 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
             val login = plexLogins(r.url.host)
             chain.proceed(r.newBuilder().url(org.imdtv.iptvtv.data.security.withLogin(r.url.toString(), login)).build())
         }.build()
+    }.diskCache {
+        coil.disk.DiskCache.Builder().directory(cacheDir.resolve("image_cache"))
+            .maxSizeBytes(32L * 1024 * 1024).build()
     }.build()
 
     @Volatile private var plexByHost: Map<String, org.imdtv.iptvtv.data.security.Login> = emptyMap()

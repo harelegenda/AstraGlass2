@@ -51,6 +51,7 @@ class Updater(private val context: Context, http: OkHttpClient, private val json
     private val client = http.newBuilder().followRedirects(false).followSslRedirects(false).build()
     private val apiClient = client.newBuilder().callTimeout(15, java.util.concurrent.TimeUnit.SECONDS).build()
     private val downloads = Mutex()
+    private val apkFiles = Mutex()
     private val checks = Mutex()
     val available = MutableStateFlow<Update?>(null)
     val prompt = MutableStateFlow(false)
@@ -93,6 +94,7 @@ class Updater(private val context: Context, http: OkHttpClient, private val json
         }
     }
     suspend fun check(manual: Boolean = false): Boolean {
+        cleanupInstalledApk()
         if (manual) status.value = context.getString(R.string.updater_checking)
         return try {
             val release = latest(manual)
@@ -131,7 +133,30 @@ class Updater(private val context: Context, http: OkHttpClient, private val json
             catch (_: Exception) { error.value = context.getString(R.string.updater_permission) }
         }
     }
-    internal suspend fun download(u: Update): File = withContext(Dispatchers.IO) {
+    /** Only remove a recognised APK of this app whose version is already installed or superseded. */
+    internal suspend fun cleanupInstalledApk() {
+        // A check may run while an update is downloading. Do not touch its AtomicFile or wait for it.
+        if (!apkFiles.tryLock()) return
+        try {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = File(context.filesDir, "updates/app-release.apk")
+                    if (!file.isFile && !File(file.path + ".bak").isFile) return@runCatching
+                    val atomic = AtomicFile(file)
+                    atomic.openRead().use { /* Restore a backup left by an interrupted AtomicFile write. */ }
+                    @Suppress("DEPRECATION")
+                    val info = context.packageManager.getPackageArchiveInfo(file.absolutePath, 0) ?: return@runCatching
+                    @Suppress("DEPRECATION")
+                    val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+                    if (info.packageName == context.packageName && code <= BuildConfig.VERSION_CODE.toLong()) atomic.delete()
+                }
+            }
+        } finally {
+            apkFiles.unlock()
+        }
+    }
+
+    internal suspend fun download(u: Update): File = apkFiles.withLock { withContext(Dispatchers.IO) {
         require(versionPattern.matches(u.version))
         require(u.apkUrl == "https://github.com/harelegenda/AstraGlass2/releases/download/${u.version}/app-release.apk")
         var url = u.apkUrl.toHttpUrl()
@@ -173,7 +198,7 @@ class Updater(private val context: Context, http: OkHttpClient, private val json
             }
         }
         error("Too many redirects")
-    }
+    } }
     suspend fun install(u: Update) {
         if (!downloads.tryLock()) return
         try {
