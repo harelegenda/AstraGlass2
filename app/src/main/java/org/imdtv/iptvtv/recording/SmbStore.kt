@@ -176,7 +176,7 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
         connectShare(s, server, share).use { c ->
             deleteSmbRecordingFile { c.share.rm(path.replace('/', '\\')) }
             val sidecar = path.replace('/', '\\').substringBeforeLast('.') + ".json"
-            try { deleteSmbRecordingFile { c.share.rm(sidecar) } } catch (_: Exception) { /* TS deletion already succeeded. */ }
+            deleteSmbRecordingFile { c.share.rm(sidecar) }
         }
     }
 

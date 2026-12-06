@@ -153,7 +153,7 @@ fun RecordingMenu(
             })
         }
         when (r.status) {
-            RecStatus.SCHEDULED -> add(stringResource(R.string.vod_rec_cancel_recording) to { scope.launch { c.recordings.cancel(r.id) }; onDismiss() })
+            RecStatus.SCHEDULED -> add(stringResource(R.string.vod_rec_cancel_recording) to { c.recordings.requestCancel(r.id); onDismiss() })
             RecStatus.RECORDING -> add(stringResource(R.string.vod_rec_stop_recording) to { c.recordings.stop(r.id); onDismiss() })
             else -> add(stringResource(R.string.vod_rec_delete) to { confirm = true })
         }

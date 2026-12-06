@@ -1252,7 +1252,11 @@ class PlayerManager(private val context: Context) {
         val factory: androidx.media3.datasource.DataSource.Factory =
             if (smb) androidx.media3.datasource.DataSource.Factory { org.imdtv.iptvtv.recording.SmbDataSource(smbSettings) } else DefaultDataSource.Factory(context)
         val uri = if (smb) android.net.Uri.parse(location) else android.net.Uri.fromFile(java.io.File(location))
-        player.setMediaSource(androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(uri)))
+        val extractors = androidx.media3.extractor.DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setConstantBitrateSeekingAlwaysEnabled(true)
+            .setTsSubtitleFormats(LIVE_CAPTIONS)
+        player.setMediaSource(androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(factory, extractors).createMediaSource(MediaItem.fromUri(uri)))
         player.prepare()
         if (startMs > 0) player.seekTo(startMs)
     }

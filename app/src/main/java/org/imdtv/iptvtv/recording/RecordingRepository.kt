@@ -1,5 +1,8 @@
 package org.imdtv.iptvtv.recording
 
+import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import org.imdtv.iptvtv.R
 import kotlinx.coroutines.flow.Flow
@@ -159,6 +162,9 @@ class RecordingRepository(
     /** A scheduled recording: forgotten (row and alarms). */
     suspend fun cancel(id: Long) { disarm(id); dao.delete(id) }
 
+    /** Survives dismissal of the recording menu, just like requestDelete. */
+    fun requestCancel(id: Long) = scope.launch { cancel(id) }
+
     /** A running recording: the service stops it and keeps what was saved. */
     fun stop(id: Long) = stopService(id)
 
@@ -166,17 +172,60 @@ class RecordingRepository(
     fun requestDelete(id: Long, deleteFile: suspend (RecordingEntity) -> Unit) =
         scope.launch { delete(id, deleteFile) }
 
-    /** A finished one: its file (via [deleteFile]) and row. Running ones are stopped first by the UI (Stop recording). */
+    /** Commit the visible deletion before touching potentially unavailable recording storage. */
     suspend fun delete(id: Long, deleteFile: suspend (RecordingEntity) -> Unit) {
-        val r = dao.get(id) ?: return
-        if (r.status == RecStatus.SCHEDULED) return cancel(id)
+        var title = "recording"
         try {
-            if (r.location != null) deleteFile(r)
-            dao.delete(id)
+            val r = dao.get(id) ?: return
+            title = r.title
+            if (r.status == RecStatus.SCHEDULED) return cancel(id)
+            val location = r.location.orEmpty()
+            dao.markDeletedAndRemove(id, location, now())
+            if (location.isNotBlank()) withContext(Dispatchers.IO) {
+                cleanupDeleted(location) { deleteFile(r) }
+            }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            prompt.value = Prompt.Notice("Could not delete ${r.title}: ${e.message ?: "storage error"}")
+            prompt.value = Prompt.Notice("Could not delete $title: ${e.message ?: "database error"}")
+        }
+    }
+
+    /** Storage failure leaves the durable cleanup request intact, without restoring the row. */
+    private suspend fun cleanupDeleted(location: String, remove: suspend () -> Unit) {
+        runCatching {
+            remove()
+            if (!location.startsWith("smb://")) {
+                val file = java.io.File(location)
+                val sidecar = java.io.File(file.parentFile, file.nameWithoutExtension + ".json")
+                // Local deletion helpers can ignore a failed sidecar delete; keep that cleanup pending.
+                if (file.exists() || sidecar.exists()) throw java.io.IOException("Recording cleanup is incomplete")
+            }
+            dao.markCleaned(location)
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            android.util.Log.w(TAG, "recording cleanup deferred: $it")
+        }
+    }
+
+    private fun retryPendingCleanup(stores: List<RecordingStore>) = scope.launch(Dispatchers.IO) {
+        try {
+            for (deleted in dao.pendingCleanup()) {
+                val location = deleted.location
+                if (location.startsWith("smb://")) {
+                    val store = stores.firstOrNull { it.kind == RecStorage.SMB } ?: continue
+                    cleanupDeleted(location) { store.delete(location) }
+                } else {
+                    val file = java.io.File(location)
+                    val parent = file.parentFile ?: continue
+                    // An absent/unmounted drive must remain pending, even if the TS is already gone.
+                    cleanupDeleted(location) { org.imdtv.iptvtv.deleteLocalRecordingFile(file, parent) }
+                }
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.w(TAG, "couldn't load pending recording cleanup: $e")
         }
     }
 
@@ -197,7 +246,7 @@ class RecordingRepository(
     fun requestSetWatched(id: Long, watched: Boolean) = scope.launch { setWatched(id, watched) }
 
     suspend fun refreshCatalog(stores: List<RecordingStore>) {
-        val existing = dao.observeAll().first().associateBy { it.location }
+        retryPendingCleanup(stores)
         val seen = HashSet<String>()
         stores.forEach { store ->
             val files = try { store.listRecordings() } catch (e: Exception) {
@@ -212,21 +261,27 @@ class RecordingRepository(
             }
             for (file in files) {
                 if (!seen.add(file.location)) continue
-                val old = existing[file.location]
-                val sidecar = sidecars[file.location]
-                val base = old ?: file.toBaseRecording(store.kind)
-                val merged = if (sidecar == null) base.copy(
-                    location = file.location, storage = old?.storage ?: store.kind,
-                    bytes = file.bytes.takeIf { it > 0 } ?: base.bytes,
-                ) else base.copy(
-                    channelName = sidecar.channelName, title = sidecar.title, description = sidecar.description,
-                    scheduledStart = sidecar.scheduledStart, scheduledEnd = sidecar.scheduledEnd,
-                    actualStart = sidecar.actualStart, actualEnd = sidecar.actualEnd, status = sidecar.status,
-                    location = file.location, storage = old?.storage ?: store.kind, bytes = sidecar.bytes,
-                    positionMs = sidecar.positionMs, watched = sidecar.watched,
-                )
-                if (old == null) dao.insert(merged)
-                else if (merged != old) dao.update(merged)
+                db.withTransaction {
+                    // Check at adoption, serialized with markDeletedAndRemove, never just a scan snapshot.
+                    if (dao.deletedAtLocation(file.location) != null) return@withTransaction
+                    val old = dao.atLocation(file.location)
+                    val sidecar = sidecars[file.location]
+                    val base = old ?: file.toBaseRecording(store.kind)
+                    val merged = if (sidecar == null) base.copy(
+                        location = file.location, storage = old?.storage ?: store.kind,
+                        bytes = file.bytes.takeIf { it > 0 } ?: base.bytes,
+                    ) else base.copy(
+                        channelName = sidecar.channelName, title = sidecar.title, description = sidecar.description,
+                        scheduledStart = sidecar.scheduledStart, scheduledEnd = sidecar.scheduledEnd,
+                        actualStart = sidecar.actualStart ?: old?.actualStart,
+                        actualEnd = sidecar.actualEnd ?: old?.actualEnd, status = sidecar.status,
+                        location = file.location, storage = old?.storage ?: store.kind,
+                        bytes = sidecar.bytes.takeIf { it > 0 } ?: old?.bytes ?: 0,
+                        positionMs = sidecar.positionMs, watched = sidecar.watched,
+                    )
+                    if (old == null) dao.insert(merged)
+                    else if (merged != old) dao.update(merged)
+                }
             }
         }
     }

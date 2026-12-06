@@ -6,6 +6,8 @@ import androidx.room.Index
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.OnConflictStrategy
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -42,12 +44,44 @@ data class RecordingEntity(
     val skipAsked: Boolean = false,
 )
 
+/** Kept after cleanup so a stale catalog scan can never resurrect a deleted recording. */
+@Entity(tableName = "deleted_recording")
+data class DeletedRecordingEntity(
+    @PrimaryKey val location: String,
+    val deletedAt: Long,
+    val cleaned: Boolean = false,
+)
+
 @Dao
 interface RecordingDao {
     @Insert suspend fun insert(r: RecordingEntity): Long
     @Update suspend fun update(r: RecordingEntity)
     @Query("SELECT * FROM recording WHERE id = :id") suspend fun get(id: Long): RecordingEntity?
     @Query("DELETE FROM recording WHERE id = :id") suspend fun delete(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putDeleted(recording: DeletedRecordingEntity)
+
+    @Query("SELECT * FROM deleted_recording")
+    suspend fun allDeleted(): List<DeletedRecordingEntity>
+
+    @Query("SELECT * FROM deleted_recording WHERE cleaned = 0")
+    suspend fun pendingCleanup(): List<DeletedRecordingEntity>
+
+    @Query("SELECT * FROM deleted_recording WHERE location = :location")
+    suspend fun deletedAtLocation(location: String): DeletedRecordingEntity?
+
+    @Query("UPDATE deleted_recording SET cleaned = 1 WHERE location = :location")
+    suspend fun markCleaned(location: String)
+
+    @Query("SELECT * FROM recording WHERE location = :location LIMIT 1")
+    suspend fun atLocation(location: String): RecordingEntity?
+
+    @Transaction
+    suspend fun markDeletedAndRemove(id: Long, location: String, deletedAt: Long) {
+        if (location.isNotBlank()) putDeleted(DeletedRecordingEntity(location, deletedAt))
+        delete(id)
+    }
 
     /** Recording and scheduled first (soonest first), then the rest newest first. */
     @Query("""SELECT * FROM recording ORDER BY CASE WHEN status IN ('RECORDING','SCHEDULED') THEN 0 ELSE 1 END,
