@@ -202,4 +202,6 @@
     <string name="vod_series_timers">Programări de seriale</string>
     <string name="vod_series_cancel_episode">Anulează acest episod</string>
     <string name="vod_series_delete">Șterge programarea serialului</string>
+    <string name="vod_collection">Serie de filme</string>
+    <string name="vod_collection_unavailable">Nu este în lista de redare</string>
 </resources>

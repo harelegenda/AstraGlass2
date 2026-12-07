@@ -252,8 +252,24 @@ abstract class ChannelDao {
     }
 }
 
+/** Read-only projection; intentionally excludes playback and description payloads. */
+data class MovieCandidate(
+    val id: Long, val providerId: Long, val remoteId: String, val categoryId: Long?,
+    val name: String, val poster: String?, val year: Int?, val rating: Double?, val addedAt: Long,
+    val genre: String?, val director: String?, val cast: String?,
+)
+
 @Dao
 abstract class MovieDao {
+    @Query("""SELECT m.id, m.providerId, m.remoteId, m.categoryId, m.name, m.poster, m.year,
+        m.rating, m.addedAt, m.genre, m.director, m.cast FROM movie m LEFT JOIN category c ON c.id = m.categoryId
+        WHERE m.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0 ORDER BY m.id""")
+    abstract suspend fun collectionCandidates(providerIds: List<Long>): List<MovieCandidate>
+
+    @Query("""SELECT id, providerId, remoteId, categoryId, name, poster, year, rating, addedAt,
+        genre, director, `cast` FROM movie WHERE categoryId = :categoryId ORDER BY id""")
+    abstract suspend fun similarCandidates(categoryId: Long): List<MovieCandidate>
+
     @Update(entity = MovieEntity::class) abstract suspend fun updateFromProvider(list: List<MovieFromProvider>)
     @Query("SELECT * FROM movie WHERE providerId = :providerId")
     abstract suspend fun byProvider(providerId: Long): List<MovieEntity>

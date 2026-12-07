@@ -210,4 +210,6 @@
     <string name="vod_series_timers">Temporizadores de séries</string>
     <string name="vod_series_cancel_episode">Cancelar este episódio</string>
     <string name="vod_series_delete">Eliminar temporizador da série</string>
+    <string name="vod_collection">Coleção</string>
+    <string name="vod_collection_unavailable">Fora da lista</string>
 </resources>

@@ -105,6 +105,12 @@ class MetadataRepository(
         return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache) { context.ensureActive() }
     }
 
+    /** null means absent/disabled; IOException remains a retryable network failure. */
+    suspend fun collection(id: Long, options: MetadataOptions): TmdbCollection? = withContext(Dispatchers.IO) {
+        if (!options.enabled || options.credential.isBlank() || id <= 0) return@withContext null
+        tmdbAdapter(strict = true).collection(id, options)
+    }
+
     suspend fun resolveSubtitleImdb(search: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext,
         settings: org.imdtv.iptvtv.data.settings.AppSettings): String? = withContext(Dispatchers.IO) {
         val credential = settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN }
@@ -118,7 +124,8 @@ class MetadataRepository(
     }
 
     suspend fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false, providerTmdbId: Int? = null, detailTitle: String? = null): MetadataResult =
+        episodes: List<Episode>, covers: Collection<String?> = emptyList(), options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: suspend (String?) -> Unit = {}, allowTranslation: Boolean = false, providerTmdbId: Int? = null, detailTitle: String? = null,
+        onCollection: suspend (TmdbCollectionRef?, Long?) -> Unit = { _, _ -> }): MetadataResult =
         withContext(Dispatchers.IO) {
             val requestContext = currentCoroutineContext()
             var result = MetadataResult(plot, episodes)
@@ -129,6 +136,7 @@ class MetadataRepository(
                             .enrichDetail(kind, title, year, imdbId, plot, episodes, covers, options, detailYear, genre,
                                 providerTmdbId = providerTmdbId,
                                 detailTitle = detailTitle,
+                                onCollection = { ref, id -> kotlinx.coroutines.runBlocking(requestContext) { onCollection(ref, id) } },
                                 onPlot = { value -> kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } },
                                 transformPlot = { selected ->
                                     if (!allowTranslation) selected else kotlinx.coroutines.runBlocking(requestContext) {

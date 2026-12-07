@@ -200,4 +200,6 @@
     <string name="vod_series_timers">Χρονοδιακόπτες σειρών</string>
     <string name="vod_series_cancel_episode">Ακύρωση αυτού του επεισοδίου</string>
     <string name="vod_series_delete">Διαγραφή χρονοδιακόπτη σειράς</string>
+    <string name="vod_collection">Σειρά ταινιών</string>
+    <string name="vod_collection_unavailable">Εκτός λίστας</string>
 </resources>

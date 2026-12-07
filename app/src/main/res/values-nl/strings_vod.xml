@@ -200,4 +200,6 @@
     <string name="vod_series_timers">Serietimers</string>
     <string name="vod_series_cancel_episode">Deze aflevering annuleren</string>
     <string name="vod_series_delete">Serietimer verwijderen</string>
+    <string name="vod_collection">Filmreeks</string>
+    <string name="vod_collection_unavailable">Niet in afspeellijst</string>
 </resources>

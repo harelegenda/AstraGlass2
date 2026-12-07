@@ -897,6 +897,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             lifecycle.removeObserver(observer)
             vm.previewController.cancelScreen(detailScreenId)
             vm.leaveEpisodes()
+            vm.leaveCollection(item)
         }
     }
     fun startPlayback(url: String, title: String, episode: String, startMs: Long) {
@@ -937,36 +938,120 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
         if (item.kind == Kind.SERIES) VodPreviewBackdrop(d?.backdrop ?: item.poster, vm, detailScreenId, coverTop = 300.dp)
         else Backdrop(d?.backdrop ?: item.poster)
         if (item.kind == Kind.MOVIE) {
-            Column(Modifier.fillMaxWidth().padding(start = 50.dp, end = 40.dp, top = 55.dp)) {
+            val collection by vm.collection.collectAsState()
+            val cards = collection?.cards.orEmpty()
+            val catalogGeneration by vm.similarCatalogGeneration.collectAsState()
+            fun openMovie(movie: VodItem) {
+                scope.launch { vm.selectedMovie(movie)?.let(onOpen) }
+            }
+            // A detail/collection refresh keeps the previous posters until the new result is ready.
+            val more by key(item.id) {
+                produceState(emptyList<VodItem>(), item, d, collection, catalogGeneration) {
+                    value = vm.similarMovies(item, d, collection)
+                }
+            }
+            val vertical = rememberLazyListState()
+            val collectionRow = rememberLazyListState()
+            val moreRow = rememberLazyListState()
+            val firstCollection = remember(item.id) { FocusRequester() }
+            val firstMore = remember(item.id) { FocusRequester() }
+            val actions = remember(item.id) { List(6) { FocusRequester() } }
+            var lastAction by remember(item.id) { mutableStateOf(play) }
+            fun action(index: Int): Modifier {
+                val requester = if (index == 0) play else actions[index]
+                return Modifier.focusRequester(requester).onFocusChanged { if (it.isFocused) lastAction = requester }
+            }
+            fun returnToActions() {
+                scope.launch {
+                    vertical.scrollToItem(0)
+                    withFrameNanos { }
+                    if (runCatching { lastAction.requestFocus() }.getOrDefault(false).not())
+                        runCatching { play.requestFocus() }
+                }
+            }
+            LazyColumn(state = vertical, modifier = Modifier.fillMaxSize(),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 50.dp, end = 40.dp, top = 55.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)) {
+              item(key = "hero_actions") {
+               Column {
                 Hero(item, d, Modifier.width(430.dp), resolution = resolution)
                 listOfNotNull(d?.director?.let { stringResource(R.string.vod_director, it) }, d?.cast?.let { stringResource(R.string.vod_cast, it) }).takeIf { it.isNotEmpty() }?.let {
                     Text(it.joinToString("  ·  "), fontSize = 10.5.sp, color = LocalTheme.current.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(430.dp).padding(top = 9.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState())) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp)
+                    .onPreviewKeyEvent { e ->
+                        if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && (cards.isNotEmpty() || more.isNotEmpty())) {
+                            scope.launch {
+                                vertical.scrollToItem(1)
+                                if (cards.isNotEmpty()) collectionRow.scrollToItem(0) else moreRow.scrollToItem(0)
+                                withFrameNanos { }
+                                runCatching { (if (cards.isNotEmpty()) firstCollection else firstMore).requestFocus() }
+                            }
+                            true
+                        } else false
+                    }.horizontalScroll(rememberScrollState())) {
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
                     if (at > 0) {
-                        Btn(stringResource(R.string.vod_btn_resume_from, duration(at)), Modifier.focusRequester(play)) { item.streamUrl?.let { startPlayback(it, item.name, "", at) } }
-                        Btn(stringResource(R.string.vod_btn_from_start)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
-                    } else Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
-                    if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
-                    Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
-                    Btn(stringResource(if (listed) R.string.vod_in_watchlist else R.string.vod_add_watchlist)) { vm.setWatchlisted(item, !listed) }
-                    Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
+                        Btn(stringResource(R.string.vod_btn_resume_from, duration(at)), action(0)) { item.streamUrl?.let { startPlayback(it, item.name, "", at) } }
+                        Btn(stringResource(R.string.vod_btn_from_start), action(1)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
+                    } else Btn(stringResource(R.string.vod_btn_play), action(0)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
+                    if (stremio) Btn(stringResource(R.string.vod_btn_choose_source), action(2)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
+                    Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite), action(3)) { vm.toggleFavourite(item) }
+                    Btn(stringResource(if (listed) R.string.vod_in_watchlist else R.string.vod_add_watchlist), action(4)) { vm.setWatchlisted(item, !listed) }
+                    Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched), action(5)) { vm.setWatched(item, row?.completed != true) }
                 }
-            }
-            item.categoryId?.let { catId ->
-                val more by produceState(emptyList<VodItem>(), catId) { value = vm.inCategory(catId).filter { it.id != item.id } }
-                // Bottom-anchored inside the TV-safe area; padding leaves room for the focused poster's scale and outline.
-                Column(Modifier.align(Alignment.BottomStart).padding(start = 50.dp, bottom = 20.dp)) {
-                    Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(bottom = 2.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(11.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 50.dp, top = 6.dp, bottom = 6.dp),
-                        modifier = Modifier.offset(x = (-8).dp)) {
-                        items(more, key = { it.id }) { m -> Poster(m, vm = vm,
-                            posterOverride = posterOverrides[m.id],
-                            onFocused = {}, onClick = { onOpen(m) }) }
+               }
+              }
+              if (cards.size > 1) item(key = "collection") {
+                Column {
+                    Text(stringResource(R.string.vod_collection), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        color = LocalTheme.current.colors.text)
+                    collection?.name?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, fontSize = 11.sp, color = LocalTheme.current.colors.muted)
+                    }
+                    LazyRow(state = collectionRow, horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp),
+                        modifier = Modifier.offset(x = (-8).dp).onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) {
+                                returnToActions(); true
+                            } else if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && more.isNotEmpty()) {
+                                scope.launch {
+                                    vertical.scrollToItem(2); moreRow.scrollToItem(0); withFrameNanos { }
+                                    runCatching { firstMore.requestFocus() }
+                                }; true
+                            } else false
+                        }) {
+                        itemsIndexed(cards, key = { _, card -> card.part.id }) { index, card ->
+                            CollectionPoster(card, if (index == 0) Modifier.focusRequester(firstCollection) else Modifier) {
+                                card.item?.let(::openMovie)
+                            }
+                        }
                     }
                 }
+              }
+              if (more.isNotEmpty()) item(key = "more") {
+                Column {
+                    Text(stringResource(R.string.vod_more_like_this), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                        color = LocalTheme.current.colors.text, modifier = Modifier.padding(bottom = 2.dp))
+                    LazyRow(state = moreRow, horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 8.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                        modifier = Modifier.offset(x = (-8).dp).onPreviewKeyEvent { e ->
+                            if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionUp) {
+                                if (cards.isEmpty()) returnToActions() else scope.launch {
+                                    vertical.scrollToItem(1); collectionRow.scrollToItem(0); withFrameNanos { }
+                                    runCatching { firstCollection.requestFocus() }
+                                }
+                                true
+                            } else false
+                        }) {
+                        itemsIndexed(more, key = { _, m -> m.id }) { index, m ->
+                            Poster(m, vm = vm, modifier = if (index == 0) Modifier.focusRequester(firstMore) else Modifier,
+                                posterOverride = posterOverrides[m.id], onFocused = {}, onClick = { openMovie(m) })
+                        }
+                    }
+                }
+              }
             }
         } else {
             val eps = d?.episodes.orEmpty()
@@ -1103,6 +1188,24 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
 }
 
 private class SourcePick(val title: String, val episode: String, val startMs: Long, val links: List<Pair<String, String>>)
+
+@Composable
+private fun CollectionPoster(card: CollectionCard, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    FocusBox(onClick = onClick, modifier = modifier) { focused ->
+        Column(Modifier.width(116.dp)) {
+            Box(Modifier.border(2.dp, if (focused) colors.focusBorder else Color.Transparent, RoundedCornerShape(8.dp))
+                .padding(3.dp).size(110.dp, 165.dp).clip(RoundedCornerShape(6.dp)).background(colors.vodCard)) {
+                AsyncImage(model = card.part.posterUrl, contentDescription = card.part.title,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                if (card.item == null) Chip(stringResource(R.string.vod_collection_unavailable), Modifier.align(Alignment.BottomCenter))
+            }
+            Text(card.part.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.text,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+            card.part.year?.let { Text(it.toString(), fontSize = 10.sp, color = colors.muted) }
+        }
+    }
+}
 
 @Composable
 private fun Chip(text: String, modifier: Modifier) {

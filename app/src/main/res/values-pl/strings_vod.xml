@@ -204,4 +204,6 @@
     <string name="vod_series_timers">Timery seriali</string>
     <string name="vod_series_cancel_episode">Anuluj ten odcinek</string>
     <string name="vod_series_delete">Usuń timer serialu</string>
+    <string name="vod_collection">Seria filmów</string>
+    <string name="vod_collection_unavailable">Brak na liście</string>
 </resources>

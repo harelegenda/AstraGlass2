@@ -25,7 +25,16 @@ data class MetadataResult(val plot: String?, val episodes: List<Episode>,
     val translated: Boolean = false,
     val episodeDescriptions: Map<String, EpisodeDescription> = emptyMap(),
     val tmdbId: Long? = null, val imdbId: String? = null, val originalTitle: String? = null,
-    val posterUrl: String? = null)
+    val posterUrl: String? = null, val collection: TmdbCollectionRef? = null)
+
+data class TmdbCollectionRef(val id: Long, val name: String?, val posterPath: String?)
+data class TmdbCollectionPart(val id: Long, val title: String, val originalTitle: String?,
+    val releaseDate: String?, val posterPath: String?) {
+    val year: Int? get() = releaseDate?.take(4)?.toIntOrNull()
+    val posterUrl: String? get() = posterPath?.takeIf { it.startsWith("/") && it.length > 1 }
+        ?.let { "https://image.tmdb.org/t/p/w500$it" }
+}
+data class TmdbCollection(val id: Long, val name: String?, val parts: List<TmdbCollectionPart>)
 
 data class EpisodeDescription(val source: PlotSource, val language: String?, val original: String)
 
@@ -290,8 +299,26 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         return null
     }
 
+    /** Strict requests distinguish transport failures from an absent collection. */
+    internal fun collection(id: Long, options: MetadataOptions): TmdbCollection? {
+        val data = cached("$TMDB_CACHE_VERSION|tmdb|collection|$id|${options.language}", {
+            request("collection/$id", mapOf("language" to options.language), options.credential)
+        }, { it.items("parts").isNotEmpty() })
+        if (data.text("id")?.toLongOrNull() != id) return null
+        val parts = data.items("parts").mapNotNull { part ->
+            val partId = part.text("id")?.toLongOrNull()?.takeIf { it > 0 } ?: return@mapNotNull null
+            TmdbCollectionPart(partId, part.text("title") ?: part.text("original_title").orEmpty(),
+                part.text("original_title"), part.text("release_date")?.takeIf {
+                    it.matches(Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}"))
+                }, part.text("poster_path"))
+        }.distinctBy { it.id }.sortedWith(compareBy<TmdbCollectionPart> { it.releaseDate == null }
+            .thenBy { it.releaseDate }.thenBy { it.id })
+        return TmdbCollection(id, data.text("name"), parts)
+    }
+
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
-        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }, providerTmdbId: Int? = null, detailTitle: String? = null): MetadataResult {
+        episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }, providerTmdbId: Int? = null, detailTitle: String? = null,
+        onCollection: (TmdbCollectionRef?, Long?) -> Unit = { _, _ -> }): MetadataResult {
         val id = (if (kind == Kind.SERIES) providerSeriesId(providerTmdbId, if (descriptionOnly) emptyList() else episodes, options) else null)
             ?: resolve(kind, title, year, imdbId, options, detailYear, genre, detailTitle) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
@@ -300,11 +327,21 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         var resolvedImdb = imdbId?.takeIf { Regex("tt\\d+").matches(it) }
         var originalTitle: String? = null
         var posterUrl: String? = null
+        var collection: TmdbCollectionRef? = null
+        // Refresh movie details once for belongs_to_collection without expiring other caches.
+        val detailCacheVersion = if (kind == Kind.MOVIE) "movie_detail_v2" else TMDB_CACHE_VERSION
         for (language in tmdbLanguageFallbacks(options.language)) {
             try {
-                val data = cached("$TMDB_CACHE_VERSION|tmdb|$type|$id|detail|$language", {
+                val data = cached("$detailCacheVersion|tmdb|$type|$id|detail|$language", {
                     request("$type/$id", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
                 }, { !it.text("overview").isNullOrBlank() || !it.text("poster_path").isNullOrBlank() })
+                if (kind == Kind.MOVIE) {
+                    val ref = data["belongs_to_collection"] as? JsonObject
+                    collection = ref?.text("id")?.toLongOrNull()?.takeIf { it > 0 }?.let {
+                        TmdbCollectionRef(it, ref.text("name"), ref.text("poster_path"))
+                    }
+                    onCollection(collection, id.toLongOrNull())
+                }
                 resolvedImdb = data.text("imdb_id")?.takeIf { Regex("tt\\d+").matches(it) } ?: (data["external_ids"] as? JsonObject)?.text("imdb_id")?.takeIf { Regex("tt\\d+").matches(it) } ?: resolvedImdb
                 originalTitle = data.text("original_title") ?: data.text("original_name")
                 posterUrl = data.text("poster_path")?.takeIf { it.startsWith("/") && it.length > 1 }
@@ -317,7 +354,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         onPlot(translatedPlot ?: plot)
         val selected = transformPlot(MetadataResult(translatedPlot ?: plot, episodes,
             if (translatedPlot != null) PlotSource.TMDB else PlotSource.PROVIDER, plotLanguage, tmdbId = id.toLongOrNull(), imdbId = resolvedImdb,
-            originalTitle = originalTitle, posterUrl = posterUrl))
+            originalTitle = originalTitle, posterUrl = posterUrl, collection = collection))
         val origins = mutableMapOf<String, EpisodeDescription>()
         return selected.copy(episodeDescriptions = origins, episodes =
             if (kind == Kind.SERIES && !descriptionOnly) enrichEpisodes(id, episodes, covers, options, origins) else episodes)

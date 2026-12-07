@@ -261,4 +261,6 @@
     <string name="vod_series_timers">Tajmeri serija</string>
     <string name="vod_series_cancel_episode">Otkaži ovu epizodu</string>
     <string name="vod_series_delete">Izbriši tajmer serije</string>
+    <string name="vod_collection">Filmski serijal</string>
+    <string name="vod_collection_unavailable">Nije na listi</string>
 </resources>

@@ -10,6 +10,11 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.first
 import org.imdtv.iptvtv.data.parental.parentalLocked
 import kotlinx.coroutines.flow.firstOrNull
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -34,6 +40,7 @@ import org.imdtv.iptvtv.data.db.CategoryEntity
 import org.imdtv.iptvtv.data.db.VodWatchlistEntity
 import org.imdtv.iptvtv.data.db.FavouriteEntity
 import org.imdtv.iptvtv.data.db.MovieEntity
+import org.imdtv.iptvtv.data.db.MovieCandidate
 import org.imdtv.iptvtv.data.db.ProgressEntity
 import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.db.ProviderType
@@ -52,6 +59,9 @@ data class VodItem(
     val providerId: Long,
 )
 
+data class CollectionCard(val part: org.imdtv.iptvtv.data.metadata.TmdbCollectionPart, val item: VodItem?)
+data class VodCollection(val name: String?, val cards: List<CollectionCard>)
+
 /** Fetched on demand from the provider (Xtream get_vod_info / get_series_info). */
 data class VodDetail(
     val backdrop: String?, val plot: String?, val genre: String?, val director: String?, val cast: String?,
@@ -63,6 +73,7 @@ data class VodDetail(
 )
 
 fun MovieEntity.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, year, rating, categoryId, streamUrl, providerId)
+fun MovieCandidate.item() = VodItem(id, Kind.MOVIE, remoteId, name, poster, year, rating, categoryId, null, providerId)
 fun SeriesEntity.item() = VodItem(id, Kind.SERIES, remoteId, name, poster, year, rating, categoryId, null, providerId)
 
 /** In-category matches: null for a blank query (normal view), else [search] of the scope (kind, category or null = all) after a 300 ms pause. */
@@ -260,6 +271,95 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private val providerDetails = mutableMapOf<Triple<Long, Kind, String>, VodDetail>()
     private val providerDetailRequests = ProviderDetailRequests(viewModelScope)
     private val detailRequests = DetailRequests(viewModelScope)
+    val collection = MutableStateFlow<VodCollection?>(null)
+    private var collectionJob: kotlinx.coroutines.Job? = null
+    private var collectionGeneration = 0L
+    private data class CollectionIndex(val version: Long, val providers: List<Long>,
+        val titles: Map<Pair<String, Int>, List<VodItem>>, val items: Map<Long, VodItem>,
+        val tmdbIds: Map<Long, List<VodItem>>)
+    private var collectionIndex: CollectionIndex? = null
+    private val knownMovieTmdbIds = mutableMapOf<Long, Long>()
+
+    private fun rememberMovieTmdbId(item: VodItem, tmdbId: Long) {
+        if (knownMovieTmdbIds.put(item.id, tmdbId) == tmdbId) return
+        collectionIndex = collectionIndex?.let { index ->
+            val movie = index.items[item.id] ?: return@let index
+            index.copy(tmdbIds = index.tmdbIds.mapValues { (_, movies) -> movies.filter { it.id != item.id } }
+                .let { it + (tmdbId to (it[tmdbId].orEmpty() + movie)) })
+        }
+    }
+
+    private suspend fun prepareCollectionIndex(version: Long, active: Long): CollectionIndex {
+        val providers = c.providerRepository.inUse(active, Kind.MOVIE)
+        collectionIndex?.takeIf { it.version == version && it.providers == providers }?.let { return it }
+        val movies = withContext(Dispatchers.IO) { c.db.movieDao().collectionCandidates(providers).map { it.item() } }
+        val titles = withContext(Dispatchers.Default) {
+            movies.mapNotNull { movie ->
+                val title = org.imdtv.iptvtv.data.metadata.metadataSearchTitle(movie.name, movie.year)
+                title.year?.let { (org.imdtv.iptvtv.data.metadata.cleanSeriesTitle(title.title) to it) to movie }
+            }.groupBy({ it.first }, { it.second })
+        }
+        // Snapshot identities after suspending work, so newly resolved identities are included.
+        return CollectionIndex(version, providers, titles, movies.associateBy { it.id },
+            movies.mapNotNull { movie -> knownMovieTmdbIds[movie.id]?.let { it to movie } }
+                .groupBy({ it.first }, { it.second })).also { collectionIndex = it }
+    }
+
+    fun leaveCollection(item: VodItem) {
+        if (lastDetailItem?.id != item.id) return
+        detailRequests.invalidate()
+        lastDetailItem = null
+        collectionGeneration++
+        collectionJob?.cancel()
+        collection.value = null
+    }
+
+    private fun loadCollection(item: VodItem, ref: org.imdtv.iptvtv.data.metadata.TmdbCollectionRef?,
+        options: org.imdtv.iptvtv.data.metadata.MetadataOptions) {
+        val generation = ++collectionGeneration
+        collectionJob?.cancel()
+        collection.value = null
+        if (item.kind != Kind.MOVIE || ref == null || !options.enabled || options.credential.isBlank()) return
+        collectionJob = viewModelScope.launch {
+            try {
+                val data = coroutineScope {
+                    val remote = async { c.metadata.collection(ref.id, options) }
+                    val local = async { provider.filterNotNull().first().let { prepareCollectionIndex(c.search.version.value, it.id) } }
+                    local.await()
+                    remote.await()
+                }
+                data ?: return@launch
+                if (data.parts.size <= 1) return@launch
+                combine(c.search.version, provider) { version, active -> version to active?.id }
+                    .collectLatest { (version, active) ->
+                        if (active == null) return@collectLatest
+                        val index = prepareCollectionIndex(version, active)
+                        // Reuse resolved identities; never fetch metadata for catalogue rows.
+                        val knownIds = knownMovieTmdbIds.toMap()
+                        val cards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            data.parts.map { part ->
+                                val exact = index.tmdbIds[part.id].orEmpty()
+                                val candidates = exact + part.year?.let { year ->
+                                    listOfNotNull(part.title, part.originalTitle).flatMap { title ->
+                                        index.titles[org.imdtv.iptvtv.data.metadata.cleanSeriesTitle(title) to year].orEmpty()
+                                    }.filter { knownIds[it.id] == null || knownIds[it.id] == part.id }
+                                }.orEmpty()
+                                CollectionCard(part, candidates.distinctBy { it.id }.sortedWith(
+                                    compareBy<VodItem> {
+                                        when {
+                                            it.providerId == item.providerId && it.categoryId == item.categoryId -> 0
+                                            it.providerId == item.providerId -> 1
+                                            else -> 2
+                                        }
+                                    }.thenBy { it.id }).firstOrNull())
+                            }
+                        }
+                        if (generation == collectionGeneration) collection.value = VodCollection(data.name ?: ref.name, cards)
+                    }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: java.io.IOException) { /* Retry on the next detail request. */ }
+        }
+    }
     val posterOverrides = MutableStateFlow<Map<Long, String>>(emptyMap())
     private val posterRequests = mutableMapOf<Long, kotlinx.coroutines.Job>()
     private val episodeThumbnailRequests = mutableSetOf<Pair<Long, String>>()
@@ -377,6 +477,142 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         else c.db.seriesDao().inCategory(categoryId, limit, sort).map { it.item() }
     }
 
+    val similarCatalogGeneration: StateFlow<Long> get() = c.search.version
+    private data class SimilarScoring(val year: Int?, val title: String?, val genre: String?, val director: String?, val cast: String?)
+    private fun VodDetail.scoring() = SimilarScoring(year, metadataTitle, genre?.takeIf(String::isNotBlank),
+        director?.takeIf(String::isNotBlank), cast?.takeIf(String::isNotBlank))
+    private data class SimilarCandidate(val movie: MovieCandidate, val title: Pair<String, Int?>,
+        val metadataTitle: Pair<String, Int?>?, val words: Set<String>, val genres: Set<String>,
+        val directors: Set<String>, val cast: Set<String>)
+    private data class SimilarRankKey(val title: Pair<String, Int?>, val genres: Set<String>,
+        val directors: Set<String>, val cast: Set<String>, val year: Int?)
+    private class SimilarCategory(val id: Long, val generation: Long, val rows: List<MovieCandidate>) {
+        var inputs: List<SimilarScoring?>? = null
+        var normalized: List<SimilarCandidate> = emptyList()
+        var rankKey: SimilarRankKey? = null
+        var ranked: List<SimilarCandidate> = emptyList()
+    }
+    // Bounded to the last category/ranking; serialize cancelled UI producers.
+    private val similarMutex = kotlinx.coroutines.sync.Mutex()
+    private var similarCategory: SimilarCategory? = null
+
+    /** Local recommendations only: never resolve provider or TMDB details for candidates. */
+    suspend fun similarMovies(item: VodItem, detail: VodDetail?, collection: VodCollection?): List<VodItem> = similarMutex.withLock {
+        val categoryId = item.categoryId ?: return@withLock emptyList()
+        if (item.kind != Kind.MOVIE) return@withLock emptyList()
+        // This cache is owned by the main thread. Only immutable snapshots cross dispatchers.
+        val cachedDetails = withContext(Dispatchers.Main.immediate) { providerDetails.toMap() }
+        val generation = c.search.version.value
+        val category = similarCategory?.takeIf { it.id == categoryId && it.generation == generation }
+            ?: SimilarCategory(categoryId, generation, withContext(Dispatchers.IO) {
+                // Preserve PLAYLIST order; never truncate before scoring.
+                c.db.movieDao().similarCandidates(categoryId)
+            }).also { similarCategory = it }
+        val candidates = category.rows
+        withContext(Dispatchers.Default) {
+            val punctuation = Regex("[^\\p{L}\\p{N}]+")
+            val combiningMarks = Regex("\\p{M}+")
+            val separators = Regex("[,;/|]+")
+            val genreSeparators = Regex("[,;/|&]+")
+            fun normalize(value: String): String = punctuation.replace(
+                java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
+                    .replace(combiningMarks, "").lowercase(java.util.Locale.ROOT), " ").trim()
+            fun title(value: String, year: Int?): Pair<String, Int?> {
+                val parsed = org.imdtv.iptvtv.data.metadata.metadataSearchTitle(value, year)
+                return normalize(parsed.title) to parsed.year?.takeIf { it > 0 }
+            }
+            fun names(value: String?, limit: Int = Int.MAX_VALUE): Set<String> =
+                value.orEmpty().split(separators).map(::normalize).filter(String::isNotBlank).take(limit).toSet()
+            fun genres(value: String?): Set<String> = value.orEmpty().split(genreSeparators)
+                .map(::normalize).filter(String::isNotBlank).toSet()
+            val stopWords = setOf("the", "a", "an", "and", "of", "in", "to", "der", "die", "das", "ein", "eine", "und", "von")
+            fun words(value: String): Set<String> = value.split(' ')
+                .filter { it.length > 1 && it !in stopWords }.toSet()
+            fun overlap(a: Set<String>, b: Set<String>): Double {
+                if (a.isEmpty() || b.isEmpty()) return 0.0
+                return a.intersect(b).size.toDouble() / a.union(b).size
+            }
+            fun present(value: String?): String? = value?.takeIf(String::isNotBlank)
+
+            val currentRow = candidates.firstOrNull { it.id == item.id }
+            val currentCache = cachedDetails[providerDetailKey(item)]
+            val currentTitle = title(detail?.metadataTitle ?: item.name, detail?.year ?: item.year)
+            val currentWords = words(currentTitle.first)
+            val currentGenres = genres(present(detail?.genre) ?: present(currentCache?.genre) ?: currentRow?.genre)
+            val currentDirectors = names(present(detail?.director) ?: present(currentCache?.director) ?: currentRow?.director)
+            val currentCast = names(present(detail?.cast) ?: present(currentCache?.cast) ?: currentRow?.cast, 5)
+            val currentYear = currentTitle.second ?: currentCache?.year ?: currentRow?.year
+
+            val excludedIds = collection?.cards.orEmpty().mapNotNull { it.item?.id }.toSet() + item.id
+            // Exact normalized title AND known year only; preserve sequel numbers and subtitles.
+            val excludedTitles = buildSet<Pair<String, Int>>() {
+                fun addTitle(value: String, year: Int?) {
+                    val key = title(value, year)
+                    key.second?.let { if (key.first.isNotBlank()) add(key.first to it) }
+                }
+                collection?.cards.orEmpty().forEach { card ->
+                    addTitle(card.part.title, card.part.year)
+                    card.part.originalTitle?.let { addTitle(it, card.part.year) }
+                    card.item?.let { addTitle(it.name, it.year ?: card.part.year) }
+                }
+            }
+            val inputs = candidates.map { cachedDetails[Triple(it.providerId, item.kind, it.remoteId)]?.scoring() }
+            if (category.inputs != inputs || category.normalized.size != candidates.size) {
+                category.normalized = candidates.mapIndexed { index, candidate ->
+                    ensureActive()
+                    val cached = inputs[index]
+                    val candidateYear = cached?.year ?: candidate.year
+                    val candidateTitle = title(candidate.name, candidateYear)
+                    val metadataTitle = cached?.title?.let { title(it, candidateYear) }
+                    SimilarCandidate(candidate, candidateTitle, metadataTitle,
+                        words(metadataTitle?.first ?: candidateTitle.first),
+                        genres(present(cached?.genre) ?: candidate.genre),
+                        names(present(cached?.director) ?: candidate.director),
+                        names(present(cached?.cast) ?: candidate.cast, 5))
+                }
+                category.inputs = inputs
+                category.rankKey = null
+            }
+            val key = SimilarRankKey(currentTitle, currentGenres, currentDirectors, currentCast, currentYear)
+            if (category.rankKey != key) {
+                val ranked = category.normalized.mapIndexed { index, candidate ->
+                ensureActive()
+                val candidateTitle = candidate.title
+                val candidateGenres = candidate.genres
+                val candidateDirectors = candidate.directors
+                val candidateCast = candidate.cast
+                val titleScore = if (currentTitle.first.isNotBlank() && currentTitle.first == candidateTitle.first) 1.0
+                    else overlap(currentWords, candidate.words)
+                val releaseYear = candidateTitle.second
+                val yearScore = if (currentYear != null && releaseYear != null)
+                    (10L - kotlin.math.abs(currentYear.toLong() - releaseYear.toLong())).coerceAtLeast(0L) / 2.0
+                    else 0.0
+                val score = 100.0 * overlap(currentGenres, candidateGenres) +
+                    (if (currentDirectors.intersect(candidateDirectors).isNotEmpty()) 90.0 else 0.0) +
+                    25.0 * currentCast.intersect(candidateCast).size.coerceAtMost(3) +
+                    40.0 * titleScore + yearScore
+                Triple(candidate, score, index)
+                }.sortedWith(compareByDescending<Triple<SimilarCandidate, Double, Int>> { it.second }.thenBy { it.third })
+                    .map { it.first }
+                ensureActive()
+                category.ranked = ranked
+                category.rankKey = key
+            }
+            // Apply collection exclusions to the complete ranking before the original limit.
+            category.ranked.asSequence().filter { candidate ->
+                candidate.movie.id !in excludedIds &&
+                    listOfNotNull(candidate.title, candidate.metadataTitle).none { (name, year) ->
+                        year != null && (name to year) in excludedTitles
+                    }
+            }.take(30).map { it.movie.item() }.toList().also { ensureActive() }
+        }
+    }
+
+    /** Hydrate only the selected card: candidate projections intentionally omit playback URLs. */
+    suspend fun selectedMovie(item: VodItem): VodItem? = withContext(Dispatchers.IO) {
+        c.db.movieDao().byIds(listOf(item.id)).firstOrNull()?.item()
+    }
+
     private suspend fun items(k: Kind, ids: List<Long>): List<VodItem> {
         if (ids.isEmpty()) return emptyList()
         val byId = if (k == Kind.MOVIE) c.db.movieDao().byIds(ids).associate { it.id to it.item() }
@@ -437,6 +673,9 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 .distinctUntilChanged(), metadataAppLanguage) { settings, language -> settings to language }
                 .distinctUntilChanged().collect {
                     detailRequests.invalidate()
+                    collectionGeneration++; collectionJob?.cancel(); collection.value = null
+                    knownMovieTmdbIds.clear()
+                    collectionIndex = null
                     episodeRequests.cancel(); episodeGeneration++; episodeJob?.cancel(); translatedEpisodes.clear(); episodeOrigins.clear()
                     // Cached provider data is the stable base for each language, never an old translation.
                     details.value = emptyMap()
@@ -446,6 +685,10 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun loadDetail(item: VodItem) {
+        if (lastDetailItem != item) {
+            detailRequests.invalidate()
+            collectionGeneration++; collectionJob?.cancel(); collection.value = null
+        }
         lastDetailItem = item
         refreshMetadataLanguage()
         detailRequests.load(item.id) { isCurrent ->
@@ -454,23 +697,36 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 val settings = c.settings.settings.first()
                 val appLanguage = metadataAppLanguage.value
                 val empty = VodDetail(null, null, null, null, null, null)
-                val result = ensureProviderDetail(item)
+                val (result, options) = coroutineScope {
+                    val providerDetail = async { ensureProviderDetail(item) }
+                    val metadataOptions = async {
+                        val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
+                            ?.takeIf { it.providerId == item.providerId && it.kind == item.kind }?.name
+                        org.imdtv.iptvtv.data.metadata.MetadataOptions(
+                            settings.tmdbEnabled, settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
+                            org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", appLanguage, categoryName),
+                            tvmaze = settings.tvmazeImages)
+                    }
+                    providerDetail.await() to metadataOptions.await()
+                }
                 val d = (result as? ProviderDetailResult.Ready)?.detail ?: providerDetails[providerDetailKey(item)] ?: empty
                 if (!isCurrent()) return@load
                 if (item.kind == Kind.SERIES && validImageUrl(item.poster) == null)
                     d.poster?.let { persistSeriesPoster(item, it, item.poster) }
                 details.value = details.value + (item.id to d)
                 try {
-                    val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
-                        ?.takeIf { it.providerId == item.providerId && it.kind == item.kind }?.name
-                    val options = org.imdtv.iptvtv.data.metadata.MetadataOptions(
-                        settings.tmdbEnabled, settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN },
-                        org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", appLanguage, categoryName),
-                        tvmaze = settings.tvmazeImages)
+                    var collectionReported = false
                     val enriched = c.metadata.enrichDetail(item.kind, item.name, item.year,
                         item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
                         covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = settings.autoTranslateDescriptions, detailYear = d.year, genre = d.genre, providerTmdbId = d.tmdbId,
                         detailTitle = d.metadataTitle,
+                        onCollection = { ref, tmdbId -> withContext(Dispatchers.Main.immediate) {
+                            if (!collectionReported && isCurrent() && currentAppLanguage() == appLanguage && lastDetailItem == item) {
+                                collectionReported = true
+                                tmdbId?.let { rememberMovieTmdbId(item, it) }
+                                loadCollection(item, ref, options)
+                            }
+                        } },
                         onPlot = { plot -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             if (isCurrent() && currentAppLanguage() == appLanguage)
                                 details.value = details.value + (item.id to (details.value[item.id] ?: d).copy(plot = plot))
@@ -479,6 +735,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         if (item.kind == Kind.SERIES && validImageUrl(item.poster) == null)
                             enriched.posterUrl?.let { persistSeriesPoster(item, it, item.poster) }
                         subtitleMetadata[item.id] = enriched
+                        if (item.kind == Kind.MOVIE) enriched.tmdbId?.let { rememberMovieTmdbId(item, it) }
+                        if (!collectionReported && lastDetailItem == item) loadCollection(item, enriched.collection, options)
                         episodeOrigins[item.id] = enriched.episodeDescriptions
                         details.value = details.value + (item.id to d.copy(plot = enriched.plot, poster = d.poster ?: enriched.posterUrl, episodes = enriched.episodes.map {
                             it.copy(plot = translatedEpisodes[item.id to it.remoteId] ?: it.plot)

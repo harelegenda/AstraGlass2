@@ -210,4 +210,6 @@
     <string name="vod_series_timers">Dizi zamanlayıcıları</string>
     <string name="vod_series_cancel_episode">Bu bölümü iptal et</string>
     <string name="vod_series_delete">Dizi zamanlayıcısını sil</string>
+    <string name="vod_collection">Film serisi</string>
+    <string name="vod_collection_unavailable">Oynatma listesinde yok</string>
 </resources>

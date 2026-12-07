@@ -210,4 +210,6 @@
     <string name="vod_series_timers">Timer delle serie</string>
     <string name="vod_series_cancel_episode">Annulla questo episodio</string>
     <string name="vod_series_delete">Elimina timer della serie</string>
+    <string name="vod_collection">Collezione</string>
+    <string name="vod_collection_unavailable">Non nella playlist</string>
 </resources>

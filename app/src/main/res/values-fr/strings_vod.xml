@@ -221,4 +221,6 @@
     <string name="vod_series_timers">Programmations de séries</string>
     <string name="vod_series_cancel_episode">Annuler cet épisode</string>
     <string name="vod_series_delete">Supprimer la programmation de la série</string>
+    <string name="vod_collection">Collection</string>
+    <string name="vod_collection_unavailable">Absent de la playlist</string>
 </resources>

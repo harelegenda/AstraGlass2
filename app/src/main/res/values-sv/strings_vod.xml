@@ -210,4 +210,6 @@
     <string name="vod_series_timers">Serietimers</string>
     <string name="vod_series_cancel_episode">Avbryt det här avsnittet</string>
     <string name="vod_series_delete">Ta bort serietimer</string>
+    <string name="vod_collection">Filmserie</string>
+    <string name="vod_collection_unavailable">Inte i spellistan</string>
 </resources>

@@ -221,4 +221,6 @@
     <string name="vod_series_timers">Kohëmatësit e serialeve</string>
     <string name="vod_series_cancel_episode">Anulo këtë episod</string>
     <string name="vod_series_delete">Fshi kohëmatësin e serialit</string>
+    <string name="vod_collection">Seri filmash</string>
+    <string name="vod_collection_unavailable">Nuk është në listë</string>
 </resources>
