@@ -79,6 +79,8 @@ import org.imdtv.iptvtv.ui.live.PreviewEdge
 import org.imdtv.iptvtv.ui.live.heroBadges
 import org.imdtv.iptvtv.ui.live.rememberGuideState
 import org.imdtv.iptvtv.ui.onLongOk
+import org.imdtv.iptvtv.ui.vod.VodCategoryActions
+import org.imdtv.iptvtv.ui.vod.VodCategoryOverlay
 import org.imdtv.iptvtv.ui.settings.SettingsGroup
 import org.imdtv.iptvtv.ui.vod.VodItem
 import org.imdtv.iptvtv.ui.vod.VodViewModel
@@ -136,11 +138,27 @@ fun XmbScreen(
     val previewingId by live.previewingId.collectAsState()
     val formats by live.player.formats.collectAsState()
     val cats by vod.themeCategories.collectAsState()
+    val categoryActions = remember { VodCategoryActions() }
+    val categoryMove by vod.categoryMove.collectAsState()
+    var categoryFocusId by remember { mutableStateOf<Long?>(null) }
     val gridCategory by vod.gridCategory.collectAsState()
     val grid by vod.grid.collectAsState()
     val details by vod.details.collectAsState()
     val x = live.xmb
     val inFolder = x.folder != null
+    LaunchedEffect(x.column, x.item, x.folder) {
+        if (x.column == XmbColumn.MOVIES || x.column == XmbColumn.SERIES) {
+            categoryFocusId = (if (x.folder != null) vod.gridCategory.value?.id else cats.getOrNull(x.item)?.category?.id)
+        } else categoryFocusId = null
+    }
+    // A reorder retains the category under the cursor by ID, including closed folders.
+    LaunchedEffect(cats.map { it.category.id }) {
+        val id = categoryFocusId
+        val state = live.xmb
+        if (id != null && state.folder == null && state.column in listOf(XmbColumn.MOVIES, XmbColumn.SERIES)) {
+            cats.indexOfFirst { it.category.id == id }.takeIf { it >= 0 }?.let { live.xmb = state.copy(item = it) }
+        }
+    }
 
     val uncategorised = stringResource(R.string.vod_uncategorised)
     val searchPlaceholder = stringResource(R.string.vod_xmb_search)
@@ -240,6 +258,7 @@ fun XmbScreen(
             .drawWithCache { val img = waveBitmap(this, size); onDrawBehind { drawImage(img) } }
             .focusRequester(focus).onFocusChanged { onFocused(it.hasFocus) }
             .onPreviewKeyEvent { e ->
+                if (categoryMove != null || categoryActions.menu != null) return@onPreviewKeyEvent false
                 if (e.type != KeyEventType.KeyDown || editing) return@onPreviewKeyEvent false
                 val count = if (inFolder) folderCount else items.size
                 when (e.key) {
@@ -257,7 +276,11 @@ fun XmbScreen(
                 val count = if (inFolder) folderCount else items.size
                 live.xmb = when { dx < 0 -> x.right(columns); dx > 0 -> x.left(columns); dy < 0 -> x.down(count); else -> x.up(count) }
             }
-            .onLongOk { (focusedChannel ?: searchHit as? ChannelEntity)?.let { guide.menu = GuideMenu.Channel(it) } }
+            .then(if (categoryMove == null && categoryActions.menu == null) Modifier.onLongOk {
+                if (!inFolder && x.column in listOf(XmbColumn.MOVIES, XmbColumn.SERIES))
+                    cats.getOrNull(x.item)?.category?.let(categoryActions::open)
+                else (focusedChannel ?: searchHit as? ChannelEntity)?.let { guide.menu = GuideMenu.Channel(it) }
+            } else Modifier)
             .clickable(remember { MutableInteractionSource() }, indication = null, onClick = click)
             .focusable(),
     ) {
@@ -375,6 +398,7 @@ fun XmbScreen(
                     })
         }
         GuideMenus(live, guide)
+        VodCategoryOverlay(vod, categoryActions) { runCatching { focus.requestFocus() } }
         recordingMenu?.let { r ->
             org.imdtv.iptvtv.recording.RecordingMenu(
                 r, all = true, onPlay = onPlayRecording, onDetails = { recordingDetails = it },

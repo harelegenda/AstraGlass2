@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +57,10 @@ import org.imdtv.iptvtv.ui.FocusBox
 import org.imdtv.iptvtv.ui.vod.Poster
 import org.imdtv.iptvtv.ui.vod.VodItem
 import org.imdtv.iptvtv.ui.vod.VodViewModel
+import org.imdtv.iptvtv.ui.vod.VodCategoryActions
+import org.imdtv.iptvtv.ui.vod.VodCategoryOverlay
+import org.imdtv.iptvtv.ui.onLongOk
+import kotlinx.coroutines.launch
 
 private val CARD_TEXT = Color(0xFF1A3A0E)
 
@@ -66,6 +71,10 @@ fun XcubeVod(vm: VodViewModel, card: XcubeCard, onOpen: (VodItem) -> Unit, onUse
     val others by vm.otherPlaylists.collectAsState()
     val expanded by vm.expandedPlaylists.collectAsState()
     val cats by vm.themeCategories.collectAsState()
+    val categoryActions = remember { VodCategoryActions() }
+    val categoryList = rememberLazyListState()
+    val categoryFocus = remember { mutableMapOf<Long, FocusRequester>() }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val selected by vm.gridCategory.collectAsState()
     val grid by vm.grid.collectAsState()
     val focused by vm.focused.collectAsState()
@@ -90,6 +99,7 @@ fun XcubeVod(vm: VodViewModel, card: XcubeCard, onOpen: (VodItem) -> Unit, onUse
         if (restoreId != null && grid.any { it.id == restoreId }) { withFrameNanos { }; runCatching { restore.requestFocus() } }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().height(204.dp), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -126,9 +136,11 @@ fun XcubeVod(vm: VodViewModel, card: XcubeCard, onOpen: (VodItem) -> Unit, onUse
             // Right with an empty grid (empty category, no matches) has nothing to land on: stay, don't switch blade.
             LazyColumn(Modifier.width(300.dp).fillMaxSize().onPreviewKeyEvent { e ->
                 e.key == Key.DirectionRight && shown.isEmpty()
-            }) {
+            }, state = categoryList) {
                 items(cats, key = { it.category.id }) { c ->
-                    FocusBox(onClick = {}, onFocused = { if (selected?.id != c.category.id) vm.gridCategory.value = c.category }) { f ->
+                    FocusBox(onClick = {}, modifier = Modifier.focusRequester(categoryFocus.getOrPut(c.category.id) { FocusRequester() })
+                        .onLongOk { categoryActions.open(c.category) },
+                        onFocused = { if (selected?.id != c.category.id) vm.gridCategory.value = c.category }) { f ->
                         Row(Modifier.fillMaxWidth().background(if (f) Color(0xFFE8F5D8) else Color.Transparent, RoundedCornerShape(6.dp))
                             .drawBehind { drawRect(Color(0x40FFFFFF), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) }
                             .padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -140,7 +152,11 @@ fun XcubeVod(vm: VodViewModel, card: XcubeCard, onOpen: (VodItem) -> Unit, onUse
                 }
                 // Other playlists switch on OK only: these rows don't select on focus like the ones above.
                 otherPlaylistItems(others, expanded, { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
-                    { c -> if (vm.openOther(c)) onUsePlaylist(c) }) { title, trailing, header, nested, onClick ->
+                    { c -> if (vm.openOther(c)) onUsePlaylist(c) }, wrap = { key ->
+                        val cat = others.flatMap { it.categories }.firstOrNull { "o${it.first.id}" == key }?.first
+                        if (cat != null) Modifier.focusRequester(categoryFocus.getOrPut(cat.id) { FocusRequester() })
+                            .onLongOk { categoryActions.open(cat) } else Modifier
+                    }) { title, trailing, header, nested, onClick ->
                     SectionRowBox(title, trailing, header, nested, onClick, Color(0xFFE8F5D8), CARD_TEXT)
                 }
             }
@@ -153,5 +169,16 @@ fun XcubeVod(vm: VodViewModel, card: XcubeCard, onOpen: (VodItem) -> Unit, onUse
                 }
             }
         }
+    }
+    VodCategoryOverlay(vm, categoryActions) {
+        val id = categoryActions.origin?.id
+        val keys = cats.map { "v${it.category.id}" } + org.imdtv.iptvtv.ui.live.otherPlaylistKeys(others, expanded)
+        val index = keys.indexOfFirst { it == "v$id" || it == "o$id" }
+        if (index >= 0) scope.launch {
+            categoryList.scrollToItem(index)
+            withFrameNanos { }
+            runCatching { categoryFocus[id]?.requestFocus() }
+        }
+    }
     }
 }

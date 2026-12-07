@@ -3,6 +3,8 @@
 import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.R
 
+import androidx.room.withTransaction
+import kotlinx.coroutines.sync.withLock
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -673,6 +675,77 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         if (!url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY)) return emptyList()
         val p = providerOf(item) ?: provider.value ?: return emptyList()
         return runCatching { (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.streams(url) }.getOrNull().orEmpty()
+    }
+
+    data class CategoryMove(val category: CategoryEntity, val from: Int, val activeProviderId: Long?, val tab: Kind)
+    private val categoryMoveLock = kotlinx.coroutines.sync.Mutex()
+    private val _categoryMove = MutableStateFlow<CategoryMove?>(null)
+    val categoryMove: StateFlow<CategoryMove?> = _categoryMove
+    private var categoryMoveGeneration = 0L
+
+    private suspend fun visibleCategoryOrder(cat: CategoryEntity): Pair<List<CategoryEntity>, List<CategoryEntity>> {
+        val counts = (if (cat.kind == Kind.MOVIE) c.db.movieDao().observeCounts(cat.providerId)
+            else c.db.seriesDao().observeCounts(cat.providerId)).first().filter { it.n > 0 }.map { it.categoryId }.toSet()
+        val all = c.db.categoryDao().all(cat.providerId, cat.kind)
+        return all to all.filter { !it.hidden && it.id in counts }
+    }
+
+    fun beginCategoryMove(cat: CategoryEntity): kotlinx.coroutines.Job {
+        val activeId = provider.value?.id
+        val tab = kind.value
+        val generation = ++categoryMoveGeneration
+        return viewModelScope.launch {
+            categoryMoveLock.withLock {
+                if (cat.id <= 0 || cat.kind != tab || cat.kind == Kind.LIVE ||
+                    activeId != provider.value?.id || tab != kind.value || generation != categoryMoveGeneration) return@withLock
+                c.db.withTransaction {
+                    val visible = visibleCategoryOrder(cat).second
+                    val from = visible.indexOfFirst { it.id == cat.id }
+                    if (from >= 0 && visible.size > 1 && activeId == provider.value?.id && tab == kind.value && generation == categoryMoveGeneration)
+                        _categoryMove.value = CategoryMove(cat, from, activeId, tab)
+                }
+            }
+        }
+    }
+
+    /** Each queued key resolves fresh visible order, then translates to the full DB offset. */
+    fun moveCategory(category: CategoryEntity, delta: Int): kotlinx.coroutines.Job {
+        val queuedMove = _categoryMove.value
+        val queuedProvider = provider.value?.id
+        val queuedKind = kind.value
+        return viewModelScope.launch {
+            categoryMoveLock.withLock {
+                if (queuedProvider != provider.value?.id || queuedKind != kind.value ||
+                    (queuedMove != null && queuedMove !== _categoryMove.value)) return@withLock
+                if (category.id <= 0 || category.kind == Kind.LIVE || category.kind != kind.value) return@withLock
+                val move = _categoryMove.value
+                if (move != null && (move.category.id != category.id || move.activeProviderId != provider.value?.id || move.tab != kind.value)) return@withLock
+                c.db.withTransaction { moveCategoryLocked(category, delta) }
+            }
+        }
+    }
+
+    private suspend fun moveCategoryLocked(cat: CategoryEntity, delta: Int, restoreTo: Int? = null) {
+        val (all, visible) = visibleCategoryOrder(cat)
+        val from = visible.indexOfFirst { it.id == cat.id }
+        if (from < 0) return
+        val target = visible[(restoreTo ?: (from + delta)).coerceIn(0, visible.lastIndex)]
+        org.imdtv.iptvtv.data.repo.CategoryRepository(c.db).move(cat.providerId, cat.kind, cat.id,
+            all.indexOfFirst { it.id == target.id } - all.indexOfFirst { it.id == cat.id })
+    }
+
+    /** Runs after preceding keys; Back restores from fresh DB order rather than a stale UI index. */
+    fun endCategoryMove(cancel: Boolean): kotlinx.coroutines.Job {
+        categoryMoveGeneration++ // also invalidates a start still reading its initial DB position
+        val move = _categoryMove.value
+        return viewModelScope.launch {
+            categoryMoveLock.withLock {
+                if (move == null || move !== _categoryMove.value) return@withLock
+                try {
+                    if (cancel) c.db.withTransaction { moveCategoryLocked(move.category, 0, move.from) }
+                } finally { _categoryMove.value = null }
+            }
+        }
     }
 
     val parentalOn: StateFlow<Boolean> = c.settings.settings.map { it.parentalOn }.stateIn(viewModelScope, SharingStarted.Eagerly, false)

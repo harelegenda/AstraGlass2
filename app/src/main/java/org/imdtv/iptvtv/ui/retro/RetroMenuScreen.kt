@@ -60,6 +60,9 @@ import org.imdtv.iptvtv.ui.live.LiveViewModel
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 import org.imdtv.iptvtv.ui.theme.ThemeColors
 import org.imdtv.iptvtv.ui.vod.VodViewModel
+import org.imdtv.iptvtv.ui.vod.VodCategoryActions
+import org.imdtv.iptvtv.ui.vod.VodCategoryOverlay
+import org.imdtv.iptvtv.ui.onLongOk
 
 private val RETRO_TABS = listOf(Tab.SEARCH to R.string.vod_retro_tab_search, Tab.LIVE to R.string.vod_retro_tab_guide, Tab.MOVIES to R.string.vod_retro_tab_movies,
     Tab.SERIES to R.string.vod_retro_tab_series, Tab.RECORDINGS to R.string.vod_retro_tab_recordings, Tab.SETTINGS to R.string.vod_retro_tab_settings)
@@ -86,6 +89,9 @@ fun RetroMenuScreen(
     val uncategorised = stringResource(R.string.vod_uncategorised)
     val rail by live.rail.collectAsState()
     val cats by vod.themeCategories.collectAsState()
+    val categoryActions = remember { VodCategoryActions() }
+    val categoryMove by vod.categoryMove.collectAsState()
+    var categoryFocusId by remember(tab) { mutableStateOf<Long?>(null) }
     val entry by live.entry.collectAsState()
     val others by (if (tab == Tab.LIVE) live.otherPlaylists else vod.otherPlaylists).collectAsState()
     val expandedFlow = if (tab == Tab.LIVE) live.expandedPlaylists else vod.expandedPlaylists
@@ -109,6 +115,11 @@ fun RetroMenuScreen(
         page = i / RETRO_PAGE; focusRow = i % RETRO_PAGE; refocus++
     }
     val pg = retroPage(all, page.coerceAtLeast(0))
+    LaunchedEffect(all.map { (it.vod ?: it.other)?.id }) {
+        val id = categoryFocusId ?: return@LaunchedEffect
+        val index = all.indexOfFirst { (it.vod ?: it.other)?.id == id }
+        if (index >= 0) { page = index / RETRO_PAGE; focusRow = index % RETRO_PAGE; if (categoryMove == null) refocus++ }
+    }
     val bars = remember { List(RETRO_PAGE + 2) { FocusRequester() } }
     LaunchedEffect(refocus) {
         if (refocus == 0) return@LaunchedEffect
@@ -152,7 +163,9 @@ fun RetroMenuScreen(
         }
         if (tab != Tab.SEARCH && tab != Tab.RECORDINGS) Column(Modifier.align(Alignment.TopCenter).padding(top = 120.dp).width(520.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             pg.items.forEachIndexed { i, b ->
-                RetroBar("${i + 1}", b.title.uppercase(), bars[i], colors) {
+                RetroBar("${i + 1}", b.title.uppercase(), bars[i], colors,
+                    modifier = Modifier.onFocusChanged { if (it.hasFocus) categoryFocusId = (b.vod ?: b.other)?.id }
+                        .then(if (tab == Tab.MOVIES || tab == Tab.SERIES) Modifier.onLongOk { (b.vod ?: b.other)?.let(categoryActions::open) } else Modifier)) {
                     b.live?.let(onLiveCategory); b.vod?.let(onVodCategory)
                     b.toggle?.let { id -> expandedFlow.value = expandedFlow.value.toggled(id) }
                     b.other?.let { c ->
@@ -167,12 +180,13 @@ fun RetroMenuScreen(
             if (pg.hasMore) RetroBar("0", stringResource(R.string.vod_retro_more), bars[RETRO_PAGE], colors) { turn(pg.page + 1) }
             if (pg.hasBack) RetroBar("", stringResource(R.string.vod_retro_back), bars[RETRO_PAGE + 1], colors) { turn(pg.page - 1) }
         }
+        VodCategoryOverlay(vod, categoryActions) { refocus++ }
     }
 }
 
 @Composable
-private fun RetroBar(number: String, title: String, focus: FocusRequester, colors: ThemeColors, onClick: () -> Unit) {
-    FocusBox(onClick = onClick, modifier = Modifier.focusRequester(focus)) { f ->
+private fun RetroBar(number: String, title: String, focus: FocusRequester, colors: ThemeColors, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FocusBox(onClick = onClick, modifier = modifier.focusRequester(focus)) { f ->
         Row(Modifier.height(27.dp)) {
             Box(Modifier.width(44.dp).fillMaxHeight().background(if (f) colors.focus else colors.panel), contentAlignment = Alignment.Center) {
                 Text(number, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = if (f) colors.onFocus else colors.muted)
