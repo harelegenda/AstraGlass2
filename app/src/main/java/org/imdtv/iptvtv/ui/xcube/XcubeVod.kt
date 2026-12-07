@@ -65,7 +65,7 @@ private val CARD_TEXT = Color(0xFF1A3A0E)
 fun XcubeVod(vm: VodViewModel, card: XcubeCard, onOpen: (VodItem) -> Unit, onUsePlaylist: (org.imdtv.iptvtv.data.db.CategoryEntity) -> Unit = {}) {
     val others by vm.otherPlaylists.collectAsState()
     val expanded by vm.expandedPlaylists.collectAsState()
-    val cats by vm.categories.collectAsState()
+    val cats by vm.themeCategories.collectAsState()
     val selected by vm.gridCategory.collectAsState()
     val grid by vm.grid.collectAsState()
     val focused by vm.focused.collectAsState()

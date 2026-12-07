@@ -97,7 +97,7 @@ fun LiveOverlay(
     onGuide: () -> Unit,
     onPick: (ChannelEntity) -> Unit,
     onTimeshift: () -> Unit,
-    onMenuOpen: (Boolean) -> Unit = {},
+    onAutoHidePaused: (Boolean) -> Unit = {},
     infoReadMode: Boolean = false,
     onMultiWatch: ((ChannelEntity) -> Unit)? = null,
 ) {
@@ -141,6 +141,35 @@ fun LiveOverlay(
         showTimeshift -> timeshiftActionFocus
         else -> settingsFocus
     }
+    val recentActionFocus = remember { FocusRequester() }
+    val multiWatchFocus = remember { FocusRequester() }
+    var recentOrigin by remember { mutableStateOf<FocusRequester?>(null) }
+    val recentRowVisible = recentOrigin != null && recents.isNotEmpty() && !infoReadMode
+    fun collapseRecents() {
+        val target = when (recentOrigin) {
+            restartFocus -> restartFocus.takeIf { showRestart }
+            timeshiftActionFocus -> timeshiftActionFocus.takeIf { showTimeshift }
+            liveSportsFocus -> liveSportsFocus.takeIf { liveSports.loaded }
+            recentActionFocus -> recentActionFocus.takeIf { recents.isNotEmpty() }
+            else -> recentOrigin
+        } ?: settingsFocus
+        recentOrigin = null
+        if (!runCatching { target.requestFocus() }.getOrDefault(false))
+            runCatching { settingsFocus.requestFocus() }
+    }
+    fun Modifier.recentAction(requester: FocusRequester) = focusRequester(requester).onPreviewKeyEvent { event ->
+        if (event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown && recents.isNotEmpty()) {
+            recentOrigin = requester
+            true
+        } else false
+    }
+    BackHandler(enabled = recentRowVisible) { collapseRecents() }
+    LaunchedEffect(recentRowVisible) {
+        if (recentRowVisible) {
+            withFrameNanos { }
+            firstRecentFocus.requestFocus()
+        } else if (recentOrigin != null) collapseRecents()
+    }
     val infoCardFocus = remember { FocusRequester() }
     val descriptionScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -154,14 +183,14 @@ fun LiveOverlay(
         androidx.compose.ui.unit.IntOffset(
             settingsPosition?.x ?: anchorX.roundToPx(),
             settingsPosition?.let { it.y - overlayHeightPx - 8.dp.roundToPx() }
-                ?: -(ROW_BOTTOM + ACTION_HEIGHT + (if (recents.isNotEmpty()) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 8.dp).roundToPx(),
+                ?: -(ROW_BOTTOM + ACTION_HEIGHT + (if (recentRowVisible) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 8.dp).roundToPx(),
         )
     }
     androidx.compose.runtime.CompositionLocalProvider(org.imdtv.iptvtv.ui.LocalMenuAnchor provides anchor) { GuideMenus(vm, menus) }
     // Keys in a menu (a dialog) don't reach the full-screen timer: hold the overlay open while one shows.
     val menuOpen = menus.menu != null
-    LaunchedEffect(menuOpen) { onMenuOpen(menuOpen) }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onMenuOpen(false) } }
+    LaunchedEffect(menuOpen, recentRowVisible) { onAutoHidePaused(menuOpen || recentRowVisible) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onAutoHidePaused(false) } }
     LaunchedEffect(showRestart, showTimeshift, infoReadMode) {
         if (initialFocusSet || infoReadMode) return@LaunchedEffect
         withFrameNanos { }
@@ -256,7 +285,7 @@ fun LiveOverlay(
             }
         }
         if (!infoReadMode && !plus) Box(Modifier.align(Alignment.BottomStart)
-            .padding(bottom = ROW_BOTTOM + ACTION_HEIGHT + (if (recents.isNotEmpty()) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 14.dp)
+            .padding(bottom = ROW_BOTTOM + ACTION_HEIGHT + (if (recentRowVisible) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 14.dp)
             .fillMaxWidth().height(2.dp).background(Color(0x33FFFFFF))) {
             if (progress != null) Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(Color.White))
         }
@@ -275,8 +304,7 @@ fun LiveOverlay(
                         OverlayActionPill(
                             label = stringResource(R.string.live_overlay_restart),
                             icon = Icons.Rounded.Replay,
-                            modifier = Modifier.focusRequester(restartFocus)
-                                .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                            modifier = Modifier.recentAction(restartFocus),
                             onClick = { restartProgramme?.let { vm.playCatchUp(ch, it) } },
                         )
                     }
@@ -286,8 +314,7 @@ fun LiveOverlay(
                         OverlayActionPill(
                             label = stringResource(R.string.ts_button),
                             icon = Icons.Rounded.History,
-                            modifier = Modifier.focusRequester(timeshiftActionFocus)
-                                .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                            modifier = Modifier.recentAction(timeshiftActionFocus),
                             onClick = onTimeshift,
                         )
                     }
@@ -299,16 +326,25 @@ fun LiveOverlay(
                         modifier = Modifier.onGloballyPositioned {
                             val position = it.positionInRoot()
                             settingsButtonPosition = androidx.compose.ui.unit.IntOffset(position.x.toInt(), position.y.toInt())
-                        }.focusRequester(settingsFocus)
-                            .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                        }.recentAction(settingsFocus),
                         onClick = settingsMenu,
                     )
+                }
+                if (recents.isNotEmpty()) {
+                    item(key = "recent") {
+                        OverlayActionPill(
+                            label = stringResource(R.string.live_overlay_recent),
+                            icon = Icons.Rounded.History,
+                            modifier = Modifier.width(122.dp).recentAction(recentActionFocus),
+                            onClick = { recentOrigin = recentActionFocus },
+                        )
+                    }
                 }
                 item(key = "multi-watch") {
                     OverlayActionPill(
                         label = "Multiview",
                         icon = Icons.Rounded.Add,
-                        modifier = Modifier.focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                        modifier = Modifier.recentAction(multiWatchFocus),
                         onClick = { onMultiWatch?.invoke(ch) },
                     )
                 }
@@ -317,21 +353,25 @@ fun LiveOverlay(
                         OverlayActionPill(
                             label = stringResource(R.string.sports_live_games_now),
                             icon = Icons.Rounded.SportsSoccer,
-                            modifier = Modifier.focusRequester(liveSportsFocus)
-                                .focusProperties { if (recents.isNotEmpty()) down = firstRecentFocus },
+                            modifier = Modifier.recentAction(liveSportsFocus),
                             onClick = { quickSwitcherOpen = true },
                         )
                     }
                 }
             }
-            if (recents.isNotEmpty()) {
+            if (recentRowVisible) {
                 LazyRow(
                     Modifier.fillMaxWidth().height(ROW_HEIGHT),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    itemsIndexed(recents, key = { _, recent -> recent.id }) { index, r ->
+                    itemsIndexed(recents.take(8), key = { _, recent -> recent.id }) { index, r ->
                         val rp = recentProgs[r.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
-                        val focusModifier = Modifier.focusProperties { up = initialActionFocus }
+                        val focusModifier = Modifier.onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp) {
+                                collapseRecents()
+                                true
+                            } else false
+                        }
                         OverlayCard(
                             onClick = { onPick(r) },
                             modifier = (if (index == 0) Modifier.focusRequester(firstRecentFocus) else Modifier)

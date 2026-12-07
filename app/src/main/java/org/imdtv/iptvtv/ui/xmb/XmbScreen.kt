@@ -135,7 +135,8 @@ fun XmbScreen(
     val logoSource by live.logoSource.collectAsState()
     val previewingId by live.previewingId.collectAsState()
     val formats by live.player.formats.collectAsState()
-    val cats by vod.categories.collectAsState()
+    val cats by vod.themeCategories.collectAsState()
+    val gridCategory by vod.gridCategory.collectAsState()
     val grid by vod.grid.collectAsState()
     val details by vod.details.collectAsState()
     val x = live.xmb
@@ -177,7 +178,15 @@ fun XmbScreen(
         if (x.column != XmbColumn.LIVE) live.player.stop()
     }
     // Lists that shrank (hidden channels, a sync) never leave focus on nothing; a gone folder closes.
-    LaunchedEffect(items.size, folderCount) { if (items.isNotEmpty()) live.xmb = live.xmb.clamp(items.size, folderCount) }
+    LaunchedEffect(items, folderCount, gridCategory) {
+        val state = live.xmb
+        if (state.folder != null && state.column in listOf(XmbColumn.MOVIES, XmbColumn.SERIES)) {
+            // Adding the first listed title or removing the last one shifts the category indices.
+            val index = cats.indexOfFirst { it.category.id == gridCategory?.id }
+            live.xmb = if (index < 0) state.copy(folder = null).clamp(items.size, 0)
+                else state.copy(item = index, folder = index).clamp(items.size, folderCount)
+        } else if (items.isNotEmpty()) live.xmb = state.clamp(items.size, folderCount)
+    }
     // App reopened (issue #8): start in the playing channel's folder on that channel, not at the top of the column.
     LaunchedEffect(rail, channels) {
         if (live.xmbRestored) return@LaunchedEffect

@@ -198,4 +198,7 @@
     <string name="vod_search_on_now">Teraz</string>
     <string name="vod_stremio_no_stream">Brak strumienia do odtworzenia: dodatki tego tytułu oferują tylko torrenty albo nic</string>
     <string name="vod_external_none">Żadna aplikacja na tym urządzeniu nie może tego odtworzyć</string>
+    <string name="vod_watchlist">Moja lista</string>
+    <string name="vod_add_watchlist">Dodaj do mojej listy</string>
+    <string name="vod_in_watchlist">Na mojej liście</string>
 </resources>

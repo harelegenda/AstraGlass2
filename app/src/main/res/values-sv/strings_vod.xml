@@ -204,4 +204,7 @@
     <string name="vod_search_on_now">Sänds nu</string>
     <string name="vod_stremio_no_stream">Ingen uppspelningsbar ström: tilläggen för den här titeln erbjuder bara torrents, eller ingenting</string>
     <string name="vod_external_none">Ingen app på enheten kan spela detta</string>
+    <string name="vod_watchlist">Min lista</string>
+    <string name="vod_add_watchlist">Lägg till i min lista</string>
+    <string name="vod_in_watchlist">I min lista</string>
 </resources>

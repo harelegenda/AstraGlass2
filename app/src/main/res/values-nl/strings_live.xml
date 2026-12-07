@@ -148,4 +148,5 @@
     <string name="multi_layout_pip">Indeling: beeld in beeld</string>
     <string name="multi_layout_grid">Indeling: tegels</string>
     <string name="multi_make_main">Als hoofdbeeld</string>
+    <string name="live_overlay_recent">Recente zenders</string>
 </resources>

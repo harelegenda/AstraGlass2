@@ -475,6 +475,32 @@ abstract class ProgressDao {
 }
 
 @Dao
+interface VodWatchlistDao {
+    @Upsert suspend fun add(entry: VodWatchlistEntity)
+    @Query("DELETE FROM vod_watchlist WHERE providerId = :providerId AND kind = :kind AND remoteId = :remoteId")
+    suspend fun remove(providerId: Long, kind: Kind, remoteId: String)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM vod_watchlist WHERE providerId = :providerId AND kind = :kind AND remoteId = :remoteId)")
+    fun contains(providerId: Long, kind: Kind, remoteId: String): Flow<Boolean>
+
+    @Query("""SELECT v.* FROM vod_watchlist w
+        JOIN movie v ON v.providerId = w.providerId AND v.remoteId = w.remoteId
+        JOIN provider p ON p.id = w.providerId
+        WHERE w.kind = 'MOVIE' AND (p.id = :active OR p.enabled = 1)
+          AND instr(',' || p.contentOff || ',', ',MOVIE,') = 0
+        ORDER BY w.addedAt DESC, w.providerId, w.remoteId""")
+    fun observeMovie(active: Long): Flow<List<MovieEntity>>
+
+    @Query("""SELECT v.* FROM vod_watchlist w
+        JOIN series v ON v.providerId = w.providerId AND v.remoteId = w.remoteId
+        JOIN provider p ON p.id = w.providerId
+        WHERE w.kind = 'SERIES' AND (p.id = :active OR p.enabled = 1)
+          AND instr(',' || p.contentOff || ',', ',SERIES,') = 0
+        ORDER BY w.addedAt DESC, w.providerId, w.remoteId""")
+    fun observeSeries(active: Long): Flow<List<SeriesEntity>>
+}
+
+@Dao
 abstract class FavouriteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun add(f: FavouriteEntity)
     @Query("DELETE FROM favourite WHERE providerId = :providerId") abstract suspend fun deleteForProvider(providerId: Long)

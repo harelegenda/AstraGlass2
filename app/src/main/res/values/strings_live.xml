@@ -164,4 +164,5 @@
     <string name="multi_layout_pip">Layout: picture in picture</string>
     <string name="multi_layout_grid">Layout: tiles</string>
     <string name="multi_make_main">Make main picture</string>
+    <string name="live_overlay_recent">Recent</string>
 </resources>

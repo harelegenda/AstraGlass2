@@ -148,4 +148,5 @@
     <string name="multi_layout_pip">Paraqitja: figurë në figurë</string>
     <string name="multi_layout_grid">Paraqitja: pllaka</string>
     <string name="multi_make_main">Bëje pamjen kryesore</string>
+    <string name="live_overlay_recent">Kanalet e fundit</string>
 </resources>

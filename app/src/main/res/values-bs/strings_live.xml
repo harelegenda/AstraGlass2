@@ -164,4 +164,5 @@
     <string name="multi_layout_pip">Raspored: slika u slici</string>
     <string name="multi_layout_grid">Raspored: pločice</string>
     <string name="multi_make_main">Postavi kao glavnu sliku</string>
+    <string name="live_overlay_recent">Nedavni kanali</string>
 </resources>

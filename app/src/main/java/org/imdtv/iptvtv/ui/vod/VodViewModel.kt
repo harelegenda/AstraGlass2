@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.imdtv.iptvtv.IptvApp
 import org.imdtv.iptvtv.data.db.CategoryEntity
+import org.imdtv.iptvtv.data.db.VodWatchlistEntity
 import org.imdtv.iptvtv.data.db.FavouriteEntity
 import org.imdtv.iptvtv.data.db.MovieEntity
 import org.imdtv.iptvtv.data.db.ProgressEntity
@@ -153,6 +154,29 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    private val watchlistDao = c.db.vodWatchlistDao()
+    val watchlist = combine(providerId, kind) { p, k -> p to k }
+        .flatMapLatest { (p, k) ->
+            if (k == Kind.MOVIE) watchlistDao.observeMovie(p).map { movies -> movies.map { it.item() } }
+            else watchlistDao.observeSeries(p).map { series -> series.map { it.item() } }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val themeCategories = combine(categories, watchlist, providerId, kind) { cats, listed, p, k ->
+        val count = listed.count { it.kind == k }
+        if (count == 0) cats else listOf(
+            RailCategory(CategoryEntity(WATCHLIST_ID, p, k, "", app.getString(R.string.vod_watchlist)), count)
+        ) + cats
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun watchlistStatus(item: VodItem) = watchlistDao.contains(item.providerId, item.kind, item.remoteId)
+
+    fun setWatchlisted(item: VodItem, listed: Boolean) {
+        viewModelScope.launch {
+            if (listed) watchlistDao.add(VodWatchlistEntity(item.providerId, item.kind, item.remoteId, System.currentTimeMillis()))
+            else watchlistDao.remove(item.providerId, item.kind, item.remoteId)
+        }
+    }
+
     val favourites: StateFlow<List<VodItem>> = combine(providerId, kind) { p, k -> p to k }
         .flatMapLatest { (p, k) -> c.db.favouriteDao().observeShown(p, k) }
         .mapLatest { favs -> items(kind.value, favs.map(FavouriteEntity::itemId)) }
@@ -185,17 +209,28 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         return false
     }
     val grid: StateFlow<List<VodItem>> = gridCategory
-        .flatMapLatest { cat -> if (cat?.id == CONTINUE_ID) continueWatching else kotlinx.coroutines.flow.flow { emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: emptyList()) } }
+        .flatMapLatest { cat -> when (cat?.id) {
+            WATCHLIST_ID -> watchlist
+            CONTINUE_ID -> continueWatching
+            else -> kotlinx.coroutines.flow.flow { emit(cat?.let { inCategory(it.id, GRID_LIMIT) } ?: emptyList()) }
+        } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /** The in-category search bar's text; [matches] null = no query, show the normal rows/grid. */
     val query = MutableStateFlow("")
     private val searchScope = combine(kind, gridCategory) { k, g -> k to g?.id }
-    val matches: StateFlow<List<VodItem>?> = vodMatches(query, searchScope, c.search.version) { k, cat, q ->
-        val p = provider.value ?: return@vodMatches emptyList()
-        // All searches every playlist in use (this one's matches first); a category, only its own playlist.
-        if (cat == null) inUse(k).flatMap { c.search.inCategory(it, k, null, q) }
-        else c.search.inCategory(gridCategory.value?.takeIf { it.id == cat }?.providerId ?: p.id, k, cat.takeIf { it != CONTINUE_ID }, q)
+    val matches: StateFlow<List<VodItem>?> = searchScope.flatMapLatest { scope ->
+        if (scope.second == WATCHLIST_ID) combine(query, watchlist) { q, listed ->
+            val words = org.imdtv.iptvtv.data.search.queryWords(q)
+            if (words.isEmpty()) null else listed.filter {
+                it.kind == scope.first && org.imdtv.iptvtv.data.search.matchesAll(org.imdtv.iptvtv.data.search.foldForSearch(it.name), words)
+            }
+        } else vodMatches(query, flowOf(scope), c.search.version) { k, cat, q ->
+            val p = provider.value ?: return@vodMatches emptyList()
+            // All searches every playlist in use (this one's matches first); a category, only its own playlist.
+            if (cat == null) inUse(k).flatMap { c.search.inCategory(it, k, null, q) }
+            else c.search.inCategory(gridCategory.value?.takeIf { it.id == cat }?.providerId ?: p.id, k, cat.takeIf { it != CONTINUE_ID }, q)
+        }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private suspend fun inUse(k: Kind): List<Long> = provider.value?.id?.let { c.providerRepository.inUse(it, k) } ?: emptyList()
@@ -316,7 +351,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { clearQueryOnScopeChange(searchScope, query) }
         // Leave a grid whose category vanished or belongs to a previously active provider.
         viewModelScope.launch {
-            categories.collect { list ->
+            themeCategories.collect { list ->
                 pendingGrid?.let { p -> list.find { it.category.id == p.id }?.let { gridCategory.value = it.category; pendingGrid = null } }
                 // shortcut: a media server's grid (openOther) stays open even if that server is removed meanwhile; check otherPlaylists if that bites.
                 gridCategory.value?.let { g -> if (g.id != serverGrid && list.none { it.category.id == g.id }) gridCategory.value = null }
@@ -682,6 +717,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         const val ROW_LIMIT = 30
         const val GRID_LIMIT = 600
         /** The Continue watching pseudo-category (not a row in the category table). */
+        private const val WATCHLIST_ID = -3L
         const val CONTINUE_ID = -2L
     }
 }

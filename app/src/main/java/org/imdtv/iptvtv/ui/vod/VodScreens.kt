@@ -23,12 +23,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -166,6 +167,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
     val kind by vm.kind.collectAsState()
     val cats by vm.categories.collectAsState()
     val favs by vm.favourites.collectAsState()
+    val watchlist by vm.watchlist.collectAsState()
     val gridCat by vm.gridCategory.collectAsState()
     val grid by vm.grid.collectAsState()
     val focused by vm.focused.collectAsState()
@@ -188,8 +190,13 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
     val coordinator = remember { VodFocusCoordinator() }
     DisposableEffect(coordinator) { onDispose { coordinator.cancel() } }
     var activeRow by remember(kind, gridCat?.id) { mutableStateOf<Any?>(returning?.row) }
+    val leadingRows = buildList {
+        if (watchlist.isNotEmpty() && watchlist.first().kind == kind)
+            add(Triple("watchlist", R.string.vod_watchlist, watchlist))
+        if (favs.isNotEmpty()) add(Triple("fav", R.string.vod_favourites_row, favs))
+    }
     val visibleKeys by rememberUpdatedState(buildList<Any> {
-        if (favs.isNotEmpty()) add("fav")
+        leadingRows.forEach { add(it.first) }
         cats.forEach { add(VodViewModel.rowId(it.category)) }
         others.forEach { o -> o.categories.forEach { add(VodViewModel.rowId(it.first)) } }
     })
@@ -217,7 +224,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             rowsState.firstVisibleItemScrollOffset, sideIndex, sideOffset)
         if (other) pickOther(cat, origin) else pickCategory(cat, origin)
     }
-    fun enterRow(key: Any, index: Int) {
+    fun enterRow(key: Any) {
         if (activeRow != key) {
             activeRow = key
             if (!restoringCategory) coordinator.move(scope, key) {
@@ -229,17 +236,12 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         }
     }
     // Switching an IPTV playlist can move the originating category into the active section.
-    LaunchedEffect(returning, cats, others) {
+    LaunchedEffect(returning, visibleKeys) {
         val origin = returning?.takeIf { restoringCategory } ?: return@LaunchedEffect
-        val keys = buildList<Any> {
-            if (favs.isNotEmpty()) add("fav")
-            cats.forEach { add(VodViewModel.rowId(it.category)) }
-            others.forEach { o -> o.categories.forEach { add(VodViewModel.rowId(it.first)) } }
-        }
         coordinator.request(scope, origin.row, -1, finished = {
             vm.categoryReturn = null; restoringCategory = false
         }) {
-            val index = keys.indexOf(origin.row)
+            val index = visibleKeys.indexOf(origin.row)
             if (index < 0) false else {
                 rowsState.scrollToItem(index, origin.listOffset)
                 true
@@ -256,11 +258,15 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         runCatching { if (railOpen) railFocus.requestFocus() else if (!skip) firstItem.requestFocus() }
     }
     // Rows can move while away (Continue watching appears after playing), so the opened row is found by its key.
-    LaunchedEffect(back) {
-        val b = back?.takeIf { it.row != null && wantFirst.value } ?: return@LaunchedEffect
-        val keys = buildList<Any> { if (favs.isNotEmpty()) add("fav"); cats.forEach { add(VodViewModel.rowId(it.category)) }; others.forEach { o -> o.categories.forEach { add(VodViewModel.rowId(it.first)) } } }
-        val at = keys.indexOf(b.row)
-        if (at < 0) { back = null; vm.reopen = null; withFrameNanos { }; runCatching { firstItem.requestFocus() } } else rowsState.scrollToItem(at)
+    LaunchedEffect(back, visibleKeys) {
+        val b = back?.takeIf { it.row != null } ?: return@LaunchedEffect
+        val at = visibleKeys.indexOf(b.row)
+        if (at < 0) {
+            val next = visibleKeys.getOrNull(b.listIndex.coerceIn(0, visibleKeys.lastIndex.coerceAtLeast(0)))
+            wantFirst.value = true
+            back = next?.let { b.copy(row = it, index = 0) }
+            vm.reopen = back
+        } else if (wantFirst.value) rowsState.scrollToItem(at)
     }
     val claim: @Composable () -> Unit = {
         LaunchedEffect(Unit) { if (wantFirst.value) { withFrameNanos { }; runCatching { firstItem.requestFocus(); wantFirst.value = false; vm.reopen = null } } }
@@ -337,35 +343,37 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                 BoxWithConstraints(Modifier.fillMaxSize()) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowSpec) {
                 LazyColumn(Modifier.fillMaxSize(), state = rowsState, contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     bottom = (maxHeight - rowHeight(poster, gap)).coerceAtLeast(0.dp))) {
-                    if (favs.isNotEmpty()) item(key = "fav") {
-                        PosterRow(stringResource(R.string.vod_favourites_row), favs, firstItem.takeIf { back == null }, vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways, coordinator = coordinator, restoreLocally = false,
-                            back = back?.takeIf { it.row == "fav" }?.index?.let { it to firstItem }, onOpened = { opened("fav", it, rows = true) })
+                    items(leadingRows, key = { it.first }) { (key, title, titles) ->
+                        PosterRow(stringResource(title), titles, firstItem.takeIf { back == null && key == visibleKeys.firstOrNull() },
+                            vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways,
+                            coordinator = coordinator, restoreLocally = false, rowKey = key, onRowFocus = { enterRow(key) },
+                            back = back?.takeIf { it.row == key }?.index?.let { it to firstItem }, onOpened = { opened(key, it, rows = true) })
                     }
-                    itemsIndexed(cats, key = { _, c -> VodViewModel.rowId(c.category) }) { i, rc ->
+                    items(cats, key = { VodViewModel.rowId(it.category) }) { rc ->
                         val cont = rc.category.id == VodViewModel.CONTINUE_ID
                         val items by if (cont) vm.continueWatching.collectAsState()
                             else produceState<List<VodItem>?>(null, rc.category.id) { value = vm.inCategory(rc.category.id) }
                         val rows by vm.progress.collectAsState()
-                        PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && i == 0 && favs.isEmpty() }, vm, onOpen, openRail, claim,
+                        PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && VodViewModel.rowId(rc.category) == visibleKeys.firstOrNull() }, vm, onOpen, openRail, claim,
                             coordinator = coordinator, restoreLocally = false, progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
                             rowKey = VodViewModel.rowId(rc.category),
                             rowActive = rowsState.layoutInfo.visibleItemsInfo.any { it.key == VodViewModel.rowId(rc.category) },
                             category = if (cont) null else { index, sideIndex, sideOffset -> showCategory(rc.category, VodViewModel.rowId(rc.category), index, sideIndex, sideOffset, false) },
                             restore = returning?.takeIf { it.row == VodViewModel.rowId(rc.category) }, onRestored = { vm.categoryReturn = null; restoringCategory = false },
-                            onRowFocus = { enterRow(VodViewModel.rowId(rc.category), i + if (favs.isNotEmpty()) 1 else 0) },
+                            onRowFocus = { enterRow(VodViewModel.rowId(rc.category)) },
                             back = back?.takeIf { it.row == VodViewModel.rowId(rc.category) }?.index?.let { it to firstItem }, onOpened = { opened(VodViewModel.rowId(rc.category), it, rows = true) })
                     }
                     // All covers every playlist in use: the other playlists' categories follow, "Plex (Home) › Films".
                     others.forEach { o ->
                         items(o.categories, key = { VodViewModel.rowId(it.first) }) { (cat, _) ->
                             val items by produceState<List<VodItem>?>(null, cat.id) { value = vm.inCategory(cat.id) }
-                            PosterRow("${o.provider.railTitle()} › ${cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }}", items, firstItem.takeIf { back == null && favs.isEmpty() && cats.isEmpty() && o === others.first() && cat == o.categories.first().first },
+                            PosterRow("${o.provider.railTitle()} › ${cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }}", items, firstItem.takeIf { back == null && VodViewModel.rowId(cat) == visibleKeys.firstOrNull() },
                                 vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways, coordinator = coordinator, restoreLocally = false,
                                 rowKey = VodViewModel.rowId(cat),
                                 rowActive = rowsState.layoutInfo.visibleItemsInfo.any { it.key == VodViewModel.rowId(cat) },
                                 category = { index, sideIndex, sideOffset -> showCategory(cat, VodViewModel.rowId(cat), index, sideIndex, sideOffset, true) },
                                 restore = returning?.takeIf { it.row == VodViewModel.rowId(cat) }, onRestored = { vm.categoryReturn = null; restoringCategory = false },
-                                onRowFocus = { enterRow(VodViewModel.rowId(cat), (if (favs.isNotEmpty()) 1 else 0) + cats.size + others.takeWhile { it != o }.sumOf { it.categories.size } + o.categories.indexOfFirst { it.first.id == cat.id }) },
+                                onRowFocus = { enterRow(VodViewModel.rowId(cat)) },
                                 back = back?.takeIf { it.row == VodViewModel.rowId(cat) }?.index?.let { it to firstItem }, onOpened = { opened(VodViewModel.rowId(cat), it, rows = true) })
                         }
                     }
@@ -796,6 +804,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     val details by vm.details.collectAsState()
     val posterOverrides by vm.posterOverrides.collectAsState()
     val favs by vm.favourites.collectAsState()
+    val listed by remember(vm, item.providerId, item.kind, item.remoteId) { vm.watchlistStatus(item) }.collectAsState(initial = false)
     val rows by vm.progress.collectAsState()
     val d = details[item.id]
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -826,12 +835,12 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
         if (item.kind == Kind.SERIES) VodPreviewBackdrop(d?.backdrop ?: item.poster, vm, detailScreenId, coverTop = 300.dp)
         else Backdrop(d?.backdrop ?: item.poster)
         if (item.kind == Kind.MOVIE) {
-            Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
-                Hero(item, d, Modifier, resolution = resolution)
+            Column(Modifier.fillMaxWidth().padding(start = 50.dp, end = 40.dp, top = 55.dp)) {
+                Hero(item, d, Modifier.width(430.dp), resolution = resolution)
                 listOfNotNull(d?.director?.let { stringResource(R.string.vod_director, it) }, d?.cast?.let { stringResource(R.string.vod_cast, it) }).takeIf { it.isNotEmpty() }?.let {
-                    Text(it.joinToString("  ·  "), fontSize = 10.5.sp, color = LocalTheme.current.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 9.dp))
+                    Text(it.joinToString("  ·  "), fontSize = 10.5.sp, color = LocalTheme.current.colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(430.dp).padding(top = 9.dp))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState())) {
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
                     if (at > 0) {
@@ -840,6 +849,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     } else Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
                     if (stremio) Btn(stringResource(R.string.vod_btn_choose_source)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
+                    Btn(stringResource(if (listed) R.string.vod_in_watchlist else R.string.vod_add_watchlist)) { vm.setWatchlisted(item, !listed) }
                     Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched)) { vm.setWatched(item, row?.completed != true) }
                 }
             }
@@ -870,9 +880,9 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
             val firstEpisode = remember(item.id) { FocusRequester() }
             LaunchedEffect(item.id, sel) { episodeList.scrollToItem(0) }
             var menuFor by remember(item.id) { mutableStateOf<Episode?>(null) }
-            Column(Modifier.padding(start = 50.dp, top = 55.dp).width(430.dp)) {
-                Hero(item, d, Modifier, extra = seasons.size.takeIf { it > 0 }?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.vod_seasons, it, it) }, resolution = resolution)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).wrapContentWidth(Alignment.Start, unbounded = true)) { // four buttons may run past the column
+            Column(Modifier.fillMaxWidth().padding(start = 50.dp, end = 40.dp, top = 55.dp)) {
+                Hero(item, d, Modifier.width(430.dp), extra = seasons.size.takeIf { it > 0 }?.let { androidx.compose.ui.res.pluralStringResource(R.plurals.vod_seasons, it, it) }, resolution = resolution)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 16.dp).horizontalScroll(rememberScrollState())) {
                     val ne = next?.episode
                     val ntitle = ne?.let { episodeTitle(it) }
                     if (ne == null) Btn(stringResource(R.string.vod_btn_play), Modifier.focusRequester(play)) { }
@@ -881,6 +891,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                         Btn(stringResource(R.string.vod_btn_from_start)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
                     } else Btn(stringResource(R.string.vod_btn_play_episode, ne.season, ne.number), Modifier.focusRequester(play)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
+                    Btn(stringResource(if (listed) R.string.vod_in_watchlist else R.string.vod_add_watchlist)) { vm.setWatchlisted(item, !listed) }
                     if (ne != null) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }
                 }
             }

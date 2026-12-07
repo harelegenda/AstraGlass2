@@ -302,6 +302,19 @@ data class HideRuleEntity(
 )
 
 /** [itemId] is the local row id of the channel / movie / series. */
+@Entity(
+    tableName = "vod_watchlist",
+    primaryKeys = ["providerId", "kind", "remoteId"],
+    foreignKeys = [ForeignKey(entity = ProviderEntity::class, parentColumns = ["id"], childColumns = ["providerId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["kind", "addedAt"])],
+)
+data class VodWatchlistEntity(
+    val providerId: Long,
+    val kind: Kind,
+    val remoteId: String,
+    val addedAt: Long,
+)
+
 @Entity(tableName = "favourite", primaryKeys = ["providerId", "kind", "itemId"])
 data class FavouriteEntity(
     val providerId: Long,

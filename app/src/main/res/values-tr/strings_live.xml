@@ -148,4 +148,5 @@
     <string name="multi_layout_pip">Düzen: resim içinde resim</string>
     <string name="multi_layout_grid">Düzen: kutular</string>
     <string name="multi_make_main">Ana görüntü yap</string>
+    <string name="live_overlay_recent">Son kanallar</string>
 </resources>

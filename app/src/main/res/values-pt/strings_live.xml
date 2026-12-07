@@ -148,4 +148,5 @@
     <string name="multi_layout_pip">Disposição: imagem na imagem</string>
     <string name="multi_layout_grid">Disposição: mosaico</string>
     <string name="multi_make_main">Usar como imagem principal</string>
+    <string name="live_overlay_recent">Canais recentes</string>
 </resources>

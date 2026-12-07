@@ -148,4 +148,5 @@
     <string name="multi_layout_pip">Disposizione: picture in picture</string>
     <string name="multi_layout_grid">Disposizione: riquadri</string>
     <string name="multi_make_main">Usa come immagine principale</string>
+    <string name="live_overlay_recent">Canali recenti</string>
 </resources>

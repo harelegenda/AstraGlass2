@@ -85,7 +85,7 @@ fun RetroMenuScreen(
     val colors = LocalTheme.current.colors
     val uncategorised = stringResource(R.string.vod_uncategorised)
     val rail by live.rail.collectAsState()
-    val cats by vod.categories.collectAsState()
+    val cats by vod.themeCategories.collectAsState()
     val entry by live.entry.collectAsState()
     val others by (if (tab == Tab.LIVE) live.otherPlaylists else vod.otherPlaylists).collectAsState()
     val expandedFlow = if (tab == Tab.LIVE) live.expandedPlaylists else vod.expandedPlaylists

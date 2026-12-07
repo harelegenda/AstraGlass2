@@ -148,4 +148,5 @@
     <string name="multi_layout_pip">Διάταξη: εικόνα μέσα σε εικόνα</string>
     <string name="multi_layout_grid">Διάταξη: πλακίδια</string>
     <string name="multi_make_main">Ορισμός ως κύρια εικόνα</string>
+    <string name="live_overlay_recent">Πρόσφατα κανάλια</string>
 </resources>

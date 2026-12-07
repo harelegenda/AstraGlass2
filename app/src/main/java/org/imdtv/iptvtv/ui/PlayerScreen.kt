@@ -244,16 +244,16 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var overlayMode by remember { mutableStateOf(LiveOverlayMode.HIDDEN) }
     var lastKey by remember { mutableLongStateOf(0L) }
     val timeshift by player.timeshiftUiState.collectAsState()
-    var menuOpen by remember { mutableStateOf(false) }
+    var autoHidePaused by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     val leftHeld = remember { BooleanArray(1) }
     var infoReadOpenedKey by remember { mutableStateOf<Key?>(null) }
     var infoReadDismissKey by remember { mutableStateOf<Key?>(null) }
     BackHandler(enabled = overlayMode != LiveOverlayMode.HIDDEN) { overlayMode = LiveOverlayMode.HIDDEN }
-    LaunchedEffect(overlayMode, lastKey, menuOpen, timeshift.isPaused, timeshift.isPreparing) {
+    LaunchedEffect(overlayMode, lastKey, autoHidePaused, timeshift.isPaused, timeshift.isPreparing) {
         if (overlayMode != LiveOverlayMode.HIDDEN) {
             // A focused timeshift control must not keep running playback out of full screen.
-            if (!menuOpen && !timeshift.isPaused && !timeshift.isPreparing) {
+            if (!autoHidePaused && !timeshift.isPaused && !timeshift.isPreparing) {
                 delay(if (overlayMode == LiveOverlayMode.INFO_READ_OSD) 15_000 else 5_000)
                 overlayMode = LiveOverlayMode.HIDDEN
             }
@@ -498,7 +498,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     onGuide = onGuide,
                     onPick = { liveVm.switchTo(it); overlayMode = LiveOverlayMode.HIDDEN },
                     onTimeshift = { overlayMode = LiveOverlayMode.TIMESHIFT_ONLY },
-                    onMenuOpen = { menuOpen = it },
+                    onAutoHidePaused = { autoHidePaused = it },
                     onMultiWatch = { liveVm.multiWatch.tryEmit(it) },
                 )
                 LiveOverlayMode.TIMESHIFT_ONLY -> TimeshiftOnlyOverlay(player)
@@ -507,7 +507,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     onGuide = onGuide,
                     onPick = { liveVm.switchTo(it); overlayMode = LiveOverlayMode.HIDDEN },
                     onTimeshift = { overlayMode = LiveOverlayMode.TIMESHIFT_ONLY },
-                    onMenuOpen = { menuOpen = it },
+                    onAutoHidePaused = { autoHidePaused = it },
                     infoReadMode = true,
                 )
             }

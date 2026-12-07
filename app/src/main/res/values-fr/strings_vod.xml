@@ -215,4 +215,7 @@
     <string name="vod_search_on_now">En ce moment</string>
     <string name="vod_stremio_no_stream">Aucun flux lisible : les modules complémentaires de ce titre n\'offrent que des torrents, ou rien</string>
     <string name="vod_external_none">Aucune application de cet appareil ne peut lire ce contenu</string>
+    <string name="vod_watchlist">Ma liste</string>
+    <string name="vod_add_watchlist">Ajouter à ma liste</string>
+    <string name="vod_in_watchlist">Dans ma liste</string>
 </resources>

@@ -148,4 +148,5 @@
     <string name="multi_layout_pip">Aspect: imagine în imagine</string>
     <string name="multi_layout_grid">Aspect: mozaic</string>
     <string name="multi_make_main">Setează ca imagine principală</string>
+    <string name="live_overlay_recent">Canale recente</string>
 </resources>

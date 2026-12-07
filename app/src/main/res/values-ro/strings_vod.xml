@@ -196,4 +196,7 @@
     <string name="vod_search_on_now">Acum la TV</string>
     <string name="vod_stremio_no_stream">Niciun flux redabil: add-on-urile acestui titlu oferă doar torrente sau nimic</string>
     <string name="vod_external_none">Nicio aplicație de pe acest dispozitiv nu poate reda acest conținut</string>
+    <string name="vod_watchlist">Lista mea</string>
+    <string name="vod_add_watchlist">Adaugă în lista mea</string>
+    <string name="vod_in_watchlist">În lista mea</string>
 </resources>
