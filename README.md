@@ -2,20 +2,27 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v0.9.6</h1>
+<h1 align="center">AstraFlow v0.9.7</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.7](#new-in-097) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in 0.9.7
+
+- **Auto Frame Rate Matching (AFR):** Optional automatic display refresh-rate matching in Playback settings (*Off*, *Movies, Series & Recordings*, *All*) with 2-second stability delay during fast zapping.
+- **Live OSD Recent Channels Strip & VOD My List:** Dedicated *Recent* quick-switcher pill in the Live TV OSD (up to 8 recent channels) and a separate *My List* watchlist row for movies and series.
+- **EPG Series Recording (Auto-Timers):** Schedule automatic recurring recordings directly from the TV Guide or Search with episode deduplication and a *Series Timers* manager under Recordings.
+- **Long-Press OK VOD Category Reordering:** Reorder Movies and Series categories directly via long-press `OK` across all UI themes without opening Settings.
 
 ## New in 0.9.6
 
@@ -147,7 +154,7 @@ Data comes from ESPN, OpenLigaDB (3. Liga), GOAL API (HNL/BiH), EuroLeague servi
 - Configure early starts, late finishes and keeping the box awake.
 - Recording runs in an Android foreground service while the app UI is in the background, with recovery of unfinished recordings when the service resumes.
 
-A provider must allow enough simultaneous connections for playback and recording. Deep standby or Android service restrictions can prevent a start or interrupt recording; recovery does not restore missing footage. DASH and encrypted streams cannot be recorded. Captures are saved as received as .ts files. Live TV timeshift is available; series recording is not available.
+A provider must allow enough simultaneous connections for playback and recording. Deep standby or Android service restrictions can prevent a start or interrupt recording; recovery does not restore missing footage. DASH and encrypted streams cannot be recorded. Captures are saved as received as .ts files. Live TV timeshift and automatic recurring series recordings are available. Schedule series recordings from the TV Guide or Search with episode deduplication, and manage them under Recordings > Series Timers.
 
 Local and USB recordings use the app's storage and are removed on uninstall; recordings saved on an SMB share remain there.
 
@@ -187,7 +194,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.6.
+Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.7.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -244,7 +251,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.6 uses versionCode 22.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.7 uses versionCode 23.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
