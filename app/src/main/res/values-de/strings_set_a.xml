@@ -337,4 +337,10 @@
     <string name="set_a_xtream_status_unknown">Unbekannt</string>
     <string name="set_a_xtream_account_loading">Kontoinformationen werden geladen…</string>
     <string name="set_a_xtream_account_unavailable">Kontoinformationen nicht verfügbar</string>
+    <string name="set_a_reminder_lead">Erinnerungs-Vorlaufzeit</string>
+    <string name="set_a_reminder_lead_expl">Festlegen, wie früh Erinnerungen vor Sendungsbeginn erscheinen.</string>
+    <string name="set_a_reminder_lead_0">Zu Sendungsbeginn (0 Min.)</string>
+    <string name="set_a_reminder_lead_2">2 Min. vorher</string>
+    <string name="set_a_reminder_lead_5">5 Min. vorher</string>
+    <string name="set_a_reminder_lead_10">10 Min. vorher</string>
 </resources>

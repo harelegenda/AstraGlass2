@@ -334,4 +334,10 @@
     <string name="set_a_xtream_status_unknown">Desconocido</string>
     <string name="set_a_xtream_account_loading">Cargando información de la cuenta…</string>
     <string name="set_a_xtream_account_unavailable">Información de la cuenta no disponible</string>
+    <string name="set_a_reminder_lead">Antelación del recordatorio</string>
+    <string name="set_a_reminder_lead_expl">Elige con cuánta antelación aparecen los recordatorios.</string>
+    <string name="set_a_reminder_lead_0">Al comenzar el programa (0 min)</string>
+    <string name="set_a_reminder_lead_2">2 min antes</string>
+    <string name="set_a_reminder_lead_5">5 min antes</string>
+    <string name="set_a_reminder_lead_10">10 min antes</string>
 </resources>

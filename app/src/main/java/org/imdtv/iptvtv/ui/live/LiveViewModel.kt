@@ -955,8 +955,31 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // --- Reminders: ordered banners at programme start, without changing EPG offsets ---
+    // --- Guide search across enabled Live playlists ---
 
+    val guideSearchQuery = MutableStateFlow("")
+    private val guideSearchRefresh = MutableStateFlow(0L)
+    fun refreshGuideSearch() { guideSearchRefresh.value++ }
+    private val guideSearchVersion = combine(
+        c.search.version, c.db.epgDao().observeGuideVersion(), c.providerRepository.activeProviderId,
+        c.settings.settings.map { it.epgTimeOffsetMinutes to it.removeNameSymbols }.distinctUntilChanged(),
+        combine(guideSearchRefresh, guideBump) { refresh, bump -> refresh to bump },
+    ) { catalogue, epg, active, settings, refresh -> listOf(catalogue, epg, active, settings, refresh) }
+
+    internal val guideSearchResults = org.imdtv.iptvtv.ui.search.searchFlow(guideSearchQuery, guideSearchVersion) { query ->
+        val active = c.providerRepository.activeProviderId.first() ?: return@searchFlow emptyList<GuideSearchHit>()
+        val settings = c.settings.settings.first()
+        val playlists = c.providerRepository.inUse(active, Kind.LIVE).mapNotNull { id ->
+            c.db.providerDao().get(id)?.takeIf { it.enabled && it.loads(Kind.LIVE) }
+        }
+        val strips = playlists.associate { it.id to org.imdtv.iptvtv.data.catalogue.channelStrip(it.nameStrip, settings.removeNameSymbols) }
+        c.search.guide(playlists.map { it.id to strips.getValue(it.id) }, query, System.currentTimeMillis(),
+            globalOffsetMinutes = settings.epgTimeOffsetMinutes).map { hit ->
+            GuideSearchHit(hit, hit.ch.displayName(strips.getValue(hit.ch.providerId)))
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), null)
+
+    // --- Reminders: configurable lead time, without changing EPG offsets ---
     private val reminderRows = c.db.reminderDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** (channel id, programme start) of every reminder, as [marks]. */
     val reminders: StateFlow<Set<Pair<Long, Long>>> = reminderRows.map { rs -> rs.mapTo(HashSet()) { it.channelId to it.programmeStart } }
@@ -968,19 +991,23 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
-            reminderRows.collectLatest { rows ->
+            combine(reminderRows, c.settings.settings.map { it.reminderLeadMinutes }.distinctUntilChanged()) { rows, lead ->
+                rows to lead
+            }.collectLatest { (rows, leadMinutes) ->
                 while (true) {
                     val now = System.currentTimeMillis()
                     rows.filter { it.gone(now) && it.id != displayedReminderId }.takeIf { it.isNotEmpty() }?.let { c.db.reminderDao().delete(it); return@collectLatest }
                     val current = dueReminder.value
                     if (current != null && rows.any { it.id == current.id }) {
                         if (current.id == displayedReminderId) return@collectLatest
-                        delay((current.programmeStart + REMIND_LATE - now).coerceAtLeast(1))
-                        continue
+                        if (current.dueAt(leadMinutes) <= now) {
+                            delay((current.programmeStart + REMIND_LATE - now).coerceAtLeast(1))
+                            continue
+                        }
                     }
-                    dueReminder.value = firstDue(rows, now)
+                    dueReminder.value = firstDue(rows, now, leadMinutes)
                     if (dueReminder.value != null) continue
-                    delay((nextDue(rows, now) ?: return@collectLatest) - now)
+                    delay((nextDue(rows, now, leadMinutes) ?: return@collectLatest) - now)
                 }
             }
         }
@@ -1006,7 +1033,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, onReady: (ChannelEntity) -> Unit) {
         val ch = reminderChannel(channelId) ?: return
         val target = c.db.providerDao().get(ch.providerId) ?: return
-        if (!target.enabled) return
+        if (!target.enabled || !target.loads(Kind.LIVE)) return
         leavePlayer()
         if (provider.value?.id != ch.providerId || c.providerRepository.activeProviderId.first() != ch.providerId) {
             usePlaylistAt(ch.providerId, ch.categoryId)

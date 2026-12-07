@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Înregistrează serialul (acest canal)</string>
     <string name="live_series_manage">Gestionează programarea serialului</string>
     <string name="live_all_channels">Toate canalele</string>
+    <string name="live_search_programmes">Caută emisiuni</string>
+    <string name="live_search_programmes_hint">Caută titluri în toate listele TV în direct active</string>
+    <string name="live_search_watch_now">Urmărește acum</string>
 </resources>

@@ -171,4 +171,7 @@
     <string name="live_series_record_channel">Snimi seriju (ovaj kanal)</string>
     <string name="live_series_manage">Upravljaj tajmerom serije</string>
     <string name="live_all_channels">Svi kanali</string>
+    <string name="live_search_programmes">Pretraži emisije</string>
+    <string name="live_search_programmes_hint">Pretraži naslove emisija u svim aktivnim TV listama</string>
+    <string name="live_search_watch_now">Gledaj sada</string>
 </resources>

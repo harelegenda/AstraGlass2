@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Serie opnemen (deze zender)</string>
     <string name="live_series_manage">Serietimer beheren</string>
     <string name="live_all_channels">Alle zenders</string>
+    <string name="live_search_programmes">Programma zoeken</string>
+    <string name="live_search_programmes_hint">Zoek titels in alle actieve Live-playlists</string>
+    <string name="live_search_watch_now">Nu kijken</string>
 </resources>

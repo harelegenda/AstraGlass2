@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Spela in serien (den här kanalen)</string>
     <string name="live_series_manage">Hantera serietimer</string>
     <string name="live_all_channels">Alla kanaler</string>
+    <string name="live_search_programmes">Sök program</string>
+    <string name="live_search_programmes_hint">Sök programtitlar i alla aktiva live-spellistor</string>
+    <string name="live_search_watch_now">Titta nu</string>
 </resources>

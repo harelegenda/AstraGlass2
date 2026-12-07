@@ -22,14 +22,14 @@ import org.imdtv.iptvtv.data.db.ReminderEntity
 import org.imdtv.iptvtv.ui.PromptVisibility
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
-/** Kept for callers; reminders now fire at programme start. */
+/** Default lead time; configurable independently of the post-start expiry window. */
 const val REMIND_BEFORE = 0L
 const val REMIND_LATE = 15 * 60_000L
-fun ReminderEntity.dueAt() = programmeStart
+fun ReminderEntity.dueAt(leadMinutes: Int = 0) = programmeStart - leadMinutes * 60_000L
 fun ReminderEntity.gone(now: Long) = now >= programmeStart + REMIND_LATE
-fun firstDue(rows: List<ReminderEntity>, now: Long) = rows.filter { it.dueAt() <= now && !it.gone(now) }
+fun firstDue(rows: List<ReminderEntity>, now: Long, leadMinutes: Int = 0) = rows.filter { it.dueAt(leadMinutes) <= now && !it.gone(now) }
     .minWithOrNull(compareBy<ReminderEntity> { it.programmeStart }.thenBy { it.id })
-fun nextDue(rows: List<ReminderEntity>, now: Long) = rows.filter { it.dueAt() > now }.minOfOrNull { it.dueAt() }
+fun nextDue(rows: List<ReminderEntity>, now: Long, leadMinutes: Int = 0) = rows.filter { it.dueAt(leadMinutes) > now }.minOfOrNull { it.dueAt(leadMinutes) }
 
 /** Non-modal root overlay. Each row owns its display budget across pauses and modal prompts. */
 @Composable

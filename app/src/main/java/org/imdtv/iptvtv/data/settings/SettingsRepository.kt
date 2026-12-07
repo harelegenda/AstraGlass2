@@ -94,6 +94,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val daysToKeep = intPreferencesKey("epg_days_to_keep")
     private val pastDays = intPreferencesKey("epg_past_days")
     private val epgTimeOffset = intPreferencesKey("epg_time_offset_minutes")
+    private val reminderLead = intPreferencesKey("reminder_lead_minutes")
     private val lastCompaction = longPreferencesKey("last_database_compaction_ms")
     private val lastChannel = longPreferencesKey("last_live_channel_id")
     private val lastEntry = stringPreferencesKey("last_live_entry_key")
@@ -256,6 +257,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             epgDaysToKeep = this[daysToKeep] ?: d.epgDaysToKeep,
             epgPastDays = this[pastDays] ?: d.epgPastDays,
             epgTimeOffsetMinutes = this[epgTimeOffset] ?: d.epgTimeOffsetMinutes,
+            reminderLeadMinutes = this[reminderLead] ?: d.reminderLeadMinutes,
             lastLiveChannelId = this[lastChannel],
             lastLiveEntryKey = this[lastEntry],
             matchTvLanguage = this[matchLanguage] ?: d.matchTvLanguage,
@@ -364,6 +366,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[daysToKeep] = s.epgDaysToKeep
         this[pastDays] = s.epgPastDays
         this[epgTimeOffset] = s.epgTimeOffsetMinutes
+        this[reminderLead] = s.reminderLeadMinutes
         this[matchLanguage] = s.matchTvLanguage
         this[logoOrder] = s.logoOrder.joinToString(",") { it.name }
         this[guideKinds] = s.guideOrder.joinToString(",") { it.name }

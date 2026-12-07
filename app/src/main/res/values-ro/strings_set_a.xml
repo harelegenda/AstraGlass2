@@ -345,4 +345,10 @@
     <string name="set_a_xtream_status_unknown">Necunoscut</string>
     <string name="set_a_xtream_account_loading">Se încarcă informațiile contului…</string>
     <string name="set_a_xtream_account_unavailable">Informațiile contului nu sunt disponibile</string>
+    <string name="set_a_reminder_lead">Avans pentru mementouri</string>
+    <string name="set_a_reminder_lead_expl">Alege cu cât timp înainte de emisiune apar mementourile.</string>
+    <string name="set_a_reminder_lead_0">La începutul emisiunii (0 min.)</string>
+    <string name="set_a_reminder_lead_2">Cu 2 min. înainte</string>
+    <string name="set_a_reminder_lead_5">Cu 5 min. înainte</string>
+    <string name="set_a_reminder_lead_10">Cu 10 min. înainte</string>
 </resources>

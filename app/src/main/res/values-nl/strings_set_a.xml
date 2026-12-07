@@ -334,4 +334,10 @@
     <string name="set_a_xtream_status_unknown">Onbekend</string>
     <string name="set_a_xtream_account_loading">Accountgegevens laden…</string>
     <string name="set_a_xtream_account_unavailable">Accountgegevens niet beschikbaar</string>
+    <string name="set_a_reminder_lead">Herinnering vooraf</string>
+    <string name="set_a_reminder_lead_expl">Kies hoe lang voor het begin herinneringen verschijnen.</string>
+    <string name="set_a_reminder_lead_0">Bij de start (0 min.)</string>
+    <string name="set_a_reminder_lead_2">2 min. vooraf</string>
+    <string name="set_a_reminder_lead_5">5 min. vooraf</string>
+    <string name="set_a_reminder_lead_10">10 min. vooraf</string>
 </resources>

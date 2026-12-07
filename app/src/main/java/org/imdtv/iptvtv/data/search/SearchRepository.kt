@@ -111,6 +111,13 @@ class SearchRepository(private val db: AppDatabase) {
         }.filter { it.p.stop > now }.sortedBy { it.p.start }.take(cap)
     }
 
+    /** Each playlist uses its own clean-up rules; one cap applies after globally sorting the hits. */
+    suspend fun guide(playlists: List<Pair<Long, List<String>>>, query: String, now: Long,
+                      cap: Int = 100, globalOffsetMinutes: Int = 0): List<GuideHit> =
+        playlists.flatMap { (id, strip) ->
+            guide(id, strip, query, now, cap = cap, globalOffsetMinutes = globalOffsetMinutes)
+        }.sortedBy { it.p.start }.take(cap)
+
     /** [categoryId] null = every visible item of [kind]. No cap. */
     suspend fun inCategory(providerId: Long, kind: Kind, categoryId: Long?, query: String): List<VodItem> {
         val words = queryWords(query)

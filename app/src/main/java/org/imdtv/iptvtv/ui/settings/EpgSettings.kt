@@ -108,6 +108,15 @@ fun EpgGroupRows(vm: SettingsViewModel, first: Modifier, sourcesOpener: Modifier
     ChoiceRow(stringResource(R.string.set_a_update_every), stringResource(R.string.set_a_update_every_expl), EPG_INTERVALS, s.epgUpdateIntervalHours, { pluralStringResource(R.plurals.set_a_hours, it, it) }, default = AppSettings().epgUpdateIntervalHours) { h ->
         vm.update { it.copy(epgUpdateIntervalHours = h) }
     }
+    ChoiceRow(stringResource(R.string.set_a_reminder_lead), stringResource(R.string.set_a_reminder_lead_expl),
+        listOf(0, 2, 5, 10), s.reminderLeadMinutes, { minutes ->
+            stringResource(when (minutes) {
+                2 -> R.string.set_a_reminder_lead_2
+                5 -> R.string.set_a_reminder_lead_5
+                10 -> R.string.set_a_reminder_lead_10
+                else -> R.string.set_a_reminder_lead_0
+            })
+        }, default = 0) { minutes -> vm.update { it.copy(reminderLeadMinutes = minutes) } }
     SwitchRow(stringResource(R.string.set_a_update_on_start), stringResource(R.string.set_a_update_on_start_expl), s.epgUpdateOnStart) { on ->
         vm.update { it.copy(epgUpdateOnStart = on) }
     }

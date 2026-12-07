@@ -334,4 +334,10 @@
     <string name="set_a_xtream_status_unknown">Inconnu</string>
     <string name="set_a_xtream_account_loading">Chargement des informations du compte…</string>
     <string name="set_a_xtream_account_unavailable">Informations du compte indisponibles</string>
+    <string name="set_a_reminder_lead">Délai des rappels</string>
+    <string name="set_a_reminder_lead_expl">Choisir combien de temps avant le début les rappels apparaissent.</string>
+    <string name="set_a_reminder_lead_0">Au début de l’émission (0 min)</string>
+    <string name="set_a_reminder_lead_2">2 min avant</string>
+    <string name="set_a_reminder_lead_5">5 min avant</string>
+    <string name="set_a_reminder_lead_10">10 min avant</string>
 </resources>

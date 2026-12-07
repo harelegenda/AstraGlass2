@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Regjistro serialin (ky kanal)</string>
     <string name="live_series_manage">Menaxho kohëmatësin e serialit</string>
     <string name="live_all_channels">Të gjitha kanalet</string>
+    <string name="live_search_programmes">Kërko emisione</string>
+    <string name="live_search_programmes_hint">Kërko tituj në të gjitha listat aktive të TV drejtpërdrejt</string>
+    <string name="live_search_watch_now">Shiko tani</string>
 </resources>

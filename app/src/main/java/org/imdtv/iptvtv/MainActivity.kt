@@ -255,7 +255,17 @@ class MainActivity : ComponentActivity() {
                 val themeId = LocalTheme.current.id
                 // A channel from search: its category becomes the guide's, so zapping and Back behave as from the guide.
                 val searchChannel = { ch: org.imdtv.iptvtv.data.db.ChannelEntity ->
-                    live.startOn(ch); app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                    reminderSwitchJob?.cancel()
+                    reminderSwitchJob = reminderScope.launch {
+                        live.switchToReminderChannel(ch.id, leavePlayer = {
+                            while (app.stack.value.last() is Screen.Player && app.back()) Unit
+                            app.leaveMulti()
+                            selectTab(Tab.LIVE)
+                        }, onReady = { ready ->
+                            if (app.stack.value.last() == Screen.Live)
+                                app.playFullScreen(ready.displayName(live.strip.value), live = true)
+                        })
+                    }
                 }
                 // Recording switched off while its tab is open: back to Live.
                 LaunchedEffect(settings.recordingOn) { if (!settings.recordingOn && tab == Tab.RECORDINGS) selectTab(Tab.LIVE) }
@@ -316,7 +326,7 @@ class MainActivity : ComponentActivity() {
                         } else if (top == Screen.Live) when (themeId) {
                             ThemeId.CELESTIAL_PLUS -> PlusGuideScreen(live, nav, full, pingMs)
                             ThemeId.CELESTIAL_RETRO -> if (live.retroGuideOpen) RetroGuideScreen(live, full) else retroMenu(Tab.LIVE)
-                            else -> if (card != null) XcubeLive(live, card, full) else LiveGuideScreen(live, nav, full, menuFocus)
+                            else -> if (card != null) XcubeLive(live, card, full) else LiveGuideScreen(live, nav, full, menuFocus, onSearchWatch = searchChannel)
                         }
                         else when {
                             card != null -> XcubeVod(vod, card, app::open, onUsePlaylist = { live.usePlaylistAt(it.providerId, null) })

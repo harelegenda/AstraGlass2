@@ -335,4 +335,10 @@
     <string name="set_a_xtream_status_unknown">E panjohur</string>
     <string name="set_a_xtream_account_loading">Po ngarkohen të dhënat e llogarisë…</string>
     <string name="set_a_xtream_account_unavailable">Të dhënat e llogarisë nuk janë të disponueshme</string>
+    <string name="set_a_reminder_lead">Koha para kujtesës</string>
+    <string name="set_a_reminder_lead_expl">Zgjidh sa herët para fillimit të shfaqen kujtesat.</string>
+    <string name="set_a_reminder_lead_0">Në fillim të emisionit (0 min.)</string>
+    <string name="set_a_reminder_lead_2">2 min. përpara</string>
+    <string name="set_a_reminder_lead_5">5 min. përpara</string>
+    <string name="set_a_reminder_lead_10">10 min. përpara</string>
 </resources>

@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -155,6 +156,7 @@ private val SEPARATOR = Color(0x40FFFFFF)
 fun GuideGrid(
     vm: LiveViewModel, state: GuideState, base: GridStyle, onFullScreen: (ChannelEntity) -> Unit, onLeftAtStart: () -> Unit,
     modifier: Modifier = Modifier, onUpAtTop: (() -> Unit)? = null, rows: Int = 0,
+    onSearch: (() -> Unit)? = null, searchFocus: FocusRequester? = null,
 ) {
     val settings = vm.settings.collectAsState().value
     val multiLine = settings.multiLineGuide
@@ -206,6 +208,36 @@ fun GuideGrid(
     val recordingOnChannel by vm.recordingOnChannel.collectAsState()
     val catchUpCount by vm.catchUpCount.collectAsState()
     val catchUpOnly by vm.catchUpOnly.collectAsState()
+    val allFocus = remember { FocusRequester() }
+    val catchUpFocus = remember { FocusRequester() }
+    val searchButtonFocus = searchFocus ?: remember { FocusRequester() }
+    val showCatchUp = settings.catchUpOn && catchUpCount > 0
+    fun returnToGrid() {
+        state.heldFocus = null
+        state.refocus()
+    }
+    androidx.activity.compose.BackHandler(enabled = !state.railOpen && (
+        (showCatchUp && (state.heldFocus == allFocus || state.heldFocus == catchUpFocus)) ||
+            (onSearch != null && state.heldFocus == searchButtonFocus))) { returnToGrid() }
+    fun filterModifier(focus: FocusRequester, left: FocusRequester?, right: FocusRequester?) =
+        Modifier.focusRequester(focus).onPreviewKeyEvent { event ->
+            when (event.key) {
+                Key.DirectionLeft, Key.DirectionRight -> {
+                    if (event.type == KeyEventType.KeyDown) {
+                        (if (event.key == Key.DirectionLeft) left else right)?.requestFocus()
+                    }
+                    true
+                }
+                Key.DirectionDown, Key.Back -> {
+                    if ((event.key == Key.DirectionDown && event.type == KeyEventType.KeyDown) ||
+                        (event.key == Key.Back && event.type == KeyEventType.KeyUp)) {
+                        returnToGrid()
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
     val liveSports by vm.liveSportsMatches.collectAsState()
     androidx.compose.runtime.LaunchedEffect(vm) { vm.refreshLiveMatchesIfStale() }
     val sportsByChannel = remember(liveSports.matches, now) {
@@ -213,12 +245,24 @@ fun GuideGrid(
             .groupBy { it.onTv.ch.id }
     }
     Column(modifier) {
-        if (settings.catchUpOn && catchUpCount > 0) {
+        if (showCatchUp || onSearch != null) {
             Row(Modifier.fillMaxWidth().height(29.dp).padding(end = 10.dp), horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically) {
-                CatchUpFilter(stringResource(R.string.live_catchup_filter_all), active = !catchUpOnly) { vm.catchUpOnly.value = false }
-                Spacer(Modifier.width(5.dp))
-                CatchUpFilter(stringResource(R.string.live_catchup_filter_count, catchUpCount), active = catchUpOnly) { vm.catchUpOnly.value = true }
+                if (showCatchUp) {
+                    CatchUpFilter(stringResource(R.string.live_catchup_filter_all), active = !catchUpOnly,
+                        modifier = filterModifier(allFocus, null, catchUpFocus),
+                        onFocused = { state.heldFocus = allFocus }) { vm.catchUpOnly.value = false }
+                    Spacer(Modifier.width(5.dp))
+                    CatchUpFilter(stringResource(R.string.live_catchup_filter_count, catchUpCount), active = catchUpOnly,
+                        modifier = filterModifier(catchUpFocus, allFocus, searchButtonFocus.takeIf { onSearch != null }),
+                        onFocused = { state.heldFocus = catchUpFocus }) { vm.catchUpOnly.value = true }
+                }
+                if (onSearch != null) {
+                    if (showCatchUp) Spacer(Modifier.width(5.dp))
+                    CatchUpFilter(stringResource(R.string.live_search_programmes), active = false,
+                        modifier = filterModifier(searchButtonFocus, catchUpFocus.takeIf { showCatchUp }, null),
+                        onFocused = { state.heldFocus = searchButtonFocus }, onClick = onSearch)
+                }
             }
         }
         Row(Modifier.height(25.dp).drawBehind { drawRect(Color(0x33FFFFFF), Offset(0f, size.height - 1.dp.toPx()), Size(size.width, 1.dp.toPx())) },
@@ -328,6 +372,7 @@ fun GuideGrid(
                                     GuideMenu.PickDay(ch, style.windowMin) else GuideMenu.Channel(ch)
                             },
                         onFocused = {
+                            state.heldFocus = null
                             vm.focused.value = ch
                             vm.guideFocus.value = GuideFocus.CHANNEL
                             state.focusIndex = i
@@ -371,9 +416,11 @@ fun GuideGrid(
 }
 
 @Composable
-private fun CatchUpFilter(label: String, active: Boolean, onClick: () -> Unit) {
+private fun CatchUpFilter(
+    label: String, active: Boolean, modifier: Modifier = Modifier, onFocused: (() -> Unit)? = null, onClick: () -> Unit,
+) {
     val colors = LocalTheme.current.colors
-    FocusBox(onClick = onClick) { focused ->
+    FocusBox(onClick = onClick, modifier = modifier, onFocused = { onFocused?.invoke() }, showFocusBorder = false) { focused ->
         val background = when {
             focused -> colors.focus
             active -> colors.accent.copy(alpha = .16f)

@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Grabar serie (este canal)</string>
     <string name="live_series_manage">Gestionar temporizador de serie</string>
     <string name="live_all_channels">Todos los canales</string>
+    <string name="live_search_programmes">Buscar programas</string>
+    <string name="live_search_programmes_hint">Buscar títulos en todas las listas de TV en directo activas</string>
+    <string name="live_search_watch_now">Ver ahora</string>
 </resources>

@@ -334,4 +334,10 @@
     <string name="set_a_xtream_status_unknown">Sconosciuto</string>
     <string name="set_a_xtream_account_loading">Caricamento delle informazioni dell’account…</string>
     <string name="set_a_xtream_account_unavailable">Informazioni dell’account non disponibili</string>
+    <string name="set_a_reminder_lead">Anticipo dei promemoria</string>
+    <string name="set_a_reminder_lead_expl">Scegli quanto prima mostrare i promemoria dei programmi.</string>
+    <string name="set_a_reminder_lead_0">All’inizio del programma (0 min.)</string>
+    <string name="set_a_reminder_lead_2">2 min. prima</string>
+    <string name="set_a_reminder_lead_5">5 min. prima</string>
+    <string name="set_a_reminder_lead_10">10 min. prima</string>
 </resources>

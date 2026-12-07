@@ -171,4 +171,7 @@
     <string name="live_series_record_channel">Record series (this channel)</string>
     <string name="live_series_manage">Manage series timer</string>
     <string name="live_all_channels">All channels</string>
+    <string name="live_search_programmes">Search programmes</string>
+    <string name="live_search_programmes_hint">Search programme titles in all active Live playlists</string>
+    <string name="live_search_watch_now">Watch now</string>
 </resources>

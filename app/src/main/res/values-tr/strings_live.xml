@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Diziyi kaydet (bu kanal)</string>
     <string name="live_series_manage">Dizi zamanlayıcısını yönet</string>
     <string name="live_all_channels">Tüm kanallar</string>
+    <string name="live_search_programmes">Program ara</string>
+    <string name="live_search_programmes_hint">Tüm etkin canlı TV listelerinde program başlıklarını ara</string>
+    <string name="live_search_watch_now">Şimdi izle</string>
 </resources>

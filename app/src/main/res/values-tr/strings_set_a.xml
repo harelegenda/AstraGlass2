@@ -334,4 +334,10 @@
     <string name="set_a_xtream_status_unknown">Bilinmiyor</string>
     <string name="set_a_xtream_account_loading">Hesap bilgileri yükleniyor…</string>
     <string name="set_a_xtream_account_unavailable">Hesap bilgileri kullanılamıyor</string>
+    <string name="set_a_reminder_lead">Hatırlatma ön süresi</string>
+    <string name="set_a_reminder_lead_expl">Hatırlatmaların programdan ne kadar önce görüneceğini seçin.</string>
+    <string name="set_a_reminder_lead_0">Program başlangıcında (0 dk.)</string>
+    <string name="set_a_reminder_lead_2">2 dk. önce</string>
+    <string name="set_a_reminder_lead_5">5 dk. önce</string>
+    <string name="set_a_reminder_lead_10">10 dk. önce</string>
 </resources>

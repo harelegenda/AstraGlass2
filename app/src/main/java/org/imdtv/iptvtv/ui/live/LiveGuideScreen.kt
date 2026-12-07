@@ -47,8 +47,14 @@ import androidx.tv.material3.ProvideTextStyle
 import androidx.compose.ui.platform.LocalDensity
 
 @Composable
-fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (ChannelEntity) -> Unit, menuFocus: androidx.compose.ui.focus.FocusRequester) {
+fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (ChannelEntity) -> Unit, menuFocus: androidx.compose.ui.focus.FocusRequester, onSearchWatch: (ChannelEntity) -> Unit) {
     val state = rememberGuideState(vm)
+    val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var searching by remember { mutableStateOf(false) }
+    val returnToGuide = {
+        state.heldFocus = null
+        state.refocus()
+    }
     androidx.compose.runtime.LaunchedEffect(vm.openRail) { if (vm.openRail) { vm.openRail = false; state.railOpen = true } }
     val rail by vm.rail.collectAsState()
     val entry by vm.entry.collectAsState()
@@ -97,12 +103,12 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
                 color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(start = 24.dp, top = 380.dp))
         }
         // Touch: a tap on the "◀ category" line opens the rail (a remote presses Left).
-        Row(Modifier.padding(start = 24.dp, top = gridTop - 18.dp).onTouchTap { state.railOpen = true }, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 24.dp, top = gridTop - 24.dp).fillMaxWidth().padding(end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "◀ ${entry?.titleText().orEmpty()}", fontSize = 11.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(colors.cellDim).padding(horizontal = 7.dp, vertical = 2.dp),
+                modifier = Modifier.onTouchTap { state.railOpen = true }.clip(RoundedCornerShape(10.dp)).background(colors.cellDim).padding(horizontal = 7.dp, vertical = 2.dp),
             )
-            Text(stringResource(R.string.live_press_left), fontSize = 11.sp, color = colors.muted)
+            Text(stringResource(R.string.live_press_left), fontSize = 11.sp, color = colors.muted, modifier = Modifier.onTouchTap { state.railOpen = true })
             if (updating) {
                 Spacer(Modifier.width(16.dp)); Spinner(size = 11.dp, color = colors.muted)
                 Text(stringResource(R.string.live_updating_guide), fontSize = 11.sp, color = colors.muted)
@@ -115,9 +121,30 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
             focusedProgramme = if (colors.contrastAware) colors.focus else if (backdrop != null) LIQUID_GRID.focusedProgramme else GLASS_GRID.focusedProgramme,
             focusedProgrammeText = if (colors.contrastAware) colors.onFocus else GLASS_GRID.focusedProgrammeText)
         GuideGrid(vm, state, grid, onFullScreen, onLeftAtStart = { state.railOpen = true }, rows = rows,
+            onSearch = { state.heldFocus = searchFocus; searching = true }, searchFocus = searchFocus,
+            onUpAtTop = { state.heldFocus = searchFocus; searchFocus.requestFocus() },
             modifier = Modifier.backOpensRail(vm, state).padding(start = 24.dp, top = gridTop, bottom = 12.dp).fillMaxSize().glass(blur = false).padding(inset)) // no backdrop patch on the grid: the performance gate (ledger)
         if (state.railOpen) CategoryRail(vm, state, menuFocus)
         GuideMenus(vm, state)
+        if (searching) GuideSearchDialog(vm, onDismiss = {
+            searching = false
+            returnToGuide()
+        }, onPick = { hit ->
+            val now = System.currentTimeMillis()
+            when {
+                hit.p.stop <= now -> vm.refreshGuideSearch()
+                hit.p.start > now -> {
+                    searching = false
+                    state.heldFocus = null
+                    state.menu = GuideMenu.Programme(hit.ch, hit.p)
+                }
+                else -> {
+                    searching = false
+                    state.heldFocus = null
+                    onSearchWatch(hit.ch)
+                }
+            }
+        })
     }
 }
 

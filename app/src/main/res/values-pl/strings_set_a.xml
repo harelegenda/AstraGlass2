@@ -356,4 +356,10 @@
     <string name="set_a_xtream_status_unknown">Nieznane</string>
     <string name="set_a_xtream_account_loading">Wczytywanie informacji o koncie…</string>
     <string name="set_a_xtream_account_unavailable">Informacje o koncie są niedostępne</string>
+    <string name="set_a_reminder_lead">Wyprzedzenie przypomnienia</string>
+    <string name="set_a_reminder_lead_expl">Wybierz, ile czasu przed programem pojawi się przypomnienie.</string>
+    <string name="set_a_reminder_lead_0">Na początku programu (0 min)</string>
+    <string name="set_a_reminder_lead_2">2 min wcześniej</string>
+    <string name="set_a_reminder_lead_5">5 min wcześniej</string>
+    <string name="set_a_reminder_lead_10">10 min wcześniej</string>
 </resources>

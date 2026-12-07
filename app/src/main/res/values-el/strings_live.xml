@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Εγγραφή σειράς (αυτό το κανάλι)</string>
     <string name="live_series_manage">Διαχείριση χρονοδιακόπτη σειράς</string>
     <string name="live_all_channels">Όλα τα κανάλια</string>
+    <string name="live_search_programmes">Αναζήτηση εκπομπών</string>
+    <string name="live_search_programmes_hint">Αναζήτηση τίτλων σε όλες τις ενεργές λίστες ζωντανής TV</string>
+    <string name="live_search_watch_now">Προβολή τώρα</string>
 </resources>

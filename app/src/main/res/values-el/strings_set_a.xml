@@ -334,4 +334,10 @@
     <string name="set_a_xtream_status_unknown">Άγνωστη</string>
     <string name="set_a_xtream_account_loading">Φόρτωση πληροφοριών λογαριασμού…</string>
     <string name="set_a_xtream_account_unavailable">Οι πληροφορίες λογαριασμού δεν είναι διαθέσιμες</string>
+    <string name="set_a_reminder_lead">Χρόνος υπενθύμισης</string>
+    <string name="set_a_reminder_lead_expl">Επιλέξτε πόσο νωρίτερα εμφανίζονται οι υπενθυμίσεις εκπομπών.</string>
+    <string name="set_a_reminder_lead_0">Στην έναρξη (0 λεπτά)</string>
+    <string name="set_a_reminder_lead_2">2 λεπτά πριν</string>
+    <string name="set_a_reminder_lead_5">5 λεπτά πριν</string>
+    <string name="set_a_reminder_lead_10">10 λεπτά πριν</string>
 </resources>

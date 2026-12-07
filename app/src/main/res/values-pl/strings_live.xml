@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Nagrywaj serial (ten kanał)</string>
     <string name="live_series_manage">Zarządzaj timerem serialu</string>
     <string name="live_all_channels">Wszystkie kanały</string>
+    <string name="live_search_programmes">Szukaj programów</string>
+    <string name="live_search_programmes_hint">Szukaj tytułów na wszystkich aktywnych listach TV na żywo</string>
+    <string name="live_search_watch_now">Oglądaj teraz</string>
 </resources>

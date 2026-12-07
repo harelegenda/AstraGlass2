@@ -155,4 +155,7 @@
     <string name="live_series_record_channel">Enregistrer la série (cette chaîne)</string>
     <string name="live_series_manage">Gérer la programmation de la série</string>
     <string name="live_all_channels">Toutes les chaînes</string>
+    <string name="live_search_programmes">Rechercher une émission</string>
+    <string name="live_search_programmes_hint">Rechercher des titres dans toutes les listes TV actives</string>
+    <string name="live_search_watch_now">Regarder maintenant</string>
 </resources>

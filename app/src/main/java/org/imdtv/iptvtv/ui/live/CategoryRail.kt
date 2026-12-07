@@ -283,13 +283,14 @@ private fun backOpensRail(vm: LiveViewModel) = vm.settings.collectAsState().valu
 
 /**
  * For the guide grid of a layout with a [CategoryRail]: Back there opens the rail when the setting says so (Back in the
- * rail then focuses the menu through [GuideState.heldFocus], which focus coming back to the grid clears).
+ * rail then focuses the menu through [GuideState.heldFocus], which focus coming back to a guide row clears).
  */
 @Composable
 internal fun Modifier.backOpensRail(vm: LiveViewModel, state: GuideState): Modifier {
     var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.activity.compose.BackHandler(enabled = focused && !state.railOpen && backOpensRail(vm)) { state.railOpen = true }
-    return onFocusChanged { focused = it.hasFocus; if (focused) state.heldFocus = null }
+    // Filter buttons inside the grid hold their own focus; only a guide row clears heldFocus.
+    return onFocusChanged { focused = it.hasFocus }
 }
 
 /** A playlist header or nested category row in a rail's playlist sections; Right acts like OK, as on the other rows. */

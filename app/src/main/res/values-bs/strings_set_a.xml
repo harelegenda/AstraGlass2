@@ -349,4 +349,10 @@
     <string name="set_a_xtream_status_unknown">Nepoznato</string>
     <string name="set_a_xtream_account_loading">Učitavanje informacija o računu…</string>
     <string name="set_a_xtream_account_unavailable">Informacije o računu nisu dostupne</string>
+    <string name="set_a_reminder_lead">Vrijeme prije podsjetnika</string>
+    <string name="set_a_reminder_lead_expl">Odaberite koliko prije početka emisije se prikazuje podsjetnik.</string>
+    <string name="set_a_reminder_lead_0">Na početku emisije (0 min.)</string>
+    <string name="set_a_reminder_lead_2">2 min. ranije</string>
+    <string name="set_a_reminder_lead_5">5 min. ranije</string>
+    <string name="set_a_reminder_lead_10">10 min. ranije</string>
 </resources>

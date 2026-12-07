@@ -338,4 +338,10 @@
     <string name="set_a_xtream_status_unknown">Unknown</string>
     <string name="set_a_xtream_account_loading">Loading account information…</string>
     <string name="set_a_xtream_account_unavailable">Account information unavailable</string>
+    <string name="set_a_reminder_lead">Reminder lead time</string>
+    <string name="set_a_reminder_lead_expl">Choose how early programme reminders appear.</string>
+    <string name="set_a_reminder_lead_0">At programme start (0 min.)</string>
+    <string name="set_a_reminder_lead_2">2 min. before</string>
+    <string name="set_a_reminder_lead_5">5 min. before</string>
+    <string name="set_a_reminder_lead_10">10 min. before</string>
 </resources>

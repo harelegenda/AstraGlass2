@@ -171,4 +171,7 @@
     <string name="live_series_record_channel">Serie aufnehmen (dieser Sender)</string>
     <string name="live_series_manage">Serien-Timer verwalten</string>
     <string name="live_all_channels">Alle Sender</string>
+    <string name="live_search_programmes">Sendung suchen</string>
+    <string name="live_search_programmes_hint">Sendungstitel in allen aktiven Live-Playlists suchen</string>
+    <string name="live_search_watch_now">Jetzt ansehen</string>
 </resources>

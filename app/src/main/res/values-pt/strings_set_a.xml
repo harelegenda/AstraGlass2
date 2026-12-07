@@ -334,4 +334,10 @@
     <string name="set_a_xtream_status_unknown">Desconhecido</string>
     <string name="set_a_xtream_account_loading">A carregar informações da conta…</string>
     <string name="set_a_xtream_account_unavailable">Informações da conta indisponíveis</string>
+    <string name="set_a_reminder_lead">Antecedência dos lembretes</string>
+    <string name="set_a_reminder_lead_expl">Escolha com que antecedência aparecem os lembretes.</string>
+    <string name="set_a_reminder_lead_0">No início do programa (0 min)</string>
+    <string name="set_a_reminder_lead_2">2 min antes</string>
+    <string name="set_a_reminder_lead_5">5 min antes</string>
+    <string name="set_a_reminder_lead_10">10 min antes</string>
 </resources>
