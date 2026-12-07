@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Layout: rutor</string>
     <string name="multi_make_main">Gör till huvudbild</string>
     <string name="live_overlay_recent">Senaste kanaler</string>
+    <string name="live_series_record_channel">Spela in serien (den här kanalen)</string>
+    <string name="live_series_manage">Hantera serietimer</string>
+    <string name="live_all_channels">Alla kanaler</string>
 </resources>

@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Düzen: kutular</string>
     <string name="multi_make_main">Ana görüntü yap</string>
     <string name="live_overlay_recent">Son kanallar</string>
+    <string name="live_series_record_channel">Diziyi kaydet (bu kanal)</string>
+    <string name="live_series_manage">Dizi zamanlayıcısını yönet</string>
+    <string name="live_all_channels">Tüm kanallar</string>
 </resources>

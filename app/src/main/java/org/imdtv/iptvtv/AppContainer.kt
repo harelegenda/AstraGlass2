@@ -260,8 +260,11 @@ class AppContainer(context: Context) {
     /** Last known stream limit per playlist (Xtream max_connections), for the player guard. */
     private val limits = java.util.concurrent.ConcurrentHashMap<Long, Int>()
 
+    private val recordingPlanningLock = kotlinx.coroutines.sync.Mutex()
+
     val recordingScheduler: org.imdtv.iptvtv.recording.RecordingScheduler by lazy {
-        org.imdtv.iptvtv.recording.RecordingScheduler(appContext, db.recordingDao(), startNow = { recordings.onStart(it) }) // through the gate, as the alarm would
+        org.imdtv.iptvtv.recording.RecordingScheduler(appContext, db.recordingDao(), startNow = { recordings.onStart(it) },
+            rearmLock = recordingPlanningLock) // through the gate, as the alarm would
     }
 
     val recordings: org.imdtv.iptvtv.recording.RecordingRepository by lazy {
@@ -274,7 +277,7 @@ class AppContainer(context: Context) {
             startService = { org.imdtv.iptvtv.recording.RecordingService.start(appContext, it) },
             stopService = { org.imdtv.iptvtv.recording.RecordingService.stop(appContext, it) },
             stopPlayer = { main.post { if (player.isInitialized()) playerManager.stop() } },
-            scope = background,
+            scope = background, planningLock = recordingPlanningLock,
             playbackOwner = { if (player.isInitialized()) playerManager.playbackOwner.value else null },
             stopPreview = { sessionId ->
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {

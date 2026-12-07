@@ -165,4 +165,7 @@
     <string name="multi_layout_grid">Layout: Kacheln</string>
     <string name="multi_make_main">Als Hauptbild</string>
     <string name="live_overlay_recent">Letzte Sender</string>
+    <string name="live_series_record_channel">Serie aufnehmen (dieser Sender)</string>
+    <string name="live_series_manage">Serien-Timer verwalten</string>
+    <string name="live_all_channels">Alle Sender</string>
 </resources>

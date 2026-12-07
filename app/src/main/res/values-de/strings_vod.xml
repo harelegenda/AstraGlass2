@@ -245,4 +245,8 @@
     <string name="vod_watchlist">Meine Liste</string>
     <string name="vod_add_watchlist">Zur Merkliste hinzufügen</string>
     <string name="vod_in_watchlist">Auf der Merkliste</string>
+    <string name="vod_series_timers">Serien-Timer</string>
+    <string name="vod_series_empty_hint">Serien-Timer werden direkt im TV-Guide über eine EPG-Sendung mit „Serie aufnehmen (dieser Sender)“ angelegt.</string>
+    <string name="vod_series_cancel_episode">Diese Folge abbrechen</string>
+    <string name="vod_series_delete">Serien-Timer löschen</string>
 </resources>

@@ -258,4 +258,7 @@
     <string name="vod_watchlist">Moja lista</string>
     <string name="vod_add_watchlist">Dodaj na moju listu</string>
     <string name="vod_in_watchlist">Na mojoj listi</string>
+    <string name="vod_series_timers">Tajmeri serija</string>
+    <string name="vod_series_cancel_episode">Otkaži ovu epizodu</string>
+    <string name="vod_series_delete">Izbriši tajmer serije</string>
 </resources>

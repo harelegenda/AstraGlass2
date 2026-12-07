@@ -657,3 +657,41 @@ abstract class ReminderDao {
     @Query("DELETE FROM reminder WHERE channelId = :channelId AND programmeStart = :start") abstract suspend fun delete(channelId: Long, start: Long)
     @Delete abstract suspend fun delete(rows: List<ReminderEntity>)
 }
+
+data class SeriesRuleLabel(@androidx.room.Embedded val rule: SeriesRuleEntity, val channelName: String?)
+
+@Dao
+interface SeriesRuleDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun add(rule: SeriesRuleEntity): Long
+
+    @Query("""SELECT r.*, COALESCE(c.customName, c.name) AS channelName FROM series_rule r
+        LEFT JOIN channel c ON r.channelId = c.id WHERE r.enabled ORDER BY r.title, r.id""")
+    fun observe(): Flow<List<SeriesRuleLabel>>
+
+    @Query("SELECT * FROM series_rule WHERE providerId = :provider AND enabled ORDER BY id")
+    suspend fun active(provider: Long): List<SeriesRuleEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM series_rule WHERE id = :id AND enabled)")
+    suspend fun isActive(id: Long): Boolean
+
+    @Query("DELETE FROM series_rule WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    @Query("SELECT * FROM recording WHERE seriesRuleId = :id AND status = 'SCHEDULED'")
+    suspend fun pending(id: Long): List<org.imdtv.iptvtv.recording.RecordingEntity>
+
+    @Query("SELECT id FROM recording WHERE providerId = :provider AND channelId = :channel AND programmeStart = :start LIMIT 1")
+    suspend fun airing(provider: Long, channel: Long, start: Long): Long?
+
+    @Query("SELECT * FROM series_episode_history WHERE providerId = :provider AND normalizedTitle = :title AND episodeKey = :key")
+    suspend fun episode(provider: Long, title: String, key: String): SeriesEpisodeHistoryEntity?
+
+    @Upsert suspend fun remember(row: SeriesEpisodeHistoryEntity)
+
+    @Query("UPDATE series_episode_history SET status = :status, updatedAt = :at WHERE recordingId = :id AND status = 'PLANNED'")
+    suspend fun mark(id: Long, status: EpisodeStatus, at: Long)
+
+    @Query("DELETE FROM series_episode_history WHERE recordingId = :id AND status = 'PLANNED'")
+    suspend fun release(id: Long)
+}

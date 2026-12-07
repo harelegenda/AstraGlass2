@@ -27,6 +27,28 @@ import org.imdtv.iptvtv.player.PreviewSessionId
 import org.imdtv.iptvtv.player.PreviewPermit
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.text.Normalizer
+import org.imdtv.iptvtv.data.db.EpisodeStatus
+import org.imdtv.iptvtv.data.db.SeriesEpisodeHistoryEntity
+import org.imdtv.iptvtv.data.db.SeriesRuleEntity
+import org.imdtv.iptvtv.data.repo.GuideRepository
+
+private val titleSpaces = Regex("[\\p{Z}\\s]+")
+
+internal fun normalizeSeriesTitle(value: String): String =
+    Normalizer.normalize(value, Normalizer.Form.NFC).replace(titleSpaces, " ").trim().lowercase(Locale.ROOT)
+
+private fun GuideProgramme.episodeKey(channelId: Long): String {
+    val system = normalizeSeriesTitle(episodeSystem.orEmpty())
+    val number = episodeNum.orEmpty().trim()
+    val identifiable = when (system) {
+        "xmltv_ns" -> number.split('.').getOrNull(1)?.substringBefore('/')?.trim()?.toIntOrNull() != null
+        else -> number.any { it.isLetterOrDigit() }
+    }
+    if (system.isNotEmpty() && identifiable) return "num:${system.length}:$system:$number"
+    val subtitle = normalizeSeriesTitle(subTitle.orEmpty())
+    return if (subtitle.isNotEmpty()) "sub:$subtitle" else "air:$channelId|$start"
+}
 
 /**
  * Recording actions for the UI, the alarms and the player. The service does the recording; this decides whether a
@@ -54,6 +76,7 @@ class RecordingRepository(
     private val sharedCaptureOwners: (providerId: Long) -> Set<Long> = { emptySet() },
     private val sharedCaptureGroups: (providerId: Long) -> List<Set<Long>> = { emptyList() },
     private val writeSidecar: suspend (RecordingEntity) -> Unit = {},
+    private val planningLock: Mutex = Mutex(),
 ) {
     // Only in-memory decisions under this lock. Provider/Room/player work always runs outside it.
     private val connectionLock = Any()
@@ -103,6 +126,10 @@ class RecordingRepository(
         }
     }
     private val dao = db.recordingDao()
+    private val series = db.seriesRuleDao()
+    private val syncLock = Mutex()
+    fun observeSeriesRules() = series.observe()
+
     val prompt = MutableStateFlow<Prompt?>(null)
     private var declined = false
     /** Recordings the service is running now, by id (set by the service). */
@@ -150,17 +177,125 @@ class RecordingRepository(
         }
     }
 
-    suspend fun schedule(ch: ChannelEntity, displayName: String, p: GuideProgramme) {
+    suspend fun schedule(ch: ChannelEntity, displayName: String, p: GuideProgramme) = planningLock.withLock {
         val s = settings()
-        val new = row(ch, displayName, s, p.title, p.desc, maxOf(p.start - s.startEarlyMin * MIN, now()), p.stop + s.endLateMin * MIN, p.start)
-        val (r, changed) = trimBackToBack(new, dao.onChannel(ch.id, listOf(RecStatus.SCHEDULED, RecStatus.RECORDING)))
-        changed.forEach { dao.update(it) }
-        arm(r.copy(id = dao.insert(r)))
-        prompt.value = Prompt.Notice("Scheduled ${p.title}, ${dayDate(p.start)} ${clockTime(p.start)}", res = R.string.vod_rec_notice_scheduled, args = listOf(p.title, dayDate(p.start), clockTime(p.start)))
+        if (s.recordingOn && plan(ch, displayName, p, s, null)) {
+            prompt.value = Prompt.Notice("Scheduled ${p.title}", res = R.string.vod_rec_notice_scheduled,
+                args = listOf(p.title, dayDate(p.start), clockTime(p.start)))
+        }
     }
 
-    /** A scheduled recording: forgotten (row and alarms). */
-    suspend fun cancel(id: Long) { disarm(id); dao.delete(id) }
+    private suspend fun plan(ch: ChannelEntity, name: String, p: GuideProgramme, s: AppSettings, rule: SeriesRuleEntity?): Boolean {
+        val timer = db.withTransaction {
+            if (rule != null && !series.isActive(rule.id)) return@withTransaction null
+            val title = normalizeSeriesTitle(p.title)
+            val key = p.episodeKey(ch.id)
+            val history = series.episode(ch.providerId, title, key)
+            if (history != null && history.status != EpisodeStatus.PLANNED) return@withTransaction null
+            val old = history?.recordingId?.let { dao.get(it) }
+            if (history != null && old == null) return@withTransaction null
+            val existing = series.airing(ch.providerId, ch.id, p.start)
+            if (existing != null && existing != old?.id) {
+                // Adopt the identity of an existing v31 timer, preserving its ownership.
+                if (history == null) {
+                    val row = dao.get(existing) ?: return@withTransaction null
+                    val status = if (row.bytes > 0) EpisodeStatus.RECORDED else EpisodeStatus.PLANNED
+                    series.remember(SeriesEpisodeHistoryEntity(ch.providerId, title, key, status, now(), existing))
+                }
+                return@withTransaction null
+            }
+            if (old != null && (rule == null || old.seriesRuleId == null || old.status != RecStatus.SCHEDULED ||
+                    old.id in running.value || (old.programmeStart ?: 0) <= now())) return@withTransaction null
+            val paddedStart = p.start - s.startEarlyMin * MIN
+            val start = if (old?.programmeStart == p.start && old.scheduledStart <= now()) old.scheduledStart
+                else maxOf(paddedStart, now())
+            val new = row(ch, name, s, p.title, p.desc, start, p.stop + s.endLateMin * MIN, p.start)
+                .copy(id = old?.id ?: 0, seriesRuleId = rule?.id, skipAsked = old?.skipAsked ?: false)
+            val neighbours = dao.onChannel(ch.id, listOf(RecStatus.SCHEDULED, RecStatus.RECORDING)).filter { it.id != new.id }
+            val (trimmed, changed) = trimBackToBack(new, neighbours)
+            changed.forEach { dao.update(it) }
+            val saved = if (old == null) trimmed.copy(id = dao.insert(trimmed))
+                else trimmed.also { if (it != old) dao.update(it) }
+            if (history == null) {
+                series.remember(SeriesEpisodeHistoryEntity(ch.providerId, title, key, EpisodeStatus.PLANNED, now(), saved.id))
+            }
+            saved
+        } ?: return false
+        arm(timer)
+        return true
+    }
+
+    suspend fun addSeriesRule(ch: ChannelEntity, title: String) {
+        val normalized = normalizeSeriesTitle(title)
+        if (normalized.isEmpty() || !settings().recordingOn) return
+        series.add(SeriesRuleEntity(providerId = ch.providerId, scope = "CHANNEL", channelId = ch.id,
+            scopeKey = "CHANNEL:${ch.id}", title = title, normalizedTitle = normalized, createdAt = now()))
+        syncSeries(ch.providerId)
+    }
+
+    private data class Candidate(val ch: ChannelEntity, val programme: GuideProgramme, val rule: SeriesRuleEntity)
+
+    suspend fun syncSeries(provider: Long) = withContext(Dispatchers.IO) {
+        syncLock.withLock {
+            val s = settings()
+            if (!s.recordingOn) return@withLock
+            val rules = series.active(provider)
+            if (rules.isEmpty()) return@withLock
+            val byChannel = rules.groupBy { it.channelId }
+            val guide = GuideRepository(db)
+            val from = now()
+            val earliest = mutableMapOf<Pair<String, String>, Candidate>()
+            for (ids in byChannel.keys.filterNotNull().chunked(16)) {
+                val channels = db.channelDao().byIds(ids)
+                val programmes = guide.programmes(provider, channels, from, Long.MAX_VALUE / 2, s.epgTimeOffsetMinutes)
+                for (ch in channels) {
+                    val titles = byChannel[ch.id].orEmpty().associateBy { it.normalizedTitle }
+                    for (p in programmes[ch.id].orEmpty()) {
+                        if (p.start <= from || p.stop <= p.start) continue
+                        val rule = titles[normalizeSeriesTitle(p.title)] ?: continue
+                        val key = rule.normalizedTitle to p.episodeKey(ch.id)
+                        val other = earliest[key]
+                        if (other == null || p.start < other.programme.start ||
+                            (p.start == other.programme.start && ch.id < other.ch.id)) earliest[key] = Candidate(ch, p, rule)
+                    }
+                }
+            }
+            for ((ch, p, rule) in earliest.values.sortedWith(compareBy({ it.programme.start }, { it.ch.id }))) {
+                planningLock.withLock {
+                    if (p.start > now() && settings().recordingOn) plan(ch, ch.customName ?: ch.name, p, s, rule)
+                }
+            }
+        }
+    }
+
+    fun requestDeleteRule(id: Long) = scope.launch {
+        planningLock.withLock {
+            val ids = db.withTransaction {
+                val pending = series.pending(id).filterNot { it.id in running.value }
+                for (r in pending) {
+                    series.release(r.id)
+                    dao.delete(r.id)
+                }
+                series.delete(id)
+                pending.map { it.id }
+            }
+            ids.forEach(disarm)
+        }
+    }
+
+    suspend fun cancel(id: Long) = planningLock.withLock { removePending(id, userCancelled = true) }
+
+    private suspend fun removePending(id: Long, userCancelled: Boolean) {
+        val removed = db.withTransaction {
+            val r = dao.get(id) ?: return@withTransaction false
+            if (r.status != RecStatus.SCHEDULED || id in running.value) return@withTransaction false
+            if (userCancelled && r.seriesRuleId != null) series.mark(id, EpisodeStatus.CANCELLED, now())
+            else series.release(id)
+            dao.delete(id)
+            true
+        }
+        if (removed) disarm(id)
+    }
 
     /** Survives dismissal of the recording menu, just like requestDelete. */
     fun requestCancel(id: Long) = scope.launch { cancel(id) }
@@ -370,12 +505,13 @@ class RecordingRepository(
     /** The foreground service supplies its own reservation callback, avoiding a second service start. */
     internal suspend fun prepareStart(id: Long, accept: suspend (RecordingEntity) -> Boolean) {
         val r = dao.get(id) ?: return
-        recordingPriority(r.providerId) { onStartInternal(id, accept) }
+        recordingPriority(r.providerId) { planningLock.withLock { onStartInternal(id, accept) } }
     }
 
     private suspend fun onStartInternal(id: Long, accept: suspend (RecordingEntity) -> Boolean) {
-        if (id in running.value) return // the alarm and the app's start-up re-arm can both start it
+        if (id in running.value || !settings().recordingOn) return // the alarm and the app's start-up re-arm can both start it
         val r = dao.get(id)?.takeIf { it.status == RecStatus.SCHEDULED || it.status == RecStatus.RECORDING } ?: return
+        if (r.status == RecStatus.SCHEDULED && r.scheduledStart > now()) { arm(r); return }
         if (r.scheduledEnd <= now()) {
             android.util.Log.i(TAG, "id=$id status=expired_before_start")
             dao.update(r.copy(status = RecStatus.MISSED, statusReason = "Missed \u2014 programme already ended"))
@@ -456,7 +592,9 @@ class RecordingRepository(
 
     /** Recording switched off: scheduled ones are forgotten, running ones stop and keep what they saved. */
     suspend fun turnOff() {
-        dao.withStatus(RecStatus.SCHEDULED).forEach { cancel(it.id) }
+        planningLock.withLock {
+            dao.withStatus(RecStatus.SCHEDULED).forEach { removePending(it.id, userCancelled = false) }
+        }
         running.value.keys.forEach(stopService)
     }
 

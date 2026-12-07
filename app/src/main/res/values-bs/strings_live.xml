@@ -165,4 +165,7 @@
     <string name="multi_layout_grid">Raspored: pločice</string>
     <string name="multi_make_main">Postavi kao glavnu sliku</string>
     <string name="live_overlay_recent">Nedavni kanali</string>
+    <string name="live_series_record_channel">Snimi seriju (ovaj kanal)</string>
+    <string name="live_series_manage">Upravljaj tajmerom serije</string>
+    <string name="live_all_channels">Svi kanali</string>
 </resources>

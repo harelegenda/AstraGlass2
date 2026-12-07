@@ -207,4 +207,7 @@
     <string name="vod_watchlist">A minha lista</string>
     <string name="vod_add_watchlist">Adicionar à minha lista</string>
     <string name="vod_in_watchlist">Na minha lista</string>
+    <string name="vod_series_timers">Temporizadores de séries</string>
+    <string name="vod_series_cancel_episode">Cancelar este episódio</string>
+    <string name="vod_series_delete">Eliminar temporizador da série</string>
 </resources>

@@ -60,8 +60,9 @@ internal sealed interface GuideMenu {
     data class Player(val ch: ChannelEntity) : GuideMenu
     /** Player menu › Audio sync: this channel's own, or Settings' (user, 26 Nov). */
     data class AudioSync(val ch: ChannelEntity) : GuideMenu
-    /** OK on a later programme highlighted in the guide. */
+    /** Recording and series actions for a programme selected in the guide or Record later. */
     data class Programme(val ch: ChannelEntity, val p: org.imdtv.iptvtv.data.repo.GuideProgramme) : GuideMenu
+    data class ManageSeries(val rule: org.imdtv.iptvtv.data.db.SeriesRuleLabel) : GuideMenu
     data class CancelRecording(val ch: ChannelEntity, val p: org.imdtv.iptvtv.data.repo.GuideProgramme) : GuideMenu
     /** [horizontal]: Celestial Plus tabs, so the steps read left/right. */
     data class Category(val cat: CategoryEntity, val horizontal: Boolean = false) : GuideMenu
@@ -91,8 +92,23 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
     val recordingOnChannel by vm.recordingOnChannel.collectAsState()
     val marks by vm.marks.collectAsState()
     val reminders by vm.reminders.collectAsState()
+    val rules by vm.seriesRules.collectAsState(emptyList())
+    val recordSeriesLabel = stringResource(R.string.live_series_record_channel)
+    val manageSeriesLabel = stringResource(R.string.live_series_manage)
+    fun seriesAction(ch: ChannelEntity, title: String): Pair<String, () -> Unit>? {
+        val normalized = org.imdtv.iptvtv.recording.normalizeSeriesTitle(title)
+        if (!recordingOn || normalized.isEmpty()) return null
+        val rule = rules.firstOrNull { it.rule.providerId == ch.providerId && it.rule.normalizedTitle == normalized &&
+            (it.rule.channelId == ch.id || it.rule.scope == "ALL_CHANNELS") }
+        return if (rule == null) recordSeriesLabel to { vm.recordSeries(ch, title); state.menu = null }
+        else manageSeriesLabel to { state.menu = GuideMenu.ManageSeries(rule) }
+    }
     when (m) {
         is GuideMenu.Channel -> {
+            val now by vm.now.collectAsState()
+            val current by androidx.compose.runtime.produceState<org.imdtv.iptvtv.data.repo.GuideProgramme?>(null, m.ch, recordingOn, now) {
+                value = if (recordingOn) vm.upcoming(m.ch).firstOrNull { it.start <= now && now < it.stop } else null
+            }
             // Items opening another menu (a ›): Add to category, Recording, Catch-up, Guide options, Merge options, Change logo.
             val more = setOf(R.string.live_menu_add_to_category, R.string.live_menu_recording, R.string.live_menu_catchup, R.string.live_menu_guide_options,
                 R.string.live_menu_merge_options, R.string.live_menu_change_logo).map { stringResource(it) }.toSet()
@@ -109,6 +125,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 add(stringResource(R.string.live_menu_remove_from_group, e.group.name) to { state.refocusOnChange = true; vm.removeFromGroup(m.ch, e.group.id); state.menu = null })
             }
             if (recordingOn) add(stringResource(R.string.live_menu_recording) to { state.menu = GuideMenu.Recording(m.ch) })
+            current?.let { p -> seriesAction(m.ch, p.title)?.let { add(it) } }
             add(stringResource(R.string.multi_add) to { vm.multiWatch.tryEmit(m.ch); state.menu = null })
             add(stringResource(R.string.live_menu_guide_options) to { state.menu = GuideMenu.GuideOptions(m.ch) })
             if (state.hasGrid || m.ch.mergeHead) add(stringResource(R.string.live_menu_merge_options) to { state.menu = GuideMenu.MergeOptions(m.ch) })
@@ -228,20 +245,26 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                     val marked = (m.ch.id to p.start) in marks
                     val day = org.imdtv.iptvtv.ui.dayDate(p.start).takeIf { it != today }?.let { "$it " }.orEmpty()
                     "${if (marked) "● " else ""}$day${org.imdtv.iptvtv.ui.clockTime(p.start)}  ${p.title}" to {
-                        if (marked) state.menu = GuideMenu.CancelRecording(m.ch, p) else { vm.schedule(m.ch, p); state.menu = null }
+                        state.menu = GuideMenu.Programme(m.ch, p)
                     }
                 }) { state.menu = null }
         }
+        is GuideMenu.ManageSeries -> org.imdtv.iptvtv.recording.SeriesRuleMenu(m.rule) { state.menu = null }
         is GuideMenu.Programme -> {
+            val now = System.currentTimeMillis()
+            val running = recordingOnChannel[m.ch.id].takeIf { m.p.start <= now && now < m.p.stop }
             val marked = (m.ch.id to m.p.start) in marks
             val day = org.imdtv.iptvtv.ui.dayDate(m.p.start).takeIf { it != org.imdtv.iptvtv.ui.dayDate(System.currentTimeMillis()) }?.let { "$it " }.orEmpty()
             val reminded = (m.ch.id to m.p.start) in reminders
             ContextMenu("$day${org.imdtv.iptvtv.ui.clockTime(m.p.start)}  ${m.p.title}", listOfNotNull(
                 if (!recordingOn) null
+                else if (running != null) stringResource(R.string.live_menu_stop_recording) to { vm.stopRecording(running); state.menu = null }
                 else if (marked) stringResource(R.string.live_menu_cancel_recording) to { vm.cancelRecording(m.ch, m.p); state.menu = null }
                 else stringResource(R.string.live_menu_record) to { vm.schedule(m.ch, m.p); state.menu = null },
+                seriesAction(m.ch, m.p.title),
                 // A popup shortly before the start, while the app is in front (#18).
-                if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p); state.menu = null }
+                if (m.p.start <= now) null
+                else if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p); state.menu = null }
                 else stringResource(R.string.live_menu_remind) to { vm.remind(m.ch, m.p); state.menu = null },
             )) { state.menu = null }
         }

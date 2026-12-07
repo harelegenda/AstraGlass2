@@ -207,4 +207,7 @@
     <string name="vod_watchlist">Min lista</string>
     <string name="vod_add_watchlist">Lägg till i min lista</string>
     <string name="vod_in_watchlist">I min lista</string>
+    <string name="vod_series_timers">Serietimers</string>
+    <string name="vod_series_cancel_episode">Avbryt det här avsnittet</string>
+    <string name="vod_series_delete">Ta bort serietimer</string>
 </resources>

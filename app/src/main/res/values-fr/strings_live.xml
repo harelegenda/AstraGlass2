@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Disposition : mosaïque</string>
     <string name="multi_make_main">Mettre en image principale</string>
     <string name="live_overlay_recent">Chaînes récentes</string>
+    <string name="live_series_record_channel">Enregistrer la série (cette chaîne)</string>
+    <string name="live_series_manage">Gérer la programmation de la série</string>
+    <string name="live_all_channels">Toutes les chaînes</string>
 </resources>

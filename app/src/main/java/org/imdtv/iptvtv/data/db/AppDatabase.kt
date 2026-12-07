@@ -9,12 +9,13 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 
 @Database(
-    version = 31,
+    version = 32,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9), AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11), AutoMigration(from = 11, to = 12), AutoMigration(from = 12, to = 13), AutoMigration(from = 13, to = 14), AutoMigration(from = 14, to = 15), AutoMigration(from = 15, to = 16), AutoMigration(from = 16, to = 17), AutoMigration(from = 17, to = 18), AutoMigration(from = 18, to = 19), AutoMigration(from = 19, to = 20, spec = AppDatabase.MergeSettingsGlobal::class), AutoMigration(from = 20, to = 21), AutoMigration(from = 21, to = 22), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24, spec = AppDatabase.SortByColumn::class), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27), AutoMigration(from = 27, to = 28)] /* 13 (a programme index) was never released: 11 -> 14 skips it, see MIGRATION_11_14 */, // 4: (providerId, categoryId) on movie/series for fast category counts
     entities = [
         RemotePlaylistBinding::class, ProviderEntity::class, CategoryEntity::class, ChannelEntity::class, MovieEntity::class,
         SeriesEntity::class, EpisodeEntity::class, EpgSourceEntity::class, EpgChannelEntity::class,
+        SeriesRuleEntity::class, SeriesEpisodeHistoryEntity::class,
         ProgrammeEntity::class, EpgLinkEntity::class, NameRuleEntity::class, HideRuleEntity::class,
         VodWatchlistEntity::class, FavouriteEntity::class, ProgressEntity::class, RecentChannelEntity::class, ReminderEntity::class,
         CustomGroupEntity::class, CustomGroupChannelEntity::class, org.imdtv.iptvtv.recording.RecordingEntity::class,
@@ -88,12 +89,13 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun customGroupDao(): CustomGroupDao
     abstract fun recentDao(): RecentDao
     abstract fun reminderDao(): ReminderDao
+    abstract fun seriesRuleDao(): SeriesRuleDao
     abstract fun recordingDao(): org.imdtv.iptvtv.recording.RecordingDao
 
     companion object {
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "iptv.db")
-                .addMigrations(MIGRATION_11_14, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31).build()
+                .addMigrations(MIGRATION_11_14, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, MIGRATION_31_32).build()
 
         /** 0.5.0 -> 0.5.1: only the playlist's contentOff. Room takes this longest step, so released installs never
          *  build v13's programme index (a minute and a half of black screen on a big guide). */
@@ -104,6 +106,23 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) =
                 db.execSQL("ALTER TABLE `recording` ADD COLUMN `watched` INTEGER NOT NULL DEFAULT 0")
+        }
+        val MIGRATION_31_32 = object : androidx.room.migration.Migration(31, 32) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE programme ADD COLUMN subTitle TEXT")
+                db.execSQL("ALTER TABLE programme ADD COLUMN episodeSystem TEXT")
+                db.execSQL("""CREATE TABLE series_rule (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    providerId INTEGER NOT NULL REFERENCES provider(id) ON DELETE CASCADE, scope TEXT NOT NULL,
+                    channelId INTEGER, scopeKey TEXT NOT NULL, title TEXT NOT NULL, normalizedTitle TEXT NOT NULL,
+                    enabled INTEGER NOT NULL, createdAt INTEGER NOT NULL)""")
+                db.execSQL("CREATE UNIQUE INDEX index_series_rule_providerId_normalizedTitle_scopeKey ON series_rule(providerId, normalizedTitle, scopeKey)")
+                db.execSQL("""CREATE TABLE series_episode_history (providerId INTEGER NOT NULL REFERENCES provider(id) ON DELETE CASCADE,
+                    normalizedTitle TEXT NOT NULL, episodeKey TEXT NOT NULL, status TEXT NOT NULL, updatedAt INTEGER NOT NULL,
+                    recordingId INTEGER, PRIMARY KEY(providerId, normalizedTitle, episodeKey))""")
+                db.execSQL("CREATE INDEX index_series_episode_history_recordingId ON series_episode_history(recordingId)")
+                db.execSQL("ALTER TABLE recording ADD COLUMN seriesRuleId INTEGER REFERENCES series_rule(id) ON DELETE SET NULL")
+                db.execSQL("CREATE INDEX index_recording_seriesRuleId ON recording(seriesRuleId)")
+            }
         }
         val MIGRATION_30_31 = object : androidx.room.migration.Migration(30, 31) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {

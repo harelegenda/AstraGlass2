@@ -107,7 +107,7 @@ class SearchRepository(private val db: AppDatabase) {
         rows.mapNotNull { r ->
             val ch = channels[byKey[r.epgChannelKey]?.channelId] ?: return@mapNotNull null
             val off = sources[r.sourceId]?.let { (effectiveOffsetMinutes(ch, it) + globalOffsetMinutes) * 60_000L } ?: 0L
-            GuideHit(ch, org.imdtv.iptvtv.data.repo.GuideProgramme(r.title, r.desc, r.episodeNum, r.start + off, r.stop + off, r.ageRating))
+            GuideHit(ch, org.imdtv.iptvtv.data.repo.GuideProgramme(r.title, r.desc ?: r.subTitle, r.episodeNum, r.start + off, r.stop + off, r.ageRating, r.subTitle, r.episodeSystem))
         }.filter { it.p.stop > now }.sortedBy { it.p.start }.take(cap)
     }
 

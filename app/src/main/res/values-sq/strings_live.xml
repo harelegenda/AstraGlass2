@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Paraqitja: pllaka</string>
     <string name="multi_make_main">Bëje pamjen kryesore</string>
     <string name="live_overlay_recent">Kanalet e fundit</string>
+    <string name="live_series_record_channel">Regjistro serialin (ky kanal)</string>
+    <string name="live_series_manage">Menaxho kohëmatësin e serialit</string>
+    <string name="live_all_channels">Të gjitha kanalet</string>
 </resources>

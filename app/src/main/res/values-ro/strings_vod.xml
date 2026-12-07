@@ -199,4 +199,7 @@
     <string name="vod_watchlist">Lista mea</string>
     <string name="vod_add_watchlist">Adaugă în lista mea</string>
     <string name="vod_in_watchlist">În lista mea</string>
+    <string name="vod_series_timers">Programări de seriale</string>
+    <string name="vod_series_cancel_episode">Anulează acest episod</string>
+    <string name="vod_series_delete">Șterge programarea serialului</string>
 </resources>

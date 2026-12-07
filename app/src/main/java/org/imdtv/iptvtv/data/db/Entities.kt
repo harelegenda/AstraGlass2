@@ -252,6 +252,8 @@ data class ProgrammeEntity(
     @ColumnInfo(defaultValue = "0") val gen: Int = 0,
     /** Age from the XMLTV `<rating>` (parental controls); null = unrated. */
     val ageRating: Int? = null,
+    val subTitle: String? = null,
+    val episodeSystem: String? = null,
 ) {
     companion object {
         fun key(sourceId: Long, xmltvId: String) = "$sourceId|$xmltvId"
@@ -399,3 +401,22 @@ fun ProviderEntity.login(): org.imdtv.iptvtv.data.security.Login? =
     // Stremio's key is the account's: never handed to an add-on's stream host.
     else if (type.mediaServer && type != ProviderType.STREMIO && password != null) org.imdtv.iptvtv.data.security.Login(username.orEmpty(), password) // fills X-Plex-Token / api_key
     else null
+
+@Entity(tableName = "series_rule",
+    foreignKeys = [ForeignKey(entity = ProviderEntity::class, parentColumns = ["id"], childColumns = ["providerId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index(value = ["providerId", "normalizedTitle", "scopeKey"], unique = true)])
+data class SeriesRuleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val providerId: Long, val scope: String, val channelId: Long?, val scopeKey: String,
+    val title: String, val normalizedTitle: String, val enabled: Boolean = true, val createdAt: Long,
+)
+
+enum class EpisodeStatus { PLANNED, RECORDED, CANCELLED }
+
+@Entity(tableName = "series_episode_history", primaryKeys = ["providerId", "normalizedTitle", "episodeKey"],
+    indices = [Index("recordingId")],
+    foreignKeys = [ForeignKey(entity = ProviderEntity::class, parentColumns = ["id"], childColumns = ["providerId"], onDelete = ForeignKey.CASCADE)])
+data class SeriesEpisodeHistoryEntity(
+    val providerId: Long, val normalizedTitle: String, val episodeKey: String,
+    val status: EpisodeStatus, val updatedAt: Long, val recordingId: Long?,
+)

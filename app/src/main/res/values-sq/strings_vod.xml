@@ -218,4 +218,7 @@
     <string name="vod_watchlist">Lista ime</string>
     <string name="vod_add_watchlist">Shto në listën time</string>
     <string name="vod_in_watchlist">Në listën time</string>
+    <string name="vod_series_timers">Kohëmatësit e serialeve</string>
+    <string name="vod_series_cancel_episode">Anulo këtë episod</string>
+    <string name="vod_series_delete">Fshi kohëmatësin e serialit</string>
 </resources>

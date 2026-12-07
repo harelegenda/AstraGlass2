@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.Flow
 enum class RecStatus { SCHEDULED, RECORDING, DONE, STOPPED, FAILED, SKIPPED, MISSED }
 enum class RecStorage { INTERNAL, USB, SMB }
 
-/** One recording, scheduled or made. No foreign keys: rows (and their files) outlive deleted playlists and channels. */
-@Entity(tableName = "recording", indices = [Index("status"), Index("scheduledStart")])
+/** One recording, scheduled or made. Rows (and their files) outlive deleted playlists and channels. */
+@Entity(tableName = "recording", indices = [Index("status"), Index("scheduledStart"), Index("seriesRuleId")],
+    foreignKeys = [androidx.room.ForeignKey(entity = org.imdtv.iptvtv.data.db.SeriesRuleEntity::class,
+        parentColumns = ["id"], childColumns = ["seriesRuleId"], onDelete = androidx.room.ForeignKey.SET_NULL)])
 data class RecordingEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val providerId: Long,
@@ -42,6 +44,7 @@ data class RecordingEntity(
     @androidx.room.ColumnInfo(defaultValue = "0") val watched: Boolean = false,
     /** "Keep watching" was picked at the 1-minute warning. */
     val skipAsked: Boolean = false,
+    val seriesRuleId: Long? = null,
 )
 
 /** Kept after cleanup so a stale catalog scan can never resurrect a deleted recording. */
@@ -55,7 +58,16 @@ data class DeletedRecordingEntity(
 @Dao
 interface RecordingDao {
     @Insert suspend fun insert(r: RecordingEntity): Long
-    @Update suspend fun update(r: RecordingEntity)
+    @Update suspend fun updateRow(r: RecordingEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM series_rule WHERE id = :id)")
+    suspend fun ruleExists(id: Long): Boolean
+
+    // Service callbacks may still hold a snapshot taken before ON DELETE SET NULL.
+    @Transaction
+    suspend fun update(r: RecordingEntity) {
+        updateRow(if (r.seriesRuleId != null && !ruleExists(r.seriesRuleId)) r.copy(seriesRuleId = null) else r)
+    }
     @Query("SELECT * FROM recording WHERE id = :id") suspend fun get(id: Long): RecordingEntity?
     @Query("DELETE FROM recording WHERE id = :id") suspend fun delete(id: Long)
 

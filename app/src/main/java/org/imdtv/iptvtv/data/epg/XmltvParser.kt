@@ -17,6 +17,8 @@ data class XProgramme(
     val episodeNum: String?,
     val icon: String?,
     val ageRating: Int? = null,
+    val subTitle: String? = null,
+    val episodeSystem: String? = null,
 )
 
 object XmltvTime {
@@ -93,6 +95,7 @@ class XmltvParser {
         var desc: String? = null
         var subTitle: String? = null
         var episode: String? = null
+        var episodeSystem: String? = null
         var onscreen: String? = null
         var icon: String? = null
         var age: Int? = null
@@ -105,15 +108,20 @@ class XmltvParser {
                 "episode-num" -> {
                     val system = p.getAttributeValue(null, "system")
                     val text = p.nextText().trim().takeIf { it.isNotEmpty() }
-                    if (system == "onscreen") onscreen = onscreen ?: text else episode = episode ?: text
+                    if (system == "onscreen") onscreen = onscreen ?: text
+                    else if (text != null && (episode == null || episodeSystem == null)) {
+                        episode = text
+                        episodeSystem = system
+                    }
                 }
                 "icon" -> { icon = icon ?: p.getAttributeValue(null, "src"); skip(p) }
                 else -> skip(p)
             }
         }
         if (start == null || stop == null || channel.isNullOrEmpty()) return null
-        // No desc: the sub-title stands in (some guides name a game's teams only there, e.g. "Galatasaray v Aston Villa").
-        return XProgramme(channel, start, stop, title.orEmpty(), desc ?: subTitle, onscreen ?: episode, icon, age)
+        val useOnscreen = onscreen != null
+        return XProgramme(channel, start, stop, title.orEmpty(), desc, if (useOnscreen) onscreen else episode,
+            icon, age, subTitle, if (useOnscreen) "onscreen" else episodeSystem)
     }
 
     /** Calls [onChild] for each direct child start tag; [onChild] must consume the child up to its end tag. */

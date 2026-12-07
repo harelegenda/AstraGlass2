@@ -7,6 +7,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.imdtv.iptvtv.data.db.EpisodeStatus
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.data.source.streamRequest
@@ -25,15 +26,18 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     val row = dao.get(id) ?: return RecStatus.FAILED
     suspend fun finish(status: RecStatus, reason: String?, location: String?, bytes: Long): RecStatus {
         // The row may have been deleted meanwhile; then there's nothing to write.
-        dao.get(id)?.let {
-            val finished = it.copy(status = status, statusReason = reason, actualEnd = now(), location = location, bytes = bytes)
+        val finished = db.withTransaction {
+            val current = dao.get(id) ?: return@withTransaction null
+            val finished = current.copy(status = status, statusReason = reason, actualEnd = now(), location = location, bytes = bytes)
             dao.update(finished)
-            if (location != null) {
-                try {
-                    store.writeSidecar(location, finished.sidecar())
-                } catch (e: Exception) {
-                    Log.w(TAG, "id=$id status=sidecar_write_failed")
-                }
+            if (location != null && bytes > 0) db.seriesRuleDao().mark(id, EpisodeStatus.RECORDED, now())
+            finished
+        }
+        if (finished != null && location != null) {
+            try {
+                store.writeSidecar(location, finished.sidecar())
+            } catch (e: Exception) {
+                Log.w(TAG, "id=$id status=sidecar_write_failed")
             }
         }
         return status

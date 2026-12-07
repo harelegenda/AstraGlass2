@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Disposição: mosaico</string>
     <string name="multi_make_main">Usar como imagem principal</string>
     <string name="live_overlay_recent">Canais recentes</string>
+    <string name="live_series_record_channel">Gravar série (este canal)</string>
+    <string name="live_series_manage">Gerir temporizador da série</string>
+    <string name="live_all_channels">Todos os canais</string>
 </resources>

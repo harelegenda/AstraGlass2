@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Disposizione: riquadri</string>
     <string name="multi_make_main">Usa come immagine principale</string>
     <string name="live_overlay_recent">Canali recenti</string>
+    <string name="live_series_record_channel">Registra serie (questo canale)</string>
+    <string name="live_series_manage">Gestisci timer della serie</string>
+    <string name="live_all_channels">Tutti i canali</string>
 </resources>

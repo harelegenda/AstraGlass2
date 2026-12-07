@@ -74,7 +74,10 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             val picked = c.db.epgDao().links(p.id).filter { it.manual }.mapTo(HashSet()) { it.sourceId }
             val sources = (selectSources(all, mode, c.providerRepository.playlistGuideUrls(p.id), settings.guidesOff) + all.filter { it.id in picked }).distinctBy { it.id }
             // Open-source mode keeps epgshare01 files for the active playlist only: another one would lose all its links.
-            if (sources.isEmpty() && p.id != active) continue
+            if (sources.isEmpty() && p.id != active) {
+                c.recordings.syncSeries(p.id)
+                continue
+            }
             val due = if (overdueOnly) sources.filter { overdue(it.lastFetched, started, settings.epgUpdateIntervalHours) } else sources
             val failedBefore = failed
             for (s in due) {
@@ -95,9 +98,13 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
                         c.db.epgDao().setStatus(s.id, epgErrorStatus(it))
                     }
             }
-            if (overdueOnly && failed - failedBefore == due.size) continue
+            if (overdueOnly && due.isNotEmpty() && failed - failedBefore == due.size) {
+                c.recordings.syncSeries(p.id)
+                continue
+            }
             val t = System.currentTimeMillis()
             val m = c.epgMatcher.rematch(p.id, mode)
+            c.recordings.syncSeries(p.id)
             Log.i(EpgImporter.TAG, "Provider ${p.id}: ${m.matched} matched (${m.borrowed} borrowed), ${m.unmatched} unmatched in ${System.currentTimeMillis() - t} ms")
         }
         val retry = if (overdueOnly) retryOverdue(failed, runAttemptCount) else shouldRetry(attempted, failed)

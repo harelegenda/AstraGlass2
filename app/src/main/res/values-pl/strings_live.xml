@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Układ: kafelki</string>
     <string name="multi_make_main">Ustaw jako główny obraz</string>
     <string name="live_overlay_recent">Ostatnie kanały</string>
+    <string name="live_series_record_channel">Nagrywaj serial (ten kanał)</string>
+    <string name="live_series_manage">Zarządzaj timerem serialu</string>
+    <string name="live_all_channels">Wszystkie kanały</string>
 </resources>

@@ -44,10 +44,9 @@ fun trimBackToBack(new: RecordingEntity, sameChannel: List<RecordingEntity>): Pa
 class RecordingScheduler(
     private val context: Context, private val dao: RecordingDao, private val startNow: suspend (Long) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
+    private val rearmLock: Mutex = Mutex(),
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
-
-    private val rearmLock = Mutex()
 
     fun arm(r: RecordingEntity) {
         alarms.cancel(intent(r.id, warn = true)) // Remove legacy warning alarms.

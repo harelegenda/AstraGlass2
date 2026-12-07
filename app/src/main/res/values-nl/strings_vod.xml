@@ -197,4 +197,7 @@
     <string name="vod_watchlist">Mijn lijst</string>
     <string name="vod_add_watchlist">Toevoegen aan mijn lijst</string>
     <string name="vod_in_watchlist">In mijn lijst</string>
+    <string name="vod_series_timers">Serietimers</string>
+    <string name="vod_series_cancel_episode">Deze aflevering annuleren</string>
+    <string name="vod_series_delete">Serietimer verwijderen</string>
 </resources>

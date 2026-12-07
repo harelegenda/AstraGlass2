@@ -256,4 +256,8 @@
     <string name="vod_watchlist">My List</string>
     <string name="vod_add_watchlist">Add to My List</string>
     <string name="vod_in_watchlist">In My List</string>
+    <string name="vod_series_timers">Series timers</string>
+    <string name="vod_series_empty_hint">Create series timers directly in the TV guide by selecting a programme and choosing “Record series (this channel)”.</string>
+    <string name="vod_series_cancel_episode">Cancel this episode</string>
+    <string name="vod_series_delete">Delete series timer</string>
 </resources>

@@ -165,4 +165,7 @@
     <string name="multi_layout_grid">Layout: tiles</string>
     <string name="multi_make_main">Make main picture</string>
     <string name="live_overlay_recent">Recent</string>
+    <string name="live_series_record_channel">Record series (this channel)</string>
+    <string name="live_series_manage">Manage series timer</string>
+    <string name="live_all_channels">All channels</string>
 </resources>

@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Διάταξη: πλακίδια</string>
     <string name="multi_make_main">Ορισμός ως κύρια εικόνα</string>
     <string name="live_overlay_recent">Πρόσφατα κανάλια</string>
+    <string name="live_series_record_channel">Εγγραφή σειράς (αυτό το κανάλι)</string>
+    <string name="live_series_manage">Διαχείριση χρονοδιακόπτη σειράς</string>
+    <string name="live_all_channels">Όλα τα κανάλια</string>
 </resources>

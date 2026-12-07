@@ -149,4 +149,7 @@
     <string name="multi_layout_grid">Indeling: tegels</string>
     <string name="multi_make_main">Als hoofdbeeld</string>
     <string name="live_overlay_recent">Recente zenders</string>
+    <string name="live_series_record_channel">Serie opnemen (deze zender)</string>
+    <string name="live_series_manage">Serietimer beheren</string>
+    <string name="live_all_channels">Alle zenders</string>
 </resources>

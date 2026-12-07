@@ -153,7 +153,7 @@ fun RecordingMenu(
             })
         }
         when (r.status) {
-            RecStatus.SCHEDULED -> add(stringResource(R.string.vod_rec_cancel_recording) to { c.recordings.requestCancel(r.id); onDismiss() })
+            RecStatus.SCHEDULED -> add(stringResource(if (r.seriesRuleId == null) R.string.vod_rec_cancel_recording else R.string.vod_series_cancel_episode) to { c.recordings.requestCancel(r.id); onDismiss() })
             RecStatus.RECORDING -> add(stringResource(R.string.vod_rec_stop_recording) to { c.recordings.stop(r.id); onDismiss() })
             else -> add(stringResource(R.string.vod_rec_delete) to { confirm = true })
         }
@@ -170,6 +170,10 @@ fun RecordingMenu(
 @Composable
 fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -> Unit, firstModifier: Modifier = Modifier, textColor: Color = Color.White) {
     val c = (LocalContext.current.applicationContext as IptvApp).container
+    val rules by remember { c.recordings.observeSeriesRules() }.collectAsState(emptyList())
+    val settings by c.settings.settings.collectAsState(org.imdtv.iptvtv.data.settings.AppSettings())
+    var showRules by remember { mutableStateOf(false) }
+    var selectedRule by remember { mutableStateOf<org.imdtv.iptvtv.data.db.SeriesRuleLabel?>(null) }
     val rows by remember { c.recordings.observe() }.collectAsState(null)
     val colors = LocalTheme.current.colors
     var menu by remember { mutableStateOf<Pair<RecordingEntity, Boolean>?>(null) }
@@ -194,6 +198,13 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (settings.recordingOn || rules.isNotEmpty()) {
+                    FocusBox(onClick = { showRules = true }) { focused ->
+                        Text("${stringResource(R.string.vod_series_timers)} (${rules.size})", color = if (focused) colors.onFocus else colors.text,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (focused) colors.focus else colors.vodCard)
+                                .padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 13.sp)
+                    }
+                }
                 Text(stringResource(R.string.vod_rec_sort), color = colors.muted, fontSize = 13.sp)
                 RecordingSort.values().forEach { mode ->
                     val label = when (mode) {
@@ -248,6 +259,20 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
             }
         }
     }
+    if (showRules) {
+        if (rules.isEmpty()) {
+            org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.vod_series_timers), { showRules = false }) { first ->
+                Text(stringResource(R.string.vod_series_empty_hint), color = colors.text, fontSize = 14.sp,
+                    modifier = Modifier.padding(bottom = 10.dp))
+                org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.vod_ok), Modifier.focusRequester(first)) { showRules = false }
+            }
+        } else {
+            ContextMenu(stringResource(R.string.vod_series_timers), rules.map { row ->
+                seriesLabel(row) to { selectedRule = row; showRules = false }
+            }) { showRules = false }
+        }
+    }
+    selectedRule?.let { SeriesRuleMenu(it) { selectedRule = null } }
     menu?.let { (r, all) -> RecordingMenu(r, all, onPlay, { details = it }) { menu = null } }
     details?.let { r ->
         RecordingDetails(r, onDismiss = { details = null }, onPlay = {
@@ -258,6 +283,21 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
             details = null
         })
     }
+}
+
+@Composable
+private fun seriesLabel(row: org.imdtv.iptvtv.data.db.SeriesRuleLabel): String {
+    val channel = row.channelName ?: row.rule.channelId?.let { "#$it" } ?: stringResource(R.string.live_all_channels)
+    return "${row.rule.title} · $channel"
+}
+
+@Composable
+internal fun SeriesRuleMenu(row: org.imdtv.iptvtv.data.db.SeriesRuleLabel, onDismiss: () -> Unit) {
+    val c = (LocalContext.current.applicationContext as IptvApp).container
+    ContextMenu(seriesLabel(row), listOf(
+        stringResource(R.string.vod_series_delete) to { c.recordings.requestDeleteRule(row.rule.id); onDismiss() },
+        stringResource(R.string.vod_cancel) to onDismiss,
+    ), onDismiss)
 }
 
 @Composable

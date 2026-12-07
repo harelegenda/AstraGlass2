@@ -197,4 +197,7 @@
     <string name="vod_watchlist">Η λίστα μου</string>
     <string name="vod_add_watchlist">Προσθήκη στη λίστα μου</string>
     <string name="vod_in_watchlist">Στη λίστα μου</string>
+    <string name="vod_series_timers">Χρονοδιακόπτες σειρών</string>
+    <string name="vod_series_cancel_episode">Ακύρωση αυτού του επεισοδίου</string>
+    <string name="vod_series_delete">Διαγραφή χρονοδιακόπτη σειράς</string>
 </resources>

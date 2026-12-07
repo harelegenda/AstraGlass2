@@ -978,6 +978,11 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** The reminder's channel, renamed as the guide shows it; null if it has gone from the playlist. */
     suspend fun reminderChannel(r: org.imdtv.iptvtv.data.db.ReminderEntity) = channels.value.find { it.id == r.channelId } ?: c.db.channelDao().get(r.channelId)
 
+    val seriesRules = c.recordings.observeSeriesRules()
+    fun recordSeries(ch: ChannelEntity, title: String) {
+        viewModelScope.launch { c.recordings.addSeriesRule(ch, title) }
+    }
+
     fun schedule(ch: ChannelEntity, p: GuideProgramme) { viewModelScope.launch { c.recordings.schedule(ch, ch.displayName(strip.value), p) } }
 
     /** The scheduled (or running) recording of [p] on [ch]: cancelled, or stopped if it has started. */
