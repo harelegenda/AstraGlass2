@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Androids systemfilväljare</string>
     <string name="set_b_m3u_browser_close">Stäng</string>
     <string name="set_b_m3u_storage_settings_unavailable">Inställningarna för lagringsåtkomst är inte tillgängliga. Använd systemets filväljare.</string>
+    <string name="set_b_afr">Automatisk anpassning till bildfrekvens</string>
+    <string name="set_b_afr_help">Anpassar uppdateringsfrekvensen till videon i helskärm. Aktivera även bildfrekvensanpassning i systeminställningarna för Fire TV eller Android TV.</string>
+    <string name="set_b_afr_vod">Endast filmer, serier och inspelningar</string>
+    <string name="set_b_afr_all">Live-tv och VOD</string>
 </resources>

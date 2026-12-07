@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Επιλογέας αρχείων συστήματος Android</string>
     <string name="set_b_m3u_browser_close">Κλείσιμο</string>
     <string name="set_b_m3u_storage_settings_unavailable">Οι ρυθμίσεις πρόσβασης στον χώρο αποθήκευσης δεν είναι διαθέσιμες. Χρησιμοποιήστε τον επιλογέα αρχείων του συστήματος.</string>
+    <string name="set_b_afr">Αυτόματη αντιστοίχιση ρυθμού καρέ</string>
+    <string name="set_b_afr_help">Προσαρμόζει τον ρυθμό ανανέωσης στο βίντεο σε πλήρη οθόνη. Ενεργοποιήστε την αντιστοίχιση και στις ρυθμίσεις συστήματος του Fire TV ή του Android TV.</string>
+    <string name="set_b_afr_vod">Μόνο ταινίες, σειρές και εγγραφές</string>
+    <string name="set_b_afr_all">Ζωντανή TV και VOD</string>
 </resources>

@@ -19,6 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import android.os.Bundle
+import android.os.SystemClock
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import org.imdtv.iptvtv.data.settings.AutoFrameRateMode
+import org.imdtv.iptvtv.player.PlaybackContentKind
+import org.imdtv.iptvtv.player.PlaybackPurpose
+import kotlin.math.abs
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -374,7 +382,58 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var frameRateJob: Job? = null
+    private var requestedDisplayMode = 0
+
+    private fun observeFrameRate() {
+        frameRateJob?.cancel()
+        val player = app.player
+        frameRateJob = lifecycleScope.launch {
+            combine(app.stack, app.settings, player.playbackOwner, player.fullScreenBound, player.frameRateSession) {
+                    stack, settings, owner, fullScreen, session ->
+                session?.takeIf {
+                    stack.lastOrNull() is Screen.Player && fullScreen && owner?.purpose == PlaybackPurpose.NORMAL &&
+                        !it.ended && when (settings.autoFrameRateMode) {
+                            AutoFrameRateMode.OFF -> false
+                            AutoFrameRateMode.VOD_ONLY -> it.kind == PlaybackContentKind.VOD
+                            AutoFrameRateMode.ALL -> true
+                        }
+                }
+            }.distinctUntilChanged().collectLatest { session ->
+                if (session == null) {
+                    requestDisplayMode(0)
+                    return@collectLatest
+                }
+                // Keep the previous request while a replacement stream produces its first stable format.
+                val fps = session.fps ?: return@collectLatest
+                if (!session.rendered) return@collectLatest
+                delay(session.stableSinceMs + 2_000L - SystemClock.elapsedRealtime())
+                val display = window.decorView.display ?: return@collectLatest
+                val current = display.mode
+                fun deviation(rate: Float) = minOf(abs(rate - fps), abs(rate - 2 * fps))
+                // Accept fractional broadcast rates on their nominal integer modes (e.g. 59.94 / 60).
+                val target = if (deviation(current.refreshRate) <= current.refreshRate * 0.0011) current
+                    else display.supportedModes.filter {
+                        it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight
+                    }.minByOrNull { deviation(it.refreshRate) } ?: return@collectLatest
+                if (target.modeId != current.modeId || requestedDisplayMode != 0) requestDisplayMode(target.modeId)
+            }
+        }
+    }
+
+    private fun requestDisplayMode(id: Int) {
+        if (id == requestedDisplayMode) return
+        val attributes = window.attributes
+        if (id != 0 || attributes.preferredDisplayModeId == requestedDisplayMode) {
+            attributes.preferredDisplayModeId = id
+            window.attributes = attributes
+        }
+        requestedDisplayMode = id
+    }
+
     override fun onStop() {
+        frameRateJob?.cancel()
+        requestDisplayMode(0)
         super.onStop()
         // Release only playback; RecordingService owns recording connections and locks independently.
         app.player.toBackground()
@@ -385,6 +444,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (app.stack.value.lastOrNull() != Screen.MultiWatch) app.player.toForeground()
+        observeFrameRate()
     }
 
     override fun onStart() {

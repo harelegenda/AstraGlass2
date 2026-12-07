@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Android-systeembestandskiezer</string>
     <string name="set_b_m3u_browser_close">Sluiten</string>
     <string name="set_b_m3u_storage_settings_unavailable">De instellingen voor opslagtoegang zijn niet beschikbaar. Gebruik de bestandskiezer van het systeem.</string>
+    <string name="set_b_afr">Automatisch afstemmen op de beeldsnelheid</string>
+    <string name="set_b_afr_help">Stemt de verversingssnelheid bij schermvullende weergave af op de video. Schakel deze optie ook in bij de systeeminstellingen van Fire TV of Android TV.</string>
+    <string name="set_b_afr_vod">Alleen films, series en opnamen</string>
+    <string name="set_b_afr_all">Live-tv en VOD</string>
 </resources>

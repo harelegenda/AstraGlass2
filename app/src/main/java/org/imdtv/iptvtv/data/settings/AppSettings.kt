@@ -43,6 +43,8 @@ enum class TimeshiftConnectionMode(val labelRes: Int) {
 enum class TimeshiftTarget(val labelRes: Int) {
     DEVICE(R.string.ts_device), USB(R.string.ts_usb), SMB(R.string.ts_smb)
 }
+enum class AutoFrameRateMode { OFF, VOD_ONLY, ALL }
+
 enum class AudioDecoder { HARDWARE, SOFTWARE }
 
 /** Where a channel logo can come from; the setting is an order of these (first available wins). */
@@ -317,6 +319,7 @@ data class AppSettings(
     val timeshiftConnectionMode: TimeshiftConnectionMode = TimeshiftConnectionMode.AUTO,
     /** The custom category or Favourites [lastLiveChannelId] was played from (#63); null = its own category. */
     val lastLiveEntryKey: String? = null,
+    val autoFrameRateMode: AutoFrameRateMode = AutoFrameRateMode.OFF,
 ) {
     /** The per-theme appearance: colour, mode, guide rows, header size, preview fade. */
     fun look() = listOf(themeColour.name, themeDark, guideRows, headerSize.name, previewFade).joinToString(";")

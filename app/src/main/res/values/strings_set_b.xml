@@ -463,4 +463,8 @@
     <string name="set_b_m3u_system_picker">Android system file picker</string>
     <string name="set_b_m3u_browser_close">Close</string>
     <string name="set_b_m3u_storage_settings_unavailable">Storage access settings are unavailable. Use the system file picker.</string>
+    <string name="set_b_afr">Auto frame rate matching</string>
+    <string name="set_b_afr_help">Matches the display refresh rate to the video in full screen. Enable frame rate matching in the Fire TV or Android TV system settings.</string>
+    <string name="set_b_afr_vod">Movies, series &amp; recordings only</string>
+    <string name="set_b_afr_all">Live TV &amp; VOD</string>
 </resources>

@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Systemowy wybór plików Androida</string>
     <string name="set_b_m3u_browser_close">Zamknij</string>
     <string name="set_b_m3u_storage_settings_unavailable">Ustawienia dostępu do pamięci są niedostępne. Użyj systemowego wyboru plików.</string>
+    <string name="set_b_afr">Automatyczne dopasowanie częstotliwości odświeżania</string>
+    <string name="set_b_afr_help">Dostosowuje częstotliwość odświeżania do filmu na pełnym ekranie. Włącz tę opcję także w ustawieniach systemowych Fire TV lub Android TV.</string>
+    <string name="set_b_afr_vod">Tylko filmy, seriale i nagrania</string>
+    <string name="set_b_afr_all">Telewizja na żywo i VOD</string>
 </resources>

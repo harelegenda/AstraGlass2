@@ -464,4 +464,8 @@
     <string name="set_b_m3u_system_picker">Android sistemski birač datoteka</string>
     <string name="set_b_m3u_browser_close">Zatvori</string>
     <string name="set_b_m3u_storage_settings_unavailable">Postavke pristupa pohrani nisu dostupne. Koristite sistemski birač datoteka.</string>
+    <string name="set_b_afr">Automatsko usklađivanje brzine kadrova</string>
+    <string name="set_b_afr_help">U punom ekranu usklađuje frekvenciju osvježavanja s videom. Uključi usklađivanje i u sistemskim postavkama za Fire TV ili Android TV.</string>
+    <string name="set_b_afr_vod">Samo filmovi, serije i snimci</string>
+    <string name="set_b_afr_all">TV uživo i VOD</string>
 </resources>

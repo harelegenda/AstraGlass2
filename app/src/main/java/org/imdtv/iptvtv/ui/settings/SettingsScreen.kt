@@ -52,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import org.imdtv.iptvtv.data.settings.AutoFrameRateMode
 import org.imdtv.iptvtv.data.settings.AudioDecoder
 import org.imdtv.iptvtv.ui.AppLogo
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -276,6 +277,14 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         ChoiceRow(stringResource(R.string.set_b_audio_decoder), stringResource(R.string.set_b_audio_decoder_expl),
                             listOf(AudioDecoder.SOFTWARE, AudioDecoder.HARDWARE), s.audioDecoder,
                             { if (it == AudioDecoder.HARDWARE) stringResource(R.string.set_b_hardware) else stringResource(R.string.set_b_software) }, default = AppSettings().audioDecoder) { d -> vm.update { it.copy(audioDecoder = d) } }
+                        ChoiceRow(stringResource(R.string.set_b_afr), stringResource(R.string.set_b_afr_help),
+                            AutoFrameRateMode.entries, s.autoFrameRateMode, { mode ->
+                                stringResource(when (mode) {
+                                    AutoFrameRateMode.OFF -> R.string.set_b_off
+                                    AutoFrameRateMode.VOD_ONLY -> R.string.set_b_afr_vod
+                                    AutoFrameRateMode.ALL -> R.string.set_b_afr_all
+                                })
+                            }, default = AutoFrameRateMode.OFF) { mode -> vm.update { it.copy(autoFrameRateMode = mode) } }
                         ChoiceRow(stringResource(R.string.set_b_audio_sync), stringResource(R.string.set_b_audio_sync_expl), (-1000..1000 step 50).toList(), s.audioDelayMs,
                             { if (it == 0) stringResource(R.string.set_b_audio_sync_off) else stringResource(R.string.set_b_audio_sync_ms, (if (it > 0) "+" else "") + it) },
                             default = AppSettings().audioDelayMs) { v -> vm.update { it.copy(audioDelayMs = v) } }

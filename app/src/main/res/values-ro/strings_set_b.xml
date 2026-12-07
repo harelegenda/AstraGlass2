@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Selectorul de fișiere al sistemului Android</string>
     <string name="set_b_m3u_browser_close">Închide</string>
     <string name="set_b_m3u_storage_settings_unavailable">Setările de acces la stocare nu sunt disponibile. Folosiți selectorul de fișiere al sistemului.</string>
+    <string name="set_b_afr">Potrivire automată a ratei de cadre</string>
+    <string name="set_b_afr_help">Adaptează rata de reîmprospătare la videoclip în modul ecran complet. Activează opțiunea și în setările de sistem Fire TV sau Android TV.</string>
+    <string name="set_b_afr_vod">Doar filme, seriale și înregistrări</string>
+    <string name="set_b_afr_all">TV în direct și VOD</string>
 </resources>

@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Android sistem dosya seçicisi</string>
     <string name="set_b_m3u_browser_close">Kapat</string>
     <string name="set_b_m3u_storage_settings_unavailable">Depolama erişim ayarları kullanılamıyor. Sistem dosya seçicisini kullanın.</string>
+    <string name="set_b_afr">Otomatik kare hızı eşleştirme</string>
+    <string name="set_b_afr_help">Tam ekranda yenileme hızını videoya göre ayarlar. Fire TV veya Android TV sistem ayarlarında da kare hızı eşleştirmeyi açın.</string>
+    <string name="set_b_afr_vod">Yalnızca filmler, diziler ve kayıtlar</string>
+    <string name="set_b_afr_all">Canlı TV ve VOD</string>
 </resources>

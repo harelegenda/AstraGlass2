@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Përzgjedhësi i skedarëve të sistemit Android</string>
     <string name="set_b_m3u_browser_close">Mbyll</string>
     <string name="set_b_m3u_storage_settings_unavailable">Cilësimet e qasjes në ruajtje nuk janë të disponueshme. Përdorni përzgjedhësin e skedarëve të sistemit.</string>
+    <string name="set_b_afr">Përshtatja automatike e shpejtësisë së kuadrove</string>
+    <string name="set_b_afr_help">Përshtat frekuencën e rifreskimit me videon në ekran të plotë. Aktivizoje këtë mundësi edhe te cilësimet e sistemit të Fire TV ose Android TV.</string>
+    <string name="set_b_afr_vod">Vetëm filma, seriale dhe regjistrime</string>
+    <string name="set_b_afr_all">TV drejtpërdrejt dhe VOD</string>
 </resources>

@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Selettore di file di sistema Android</string>
     <string name="set_b_m3u_browser_close">Chiudi</string>
     <string name="set_b_m3u_storage_settings_unavailable">Le impostazioni di accesso alla memoria non sono disponibili. Usa il selettore di file di sistema.</string>
+    <string name="set_b_afr">Adattamento automatico della frequenza dei fotogrammi</string>
+    <string name="set_b_afr_help">Adatta la frequenza di aggiornamento al video a schermo intero. Attiva questa opzione anche nelle impostazioni di sistema di Fire TV o Android TV.</string>
+    <string name="set_b_afr_vod">Solo film, serie e registrazioni</string>
+    <string name="set_b_afr_all">TV in diretta e VOD</string>
 </resources>

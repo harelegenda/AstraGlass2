@@ -462,4 +462,8 @@
     <string name="set_b_m3u_system_picker">Android-System-Dateiwähler</string>
     <string name="set_b_m3u_browser_close">Schließen</string>
     <string name="set_b_m3u_storage_settings_unavailable">Die Einstellungen für den Speicherzugriff sind nicht verfügbar. Nutze den System-Dateiwähler.</string>
+    <string name="set_b_afr">Automatische Bildratenanpassung</string>
+    <string name="set_b_afr_help">Passt die Bildwiederholrate im Vollbild an das Video an. Aktiviere die Bildratenanpassung auch in den Systemeinstellungen von Fire TV oder Android TV.</string>
+    <string name="set_b_afr_vod">Nur Filme, Serien &amp; Aufnahmen</string>
+    <string name="set_b_afr_all">Live-TV &amp; VOD</string>
 </resources>

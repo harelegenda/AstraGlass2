@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Seletor de ficheiros do sistema Android</string>
     <string name="set_b_m3u_browser_close">Fechar</string>
     <string name="set_b_m3u_storage_settings_unavailable">As definições de acesso ao armazenamento não estão disponíveis. Use o seletor de ficheiros do sistema.</string>
+    <string name="set_b_afr">Ajuste automático da taxa de fotogramas</string>
+    <string name="set_b_afr_help">Adapta a taxa de atualização ao vídeo em ecrã inteiro. Ative também esta opção nas definições do sistema Fire TV ou Android TV.</string>
+    <string name="set_b_afr_vod">Apenas filmes, séries e gravações</string>
+    <string name="set_b_afr_all">TV em direto e VOD</string>
 </resources>

@@ -1,5 +1,7 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.player.PlaybackContentKind
+
 import org.imdtv.iptvtv.data.settings.encodeChannelDelays
 import org.imdtv.iptvtv.R
 
@@ -494,7 +496,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 val url = org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, p.start, p.stop, System.currentTimeMillis())
                 if (url != null) {
                     previewed.value = null
-                    player.play(url, prov.userAgent, prov.login(), vod = true, startMs = startMs, channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
+                    player.play(url, prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
                     openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
                     return@launch
                 }
@@ -506,7 +508,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             if (urls.isEmpty()) return@launch
             previewed.value = null
             // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
-            player.play(urls[0], prov.userAgent, prov.login(), vod = true, startMs = startMs, fallbackUrl = urls[1], lengthMs = p.stop - p.start,
+            player.play(urls[0], prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, fallbackUrl = urls[1], lengthMs = p.stop - p.start,
                 channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
             openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
         }

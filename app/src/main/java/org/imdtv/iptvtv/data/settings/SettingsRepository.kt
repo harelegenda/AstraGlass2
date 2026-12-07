@@ -58,6 +58,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val mergeAcross = booleanPreferencesKey("merge_across")
     private val mergeBy = stringPreferencesKey("merge_by")
     private val vodTwoRows = booleanPreferencesKey("vod_two_rows")
+    private val autoFrameRateMode = stringPreferencesKey("auto_frame_rate_mode")
     private val vodPreviewMode = stringPreferencesKey("vod_preview_mode")
     private val seriesAutoNextMode = stringPreferencesKey("series_auto_next_mode")
     private val seriesIntroSkipButton = booleanPreferencesKey("series_intro_skip_button")
@@ -189,6 +190,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             theme = themeIdOf(this[theme]),
             themeColour = ThemeColour.entries.find { it.name == this[themeColour] } ?: d.themeColour,
             autoplayOnScroll = this[autoplay] ?: d.autoplayOnScroll,
+            autoFrameRateMode = AutoFrameRateMode.entries.find { it.name == this[autoFrameRateMode] } ?: AutoFrameRateMode.OFF,
             audioDecoder = this[decoder]?.let { n -> AudioDecoder.entries.find { it.name == n } } ?: d.audioDecoder,
             audioDelayMs = this[audioDelay] ?: d.audioDelayMs,
             channelAudioDelays = this[channelAudioDelays] ?: d.channelAudioDelays,
@@ -297,6 +299,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[theme] = s.theme.name
         this[themeColour] = s.themeColour.name
         this[autoplay] = s.autoplayOnScroll
+        this[autoFrameRateMode] = s.autoFrameRateMode.name
         this[decoder] = s.audioDecoder.name
         this[audioDelay] = s.audioDelayMs
         this[channelAudioDelays] = s.channelAudioDelays

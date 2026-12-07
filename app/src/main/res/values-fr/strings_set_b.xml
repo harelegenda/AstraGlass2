@@ -414,4 +414,8 @@
     <string name="set_b_m3u_system_picker">Sélecteur de fichiers du système Android</string>
     <string name="set_b_m3u_browser_close">Fermer</string>
     <string name="set_b_m3u_storage_settings_unavailable">Les paramètres d’accès au stockage sont indisponibles. Utilisez le sélecteur de fichiers du système.</string>
+    <string name="set_b_afr">Adaptation automatique à la cadence vidéo</string>
+    <string name="set_b_afr_help">Adapte la fréquence de rafraîchissement à la vidéo en plein écran. Activez aussi cette option dans les paramètres système de Fire TV ou Android TV.</string>
+    <string name="set_b_afr_vod">Films, séries et enregistrements uniquement</string>
+    <string name="set_b_afr_all">TV en direct et VOD</string>
 </resources>
