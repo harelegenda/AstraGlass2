@@ -562,9 +562,19 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** A channel parental controls kept from playing (PIN cancelled, or autoplay): full screen says so, OK asks again. */
     val lockedChannel = MutableStateFlow<ChannelEntity?>(null)
 
+    private var sleepTimerStopped = false
+
+    fun suppressPreviewAfterSleepTimer() {
+        sleepTimerStopped = true
+        previewJob?.cancel()
+        previewed.value = null
+        lockedChannel.value = null
+    }
+
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
     fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch)) {
-        if (!ask && !restoreComplete.value) return
+        if (!ask && (sleepTimerStopped || !restoreComplete.value)) return
+        if (ask) sleepTimerStopped = false
         previewed.value = ch
         previewJob?.cancel() // a latency check for the channel scrolled past stops here
         previewJob = viewModelScope.launch {
@@ -724,6 +734,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A Recents card: play it and select its category, so Up/Down then zaps there and Back lands on it in the guide. */
     fun switchTo(ch: ChannelEntity) {
+        selectionRevision++ // explicit selection also invalidates pending startup restoration
         // Picked from the custom category or Favourites already open: stay in it (#63).
         if (ownListKey(ch) == null) rail.value?.map { it.entry }?.find { it is RailEntry.Provider && it.category.id == ch.categoryId }?.let { select(it) }
         focused.value = ch
@@ -944,7 +955,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // --- Reminders (#18): a popup with Watch / Dismiss shortly before the start, while the app is in front ---
+    // --- Reminders: ordered banners at programme start, without changing EPG offsets ---
 
     private val reminderRows = c.db.reminderDao().observeAll().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** (channel id, programme start) of every reminder, as [marks]. */
@@ -952,31 +963,72 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     /** The reminder whose popup shows; answering it deletes the row, which brings up the next one. */
     val dueReminder = MutableStateFlow<org.imdtv.iptvtv.data.db.ReminderEntity?>(null)
+    private var displayedReminderId: Long? = null
+    fun reminderDisplayed(id: Long) { displayedReminderId = id }
 
     init {
         viewModelScope.launch {
             reminderRows.collectLatest { rows ->
                 while (true) {
                     val now = System.currentTimeMillis()
-                    rows.filter { it.gone(now) && it != dueReminder.value }.takeIf { it.isNotEmpty() }?.let { c.db.reminderDao().delete(it); return@collectLatest }
-                    firstDue(rows, now)?.let { dueReminder.value = it; return@collectLatest }
+                    rows.filter { it.gone(now) && it.id != displayedReminderId }.takeIf { it.isNotEmpty() }?.let { c.db.reminderDao().delete(it); return@collectLatest }
+                    val current = dueReminder.value
+                    if (current != null && rows.any { it.id == current.id }) {
+                        if (current.id == displayedReminderId) return@collectLatest
+                        delay((current.programmeStart + REMIND_LATE - now).coerceAtLeast(1))
+                        continue
+                    }
+                    dueReminder.value = firstDue(rows, now)
+                    if (dueReminder.value != null) continue
                     delay((nextDue(rows, now) ?: return@collectLatest) - now)
                 }
             }
         }
     }
 
-    fun remind(ch: ChannelEntity, p: GuideProgramme) { viewModelScope.launch { c.db.reminderDao().insert(org.imdtv.iptvtv.data.db.ReminderEntity(channelId = ch.id, programmeStart = p.start, title = p.title)) } }
-    fun cancelReminder(ch: ChannelEntity, p: GuideProgramme) { viewModelScope.launch { c.db.reminderDao().delete(ch.id, p.start) } }
+    fun remind(ch: ChannelEntity, p: GuideProgramme, onSaved: () -> Unit = {}) { viewModelScope.launch { c.db.reminderDao().insert(org.imdtv.iptvtv.data.db.ReminderEntity(channelId = ch.id, programmeStart = p.start, title = p.title)); onSaved() } }
+    fun cancelReminder(ch: ChannelEntity, p: GuideProgramme, onRemoved: () -> Unit = {}) { viewModelScope.launch { c.db.reminderDao().delete(ch.id, p.start); onRemoved() } }
 
     /** Closes the popup and drops its row. */
     fun answerReminder(r: org.imdtv.iptvtv.data.db.ReminderEntity) {
-        if (dueReminder.value == r) dueReminder.value = null
-        viewModelScope.launch { c.db.reminderDao().delete(r.channelId, r.programmeStart) }
+        viewModelScope.launch {
+            c.db.reminderDao().deleteById(r.id)
+            if (dueReminder.value?.id == r.id) dueReminder.value = null
+        }
     }
 
     /** The reminder's channel, renamed as the guide shows it; null if it has gone from the playlist. */
-    suspend fun reminderChannel(r: org.imdtv.iptvtv.data.db.ReminderEntity) = channels.value.find { it.id == r.channelId } ?: c.db.channelDao().get(r.channelId)
+    suspend fun reminderChannel(r: org.imdtv.iptvtv.data.db.ReminderEntity) = reminderChannel(r.channelId)
+
+    suspend fun reminderChannel(channelId: Long) = channels.value.find { it.id == channelId } ?: c.db.channelDao().get(channelId)
+
+    /** Explicit user selection; leaves recording playback before reusing the foreground player. */
+    suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, onReady: (ChannelEntity) -> Unit) {
+        val ch = reminderChannel(channelId) ?: return
+        val target = c.db.providerDao().get(ch.providerId) ?: return
+        if (!target.enabled) return
+        leavePlayer()
+        if (provider.value?.id != ch.providerId || c.providerRepository.activeProviderId.first() != ch.providerId) {
+            usePlaylistAt(ch.providerId, ch.categoryId)
+            provider.filterNotNull().first { it.id == ch.providerId }
+            loadedRail.filterNotNull().first { it.providerId == ch.providerId }
+            restoreComplete.first { it }
+        }
+        switchTo(ch) // includes preview(), parental PIN checks and provider resolution
+        val job = previewJob
+        job?.join()
+        if (job?.isCancelled == true || previewed.value?.id != ch.id || lockedChannel.value != null) return
+        val revision = selectionRevision
+        val ready = kotlinx.coroutines.withTimeoutOrNull(30_000) {
+            while (player.player.playbackState != androidx.media3.common.Player.STATE_READY) {
+                if (previewed.value?.id != ch.id || selectionRevision != revision) return@withTimeoutOrNull false
+                delay(50)
+            }
+            previewed.value?.id == ch.id && selectionRevision == revision
+        } == true
+        if (!ready) return
+        onReady(ch)
+    }
 
     val seriesRules = c.recordings.observeSeriesRules()
     fun recordSeries(ch: ChannelEntity, title: String) {

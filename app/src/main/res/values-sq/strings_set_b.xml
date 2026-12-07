@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Përshtat frekuencën e rifreskimit me videon në ekran të plotë. Aktivizoje këtë mundësi edhe te cilësimet e sistemit të Fire TV ose Android TV.</string>
     <string name="set_b_afr_vod">Vetëm filma, seriale dhe regjistrime</string>
     <string name="set_b_afr_all">TV drejtpërdrejt dhe VOD</string>
+    <string name="sleep_timer_title">Kohëmatësi i gjumit</string>
+    <string name="sleep_timer_active_fmt">Gjumë %1$dm</string>
+    <string name="sleep_timer_off">Joaktiv</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">Pas emisionit aktual</string>
 </resources>

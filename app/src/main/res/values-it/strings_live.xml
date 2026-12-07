@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Ricordamelo</string>
     <string name="live_menu_cancel_reminder">Annulla promemoria</string>
     <string name="live_reminder_title">Promemoria</string>
+    <string name="live_reminder_switch_now">Cambia ora</string>
+    <string name="live_reminder_set">Promemoria impostato</string>
+    <string name="live_reminder_removed">Promemoria rimosso</string>
     <string name="live_reminder_body">%1$s inizia alle %2$s su %3$s</string>
     <string name="live_reminder_dismiss">Ignora</string>
     <string name="live_menu_record_on">Registra su %1$s</string>

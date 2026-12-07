@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Adaptează rata de reîmprospătare la videoclip în modul ecran complet. Activează opțiunea și în setările de sistem Fire TV sau Android TV.</string>
     <string name="set_b_afr_vod">Doar filme, seriale și înregistrări</string>
     <string name="set_b_afr_all">TV în direct și VOD</string>
+    <string name="sleep_timer_title">Temporizator de somn</string>
+    <string name="sleep_timer_active_fmt">Somn %1$dm</string>
+    <string name="sleep_timer_off">Oprit</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">La sfârșitul programului curent</string>
 </resources>

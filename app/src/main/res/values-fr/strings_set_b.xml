@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Adapte la fréquence de rafraîchissement à la vidéo en plein écran. Activez aussi cette option dans les paramètres système de Fire TV ou Android TV.</string>
     <string name="set_b_afr_vod">Films, séries et enregistrements uniquement</string>
     <string name="set_b_afr_all">TV en direct et VOD</string>
+    <string name="sleep_timer_title">Minuterie de veille</string>
+    <string name="sleep_timer_active_fmt">Veille %1$dm</string>
+    <string name="sleep_timer_off">Désactivée</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">À la fin du programme en cours</string>
 </resources>

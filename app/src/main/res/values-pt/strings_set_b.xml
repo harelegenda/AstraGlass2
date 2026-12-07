@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Adapta a taxa de atualização ao vídeo em ecrã inteiro. Ative também esta opção nas definições do sistema Fire TV ou Android TV.</string>
     <string name="set_b_afr_vod">Apenas filmes, séries e gravações</string>
     <string name="set_b_afr_all">TV em direto e VOD</string>
+    <string name="sleep_timer_title">Temporizador de suspensão</string>
+    <string name="sleep_timer_active_fmt">Suspender %1$dm</string>
+    <string name="sleep_timer_off">Desativado</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">No fim do programa atual</string>
 </resources>

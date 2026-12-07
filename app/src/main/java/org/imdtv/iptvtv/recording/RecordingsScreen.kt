@@ -339,6 +339,7 @@ private fun RecordingRow(r: RecordingEntity, f: Boolean, textColor: Color) {
 
 @Composable
 fun RecordingDetails(r: RecordingEntity, onDismiss: () -> Unit, onPlay: () -> Unit, onWatched: (Boolean) -> Unit) {
+    org.imdtv.iptvtv.ui.TrackModalPrompt()
     val colors = LocalTheme.current.colors
     val start = r.actualStart ?: r.scheduledStart
     val end = r.actualEnd ?: r.scheduledEnd

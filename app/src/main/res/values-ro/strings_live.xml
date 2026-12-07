@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Amintește-mi</string>
     <string name="live_menu_cancel_reminder">Anulează mementoul</string>
     <string name="live_reminder_title">Memento</string>
+    <string name="live_reminder_switch_now">Schimbă acum</string>
+    <string name="live_reminder_set">Memento setat</string>
+    <string name="live_reminder_removed">Memento eliminat</string>
     <string name="live_reminder_body">%1$s începe la %2$s pe %3$s</string>
     <string name="live_reminder_dismiss">Închide</string>
     <string name="live_menu_record_on">Înregistrează pe %1$s</string>

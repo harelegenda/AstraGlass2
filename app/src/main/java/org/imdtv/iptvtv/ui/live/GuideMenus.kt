@@ -78,6 +78,8 @@ internal sealed interface GuideMenu {
 /** The long-press menus of a channel row and a rail category, shared by every theme. */
 @Composable
 fun GuideMenus(vm: LiveViewModel, state: GuideState) {
+    val reminderContext = androidx.compose.ui.platform.LocalContext.current
+    fun reminderToast(message: Int) { android.widget.Toast.makeText(reminderContext, message, android.widget.Toast.LENGTH_SHORT).show() }
     val m = state.menu
     SideEffect { vm.guidePickerOpen.value = m is GuideMenu.UseGuideFrom }
     DisposableEffect(vm) { onDispose { vm.guidePickerOpen.value = false } }
@@ -264,8 +266,8 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 seriesAction(m.ch, m.p.title),
                 // A popup shortly before the start, while the app is in front (#18).
                 if (m.p.start <= now) null
-                else if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p); state.menu = null }
-                else stringResource(R.string.live_menu_remind) to { vm.remind(m.ch, m.p); state.menu = null },
+                else if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p) { reminderToast(R.string.live_reminder_removed) }; state.menu = null }
+                else stringResource(R.string.live_menu_remind) to { vm.remind(m.ch, m.p) { reminderToast(R.string.live_reminder_set) }; state.menu = null },
             )) { state.menu = null }
         }
         is GuideMenu.CancelRecording -> ContextMenu(m.p.title, listOf(

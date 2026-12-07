@@ -466,4 +466,9 @@
     <string name="set_b_afr_help">Passt die Bildwiederholrate im Vollbild an das Video an. Aktiviere die Bildratenanpassung auch in den Systemeinstellungen von Fire TV oder Android TV.</string>
     <string name="set_b_afr_vod">Nur Filme, Serien &amp; Aufnahmen</string>
     <string name="set_b_afr_all">Live-TV &amp; VOD</string>
+    <string name="sleep_timer_title">Sleep-Timer</string>
+    <string name="sleep_timer_active_fmt">Sleep %1$dm</string>
+    <string name="sleep_timer_off">Aus</string>
+    <string name="sleep_timer_minutes_fmt">%1$d Min.</string>
+    <string name="sleep_timer_end_of_program">Nach aktueller Sendung</string>
 </resources>

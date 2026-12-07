@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Hatırlat</string>
     <string name="live_menu_cancel_reminder">Hatırlatıcıyı iptal et</string>
     <string name="live_reminder_title">Hatırlatıcı</string>
+    <string name="live_reminder_switch_now">Şimdi geç</string>
+    <string name="live_reminder_set">Hatırlatıcı ayarlandı</string>
+    <string name="live_reminder_removed">Hatırlatıcı kaldırıldı</string>
     <string name="live_reminder_body">%1$s, %3$s kanalında %2$s saatinde başlıyor</string>
     <string name="live_reminder_dismiss">Kapat</string>
     <string name="live_menu_record_on">%1$s için kaydet</string>

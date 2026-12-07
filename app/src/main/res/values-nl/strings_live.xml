@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Herinner me</string>
     <string name="live_menu_cancel_reminder">Herinnering annuleren</string>
     <string name="live_reminder_title">Herinnering</string>
+    <string name="live_reminder_switch_now">Nu overschakelen</string>
+    <string name="live_reminder_set">Herinnering ingesteld</string>
+    <string name="live_reminder_removed">Herinnering verwijderd</string>
     <string name="live_reminder_body">%1$s begint om %2$s op %3$s</string>
     <string name="live_reminder_dismiss">Sluiten</string>
     <string name="live_menu_record_on">Opnemen op %1$s</string>

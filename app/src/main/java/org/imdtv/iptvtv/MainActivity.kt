@@ -15,6 +15,8 @@ import org.imdtv.iptvtv.ui.rootBack
 import org.imdtv.iptvtv.ui.RootBack
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +99,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.beforeSleepTimerStop = {
+            vod.clearSeriesPlayback()
+            live.suppressPreviewAfterSleepTimer()
+        }
         vod.onPlayerTitleChanged = app::updatePlayerTitle
         lifecycleScope.launch {
             app.stack.collect { stack ->
@@ -181,6 +187,12 @@ class MainActivity : ComponentActivity() {
                 val startChannel by app.startChannel.collectAsState()
                 LaunchedEffect(startChannel) { startChannel?.let { live.startOn(it); app.startChannel.value = null } }
                 val menuFocus = remember { FocusRequester() }
+                val screenFocus = remember { FocusRequester() }
+                val reminderScope = androidx.compose.runtime.rememberCoroutineScope()
+                var reminderSwitchJob by remember { mutableStateOf<Job?>(null) }
+                val rootView = androidx.compose.ui.platform.LocalView.current
+                val savedNativeFocus = remember { arrayOfNulls<android.view.View>(1) }
+                val reminderVisible = org.imdtv.iptvtv.ui.PromptVisibility.reminderVisible
                 var menuFocused by remember { mutableStateOf(false) }
                 var exitHint by remember { mutableStateOf(false) }
                 LaunchedEffect(exitHint, menuFocused) {
@@ -204,8 +216,8 @@ class MainActivity : ComponentActivity() {
                 val lastKey = remember { longArrayOf(0) }
                 // Hold Back: 1 = pressed, 2 = held (the other action done; its release must not also be a Back).
                 val backHold = remember { IntArray(1) }
-                LaunchedEffect(inGuide, settings.guideTimeoutMin, guidePickerOpen) {
-                    if (!inGuide || settings.guideTimeoutMin == 0 || guidePickerOpen) return@LaunchedEffect
+                LaunchedEffect(inGuide, settings.guideTimeoutMin, guidePickerOpen, reminderVisible) {
+                    if (!inGuide || settings.guideTimeoutMin == 0 || guidePickerOpen || reminderVisible) return@LaunchedEffect
                     val timeout = settings.guideTimeoutMin * 60_000L
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
                     while (true) {
@@ -258,6 +270,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { e ->
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
+                    if (reminderVisible) return@onPreviewKeyEvent false
                     if (e.key != Key.Back) return@onPreviewKeyEvent false
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> { backHold[0] = 1; false }
@@ -336,26 +349,52 @@ class MainActivity : ComponentActivity() {
                         is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
                             settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.LIVE && top.live, aspect = settings.videoAspect,
                             recordingId = top.recordingId, onRecordingProgress = app::saveRecordingProgress,
+                            sleepTimer = app.sleepTimer.collectAsState().value,
+                            onSleepTimerCancel = app::cancelSleepTimer, onSleepTimerMinutes = app::setSleepTimerMinutes,
+                            onSleepTimerEndOfProgram = app::setSleepTimerEndOfProgram,
                             // Plus, Retro and Gamestation show their categories with the guide already.
                             onCategories = { if (themeId == ThemeId.ASTRA_AUTUMN || themeId == ThemeId.ASTRA_SAGE || themeId == ThemeId.ASTRA_CINEMA || themeId == ThemeId.CELESTIAL_GLASS || themeId == ThemeId.LIQUID_GLASS || themeId == ThemeId.XCUBE_180) live.openRail = true; app.back() },
                             onSettings = { app.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) }, vod = vod.takeIf { !top.live && top.recordingId == null }) }
                     }
                     }
                     // Xcube 180: Live, Movies, Series and Settings are blades inside one frame (spec §6A.7).
+                    Box(Modifier.fillMaxSize().focusRequester(screenFocus).focusGroup()) {
                     if (themeId == ThemeId.XCUBE_180 && (top == Screen.Live || top == Screen.Vod || top == Screen.Search || top == Screen.Recordings || top is Screen.Settings)) {
                         XcubeFrame(if (top is Screen.Settings) Tab.SETTINGS else tab, onBlade = selectTab, cardFocus = menuFocus,
                             onCardFocused = { menuFocused = it }, tabs = org.imdtv.iptvtv.ui.visibleTabs(settings.recordingOn)) { card -> screens(card) }
                     } else screens(null)
+                    }
                     // Connection questions and recording notices, over every screen.
                     org.imdtv.iptvtv.recording.PromptHost((application as IptvApp).container.recordings) {
                         if ((app.stack.value.last() as? Screen.Player)?.live == true) app.back()
                     }
                     org.imdtv.iptvtv.ui.live.NumberEntryBox(live)
-                    // Watch from a reminder: leave any player (a recording keeps its place), then the channel as from search.
-                    org.imdtv.iptvtv.ui.live.ReminderPrompt(live) { ch ->
-                        while (app.stack.value.last() is Screen.Player && app.back()) Unit
-                        selectTab(Tab.LIVE); searchChannel(ch)
-                    }
+                    org.imdtv.iptvtv.ui.live.ReminderPrompt(live,
+                        Modifier.align(Alignment.TopCenter).padding(top = 24.dp),
+                        saveFocus = {
+                            savedNativeFocus[0] = rootView.findFocus()?.takeIf { it !== rootView }
+                            runCatching { screenFocus.saveFocusedChild() }
+                        },
+                        restoreFocus = {
+                            val native = savedNativeFocus[0]
+                            if (native?.isAttachedToWindow != true || !native.requestFocus()) {
+                                if (!runCatching { screenFocus.restoreFocusedChild() }.getOrDefault(false))
+                                    runCatching { screenFocus.requestFocus() }
+                            }
+                        },
+                        onWatch = { channelId ->
+                            reminderSwitchJob?.cancel()
+                            reminderSwitchJob = reminderScope.launch {
+                                live.switchToReminderChannel(channelId, leavePlayer = {
+                                    while (app.stack.value.last() is Screen.Player && app.back()) Unit
+                                    app.leaveMulti()
+                                    selectTab(Tab.LIVE)
+                                }, onReady = { ch ->
+                                    if (app.stack.value.last() == Screen.Live)
+                                        app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                                })
+                            }
+                        })
                     val updates = (application as IptvApp).container
                     LaunchedEffect(Unit) {
                         kotlinx.coroutines.withTimeoutOrNull(20_000) { updates.updater.checkWhatsNew() }

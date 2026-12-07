@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Lembrar-me</string>
     <string name="live_menu_cancel_reminder">Cancelar lembrete</string>
     <string name="live_reminder_title">Lembrete</string>
+    <string name="live_reminder_switch_now">Mudar agora</string>
+    <string name="live_reminder_set">Lembrete definido</string>
+    <string name="live_reminder_removed">Lembrete removido</string>
     <string name="live_reminder_body">%1$s começa às %2$s em %3$s</string>
     <string name="live_reminder_dismiss">Ignorar</string>
     <string name="live_menu_record_on">Gravar em %1$s</string>

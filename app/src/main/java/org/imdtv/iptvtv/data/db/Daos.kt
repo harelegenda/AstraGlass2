@@ -669,7 +669,14 @@ data class SeriesFromProvider(val id: Long, val name: String, val poster: String
 @Dao
 abstract class ReminderDao {
     @Query("SELECT * FROM reminder") abstract fun observeAll(): Flow<List<ReminderEntity>>
-    @Insert abstract suspend fun insert(r: ReminderEntity)
+    @Insert protected abstract suspend fun insertRow(r: ReminderEntity)
+    @Query("SELECT EXISTS(SELECT 1 FROM reminder WHERE channelId = :channelId AND programmeStart = :start)")
+    protected abstract suspend fun exists(channelId: Long, start: Long): Boolean
+    @Transaction
+    open suspend fun insert(r: ReminderEntity) {
+        if (!exists(r.channelId, r.programmeStart)) insertRow(r)
+    }
+    @Query("DELETE FROM reminder WHERE id = :id") abstract suspend fun deleteById(id: Long)
     @Query("DELETE FROM reminder WHERE channelId = :channelId AND programmeStart = :start") abstract suspend fun delete(channelId: Long, start: Long)
     @Delete abstract suspend fun delete(rows: List<ReminderEntity>)
 }

@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Tam ekranda yenileme hızını videoya göre ayarlar. Fire TV veya Android TV sistem ayarlarında da kare hızı eşleştirmeyi açın.</string>
     <string name="set_b_afr_vod">Yalnızca filmler, diziler ve kayıtlar</string>
     <string name="set_b_afr_all">Canlı TV ve VOD</string>
+    <string name="sleep_timer_title">Uyku zamanlayıcısı</string>
+    <string name="sleep_timer_active_fmt">Uyku %1$ddk</string>
+    <string name="sleep_timer_off">Kapalı</string>
+    <string name="sleep_timer_minutes_fmt">%1$d dk</string>
+    <string name="sleep_timer_end_of_program">Geçerli programın sonunda</string>
 </resources>

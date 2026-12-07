@@ -3,6 +3,12 @@ package org.imdtv.iptvtv.ui
 import org.imdtv.iptvtv.data.source.uiText
 import org.imdtv.iptvtv.R
 import android.app.Application
+import android.os.SystemClock
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.asStateFlow
+import org.imdtv.iptvtv.data.repo.GuideProgramme
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +67,20 @@ fun startStack(hasProvider: Boolean, s: AppSettings, lastChannelExists: Boolean)
     else -> listOf(Screen.Live)
 }
 
+enum class SleepTimerMode { OFF, MINUTES, END_OF_PROGRAM }
+
+data class SleepTimerState(
+    val mode: SleepTimerMode = SleepTimerMode.OFF,
+    val deadlineElapsedMs: Long = 0L,
+    val remainingMinutes: Int = 0,
+    val selectedMinutes: Int? = null,
+) {
+    val active: Boolean get() = mode != SleepTimerMode.OFF
+}
+
+/** Guide timestamps already include all EPG offsets. */
+fun GuideProgramme.isRunningForSleepTimer(now: Long): Boolean = start <= now && now < stop && stop > start
+
 data class FormState(val busy: Boolean = false, val error: String? = null, val result: String? = null, val progress: String? = null)
 
 /** Navigation stack, provider setup form and the shared player. */
@@ -73,6 +93,70 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val player get() = c.playerManager
 
     val stack = MutableStateFlow<List<Screen>>(listOf(Screen.Loading))
+    private val _sleepTimer = MutableStateFlow(SleepTimerState())
+    val sleepTimer: StateFlow<SleepTimerState> = _sleepTimer.asStateFlow()
+    private var sleepTimerJob: Job? = null
+    private var sleepTimerGeneration = 0L
+    /** Activity clears series work and prevents automatic guide preview before playback stops. */
+    var beforeSleepTimerStop: () -> Unit = {}
+
+    fun cancelSleepTimer() {
+        sleepTimerGeneration++
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _sleepTimer.value = SleepTimerState()
+    }
+
+    fun setSleepTimerMinutes(minutes: Int) {
+        if (minutes !in listOf(15, 30, 45, 60, 90)) return
+        startSleepTimer(SleepTimerMode.MINUTES, minutes * 60_000L, minutes)
+    }
+
+    fun setSleepTimerEndOfProgram(programme: GuideProgramme) {
+        if ((stack.value.lastOrNull { it is Screen.Player } as? Screen.Player)?.live != true) return
+        val now = System.currentTimeMillis()
+        if (!programme.isRunningForSleepTimer(now)) return
+        startSleepTimer(SleepTimerMode.END_OF_PROGRAM, programme.stop - now)
+    }
+
+    private fun startSleepTimer(mode: SleepTimerMode, durationMs: Long, minutes: Int? = null) {
+        if (stack.value.none { it is Screen.Player }) return
+        cancelSleepTimer()
+        val generation = sleepTimerGeneration
+        val deadline = SystemClock.elapsedRealtime() + durationMs
+        fun remaining(ms: Long) = ((ms + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+        _sleepTimer.value = SleepTimerState(mode, deadline, remaining(durationMs), minutes)
+        sleepTimerJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            while (generation == sleepTimerGeneration) {
+                val remainingMs = deadline - SystemClock.elapsedRealtime()
+                if (remainingMs <= 0L) {
+                    if (generation == sleepTimerGeneration) onSleepTimerExpired()
+                    return@launch
+                }
+                _sleepTimer.value = _sleepTimer.value.copy(remainingMinutes = remaining(remainingMs))
+                delay(minOf(5_000L, remainingMs))
+            }
+        }
+        sleepTimerJob?.start()
+    }
+
+    private fun onSleepTimerExpired() {
+        cancelSleepTimer()
+        val screens = stack.value
+        (screens.lastOrNull { it is Screen.Player } as? Screen.Player)?.recordingId?.let { id ->
+            saveRecordingProgress(id, player.player.currentPosition, player.player.duration)
+        }
+        beforeSleepTimerStop()
+        player.forgetResume()
+        player.stop()
+        setStack(screens.filterNot { it is Screen.Player })
+    }
+
+    private fun setStack(screens: List<Screen>) {
+        if (screens.none { it is Screen.Player }) cancelSleepTimer()
+        stack.value = screens
+    }
+
     val tab = MutableStateFlow(Tab.LIVE)
     val form = MutableStateFlow(FormState())
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -117,9 +201,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val start = startStack(hasProvider, s, last != null)
             if (start.last() is Screen.Player && last != null) {
                 startChannel.value = last
-                stack.value = listOf(Screen.Live, Screen.Player(last.displayName(org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(last.providerId)?.nameStrip, s.removeNameSymbols)), live = true))
+                setStack(listOf(Screen.Live, Screen.Player(last.displayName(org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(last.providerId)?.nameStrip, s.removeNameSymbols)), live = true)))
             } else {
-                stack.value = start
+                setStack(start)
             }
             // A very fast remote import may have completed while initial local state was loading.
             if (stack.value == listOf(Screen.Setup()) &&
@@ -128,13 +212,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun push(s: Screen) { stack.value = stack.value + s }
+    private fun push(s: Screen) { setStack(stack.value + s) }
 
     fun selectTab(t: Tab) {
         if (t == Tab.SETTINGS) { push(Screen.Settings()); return }
         if (t != Tab.LIVE) player.stop() // the live preview shouldn't keep playing behind Movies/Series
         tab.value = t
-        stack.value = listOf(when (t) { Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod })
+        setStack(listOf(when (t) { Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod }))
     }
 
     fun addPlaylist() { form.value = FormState(); push(Screen.Setup()) }
@@ -197,14 +281,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun leaveMulti() {
         if (stack.value.lastOrNull() != Screen.MultiWatch) return
         player.forgetResume()
-        stack.value = leftMulti(stack.value)
+        setStack(leftMulti(stack.value))
     }
 
     /** Replace the visible VOD title without adding a navigation entry. */
     fun updatePlayerTitle(title: String) {
         val current = stack.value
         val top = current.lastOrNull() as? Screen.Player ?: return
-        if (!top.live && top.recordingId == null) stack.value = current.dropLast(1) + top.copy(title = title)
+        if (!top.live && top.recordingId == null) setStack(current.dropLast(1) + top.copy(title = title))
     }
 
     fun openMatch(g: org.imdtv.iptvtv.data.sports.Game) = push(Screen.SportsMatch(g))
@@ -230,7 +314,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             saveRecordingProgress(top.recordingId, p.currentPosition, p.duration)
         }
         if (top is Screen.Player && !top.live) player.stop()
-        stack.value = stack.value.dropLast(1)
+        setStack(stack.value.dropLast(1))
         if (top == Screen.MultiWatch) player.toForeground()
         // A channel played from search: there is no preview to return to.
         if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()
@@ -346,7 +430,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (wasActive) {
                 form.value = FormState() // first-run setup must not show the last add/edit result
                 tab.value = Tab.LIVE
-                stack.value = startStack(hasProvider, settings.value, lastChannelExists = false)
+                setStack(startStack(hasProvider, settings.value, lastChannelExists = false))
             }
         }
     }
@@ -359,7 +443,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun done() { form.value = FormState(); tab.value = Tab.LIVE; stack.value = listOf(Screen.Live) }
+    fun done() { form.value = FormState(); tab.value = Tab.LIVE; setStack(listOf(Screen.Live)) }
 
 }
 

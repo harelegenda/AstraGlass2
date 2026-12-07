@@ -40,6 +40,7 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 @Composable
 internal fun SubtitlePanel(title: String, onClose: () -> Unit, wide: Boolean = false, translucent: Boolean = false,
     content: @Composable ColumnScope.(FocusRequester) -> Unit) {
+    TrackModalPrompt()
     val colors = LocalTheme.current.colors
     val first = remember { FocusRequester() }
     var armed by remember { mutableStateOf(false) }

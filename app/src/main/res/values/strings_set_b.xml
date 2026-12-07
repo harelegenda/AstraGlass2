@@ -467,4 +467,11 @@
     <string name="set_b_afr_help">Matches the display refresh rate to the video in full screen. Enable frame rate matching in the Fire TV or Android TV system settings.</string>
     <string name="set_b_afr_vod">Movies, series &amp; recordings only</string>
     <string name="set_b_afr_all">Live TV &amp; VOD</string>
+    <string name="sleep_timer_title">Sleep timer</string>
+    <string name="sleep_timer_pill_label" translatable="false">Sleep-Timer</string>
+    <string name="sleep_timer_pill_active_fmt" translatable="false">Sleep %1$dm</string>
+    <string name="sleep_timer_active_fmt">Sleep %1$dm</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">End of current program</string>
 </resources>

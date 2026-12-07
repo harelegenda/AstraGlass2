@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Υπενθύμιση</string>
     <string name="live_menu_cancel_reminder">Ακύρωση υπενθύμισης</string>
     <string name="live_reminder_title">Υπενθύμιση</string>
+    <string name="live_reminder_switch_now">Αλλαγή τώρα</string>
+    <string name="live_reminder_set">Η υπενθύμιση ορίστηκε</string>
+    <string name="live_reminder_removed">Η υπενθύμιση αφαιρέθηκε</string>
     <string name="live_reminder_body">Το %1$s ξεκινά στις %2$s στο %3$s</string>
     <string name="live_reminder_dismiss">Παράβλεψη</string>
     <string name="live_menu_record_on">Εγγραφή στο %1$s</string>

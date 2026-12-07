@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Adapta la frecuencia de refresco al vídeo en pantalla completa. Activa también el ajuste de frecuencia en la configuración del sistema de Fire TV o Android TV.</string>
     <string name="set_b_afr_vod">Solo películas, series y grabaciones</string>
     <string name="set_b_afr_all">TV en directo y VOD</string>
+    <string name="sleep_timer_title">Temporizador de apagado</string>
+    <string name="sleep_timer_active_fmt">Apagado %1$dm</string>
+    <string name="sleep_timer_off">Desactivado</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">Al finalizar el programa actual</string>
 </resources>

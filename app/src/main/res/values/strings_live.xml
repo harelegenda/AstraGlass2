@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Remind me</string>
     <string name="live_menu_cancel_reminder">Cancel reminder</string>
     <string name="live_reminder_title">Reminder</string>
+    <string name="live_reminder_switch_now">Switch now</string>
+    <string name="live_reminder_set">Reminder set</string>
+    <string name="live_reminder_removed">Reminder removed</string>
     <string name="live_reminder_body">%1$s starts at %2$s on %3$s</string>
     <string name="live_reminder_dismiss">Dismiss</string>
     <string name="live_menu_record_on">Record on %1$s</string>

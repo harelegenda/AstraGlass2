@@ -86,6 +86,7 @@ internal fun LocalFilePickerDialog(
         path = directory?.parentFile?.takeUnless { it.absolutePath == "/" }?.absolutePath
     }
     val height = (LocalConfiguration.current.screenHeightDp - 40).coerceAtLeast(200).dp
+    TrackModalPrompt()
     Dialog(onDismissRequest = { if (path != null) up() else onDismiss() },
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BackHandler { if (path != null) up() else onDismiss() }

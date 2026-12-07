@@ -468,4 +468,9 @@
     <string name="set_b_afr_help">U punom ekranu usklađuje frekvenciju osvježavanja s videom. Uključi usklađivanje i u sistemskim postavkama za Fire TV ili Android TV.</string>
     <string name="set_b_afr_vod">Samo filmovi, serije i snimci</string>
     <string name="set_b_afr_all">TV uživo i VOD</string>
+    <string name="sleep_timer_title">Tajmer za spavanje</string>
+    <string name="sleep_timer_active_fmt">Spavanje %1$dm</string>
+    <string name="sleep_timer_off">Isključeno</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">Nakon trenutne emisije</string>
 </resources>

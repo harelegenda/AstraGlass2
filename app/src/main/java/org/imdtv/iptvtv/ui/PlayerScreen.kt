@@ -96,7 +96,10 @@ private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY, INFO_RE
 @Composable
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null,
-                 recordingId: Long? = null, onRecordingProgress: (Long, Long, Long) -> Unit = { _, _, _ -> }) {
+                 recordingId: Long? = null, onRecordingProgress: (Long, Long, Long) -> Unit = { _, _, _ -> },
+                 sleepTimer: SleepTimerState = SleepTimerState(), onSleepTimerCancel: () -> Unit = {},
+                 onSleepTimerMinutes: (Int) -> Unit = {},
+                 onSleepTimerEndOfProgram: (org.imdtv.iptvtv.data.repo.GuideProgramme) -> Unit = {}) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
     val exoPlayer = player.player
@@ -121,9 +124,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
     val searchContext by player.subtitleSearchContext.collectAsState()
     var onlineOpen by remember { mutableStateOf(false) }
-    DisposableEffect(player, vod, onlineOpen) {
-        player.seriesPromptsBlocked = onlineOpen
-        vod?.setDialogOpen(onlineOpen)
+    var sleepOpen by remember { mutableStateOf(false) }
+    var returnSleepFocus by remember { mutableStateOf(false) }
+    var sleepButton by remember { mutableStateOf<android.widget.Button?>(null) }
+    val sleepLabel = sleepTimerLabel(sleepTimer)
+    DisposableEffect(player, vod, onlineOpen, sleepOpen) {
+        player.seriesPromptsBlocked = onlineOpen || sleepOpen
+        vod?.setDialogOpen(onlineOpen || sleepOpen)
         onDispose { player.seriesPromptsBlocked = false; vod?.setDialogOpen(false) }
     }
     var returnOnlineFocus by remember { mutableStateOf(false) }
@@ -136,7 +143,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var introInteraction by remember { mutableLongStateOf(0L) }
     val pillFocus = remember { FocusRequester() }
     val nextPrompt = series.nextEpisodePrompt
-    val pillVisible = !live && !onlineOpen && (nextPrompt != null || (series.introSkipPrompt && !introHidden))
+    val pillVisible = !live && !onlineOpen && !sleepOpen && (nextPrompt != null || (series.introSkipPrompt && !introHidden))
     val introTimerMayHide by androidx.compose.runtime.rememberUpdatedState(pillVisible && nextPrompt == null && !pillFocused)
     // Native controller callbacks must always see the latest Compose focus/dialog state.
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -165,7 +172,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         }
     }
     LaunchedEffect(pillVisible, nextPrompt?.episode?.remoteId) {
-        if (pillVisible && nextPrompt != null) {
+        if (pillVisible && nextPrompt != null && !PromptVisibility.reminderVisible) {
             repeat(3) {
                 withFrameNanos { }
                 val requested = try {
@@ -181,7 +188,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     LaunchedEffect(pillVisible, nextPrompt?.episode?.remoteId) {
         if (vod != null && !live && !pillVisible && (pillFocused || controller?.hasFocus() == false)) {
             pillFocused = false
-            if (!onlineOpen) controller?.requestFocus()
+            if (!onlineOpen && !sleepOpen && !PromptVisibility.reminderVisible) controller?.requestFocus()
         }
     }
     fun dismissFocusedPill() {
@@ -195,10 +202,10 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val onlineTitle = stringResource(R.string.vod_os_title)
     val theme = LocalTheme.current.colors
     LaunchedEffect(searchContext?.generation) { onlineOpen = false }
-    DisposableEffect(onlineOpen, controller) {
+    DisposableEffect(onlineOpen, sleepOpen, controller) {
         val view = controller
         val timeout = view?.controllerShowTimeoutMs ?: 5000
-        if (onlineOpen) {
+        if (onlineOpen || sleepOpen) {
             view?.controllerAutoShow = false
             view?.hideController()
         }
@@ -208,14 +215,26 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         }
     }
     LaunchedEffect(onlineOpen) {
-        if (!onlineOpen && returnOnlineFocus) {
+        if (!onlineOpen && !sleepOpen && returnOnlineFocus) {
             withFrameNanos { }
+            if (PromptVisibility.reminderVisible) { returnOnlineFocus = false; return@LaunchedEffect }
             controller?.controllerAutoShow = true
             controller?.showController()
             if (onlineButton?.visibility == android.view.View.VISIBLE) onlineButton?.requestFocus() else controller?.requestFocus()
             returnOnlineFocus = false
         }
     }
+    LaunchedEffect(sleepOpen) {
+        if (!sleepOpen && returnSleepFocus) {
+            withFrameNanos { }
+            if (PromptVisibility.reminderVisible) { returnSleepFocus = false; return@LaunchedEffect }
+            controller?.controllerAutoShow = true
+            controller?.showController()
+            sleepButton?.requestFocus() ?: controller?.requestFocus()
+            returnSleepFocus = false
+        }
+    }
+    fun closeSleep() { returnSleepFocus = true; sleepOpen = false }
     fun closeOnline() { returnOnlineFocus = true; onlineOpen = false }
     val zapLeftRight = liveVm?.settings?.collectAsState()?.value?.zapLeftRight == true
     val dpadKeys = liveVm?.settings?.collectAsState()?.value?.dpadKeys.orEmpty()
@@ -250,7 +269,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var infoReadOpenedKey by remember { mutableStateOf<Key?>(null) }
     var infoReadDismissKey by remember { mutableStateOf<Key?>(null) }
     BackHandler(enabled = overlayMode != LiveOverlayMode.HIDDEN) { overlayMode = LiveOverlayMode.HIDDEN }
-    LaunchedEffect(overlayMode, lastKey, autoHidePaused, timeshift.isPaused, timeshift.isPreparing) {
+    LaunchedEffect(overlayMode, lastKey, autoHidePaused, timeshift.isPaused, timeshift.isPreparing, PromptVisibility.reminderVisible) {
+        if (PromptVisibility.reminderVisible) return@LaunchedEffect
         if (overlayMode != LiveOverlayMode.HIDDEN) {
             // A focused timeshift control must not keep running playback out of full screen.
             if (!autoHidePaused && !timeshift.isPaused && !timeshift.isPreparing) {
@@ -264,7 +284,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         Modifier.fillMaxSize().background(Color.Black)
             .onPreviewKeyEvent { event ->
                 val seekbar = controller?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress)
-                if (!live && !onlineOpen && pillVisible && nextPrompt != null &&
+                if (!live && !onlineOpen && !sleepOpen && pillVisible && nextPrompt != null &&
                     event.key == Key.DirectionRight && controller?.hasFocus() != true &&
                     seekbar?.hasFocus() != true && seekbar?.isPressed != true) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
@@ -288,7 +308,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         }
                     }
                 }
-                if (!live && !onlineOpen && !pillFocused && pillVisible &&
+                if (!live && !onlineOpen && !sleepOpen && !pillFocused && pillVisible &&
                     (event.key == Key.DirectionDown || (!controlsVisible && event.key == Key.DirectionRight))) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                         runCatching { pillFocus.requestFocus() }
@@ -350,12 +370,20 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             factory = { ctx -> PlayerView(ctx).also {
                 it.setKeepContentOnPlayerReset(true)
                 it.useController = !live
-                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { (pillVisible && pillFocused) || onlineOpen }, onVisibilityChanged = { visible ->
+                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { (pillVisible && pillFocused) || onlineOpen || sleepOpen }, onVisibilityChanged = { visible ->
                     controlsVisible = visible
                 }) } // shown beside the cog only when the file has subtitles
                 controller = it
                 if (!live) {
                     val bar = it.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls)
+                    sleepButton = android.widget.Button(ctx).apply {
+                        text = sleepLabel; contentDescription = sleepLabel; isFocusable = true
+                        setOnClickListener {
+                            player.seriesPromptsBlocked = true
+                            vod?.setDialogOpen(true)
+                            sleepOpen = true
+                        }
+                    }.also { button -> bar?.addView(button, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
                     onlineButton = android.widget.Button(ctx).apply {
                         text = onlineTitle; contentDescription = onlineTitle; isFocusable = true
                         setOnClickListener { vod?.setDialogOpen(true); onlineOpen = true }
@@ -365,6 +393,15 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 if (live) it.isFocusable = false else it.requestFocus()
             } },
             update = {
+                sleepButton?.apply {
+                    text = sleepLabel
+                    contentDescription = sleepLabel
+                    visibility = android.view.View.VISIBLE
+                    setTextColor(android.graphics.Color.WHITE)
+                    backgroundTintList = android.content.res.ColorStateList(
+                        arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+                        intArrayOf(theme.accent.toArgb(), theme.cell.toArgb()))
+                }
                 onlineButton?.apply {
                     text = onlineTitle
                     visibility = if (searchContext != null) android.view.View.VISIBLE else android.view.View.GONE
@@ -412,6 +449,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 )
             }
         }
+        if (sleepOpen) SleepTimerDialog(sleepTimer, onSleepTimerCancel, onSleepTimerMinutes, ::closeSleep)
         if (onlineOpen && searchContext != null) {
             OnlineSubtitleDialog(player, searchContext!!, onClose = ::closeOnline)
         }
@@ -499,6 +537,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     onPick = { liveVm.switchTo(it); overlayMode = LiveOverlayMode.HIDDEN },
                     onTimeshift = { overlayMode = LiveOverlayMode.TIMESHIFT_ONLY },
                     onAutoHidePaused = { autoHidePaused = it },
+                    sleepTimer = sleepTimer, onSleepTimerCancel = onSleepTimerCancel,
+                    onSleepTimerMinutes = onSleepTimerMinutes, onSleepTimerEndOfProgram = onSleepTimerEndOfProgram,
                     onMultiWatch = { liveVm.multiWatch.tryEmit(it) },
                 )
                 LiveOverlayMode.TIMESHIFT_ONLY -> TimeshiftOnlyOverlay(player)
@@ -508,6 +548,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     onPick = { liveVm.switchTo(it); overlayMode = LiveOverlayMode.HIDDEN },
                     onTimeshift = { overlayMode = LiveOverlayMode.TIMESHIFT_ONLY },
                     onAutoHidePaused = { autoHidePaused = it },
+                    sleepTimer = sleepTimer, onSleepTimerCancel = onSleepTimerCancel,
+                    onSleepTimerMinutes = onSleepTimerMinutes, onSleepTimerEndOfProgram = onSleepTimerEndOfProgram,
                     infoReadMode = true,
                 )
             }
@@ -608,7 +650,7 @@ fun keepFocusWhenControlsHide(view: PlayerView, preserveFocus: () -> Boolean = {
     view.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
         val visible = v == android.view.View.VISIBLE
         onVisibilityChanged(visible)
-        if (!visible && !view.isFocused && !preserveFocus()) view.requestFocus()
+        if (!visible && !view.isFocused && !preserveFocus() && !PromptVisibility.reminderVisible) view.requestFocus()
     })
 }
 

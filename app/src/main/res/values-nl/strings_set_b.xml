@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Stemt de verversingssnelheid bij schermvullende weergave af op de video. Schakel deze optie ook in bij de systeeminstellingen van Fire TV of Android TV.</string>
     <string name="set_b_afr_vod">Alleen films, series en opnamen</string>
     <string name="set_b_afr_all">Live-tv en VOD</string>
+    <string name="sleep_timer_title">Slaaptimer</string>
+    <string name="sleep_timer_active_fmt">Slaap %1$dm</string>
+    <string name="sleep_timer_off">Uit</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">Na het huidige programma</string>
 </resources>

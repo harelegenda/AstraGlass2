@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Προσαρμόζει τον ρυθμό ανανέωσης στο βίντεο σε πλήρη οθόνη. Ενεργοποιήστε την αντιστοίχιση και στις ρυθμίσεις συστήματος του Fire TV ή του Android TV.</string>
     <string name="set_b_afr_vod">Μόνο ταινίες, σειρές και εγγραφές</string>
     <string name="set_b_afr_all">Ζωντανή TV και VOD</string>
+    <string name="sleep_timer_title">Χρονοδιακόπτης ύπνου</string>
+    <string name="sleep_timer_active_fmt">Ύπνος %1$dλ</string>
+    <string name="sleep_timer_off">Ανενεργό</string>
+    <string name="sleep_timer_minutes_fmt">%1$d λεπτά</string>
+    <string name="sleep_timer_end_of_program">Στο τέλος της τρέχουσας εκπομπής</string>
 </resources>

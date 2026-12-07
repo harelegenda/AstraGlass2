@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Erinnern</string>
     <string name="live_menu_cancel_reminder">Erinnerung abbrechen</string>
     <string name="live_reminder_title">Erinnerung</string>
+    <string name="live_reminder_switch_now">Jetzt umschalten</string>
+    <string name="live_reminder_set">Erinnerung gesetzt</string>
+    <string name="live_reminder_removed">Erinnerung entfernt</string>
     <string name="live_reminder_body">%1$s beginnt um %2$s auf %3$s</string>
     <string name="live_reminder_dismiss">Schließen</string>
     <string name="live_menu_record_on">Aufnehmen: %1$s</string>

@@ -89,6 +89,7 @@ internal fun MenuFrame(
     dismissOnClickOutside: Boolean = true,
     content: @Composable (FocusRequester) -> Unit,
 ) {
+    TrackModalPrompt()
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     // A long OK opens this menu while the button is still down: its repeats and release must not pick an item.

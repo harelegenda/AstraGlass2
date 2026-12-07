@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Më kujto</string>
     <string name="live_menu_cancel_reminder">Anulo kujtesën</string>
     <string name="live_reminder_title">Kujtesë</string>
+    <string name="live_reminder_switch_now">Ndërro tani</string>
+    <string name="live_reminder_set">Kujtesa u vendos</string>
+    <string name="live_reminder_removed">Kujtesa u hoq</string>
     <string name="live_reminder_body">%1$s fillon në %2$s në %3$s</string>
     <string name="live_reminder_dismiss">Mbyll</string>
     <string name="live_menu_record_on">Regjistro më %1$s</string>

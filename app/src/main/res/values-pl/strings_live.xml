@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Przypomnij mi</string>
     <string name="live_menu_cancel_reminder">Anuluj przypomnienie</string>
     <string name="live_reminder_title">Przypomnienie</string>
+    <string name="live_reminder_switch_now">Przełącz teraz</string>
+    <string name="live_reminder_set">Ustawiono przypomnienie</string>
+    <string name="live_reminder_removed">Usunięto przypomnienie</string>
     <string name="live_reminder_body">%1$s zaczyna się o %2$s na %3$s</string>
     <string name="live_reminder_dismiss">Odrzuć</string>
     <string name="live_menu_record_on">Nagraj: %1$s</string>

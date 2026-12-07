@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Adatta la frequenza di aggiornamento al video a schermo intero. Attiva questa opzione anche nelle impostazioni di sistema di Fire TV o Android TV.</string>
     <string name="set_b_afr_vod">Solo film, serie e registrazioni</string>
     <string name="set_b_afr_all">TV in diretta e VOD</string>
+    <string name="sleep_timer_title">Timer di spegnimento</string>
+    <string name="sleep_timer_active_fmt">Sleep %1$dm</string>
+    <string name="sleep_timer_off">Disattivato</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">Alla fine del programma attuale</string>
 </resources>

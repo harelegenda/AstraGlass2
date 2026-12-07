@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Dostosowuje częstotliwość odświeżania do filmu na pełnym ekranie. Włącz tę opcję także w ustawieniach systemowych Fire TV lub Android TV.</string>
     <string name="set_b_afr_vod">Tylko filmy, seriale i nagrania</string>
     <string name="set_b_afr_all">Telewizja na żywo i VOD</string>
+    <string name="sleep_timer_title">Wyłącznik czasowy</string>
+    <string name="sleep_timer_active_fmt">Sen %1$dm</string>
+    <string name="sleep_timer_off">Wyłączony</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">Po bieżącym programie</string>
 </resources>

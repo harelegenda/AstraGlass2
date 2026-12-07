@@ -100,6 +100,10 @@ fun LiveOverlay(
     onAutoHidePaused: (Boolean) -> Unit = {},
     infoReadMode: Boolean = false,
     onMultiWatch: ((ChannelEntity) -> Unit)? = null,
+    sleepTimer: org.imdtv.iptvtv.ui.SleepTimerState = org.imdtv.iptvtv.ui.SleepTimerState(),
+    onSleepTimerCancel: () -> Unit = {},
+    onSleepTimerMinutes: (Int) -> Unit = {},
+    onSleepTimerEndOfProgram: (GuideProgramme) -> Unit = {},
 ) {
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
@@ -129,6 +133,17 @@ fun LiveOverlay(
 
     val plus = LocalTheme.current.id == ThemeId.CELESTIAL_PLUS
     val small = true
+    var sleepOpen by remember { mutableStateOf(false) }
+    var returnSleepFocus by remember { mutableStateOf(false) }
+    val sleepFocus = remember { FocusRequester() }
+    fun closeSleep() { returnSleepFocus = true; sleepOpen = false }
+    LaunchedEffect(sleepOpen) {
+        if (!sleepOpen && returnSleepFocus) {
+            withFrameNanos { }
+            runCatching { sleepFocus.requestFocus() }
+            returnSleepFocus = false
+        }
+    }
     val settingsFocus = remember { FocusRequester() }
     val restartFocus = remember { FocusRequester() }
     val timeshiftActionFocus = remember { FocusRequester() }
@@ -189,21 +204,26 @@ fun LiveOverlay(
     androidx.compose.runtime.CompositionLocalProvider(org.imdtv.iptvtv.ui.LocalMenuAnchor provides anchor) { GuideMenus(vm, menus) }
     // Keys in a menu (a dialog) don't reach the full-screen timer: hold the overlay open while one shows.
     val menuOpen = menus.menu != null
-    LaunchedEffect(menuOpen, recentRowVisible) { onAutoHidePaused(menuOpen || recentRowVisible) }
+    val reminderVisible = org.imdtv.iptvtv.ui.PromptVisibility.reminderVisible
+    LaunchedEffect(menuOpen, recentRowVisible, sleepOpen, reminderVisible) { onAutoHidePaused(menuOpen || recentRowVisible || sleepOpen || reminderVisible) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onAutoHidePaused(false) } }
-    LaunchedEffect(showRestart, showTimeshift, infoReadMode) {
-        if (initialFocusSet || infoReadMode) return@LaunchedEffect
+    LaunchedEffect(showRestart, showTimeshift, infoReadMode, reminderVisible) {
+        if (initialFocusSet || infoReadMode || reminderVisible) return@LaunchedEffect
         withFrameNanos { }
         runCatching { initialActionFocus.requestFocus() }
         initialFocusSet = true
     }
     LaunchedEffect(infoReadMode) {
-        if (infoReadMode) {
+        if (infoReadMode && !reminderVisible) {
             withFrameNanos { }
             runCatching { infoCardFocus.requestFocus() }
         }
     }
 
+    if (sleepOpen) org.imdtv.iptvtv.ui.SleepTimerDialog(
+        sleepTimer, onSleepTimerCancel, onSleepTimerMinutes, ::closeSleep,
+        programme = cur, onEndOfProgram = onSleepTimerEndOfProgram,
+    )
     Box(Modifier.fillMaxSize().onGloballyPositioned { overlayHeightPx = it.size.height }) {
         if (!infoReadMode) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x99000000), .18f to Color.Transparent)))
@@ -330,12 +350,21 @@ fun LiveOverlay(
                         onClick = settingsMenu,
                     )
                 }
+                item(key = "sleep-timer") {
+                    OverlayActionPill(
+                        label = if (sleepTimer.active) stringResource(R.string.sleep_timer_pill_active_fmt, sleepTimer.remainingMinutes)
+                            else stringResource(R.string.sleep_timer_pill_label),
+                        modifier = Modifier.recentAction(sleepFocus),
+                        icon = Icons.Rounded.History,
+                        onClick = { sleepOpen = true },
+                    )
+                }
                 if (recents.isNotEmpty()) {
                     item(key = "recent") {
                         OverlayActionPill(
                             label = stringResource(R.string.live_overlay_recent),
                             icon = Icons.Rounded.History,
-                            modifier = Modifier.width(122.dp).recentAction(recentActionFocus),
+                            modifier = Modifier.recentAction(recentActionFocus),
                             onClick = { recentOrigin = recentActionFocus },
                         )
                     }
@@ -484,7 +513,7 @@ private fun OverlayActionPill(
 ) {
     val colors = LocalTheme.current.colors
     val shape = RoundedCornerShape(ACTION_HEIGHT / 2)
-    FocusBox(onClick = onClick, modifier = modifier.width(96.dp).height(ACTION_HEIGHT)) { focused ->
+    FocusBox(onClick = onClick, modifier = modifier.width(122.dp).height(ACTION_HEIGHT)) { focused ->
         val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
         val foreground = if (focused) colors.onFocus else colors.text
         Row(

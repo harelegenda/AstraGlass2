@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Me le rappeler</string>
     <string name="live_menu_cancel_reminder">Annuler le rappel</string>
     <string name="live_reminder_title">Rappel</string>
+    <string name="live_reminder_switch_now">Changer maintenant</string>
+    <string name="live_reminder_set">Rappel défini</string>
+    <string name="live_reminder_removed">Rappel supprimé</string>
     <string name="live_reminder_body">%1$s commence à %2$s sur %3$s</string>
     <string name="live_reminder_dismiss">Ignorer</string>
     <string name="live_menu_record_on">Enregistrer sur %1$s</string>

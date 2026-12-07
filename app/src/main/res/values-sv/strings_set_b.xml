@@ -418,4 +418,9 @@
     <string name="set_b_afr_help">Anpassar uppdateringsfrekvensen till videon i helskärm. Aktivera även bildfrekvensanpassning i systeminställningarna för Fire TV eller Android TV.</string>
     <string name="set_b_afr_vod">Endast filmer, serier och inspelningar</string>
     <string name="set_b_afr_all">Live-tv och VOD</string>
+    <string name="sleep_timer_title">Insomningstimer</string>
+    <string name="sleep_timer_active_fmt">Sömn %1$dm</string>
+    <string name="sleep_timer_off">Av</string>
+    <string name="sleep_timer_minutes_fmt">%1$d min</string>
+    <string name="sleep_timer_end_of_program">Efter aktuellt program</string>
 </resources>

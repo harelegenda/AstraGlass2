@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Podsjeti me</string>
     <string name="live_menu_cancel_reminder">Otkaži podsjetnik</string>
     <string name="live_reminder_title">Podsjetnik</string>
+    <string name="live_reminder_switch_now">Prebaci sada</string>
+    <string name="live_reminder_set">Podsjetnik postavljen</string>
+    <string name="live_reminder_removed">Podsjetnik uklonjen</string>
     <string name="live_reminder_body">%1$s počinje u %2$s na %3$s</string>
     <string name="live_reminder_dismiss">Zatvori</string>
     <string name="live_menu_record_on">Snimi na %1$s</string>

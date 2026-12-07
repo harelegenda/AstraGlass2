@@ -64,6 +64,9 @@
     <string name="live_menu_remind">Recordármelo</string>
     <string name="live_menu_cancel_reminder">Cancelar recordatorio</string>
     <string name="live_reminder_title">Recordatorio</string>
+    <string name="live_reminder_switch_now">Cambiar ahora</string>
+    <string name="live_reminder_set">Recordatorio establecido</string>
+    <string name="live_reminder_removed">Recordatorio eliminado</string>
     <string name="live_reminder_body">%1$s empieza a las %2$s en %3$s</string>
     <string name="live_reminder_dismiss">Descartar</string>
     <string name="live_menu_record_on">Grabar en %1$s</string>
