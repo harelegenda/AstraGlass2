@@ -1416,6 +1416,7 @@ class PlayerManager(private val context: Context) {
         applyDecoder()
         player.volume = 1f
         if (preview != null) releasePreview(preview)
+        view?.keepScreenOn = false
     }
 
     private companion object {

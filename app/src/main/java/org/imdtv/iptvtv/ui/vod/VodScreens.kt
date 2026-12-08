@@ -1198,7 +1198,7 @@ private fun CollectionPoster(card: CollectionCard, modifier: Modifier = Modifier
                 .padding(3.dp).size(110.dp, 165.dp).clip(RoundedCornerShape(6.dp)).background(colors.vodCard)) {
                 AsyncImage(model = card.part.posterUrl, contentDescription = card.part.title,
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                if (card.item == null) Chip(stringResource(R.string.vod_collection_unavailable), Modifier.align(Alignment.BottomCenter))
+                if (card.item == null && !card.checkingAvailability) Chip(stringResource(R.string.vod_collection_unavailable), Modifier.align(Alignment.BottomCenter))
             }
             Text(card.part.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.text,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))

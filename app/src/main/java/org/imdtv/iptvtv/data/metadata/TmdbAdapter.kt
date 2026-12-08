@@ -53,6 +53,11 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private val cache: MetadataCacheController? = null,
     private val checkActive: () -> Unit = {}) {
     private val json = Json { ignoreUnknownKeys = true }
+    private class SearchBudgetExpired : RuntimeException()
+    private var searchDeadlineNanos: Long? = null
+    private fun remainingSearchNanos(): Long? = searchDeadlineNanos?.let {
+        (it - System.nanoTime()).also { remaining -> if (remaining <= 0L) throw SearchBudgetExpired() }
+    }
     private fun request(path: String, params: Map<String, String>, credential: String): String {
         checkActive()
         val url = (endpoint + path).toHttpUrl().newBuilder()
@@ -62,7 +67,9 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         if (isKey) url.addQueryParameter("api_key", bearer)
         val request = Request.Builder().url(url.build())
         if (!isKey) request.header("Authorization", "Bearer $bearer")
-        return client.newCall(request.build()).executeCancellable(context).use {
+        val call = client.newCall(request.build())
+        remainingSearchNanos()?.let { call.timeout().timeout(it, TimeUnit.NANOSECONDS) }
+        return call.executeCancellable(context).use {
             checkActive()
             if (it.code == 404) "{}" else {
                 if (!it.isSuccessful) throw IOException("TMDB HTTP ${it.code}")
@@ -85,6 +92,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private fun cached(key: String, load: () -> String, complete: (JsonObject) -> Boolean): JsonObject =
         synchronized(gates.getOrPut(directory.absolutePath + key) { Any() }) {
         checkActive()
+        remainingSearchNanos()
         val hash = MessageDigest.getInstance("SHA-256").digest(key.toByteArray()).joinToString("") { "%02x".format(it) }
         val file = File(directory, "$hash.json")
         val atomic = AtomicFile(file)
@@ -99,6 +107,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         if (cacheOnly) throw CacheMiss()
         var networkFailure = false
         val body = try { load() } catch (e: IOException) {
+            remainingSearchNanos()
             if (strict) throw e
             networkFailure = true
             "{}"
@@ -142,7 +151,8 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     }
 
     private fun resolve(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions,
-                        detailYear: Int? = null, genre: String? = null, detailTitle: String? = null): String? {
+                        detailYear: Int? = null, genre: String? = null, detailTitle: String? = null, tmdbId: Int? = null): String? {
+        if (kind == Kind.MOVIE) tmdbId?.takeIf { it > 0 }?.let { return it.toString() }
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         val providerYear = validMetadataYear(year) ?: validMetadataYear(detailYear)
         val detailTitleYear = detailTitle?.let { metadataSearchTitle(it, null).year }
@@ -219,6 +229,9 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         val initial = safeSearch(effectiveYear, tmdbLanguageFallbacks(options.language).first())
         choose(initial, effectiveYear != null)?.let { return it }
         val all = initial.toMutableList()
+        // Bound all secondary searches together, including in-flight response bodies.
+        searchDeadlineNanos = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(4_500L)
+        try {
         if (effectiveYear != null) {
             all += safeSearch(null, tmdbLanguageFallbacks(options.language).first())
             choose(all, false)?.let { return it }
@@ -241,6 +254,11 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             (choose(all, effectiveYear != null) ?: choose(all, false))?.let { return it }
         }
         return null
+        } catch (_: SearchBudgetExpired) {
+            return choose(all, effectiveYear != null) ?: choose(all, false)
+        } finally {
+            searchDeadlineNanos = null
+        }
     }
 
     internal fun resolvePoster(title: String, year: Int?, imdbId: String?, options: MetadataOptions,
@@ -320,7 +338,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }, providerTmdbId: Int? = null, detailTitle: String? = null,
         onCollection: (TmdbCollectionRef?, Long?) -> Unit = { _, _ -> }): MetadataResult {
         val id = (if (kind == Kind.SERIES) providerSeriesId(providerTmdbId, if (descriptionOnly) emptyList() else episodes, options) else null)
-            ?: resolve(kind, title, year, imdbId, options, detailYear, genre, detailTitle) ?: return MetadataResult(plot, episodes)
+            ?: resolve(kind, title, year, imdbId, options, detailYear, genre, detailTitle, providerTmdbId) ?: return MetadataResult(plot, episodes)
         val type = if (kind == Kind.MOVIE) "movie" else "tv"
         var translatedPlot: String? = null
         var plotLanguage: String? = null

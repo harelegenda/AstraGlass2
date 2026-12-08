@@ -27,6 +27,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -489,12 +490,16 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [startMs] = position in the programme. A programme still on air keeps its full length: the stream ends at now. */
     fun playCatchUp(ch: ChannelEntity, p: org.imdtv.iptvtv.data.repo.GuideProgramme, startMs: Long = 0) {
-        viewModelScope.launch {
+        resumeAfterUserAction()
+        val generation = ++playbackGeneration
+        catchUpJob?.cancel()
+        catchUpJob = viewModelScope.launch {
             if (!c.parental.allow(lockedNow(ch, p), "c${ch.id}@${p.start}", p.stop, ask = true)) return@launch
             val prov = c.db.providerDao().get(ch.providerId) ?: return@launch
             if (prov.type == org.imdtv.iptvtv.data.db.ProviderType.M3U) {
                 val url = org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, p.start, p.stop, System.currentTimeMillis())
                 if (url != null) {
+                    if (sleepTimerStopped.value || generation != playbackGeneration) return@launch
                     previewed.value = null
                     player.play(url, prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
                     openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
@@ -505,7 +510,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Start times are in the server's time zone; the TV's is the best guess when the server doesn't say.
             val zone = (c.sourceFor(prov) as? org.imdtv.iptvtv.data.source.XtreamSource)?.serverTimeZone() ?: java.util.TimeZone.getDefault()
             val urls = org.imdtv.iptvtv.data.source.catchUpUrls(ch.streamUrl, p.start, p.stop, zone)
-            if (urls.isEmpty()) return@launch
+            if (urls.isEmpty() || sleepTimerStopped.value || generation != playbackGeneration) return@launch
             previewed.value = null
             // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
             player.play(urls[0], prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, fallbackUrl = urls[1], lengthMs = p.stop - p.start,
@@ -516,7 +521,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Full screen, Left held on a catch-up channel: catch-up of the programme on now, 30 s behind live. */
     fun jumpBack(ch: ChannelEntity) {
-        viewModelScope.launch {
+        jumpBackJob?.cancel()
+        jumpBackJob = viewModelScope.launch {
             val now = System.currentTimeMillis()
             val p = guide.programmes(ch.providerId, listOf(ch), now, now + 1,
                 c.settings.settings.first().epgTimeOffsetMinutes)[ch.id].orEmpty().firstOrNull { it.start <= now && now < it.stop } ?: return@launch
@@ -528,7 +534,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private val history = ChannelHistory<ChannelEntity> { it.id }
 
     /** [dir] 1 = one further back (Right/Down), -1 = towards the newest again (Left/Up). */
-    fun toPreviousChannel(dir: Int) { history.step(dir)?.let(::switchTo) }
+    fun toPreviousChannel(dir: Int) { history.step(dir)?.let { switchTo(it) } }
 
     private var previewJob: kotlinx.coroutines.Job? = null
 
@@ -562,19 +568,35 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** A channel parental controls kept from playing (PIN cancelled, or autoplay): full screen says so, OK asks again. */
     val lockedChannel = MutableStateFlow<ChannelEntity?>(null)
 
-    private var sleepTimerStopped = false
+    private val _sleepTimerStopped = MutableStateFlow(false)
+    val sleepTimerStopped: StateFlow<Boolean> = _sleepTimerStopped.asStateFlow()
+    private var playbackGeneration = 0L
+    private var sleepStopGeneration = 0L
+    private var startupJob: kotlinx.coroutines.Job? = null
+    private var catchUpJob: kotlinx.coroutines.Job? = null
+    private var jumpBackJob: kotlinx.coroutines.Job? = null
+
+    fun resumeAfterUserAction() { _sleepTimerStopped.value = false }
 
     fun suppressPreviewAfterSleepTimer() {
-        sleepTimerStopped = true
+        _sleepTimerStopped.value = true
+        sleepStopGeneration++
+        playbackGeneration++
+        selectionRevision++
         previewJob?.cancel()
+        startupJob?.cancel()
+        catchUpJob?.cancel()
+        jumpBackJob?.cancel()
+        cancelNumber()
         previewed.value = null
         lockedChannel.value = null
     }
 
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
-    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch)) {
-        if (!ask && (sleepTimerStopped || !restoreComplete.value)) return
-        if (ask) sleepTimerStopped = false
+    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false) {
+        if (userInitiated) resumeAfterUserAction()
+        if (sleepTimerStopped.value || (!ask && !restoreComplete.value)) return
+        val generation = ++playbackGeneration
         previewed.value = ch
         previewJob?.cancel() // a latency check for the channel scrolled past stops here
         previewJob = viewModelScope.launch {
@@ -599,12 +621,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login()) else ch
-            if (previewed.value?.id == ch.id) {
+            if (!sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id) {
                 previewedUrl.value = src.streamUrl
                 // Guide and full screen share the main live player's fast start and delayed ingest attach.
                 player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(),
                     channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId,
-                    canStart = { previewed.value?.id == ch.id })
+                    canStart = { !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id })
             }
             saveLast(ch, key)
         }
@@ -662,7 +684,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private fun zapTo(ch: ChannelEntity) {
         history.played(ch) // also when zapping Recents, which skips watched()
         focused.value = ch
-        preview(ch) // also writes lastLiveChannelId
+        preview(ch, userInitiated = true) // also writes lastLiveChannelId
         if (zapRecordsRecent(entry.value)) watched(ch)
     }
 
@@ -733,12 +755,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A Recents card: play it and select its category, so Up/Down then zaps there and Back lands on it in the guide. */
-    fun switchTo(ch: ChannelEntity) {
+    fun switchTo(ch: ChannelEntity, userInitiated: Boolean = true) {
         selectionRevision++ // explicit selection also invalidates pending startup restoration
         // Picked from the custom category or Favourites already open: stay in it (#63).
         if (ownListKey(ch) == null) rail.value?.map { it.entry }?.find { it is RailEntry.Provider && it.category.id == ch.categoryId }?.let { select(it) }
         focused.value = ch
-        preview(ch)
+        preview(ch, userInitiated = userInitiated)
         watched(ch)
     }
 
@@ -746,7 +768,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun startOn(ch: ChannelEntity) {
         if (selectionRevision != 0L) return
         val revision = selectionRevision
-        viewModelScope.launch {
+        startupJob?.cancel()
+        startupJob = viewModelScope.launch {
             val id = provider.filterNotNull().first().id
             val saved = c.settings.settings.first().let { s -> s.lastLiveEntryKey.takeIf { s.lastLiveChannelId == ch.id } }
             val loaded = loadedRail.filterNotNull().first { it.providerId == id || provider.value?.id != id }
@@ -1031,9 +1054,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Explicit user selection; leaves recording playback before reusing the foreground player. */
     suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, onReady: (ChannelEntity) -> Unit) {
+        resumeAfterUserAction()
+        val generation = sleepStopGeneration
         val ch = reminderChannel(channelId) ?: return
         val target = c.db.providerDao().get(ch.providerId) ?: return
         if (!target.enabled || !target.loads(Kind.LIVE)) return
+        if (sleepTimerStopped.value || generation != sleepStopGeneration) return
         leavePlayer()
         if (provider.value?.id != ch.providerId || c.providerRepository.activeProviderId.first() != ch.providerId) {
             usePlaylistAt(ch.providerId, ch.categoryId)
@@ -1041,7 +1067,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             loadedRail.filterNotNull().first { it.providerId == ch.providerId }
             restoreComplete.first { it }
         }
-        switchTo(ch) // includes preview(), parental PIN checks and provider resolution
+        if (sleepTimerStopped.value || generation != sleepStopGeneration) return
+        switchTo(ch, userInitiated = false) // includes parental PIN checks and provider resolution
         val job = previewJob
         job?.join()
         if (job?.isCancelled == true || previewed.value?.id != ch.id || lockedChannel.value != null) return
@@ -1053,7 +1080,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             }
             previewed.value?.id == ch.id && selectionRevision == revision
         } == true
-        if (!ready) return
+        if (!ready || sleepTimerStopped.value) return
         onReady(ch)
     }
 

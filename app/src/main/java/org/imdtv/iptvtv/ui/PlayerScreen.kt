@@ -500,7 +500,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > kotlin.math.abs(d.x) ->
                             arrow(if (d.y < 0) org.imdtv.iptvtv.data.settings.Dpad.UP else org.imdtv.iptvtv.data.settings.Dpad.DOWN, first = true)
                         kotlin.math.abs(d.x) > swipe -> arrow(if (d.x < 0) org.imdtv.iptvtv.data.settings.Dpad.LEFT else org.imdtv.iptvtv.data.settings.Dpad.RIGHT, first = true)
-                        !moved() -> liveVm.lockedChannel.value?.let { liveVm.preview(it) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }
+                        !moved() -> liveVm.lockedChannel.value?.let { liveVm.preview(it, userInitiated = true) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }
                     }
                 }
             }.onKeyEvent { e ->
@@ -512,7 +512,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 }
                 when {
                     // A parental-locked channel: OK asks for the PIN again instead of opening the overlay.
-                    e.key in OK -> { if (e.type == KeyEventType.KeyUp) liveVm.lockedChannel.value?.let { liveVm.preview(it) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }; true }
+                    e.key in OK -> { if (e.type == KeyEventType.KeyUp) liveVm.lockedChannel.value?.let { liveVm.preview(it, userInitiated = true) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }; true }
                     // Catch-up channel: Left acts on key-up, and held it jumps 30 s back into catch-up of the programme on now.
                     e.key == Key.DirectionLeft && focused?.hasCatchUp == true -> {
                         if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0) { if (!leftHeld[0]) { leftHeld[0] = true; liveVm.jumpBack(focused) } }

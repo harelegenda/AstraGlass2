@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalDensity
 @Composable
 fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (ChannelEntity) -> Unit, menuFocus: androidx.compose.ui.focus.FocusRequester, onSearchWatch: (ChannelEntity) -> Unit) {
     val state = rememberGuideState(vm)
+    val sleepTimerStopped by vm.sleepTimerStopped.collectAsState()
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var searching by remember { mutableStateOf(false) }
     val returnToGuide = {
@@ -80,7 +81,7 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         val img = backdrop?.sharp ?: backgroundBitmap(colors, this, size, Offset.Zero, size)
         onDrawBehind { drawImage(img) }
     }) {
-        Preview(vm, visible = state.previewing, screen = screen,
+        Preview(vm, visible = state.previewing && !sleepTimerStopped, screen = screen,
             edge = if (boxed) PreviewEdge.RIM else PreviewEdge.FADE, // rounded like the rest of the glass themes
             // Boxed: a smaller framed preview clear of the description panel; top and height match the hero panel,
             // so the nav pill never overlaps it. Fade: full corner preview, shrunk with the header.

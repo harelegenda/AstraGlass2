@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -84,12 +85,13 @@ enum class PreviewEdge { FADE, NONE, RIM }
 
 @Composable
 fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifier, edge: PreviewEdge = PreviewEdge.FADE) {
+    val sleepTimerStopped by vm.sleepTimerStopped.collectAsState()
     var origin by remember { mutableStateOf(Offset.Zero) }
     val colors = LocalTheme.current.colors
     Box(modifier.then(if (edge == PreviewEdge.FADE) Modifier.size(640.dp, 360.dp) else Modifier.size(530.dp, 300.dp))
         .onGloballyPositioned { origin = it.positionInRoot() }) {
         // SurfaceView (PlayerView default): video goes to a hardware overlay, so playing it doesn't redraw the UI.
-        if (visible) {
+        if (visible && !sleepTimerStopped) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
                     useController = false

@@ -170,6 +170,9 @@ data class XVodInfo(val info: JsonElement? = null, @SerialName("movie_data") val
 @Serializable
 data class XVodInfoInfo(
     val name: LString = null,
+    val tmdb: LInt = null,
+    @SerialName("tmdb_id") val tmdbId: LInt = null,
+    @SerialName("imdb_id") val imdbId: LString = null,
     @SerialName("movie_image") val movieImage: LString = null,
     @SerialName("backdrop_path") val backdropPath: JsonElement? = null,
     val plot: LString = null,

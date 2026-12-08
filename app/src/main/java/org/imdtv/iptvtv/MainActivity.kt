@@ -96,13 +96,17 @@ class MainActivity : ComponentActivity() {
     private val settingsVm: SettingsViewModel by viewModels()
     private val searchVm: org.imdtv.iptvtv.ui.search.SearchViewModel by viewModels()
     private val sportsVm: org.imdtv.iptvtv.ui.sports.SportsViewModel by viewModels()
+    private var reminderSwitchJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.beforeSleepTimerStop = {
-            vod.clearSeriesPlayback()
             live.suppressPreviewAfterSleepTimer()
+            reminderSwitchJob?.cancel()
+            reminderSwitchJob = null
+            vod.clearSeriesPlayback()
         }
+        app.onUserPlayback = live::resumeAfterUserAction
         vod.onPlayerTitleChanged = app::updatePlayerTitle
         lifecycleScope.launch {
             app.stack.collect { stack ->
@@ -189,7 +193,6 @@ class MainActivity : ComponentActivity() {
                 val menuFocus = remember { FocusRequester() }
                 val screenFocus = remember { FocusRequester() }
                 val reminderScope = androidx.compose.runtime.rememberCoroutineScope()
-                var reminderSwitchJob by remember { mutableStateOf<Job?>(null) }
                 val rootView = androidx.compose.ui.platform.LocalView.current
                 val savedNativeFocus = remember { arrayOfNulls<android.view.View>(1) }
                 val reminderVisible = org.imdtv.iptvtv.ui.PromptVisibility.reminderVisible
@@ -258,7 +261,7 @@ class MainActivity : ComponentActivity() {
                     reminderSwitchJob?.cancel()
                     reminderSwitchJob = reminderScope.launch {
                         live.switchToReminderChannel(ch.id, leavePlayer = {
-                            while (app.stack.value.last() is Screen.Player && app.back()) Unit
+                            while (app.stack.value.last() is Screen.Player && app.leavePlayer()) Unit
                             app.leaveMulti()
                             selectTab(Tab.LIVE)
                         }, onReady = { ready ->
@@ -295,12 +298,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }) {
                     // A catch-up programme picked in a guide menu opens with the movie controls (pause, seek).
-                    androidx.compose.runtime.LaunchedEffect(live) { live.openCatchUp.collect { app.playFullScreen(it, live = false) } }
+                    androidx.compose.runtime.LaunchedEffect(live) { live.openCatchUp.collect { if (!live.sleepTimerStopped.value) app.playFullScreen(it, live = false) } }
                     androidx.compose.runtime.LaunchedEffect(live) { live.multiWatch.collect(app::addToMulti) }
                     app.resumeLive = { live.focused.value?.let(live::preview) }
                     val full: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
                         if (!app.takeMultiPick(ch)) {
-                            live.preview(ch)
+                            live.preview(ch, userInitiated = true)
                             live.watched(ch)
                             app.playFullScreen(ch.displayName(live.strip.value), live = true)
                         }
@@ -351,6 +354,7 @@ class MainActivity : ComponentActivity() {
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
                             val external = settings.externalPlayer && (org.imdtv.iptvtv.player.canOpenExternally(url) ||
                                 url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) || org.imdtv.iptvtv.data.source.isStalkerLink(url))
+                            live.resumeAfterUserAction()
                             vod.play(url, top.item, episode, startMs,
                                 external = title.takeIf { external })
                             if (!external) app.playFullScreen(title, live = false)
@@ -396,7 +400,7 @@ class MainActivity : ComponentActivity() {
                             reminderSwitchJob?.cancel()
                             reminderSwitchJob = reminderScope.launch {
                                 live.switchToReminderChannel(channelId, leavePlayer = {
-                                    while (app.stack.value.last() is Screen.Player && app.back()) Unit
+                                    while (app.stack.value.last() is Screen.Player && app.leavePlayer()) Unit
                                     app.leaveMulti()
                                     selectTab(Tab.LIVE)
                                 }, onReady = { ch ->
@@ -481,6 +485,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        app.cancelSleepTimer()
         frameRateJob?.cancel()
         requestDisplayMode(0)
         super.onStop()

@@ -259,12 +259,18 @@ data class MovieCandidate(
     val genre: String?, val director: String?, val cast: String?,
 )
 
+/** Minimal projection for collection matching, without description or playback payloads. */
+data class CollectionMovieCandidate(
+    val id: Long, val providerId: Long, val remoteId: String, val categoryId: Long?,
+    val name: String, val poster: String?, val year: Int?, val rating: Double?,
+)
+
 @Dao
 abstract class MovieDao {
     @Query("""SELECT m.id, m.providerId, m.remoteId, m.categoryId, m.name, m.poster, m.year,
-        m.rating, m.addedAt, m.genre, m.director, m.cast FROM movie m LEFT JOIN category c ON c.id = m.categoryId
+        m.rating FROM movie m LEFT JOIN category c ON c.id = m.categoryId
         WHERE m.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0 ORDER BY m.id""")
-    abstract suspend fun collectionCandidates(providerIds: List<Long>): List<MovieCandidate>
+    abstract suspend fun collectionCandidates(providerIds: List<Long>): List<CollectionMovieCandidate>
 
     @Query("""SELECT id, providerId, remoteId, categoryId, name, poster, year, rating, addedAt,
         genre, director, `cast` FROM movie WHERE categoryId = :categoryId ORDER BY id""")

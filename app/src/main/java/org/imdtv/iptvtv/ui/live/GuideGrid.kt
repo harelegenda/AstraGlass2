@@ -214,6 +214,7 @@ fun GuideGrid(
     val showCatchUp = settings.catchUpOn && catchUpCount > 0
     fun returnToGrid() {
         state.heldFocus = null
+        state.focusIndex = state.list.firstVisibleItemIndex.coerceIn(0, (channels.size - 1).coerceAtLeast(0))
         state.refocus()
     }
     androidx.activity.compose.BackHandler(enabled = !state.railOpen && (
@@ -223,7 +224,9 @@ fun GuideGrid(
         Modifier.focusRequester(focus).onPreviewKeyEvent { event ->
             when (event.key) {
                 Key.DirectionLeft, Key.DirectionRight -> {
-                    if (event.type == KeyEventType.KeyDown) {
+                    if (event.key == Key.DirectionLeft && left == null) {
+                        if (event.type == KeyEventType.KeyUp) returnToGrid()
+                    } else if (event.type == KeyEventType.KeyDown) {
                         (if (event.key == Key.DirectionLeft) left else right)?.requestFocus()
                     }
                     true

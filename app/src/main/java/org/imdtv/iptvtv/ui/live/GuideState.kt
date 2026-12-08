@@ -59,7 +59,7 @@ class GuideState internal constructor(
     fun onOk(ch: ChannelEntity, onFullScreen: (ChannelEntity) -> Unit) {
         if (!previews) { onFullScreen(ch); return }
         when (okAction(vm.settings.value.autoplayOnScroll, vm.previewingId.value, ch.id)) {
-            OkAction.PREVIEW -> { vm.preview(ch); previewing = true }
+            OkAction.PREVIEW -> { vm.preview(ch, userInitiated = true); previewing = !vm.sleepTimerStopped.value }
             OkAction.FULL_SCREEN -> onFullScreen(ch)
         }
     }
@@ -75,6 +75,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
     val entry by vm.entry.collectAsState()
     val channels by vm.channels.collectAsState()
     val focused by vm.focused.collectAsState()
+    val sleepTimerStopped by vm.sleepTimerStopped.collectAsState()
     val autoplay = vm.restoreComplete.collectAsState().value && vm.settings.collectAsState().value.autoplayOnScroll
     // Back from full screen: restore the exact scroll position, else start on the watched row. Either way the
     // first frame is already in place instead of showing the top of the list and then jumping.
@@ -82,7 +83,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
     val startRow = remember { Timeline.rowFor(vm.listing.value.takeIf { it.first == entry?.key }?.second.orEmpty().map { it.id }, focused?.id) }
     val list = rememberLazyListState(saved?.index ?: startRow, saved?.offset ?: 0)
     // Coming back from full screen the stream is still playing: show it straight away.
-    val state = remember { GuideState(vm, startRow, list, vm.player.player.currentMediaItem != null, previews).also { it.restored = saved != null } }
+    val state = remember { GuideState(vm, startRow, list, !vm.sleepTimerStopped.value && vm.player.player.currentMediaItem != null, previews).also { it.restored = saved != null } }
 
     LaunchedEffect(channels) {
         if (!state.refocusOnChange) return@LaunchedEffect
@@ -94,12 +95,13 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
         onDispose { vm.guidePos = GuidePos(vm.focused.value?.id, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
     }
     // Autoplay on: preview after focus has rested ~700ms (spec §4.1), so scrolling doesn't thrash the stream.
-    LaunchedEffect(focused?.id, autoplay) {
-        if (!autoplay || !previews) return@LaunchedEffect
+    LaunchedEffect(focused?.id, autoplay, sleepTimerStopped) {
+        if (sleepTimerStopped) state.previewing = false
+        if (!autoplay || !previews || sleepTimerStopped) return@LaunchedEffect
         val ch = focused ?: return@LaunchedEffect
         delay(700)
         vm.preview(ch, ask = false)
-        state.previewing = true
+        state.previewing = !vm.sleepTimerStopped.value
     }
     // A number typed on the remote: focus that channel's row (once its category's list is showing); the autoplay effect above previews it.
     LaunchedEffect(Unit) {
@@ -119,14 +121,21 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
         if (state.restored) state.restored = false else list.scrollToItem(state.focusIndex)
         state.refocus()
     }
-    LaunchedEffect(state.refocusTick, channels.isNotEmpty(), state.railOpen) {
+    LaunchedEffect(state.refocusTick, channels, state.railOpen) {
         withFrameNanos { }
         runCatching {
             val held = state.heldFocus
             when {
                 state.railOpen -> state.railFocus.requestFocus()
                 held != null -> held.requestFocus()
-                channels.isNotEmpty() -> state.rowFocus.requestFocus()
+                channels.isNotEmpty() -> {
+                    if (state.focusIndex !in channels.indices ||
+                        state.list.layoutInfo.visibleItemsInfo.none { it.index == state.focusIndex }) {
+                        state.focusIndex = state.list.firstVisibleItemIndex.coerceIn(0, channels.lastIndex)
+                        withFrameNanos { }
+                    }
+                    state.rowFocus.requestFocus()
+                }
             }
         }
     }

@@ -219,6 +219,9 @@ class XtreamSource(
             cast = info?.cast ?: info?.actors,
             durationSecs = info?.durationSecs,
             height = videoHeight(info?.video),
+            tmdbId = info?.tmdb?.takeIf { it > 0 } ?: info?.tmdbId?.takeIf { it > 0 },
+            imdbId = info?.imdbId?.takeIf { Regex("tt\\d+").matches(it) },
+            metadataTitle = info?.name?.takeIf { it.isNotBlank() },
         )
     }
 

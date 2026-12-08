@@ -265,7 +265,7 @@ fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui
             keepKey = when (val m = state.menu) { is GuideMenu.Category -> "c${m.cat.id}"; is GuideMenu.Group -> "g${m.g.id}"; else -> null },
             focusKey = state.railFocusKey,
             onFocusKeyDone = { state.railFocusKey = null },
-            onPick = { vm.select(it); state.railOpen = false },
+            onPick = { state.heldFocus = null; vm.select(it); state.railOpen = false; state.refocus() },
             onLongPress = { e -> railMenu(e)?.let { state.menu = it } },
             onMove = { d -> state.railMove?.let { vm.moveRail(it.entry, d) } },
             onMoveEnd = { cancel -> endRailMove(vm, state, rail.orEmpty(), cancel) },
@@ -273,7 +273,7 @@ fun CategoryRail(vm: LiveViewModel, state: GuideState, menu: androidx.compose.ui
             // Back in TV guide › Go to the categories: Back here goes on to the menu, so it never loops with the grid's Back.
             onBack = if (backOpensRail(vm)) { { state.heldFocus = menu; state.railOpen = false } } else { { state.railOpen = false; state.refocus() } },
             sections = sections, userItems = userItems.orEmpty(), expanded = expanded, onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
-            onPickOther = { cat -> vm.usePlaylistAt(cat.providerId, cat.id); state.railOpen = false })
+            onPickOther = { cat -> state.heldFocus = null; vm.usePlaylistAt(cat.providerId, cat.id); state.railOpen = false; state.refocus() })
     }
 }
 

@@ -141,19 +141,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun onSleepTimerExpired() {
+        beforeSleepTimerStop()
         cancelSleepTimer()
         val screens = stack.value
         (screens.lastOrNull { it is Screen.Player } as? Screen.Player)?.recordingId?.let { id ->
             saveRecordingProgress(id, player.player.currentPosition, player.player.duration)
         }
-        beforeSleepTimerStop()
         player.forgetResume()
         player.stop()
         setStack(screens.filterNot { it is Screen.Player })
     }
 
     private fun setStack(screens: List<Screen>) {
-        if (screens.none { it is Screen.Player }) cancelSleepTimer()
         stack.value = screens
     }
 
@@ -296,6 +295,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A finished (or stopped) recording, from where it was left. */
     fun playRecording(r: org.imdtv.iptvtv.recording.RecordingEntity) {
         val location = r.location ?: return
+        onUserPlayback()
         player.playRecording(location, if (r.watched) 0 else r.positionMs)
         push(Screen.Player(r.title, live = false, recordingId = r.id))
     }
@@ -305,8 +305,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Returns false at a root screen, so the activity can finish. */
-    fun back(): Boolean {
+    fun back(): Boolean = leavePlayer(userInitiated = true)
+
+    /** Playback replacement preserves the sleep timer and its fixed deadline. */
+    fun leavePlayer(userInitiated: Boolean = false): Boolean {
         val top = stack.value.last()
+        if (userInitiated && top is Screen.Player) cancelSleepTimer()
         if (stack.value.size == 1) return false
         // Live full screen returns to the guide with the same stream still in the preview.
         if (top is Screen.Player && top.recordingId != null) {
@@ -330,6 +334,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Set by the activity: plays the live channel again (see [back]). */
     var resumeLive: () -> Unit = {}
+    var onUserPlayback: () -> Unit = {}
 
     /** Copies a document while its temporary read grant is available. */
     suspend fun importPlaylistFile(uri: android.net.Uri): String {

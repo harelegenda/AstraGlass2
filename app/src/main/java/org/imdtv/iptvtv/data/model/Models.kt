@@ -83,4 +83,7 @@ data class MovieDetail(
     val durationSecs: Int?,
     /** Picture height from the provider's info, when it gives one. */
     val height: Int? = null,
+    val tmdbId: Int? = null,
+    val imdbId: String? = null,
+    val metadataTitle: String? = null,
 )
