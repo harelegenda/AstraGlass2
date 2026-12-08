@@ -99,6 +99,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var sleepTimerGeneration = 0L
     /** Activity clears series work and prevents automatic guide preview before playback stops. */
     var beforeSleepTimerStop: () -> Unit = {}
+    /** Activity may leave the foreground after playback has stopped and navigation is updated. */
+    var onSleepTimerBackground: (() -> Unit)? = null
 
     fun cancelSleepTimer() {
         sleepTimerGeneration++
@@ -150,6 +152,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player.forgetResume()
         player.stop()
         setStack(screens.filterNot { it is Screen.Player })
+        onSleepTimerBackground?.invoke()
     }
 
     private fun setStack(screens: List<Screen>) {

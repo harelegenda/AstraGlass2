@@ -2,14 +2,14 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v0.9.8</h1>
+<h1 align="center">AstraFlow v0.9.9</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.8](#new-in-098) · [New in 0.9.7](#new-in-097) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.9](#new-in-099-hotfix--performance-update) · [New in 0.9.7](#new-in-097) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,12 +17,13 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-## New in 0.9.8
+## New in 0.9.9 (Hotfix & Performance Update)
 
-- **TMDB Movie Collections & Improved Recommendations:** Browse full movie collections directly on the movie detail page, with smarter language-prioritized matching and flicker-free local similarity scoring.
-- **Sleep Timer (Live TV & VOD):** Built-in in-memory sleep timer (`15 / 30 / 45 / 60 / 90 min` plus *End of current program* in Live TV) that cleanly stops playback without interrupting background PVR recordings.
-- **Direct TV EPG Reminders & Configurable Lead Time:** Non-blocking on-screen TV reminder banner with one-click multi-playlist channel switching and configurable lead time (`0 / 2 / 5 / 10 min`) under Settings → EPG.
-- **Multi-Playlist EPG Search in Guide:** Search upcoming and currently airing programs across all enabled live playlists right from the guide filter bar.
+- **Instant TMDB Movie Collections & Smarter Recommendations:** Movie collections now load in parallel with provider details and appear within seconds using progressive local playlist matching, paired with language-prioritized matching and flicker-free local similarity scoring.
+- **Smooth Live-TV Guide D-Pad Navigation:** Fixed D-Pad left navigation from the filter bar (`All / Catch up / Search`) back through the channel list and category rail (including Favorites).
+- **Built-in Sleep Timer (Live TV & VOD):** In-memory sleep timer (`15 / 30 / 45 / 60 / 90 min` or *End of current program* in Live TV) that stays active across channel switches, returns TV devices cleanly to the home screen upon expiration for automatic system standby, and never interrupts background PVR recordings.
+- **Direct On-Screen TV EPG Reminders & Lead Time:** Non-blocking TV reminder banner at program start with instant multi-playlist channel switching and configurable lead time (`0 / 2 / 5 / 10 min`) under Settings → EPG.
+- **Multi-Playlist EPG Search in Guide:** Search currently airing and upcoming programs across all enabled live playlists directly from the guide action row.
 
 ## New in 0.9.7
 
@@ -201,7 +202,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.8.
+Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.9.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -258,7 +259,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.8 uses versionCode 24.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.9 uses versionCode 25.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 

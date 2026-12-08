@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import android.os.Bundle
+import android.content.Intent
 import android.os.SystemClock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
@@ -107,6 +108,17 @@ class MainActivity : ComponentActivity() {
             vod.clearSeriesPlayback()
         }
         app.onUserPlayback = live::resumeAfterUserAction
+        app.onSleepTimerBackground = {
+            if (isTv(this) && !isFinishing && !isDestroyed) {
+                // RecordingService keeps its own foreground service and wake lock, even during onStop().
+                if (!moveTaskToBack(true)) {
+                    startActivity(Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                }
+            }
+        }
         vod.onPlayerTitleChanged = app::updatePlayerTitle
         lifecycleScope.launch {
             app.stack.collect { stack ->
