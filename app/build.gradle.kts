@@ -44,6 +44,10 @@ android {
             .orElse("https://rgbkxreqwyqgfrhuvlps.supabase.co").get()
         require(supabaseUrl.matches(Regex("https://[A-Za-z0-9.-]+(:[0-9]+)?/?"))) { "SUPABASE_BASE_URL must be an HTTPS origin" }
         buildConfigField("String", "SUPABASE_BASE_URL", "\"${supabaseUrl.trimEnd('/')}\"")
+        val basketballFeedUrl = providers.gradleProperty("BASKETBALL_FEED_URL")
+            .orElse("${supabaseUrl.trimEnd('/')}/functions/v1/basketball-feed").get()
+        require(basketballFeedUrl.none { it == '\r' || it == '\n' }) { "Invalid BASKETBALL_FEED_URL" }
+        buildConfigField("String", "BASKETBALL_FEED_URL", buildConfigString(basketballFeedUrl.trim()))
     }
 
     // Release key, kept outside the repo: ~/.config/iptv-tv/keystore.properties (storeFile, storePassword, keyAlias,

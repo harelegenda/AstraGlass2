@@ -184,12 +184,12 @@ class LiveSportsMatchService(
         val names = when {
             sdb != null -> sdb.toSet()
             race != null -> listOf("formula 1", "f1", "grand prix")
-            else -> teamNames(game.home, regional)
+            else -> teamNames(game.home, regional, game.league.sport == org.imdtv.iptvtv.data.sports.Sport.BASKETBALL)
         }
         fun strength(text: String) = when {
             sdb != null -> sdbMatch(text, game)
             race != null -> raceMatch(text, race)
-            else -> gameMatch(text, game.home, game.away, regional)
+            else -> gameMatch(text, game.home, game.away, regional, game.league.sport == org.imdtv.iptvtv.data.sports.Sport.BASKETBALL)
         }
         for (query in names) {
             searchOrEmpty {

@@ -58,7 +58,8 @@ class AppContainer(context: Context) {
             org.imdtv.iptvtv.data.sports.GoalApiClient(BuildConfig.GOAL_API_KEY,
                 org.imdtv.iptvtv.data.sports.GoalApiCache(java.io.File(appContext.filesDir, "goal-api")),
                 org.imdtv.iptvtv.data.sports.GoalApiRateGate(java.io.File(appContext.noBackupFilesDir, "goal-api/rate.json"))),
-            org.imdtv.iptvtv.data.sports.EuroLeagueClient(http, json, java.io.File(appContext.cacheDir, "euroleague")))
+            org.imdtv.iptvtv.data.sports.EuroLeagueClient(http, json, java.io.File(appContext.cacheDir, "euroleague")),
+            org.imdtv.iptvtv.data.sports.BalkanBasketballClient(http, json, java.io.File(appContext.cacheDir, "balkan-basketball"), BuildConfig.BASKETBALL_FEED_URL))
     }
     val deviceIdentity by lazy {
         org.imdtv.iptvtv.data.remote.DeviceIdentityRepository(

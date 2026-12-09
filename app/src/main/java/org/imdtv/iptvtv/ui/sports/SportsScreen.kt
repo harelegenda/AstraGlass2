@@ -143,6 +143,8 @@ internal fun gameCompetitionName(g: Game): String = if (g.league.id == "soccer/a
 
 @Composable
 private fun regionName(r: org.imdtv.iptvtv.data.sports.Region) = when (r) {
+    org.imdtv.iptvtv.data.sports.Region.ADRIATIC_BALKAN -> "Adriatic / Balkan"
+    org.imdtv.iptvtv.data.sports.Region.SERBIA -> country("RS")
     org.imdtv.iptvtv.data.sports.Region.NONE -> ""
     org.imdtv.iptvtv.data.sports.Region.ENGLAND -> stringResource(R.string.sports_region_england)
     org.imdtv.iptvtv.data.sports.Region.AUSTRIA -> stringResource(R.string.sports_region_austria)
@@ -651,7 +653,7 @@ internal fun ScoreCard(g: Game, modifier: Modifier) {
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
-        EuroLeaguePeriods(g)
+        BasketballPeriods(g)
         if (g.state != GameState.PRE) Text(g.detail, fontSize = 11.sp, color = if (g.state == GameState.IN) colors.accent else colors.muted, modifier = Modifier.padding(top = 6.dp))
     }
 }
@@ -828,7 +830,7 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
                 R.string.sports_col_gf, R.string.sports_col_ga, R.string.sports_col_gd, R.string.sports_col_pts).map { stringResource(it) }
             val euroHeads = listOf(R.string.sports_col_played, R.string.sports_col_won, R.string.sports_col_lost,
                 R.string.sports_basketball_pf, R.string.sports_basketball_pa, R.string.sports_basketball_diff).map { stringResource(it) }
-            val heads = if (league?.let { org.imdtv.iptvtv.data.sports.usesEuroLeague(it) } == true) euroHeads else if (football) footballHeads else cols.map { c -> t?.value?.firstNotNullOfOrNull { it.abbr[c] } ?: c }
+            val heads = if (league?.let { it.sport == Sport.BASKETBALL && it.id != "basketball/nba" } == true) euroHeads else if (football) footballHeads else cols.map { c -> t?.value?.firstNotNullOfOrNull { it.abbr[c] } ?: c }
             val bold = cols.indexOfFirst { it == "points" || it == "championshipPts" || it == "winPercent" }
             when {
                 tableFailed -> Text(stringResource(R.string.sports_table_error), color = colors.muted, modifier = Modifier.align(Alignment.Center))
@@ -901,8 +903,8 @@ private fun TennisSummary(g: Game) {
 }
 
 @Composable
-internal fun EuroLeaguePeriods(g: Game) {
-    if (!org.imdtv.iptvtv.data.sports.usesEuroLeague(g.league)) return
+internal fun BasketballPeriods(g: Game) {
+    if (g.league.sport != Sport.BASKETBALL) return
     val result = g.basketball ?: return
     val colors = LocalTheme.current.colors
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -38,7 +38,7 @@ data class League(val sport: Sport, val slug: String, val name: String, val regi
     val id get() = "${sport.key}/$slug"
 }
 
-enum class Region { NONE, ENGLAND, AUSTRIA, SPAIN, GERMANY, ITALY, FRANCE, CROATIA, BOSNIA_HERZEGOVINA, EUROPE, INTERNATIONAL }
+enum class Region { NONE, ENGLAND, AUSTRIA, SPAIN, GERMANY, ITALY, FRANCE, CROATIA, BOSNIA_HERZEGOVINA, EUROPE, INTERNATIONAL, ADRIATIC_BALKAN, SERBIA }
 
 private fun soccer(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table)
 private fun extra(slug: String, name: String, r: Region, cup: Boolean = false, table: Boolean = !cup) = League(Sport.FOOTBALL, slug, name, r, cup, table, optIn = true)
@@ -75,6 +75,14 @@ val LEAGUES = listOf(
     extra("caf.nations", "Africa Cup of Nations", Region.INTERNATIONAL, cup = true, table = true),
     League(Sport.AMERICAN_FOOTBALL, "nfl", "NFL"), League(Sport.BASKETBALL, "nba", "NBA"),
     League(Sport.BASKETBALL, "euroleague", "EuroLeague", Region.EUROPE, table = true, optIn = true), League(Sport.BASKETBALL, "eurocup", "EuroCup", Region.EUROPE, table = true, optIn = true), League(Sport.HOCKEY, "nhl", "NHL"),
+    League(Sport.BASKETBALL, "aba", "ABA Liga", Region.ADRIATIC_BALKAN, table = true, optIn = true),
+    League(Sport.BASKETBALL, "aba2", "ABA League 2", Region.ADRIATIC_BALKAN, table = true, optIn = true),
+    League(Sport.BASKETBALL, "bih-liga", "Prvenstvo BiH", Region.BOSNIA_HERZEGOVINA, table = true, optIn = true),
+    League(Sport.BASKETBALL, "hr-liga", "Premijer liga", Region.CROATIA, table = true, optIn = true),
+    League(Sport.BASKETBALL, "srb-kls", "KLS (Serbia)", Region.SERBIA, table = true, optIn = true),
+    League(Sport.BASKETBALL, "bcl", "Basketball Champions League", Region.EUROPE, table = true, optIn = true),
+    League(Sport.BASKETBALL, "fiba-eurobasket", "FIBA EuroBasket & Qualifiers", Region.EUROPE, table = true, optIn = true),
+    League(Sport.BASKETBALL, "fiba-wc", "FIBA World Cup & Qualifiers", Region.INTERNATIONAL, table = true, optIn = true),
     League(Sport.TENNIS, "atp", "ATP", table = false), League(Sport.TENNIS, "wta", "WTA", table = false),
     League(Sport.F1, "f1", "Formula 1", table = true),
     sdb(Sport.BOXING, "4445", "Boxing", "boxing"),
@@ -176,7 +184,7 @@ fun parseTennis(root: JsonElement, league: League, day: LocalDate? = null,
 data class BasketballPeriod(val home: Int?, val away: Int?)
 data class BasketballResult(val periods: List<BasketballPeriod>)
 
-fun tableColumns(l: League): List<String> = if (usesEuroLeague(l))
+fun tableColumns(l: League): List<String> = if (l.sport == Sport.BASKETBALL && l.id != "basketball/nba")
     listOf("gamesPlayed", "wins", "losses", "pointsFor", "pointsAgainst", "pointDifferential") else tableColumns(l.sport)
 
 enum class RaceSession { FP1, FP2, FP3, SPRINT_QUALIFYING, SPRINT, QUALIFYING, RACE }
@@ -590,7 +598,8 @@ private fun legacyTeamNames(side: Side): Set<String> = (listOf(side.name, side.s
     .let { n -> n + n.mapNotNull { it.substringAfterLast(' ', "").takeIf { w -> w.length >= 4 && w !in GENERIC_TEAM_WORDS } } } // "CSU Craiova" → "craiova"
     .filter { it.length >= 3 }.toSet()
 
-fun teamNames(side: Side, regional: Boolean = false): Set<String> {
+fun teamNames(side: Side, regional: Boolean = false, basketball: Boolean = false): Set<String> {
+    if (basketball) return legacyTeamNames(side) + basketballAliases(side).map(::normTeam).filter { it.length >= 3 }
     if (!regional) return legacyTeamNames(side)
     val source = listOf(side.name, side.short)
     val aliases = REGIONAL_ALIASES.filter { group -> group.any { alias -> source.any { clubName(it) == clubName(alias) } } }.flatten()
@@ -615,10 +624,11 @@ private val VERSUS = setOf("", "v", "vs", "versus", "x", "at", "gegen", "contra"
  * How well [text] names the game: null = not both teams; 0 = as a fixture ("Arsenal v Dortmund", either order) and the
  * only fixture named; 1 = both teams loosely, or among several fixtures (a goals show listing the night's games).
  */
-fun gameMatch(text: String, home: Side, away: Side, regional: Boolean = false): Int? {
+fun gameMatch(text: String, home: Side, away: Side, regional: Boolean = false, basketball: Boolean = false): Int? {
+    if (basketball && Regex("\\b(hajduk|football|soccer|nogomet|fudbal)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) return null
     val t = " ${if (regional) regionalNorm(text) else normTeam(text)} "
-    val h = teamNames(home, regional).filter { t.contains(" $it ") }
-    val a = teamNames(away, regional).filter { t.contains(" $it ") }
+    val h = teamNames(home, regional, basketball).filter { t.contains(" $it ") }
+    val a = teamNames(away, regional, basketball).filter { t.contains(" $it ") }
     if (h.isEmpty() || a.isEmpty()) return null
     // Up to two words between "v" and [y]: [y] may be the club's last word only ("Brighton vs Universitatea Craiova").
     fun pair(x: String, y: String) = Regex(" ${Regex.escape(x)} (\\S* )?((\\S+ ){0,2})${Regex.escape(y)} ").findAll(t)

@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.set-device-playlist]
 verify_jwt = false
+
+[functions.basketball-feed]
+verify_jwt = false
