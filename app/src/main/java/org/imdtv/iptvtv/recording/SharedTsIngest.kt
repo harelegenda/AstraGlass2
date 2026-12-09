@@ -19,6 +19,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -100,8 +101,13 @@ class SharedTsIngest(
         internal suspend fun publish(block: ByteArray): Boolean {
             if (consumer == TsIngestConsumer.PLAYER) return queue.trySend(block).isSuccess
             return try {
-                queue.send(block)
-                true
+                if (consumer == TsIngestConsumer.TIMESHIFT) {
+                    withTimeoutOrNull(TIMESHIFT_SEND_TIMEOUT_MS) { queue.send(block); true } ?: false
+                } else {
+                    // PVR must keep backpressure: never discard a CAPTURE block.
+                    queue.send(block)
+                    true
+                }
             } catch (_: ClosedSendChannelException) {
                 false
             } catch (e: CancellationException) {
@@ -120,11 +126,12 @@ class SharedTsIngest(
 
         internal fun overflow() {
             if (closed) return
-            val error = SharedTsIngestException(if (consumer != TsIngestConsumer.PLAYER) {
-                CaptureFailure(CapturePhase.STORAGE, exceptionType = "QueueOverflow",
+            val error = SharedTsIngestException(when (consumer) {
+                TsIngestConsumer.TIMESHIFT -> CaptureFailure(CapturePhase.STORAGE, exceptionType = "QueueTimeout",
+                    safeMessage = "Timeshift TS queue stalled", retryCategory = RetryCategory.NEVER)
+                TsIngestConsumer.CAPTURE -> CaptureFailure(CapturePhase.STORAGE, exceptionType = "QueueOverflow",
                     safeMessage = "TS capture queue overflow", retryCategory = RetryCategory.NEVER)
-            } else {
-                CaptureFailure(CapturePhase.DIRECT_STREAM, exceptionType = "QueueOverflow",
+                TsIngestConsumer.PLAYER -> CaptureFailure(CapturePhase.DIRECT_STREAM, exceptionType = "QueueOverflow",
                     safeMessage = "Live TS queue overflow", retryCategory = RetryCategory.TRANSIENT)
             })
             failure.complete(error)
@@ -208,7 +215,14 @@ class SharedTsIngest(
     private fun CoroutineScope.launchSource(source: Source) = launch {
         val sourceJob = currentCoroutineContext()[Job]
         var failures = 0
+        var reconnects = 0
         var failure: IOException? = null
+        val tail = TsTail()
+        suspend fun deliver(block: ByteArray) {
+            if (block.isEmpty()) return
+            broadcast(source, block)
+            tail.remember(block)
+        }
         try {
             while (true) {
                 val active = synchronized(lock) { sources[source.key] === source && source.subscribers.isNotEmpty() }
@@ -233,12 +247,19 @@ class SharedTsIngest(
                         }
                         val input = response.body?.byteStream() ?: throw IOException("Empty TS response")
                         val buffer = ByteArray(CHUNK_SIZE)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            if (count == 0) continue
-                            failures = 0
-                            broadcast(source, buffer.copyOf(count))
+                        val join = if (reconnects > 0) tail.snapshot()?.let { ReconnectWindow(it) } else null
+                        try {
+                            while (true) {
+                                val count = input.read(buffer, 0, join?.readLimit() ?: buffer.size)
+                                if (count < 0) break
+                                if (count == 0) continue
+                                failures = 0
+                                val block = buffer.copyOf(count)
+                                if (join == null) deliver(block) else join.offer(block)?.let { deliver(it) }
+                            }
+                        } finally {
+                            // EOF/errors before the search limit must not lose buffered recording bytes.
+                            join?.finish()?.let { deliver(it) }
                         }
                     }
                     failure = IOException("TS connection ended")
@@ -252,6 +273,7 @@ class SharedTsIngest(
                     synchronized(lock) { if (source.call === call) source.call = null }
                 }
                 failures++
+                reconnects++
                 if (failures > MAX_RECONNECTS) throw failure ?: IOException("TS reconnect limit reached")
                 delay(RECONNECT_DELAY_MS * failures)
             }
@@ -280,8 +302,80 @@ class SharedTsIngest(
             if (!subscriber.publish(block)) subscriber.overflow()
         }
         for (subscriber in targets) {
-            if (subscriber.consumer == TsIngestConsumer.PLAYER) continue
+            if (subscriber.consumer != TsIngestConsumer.CAPTURE) continue
             subscriber.publish(block)
+        }
+        for (subscriber in targets) {
+            if (subscriber.consumer != TsIngestConsumer.TIMESHIFT) continue
+            if (!subscriber.publish(block)) subscriber.overflow()
+        }
+    }
+
+    /** Raw tail retains even a partial final packet so a join cannot repeat its leading bytes. */
+    private class TsTail {
+        private val bytes = ByteArray(TAIL_SIZE)
+        private var size = 0
+
+        fun remember(block: ByteArray) {
+            val count = minOf(block.size, bytes.size)
+            val keep = minOf(size, bytes.size - count)
+            bytes.copyInto(bytes, 0, size - keep, size)
+            block.copyInto(bytes, keep, block.size - count)
+            size = keep + count
+        }
+
+        fun snapshot(): ByteArray? {
+            val start = syncOffset(bytes, size)
+            return if (start >= 0 && size - start >= MIN_OVERLAP) bytes.copyOfRange(start, size) else null
+        }
+    }
+
+    /** Bounded reconnect lookahead. Only an exact, packet-aligned tail suffix permits skipping. */
+    private class ReconnectWindow(private val tail: ByteArray) {
+        private val bytes = ByteArray(RECONNECT_WINDOW_SIZE)
+        private val failure = IntArray(tail.size)
+        private var size = 0
+        private var done = false
+
+        init {
+            // Reverse KMP also finds overlaps shorter than the saved tail in linear time.
+            var matched = 0
+            for (i in 1 until tail.size) {
+                val value = tail[tail.lastIndex - i]
+                while (matched > 0 && value != tail[tail.lastIndex - matched]) matched = failure[matched - 1]
+                if (value == tail[tail.lastIndex - matched]) matched++
+                failure[i] = matched
+            }
+        }
+
+        fun readLimit(): Int = if (done) CHUNK_SIZE else minOf(CHUNK_SIZE, bytes.size - size)
+
+        fun offer(block: ByteArray): ByteArray? {
+            if (done) return block
+            block.copyInto(bytes, size)
+            size += block.size
+            val firstSync = syncOffset(bytes, size)
+            var matched = 0
+            for (i in size - 1 downTo 0) {
+                while (matched > 0 && bytes[i] != tail[tail.lastIndex - matched]) matched = failure[matched - 1]
+                if (bytes[i] == tail[tail.lastIndex - matched]) matched++
+                // A full tail may occur after older repeated data. A shorter suffix must
+                // start at the new connection's first TS packet, with the same packet phase.
+                if (matched == tail.size || (i == firstSync && matched >= MIN_OVERLAP &&
+                        (tail.size - matched) % TS_PACKET_SIZE == 0)) {
+                    val result = bytes.copyOfRange(i + matched, size)
+                    size = 0
+                    done = true
+                    return result
+                }
+            }
+            return if (size == bytes.size) finish() else null
+        }
+
+        fun finish(): ByteArray? {
+            if (done) return null
+            done = true
+            return bytes.copyOf(size).also { size = 0 }
         }
     }
 
@@ -373,7 +467,20 @@ class SharedTsIngest(
     private companion object {
         const val QUEUE_CAPACITY = 32
         const val CHUNK_SIZE = 64 * 1024
+        const val TS_PACKET_SIZE = 188
+        const val TAIL_SIZE = 64 * 1024
+        const val MIN_OVERLAP = TS_PACKET_SIZE * 16
+        const val RECONNECT_WINDOW_SIZE = 256 * 1024
+        const val TIMESHIFT_SEND_TIMEOUT_MS = 1_500L
         const val MAX_RECONNECTS = 4
         const val RECONNECT_DELAY_MS = 500L
+
+        fun syncOffset(bytes: ByteArray, size: Int): Int {
+            for (i in 0 until size - TS_PACKET_SIZE * 2) {
+                if (bytes[i] == 0x47.toByte() && bytes[i + TS_PACKET_SIZE] == 0x47.toByte() &&
+                    bytes[i + TS_PACKET_SIZE * 2] == 0x47.toByte()) return i
+            }
+            return -1
+        }
     }
 }

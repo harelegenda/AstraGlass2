@@ -316,9 +316,10 @@ class PlayerManager(private val context: Context) {
         val preview = DefaultLoadControl.Builder().setAllocator(allocator)
             .setBufferDurationsMs(5_000, 10_000, 600, 1_500).build()
         val stall = bufferMs(bufferS)?.second ?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+        val liveStart = maxOf(1_500, if (bufferS > 0) bufferS * 1_000 else 0)
         val live = DefaultLoadControl.Builder().setAllocator(allocator)
             .setBufferDurationsMs(maxOf(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, stall),
-                maxOf(DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, stall), 750, stall).build()
+                maxOf(DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, stall), liveStart, stall).build()
         setLoadControl(PurposeLoadControl(normal, preview, live, { mainLive }) { purpose })
     }.build()
 
