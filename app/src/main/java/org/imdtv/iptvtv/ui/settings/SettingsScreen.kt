@@ -262,7 +262,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         val cacheStatus by vm.metadataCacheStatus.collectAsState()
                         LaunchedEffect(Unit) { vm.refreshMetadataCache() }
                         SwitchRow(stringResource(R.string.tmdb_enable), "", s.tmdbEnabled, first) { on -> vm.update { it.copy(tmdbEnabled = on) } }
-                        EditRow(stringResource(R.string.tmdb_key), stringResource(R.string.tmdb_key_help), if (s.tmdbCredential.isBlank()) "BuildConfig" else "??????", "", secret = true) { key -> vm.update { it.copy(tmdbCredential = key.trim()) } }
+                        EditRow(stringResource(R.string.tmdb_key), stringResource(R.string.tmdb_key_help), if (s.tmdbCredential.isBlank()) "BuildConfig" else "??????", "", secret = true, phoneQrPath = "tmdbkey") { key -> vm.update { it.copy(tmdbCredential = key.trim()) } }
                         SwitchRow(stringResource(R.string.metadata_translate), stringResource(R.string.metadata_translate_help), s.autoTranslateDescriptions) { on -> vm.update { it.copy(autoTranslateDescriptions = on) } }
                         SwitchRow(stringResource(R.string.metadata_store), stringResource(R.string.metadata_store_help), s.cacheMetadataLocally) { on -> vm.update { it.copy(cacheMetadataLocally = on) } }
                         SettingRow(stringResource(R.string.metadata_cache_clear), cacheStatus?.let { stringResource(it) } ?: "",

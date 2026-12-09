@@ -576,8 +576,11 @@ private fun RecentCard(ch: ChannelEntity, name: String, cur: GuideProgramme?, fo
 private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
     state: org.imdtv.iptvtv.player.timeshift.TimeshiftUiState, primaryFocus: FocusRequester) {
     val colors = LocalTheme.current.colors
+    val liveFocus = primaryFocus
+    val pauseFocus = remember { FocusRequester() }
+    val back10Focus = remember { FocusRequester() }
+    val forward10Focus = remember { FocusRequester() }
     val timelineFocus = remember { FocusRequester() }
-    val liveFocus = remember { FocusRequester() }
     val shape = RoundedCornerShape(12.dp)
     // Keep even light Autumn surfaces dark, with only a hint of the theme's tint.
     val glass = lerp(lerp(Color(0xFF0E1118), colors.cell.copy(alpha = 1f), .08f),
@@ -590,15 +593,27 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
         Row(Modifier.fillMaxWidth().height(32.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             TimeshiftButton(stringResource(if (state.isPaused) R.string.ts_resume else R.string.ts_pause),
-                Modifier.width(38.dp), icon = if (state.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                focusRequester = primaryFocus) { player.togglePause() }
-            TimeshiftButton(stringResource(R.string.ts_back10), Modifier.width(44.dp)) { player.seekRelativeMs(-10_000) }
+                Modifier.width(38.dp).focusProperties {
+                    left = liveFocus
+                    right = back10Focus
+                    up = FocusRequester.Cancel
+                    down = timelineFocus
+                }, icon = if (state.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                focusRequester = pauseFocus) { player.togglePause() }
+            TimeshiftButton(stringResource(R.string.ts_back10), Modifier.width(44.dp).focusProperties {
+                left = pauseFocus
+                right = forward10Focus
+                up = FocusRequester.Cancel
+                down = timelineFocus
+            }, focusRequester = back10Focus) { player.seekRelativeMs(-10_000) }
             val label = stringResource(R.string.ts_timeline)
             val fraction = (state.positionMs.toFloat() / state.bufferDurationMs.coerceAtLeast(1)).coerceIn(0f, 1f)
-            TimeshiftControl(onClick = { player.togglePause() }, timeline = true,
+            TimeshiftControl(onClick = { player.togglePause() }, timeline = true, focusRequester = timelineFocus,
                 modifier = Modifier.weight(1f).fillMaxHeight()
-                .focusRequester(timelineFocus)
-                .focusProperties { up = liveFocus }
+                .focusProperties {
+                    up = liveFocus
+                    down = FocusRequester.Cancel
+                }
                 .semantics {
                     contentDescription = label
                     progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
@@ -623,7 +638,12 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
                     drawCircle(colors.focus, radius, thumb)
                 }
             }
-            TimeshiftButton(stringResource(R.string.ts_forward10), Modifier.width(44.dp)) { player.seekRelativeMs(10_000) }
+            TimeshiftButton(stringResource(R.string.ts_forward10), Modifier.width(44.dp).focusProperties {
+                left = back10Focus
+                right = liveFocus
+                up = FocusRequester.Cancel
+                down = timelineFocus
+            }, focusRequester = forward10Focus) { player.seekRelativeMs(10_000) }
             Row(Modifier.wrapContentWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(if (state.isAtLiveEdge) stringResource(R.string.ts_live_badge) else org.imdtv.iptvtv.player.timeshift.delayLabel(state.liveOffsetMs),
@@ -635,8 +655,12 @@ private fun TimeshiftRow(player: org.imdtv.iptvtv.player.PlayerManager,
                 }), color = muted, fontSize = 11.sp, maxLines = 1)
             }
             TimeshiftButton(stringResource(R.string.ts_live), Modifier.wrapContentWidth()
-                .focusRequester(liveFocus)
-                .focusProperties { down = timelineFocus }, horizontalPadding = 12.dp) { player.jumpToLive() }
+                .focusProperties {
+                    left = forward10Focus
+                    right = pauseFocus
+                    up = FocusRequester.Cancel
+                    down = timelineFocus
+                }, horizontalPadding = 12.dp, focusRequester = liveFocus) { player.jumpToLive() }
         }
         if (state.isPreparing) Text(stringResource(R.string.ts_preparing), color = muted, fontSize = 11.sp, maxLines = 1)
         if (state.bufferTrimmedNotice) Text(stringResource(R.string.ts_trimmed), color = muted, fontSize = 11.sp, maxLines = 1)
