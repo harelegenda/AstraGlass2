@@ -607,9 +607,15 @@ class PlayerManager(private val context: Context) {
             timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return false
         val request = agentRequest ?: return false
         val key = agentKey ?: return false
-        val rejected = generateSequence<Throwable>(error) { it.cause }.take(16)
-            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
-            .firstOrNull { it.responseCode in AGENT_RESPONSE_CODES } ?: return false
+        val status = generateSequence<Throwable>(error) { it.cause }.take(16)
+            .mapNotNull {
+                when (it) {
+                    is HttpDataSource.InvalidResponseCodeException -> it.responseCode
+                    is org.imdtv.iptvtv.recording.SharedTsIngestException -> it.failure.httpCode
+                    else -> null
+                }
+            }
+            .firstOrNull { it in AGENT_RESPONSE_CODES } ?: return false
         request.headers["User-Agent"]?.let { attemptedAgents.add(it) }
         successfulAgents.remove(key)
         val agent = IPTV_AGENTS.firstOrNull { it !in attemptedAgents } ?: return false
@@ -618,7 +624,7 @@ class PlayerManager(private val context: Context) {
         handler.removeCallbacks(retry)
         startAt = if (vod) player.currentPosition.coerceAtLeast(0) else 0
         val profile = IPTV_AGENT_PROFILES.entries.first { it.value == agent }.key
-        Log.i(TAG, "profile=$profile status=${rejected.responseCode} attempt=${++agentAttempts}")
+        Log.i(TAG, "profile=$profile status=$status attempt=${++agentAttempts}")
         loadDirect(address, request.copy(headers = request.headers + ("User-Agent" to agent)))
         stall.reset()
         return true
@@ -1426,6 +1432,8 @@ class PlayerManager(private val context: Context) {
             "tivimate" to "TiviMate/4.7.0 (Linux; Android 11)",
             "vlc" to "VLC/3.0.20 LibVLC/3.0.20",
             "smarters" to "IPTVSmartersPro",
+            "lavf" to "Lavf/60.16.100",
+            "exoplayer" to "ExoPlayerLib/2.19.1",
         )
         val IPTV_AGENTS = IPTV_AGENT_PROFILES.values.toList()
         val PHP_REDIRECT_HTTP by lazy {
@@ -1435,7 +1443,7 @@ class PlayerManager(private val context: Context) {
                 .callTimeout(3_500, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
         }
-        val AGENT_RESPONSE_CODES = setOf(452, 403, 406, 451)
+        val AGENT_RESPONSE_CODES = setOf(401, 452, 403, 406, 451)
         const val ONLINE_LABEL = "AstraGlass2-online-subtitle"
         const val MAX_RETRIES = 3
         /** Longer than the gaps of providers that send in bursts, short enough that a dead stream is retried within the buffer. */
