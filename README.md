@@ -2,20 +2,28 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v0.9.9</h1>
+<h1 align="center">AstraFlow v0.9.10</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.9](#new-in-099-hotfix--performance-update) · [New in 0.9.7](#new-in-097) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.10](#new-in-0910-stability--qol-hotfix) · [New in 0.9.9](#new-in-099-hotfix--performance-update) · [New in 0.9.7](#new-in-097) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in 0.9.10 (Stability & QoL Hotfix)
+
+- **Smoother Live-TV Playback & Reconnect Recovery:** Added TS overlap deduplication on stream reconnects to prevent brief backward jumps, isolated timeshift write backpressure from live playback, and increased the live startup buffer reserve.
+- **Improved HTTP 401 & User-Agent Fallback:** Extended automatic player user-agent rotation (including `Lavf` and `ExoPlayer` profiles) to `SharedTsIngest` and `HTTP 401` responses.
+- **Faster Timeshift D-Pad Control:** Focused "Back to Live" by default when opening the timeshift overlay with full circular D-Pad navigation.
+- **QR-Code Smartphone Entry for TMDB API Key:** Enter your TMDB API key or bearer token quickly via smartphone QR scan in Settings → Movies & Series.
+- **Polished Launcher Icons:** Added a deep AstraFlow night-blue background across adaptive and legacy launcher icons so Fire TV tiles look crisp without gray framing.
 
 ## New in 0.9.9 (Hotfix & Performance Update)
 
@@ -202,7 +210,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.9.
+Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.10.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -259,7 +267,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.9 uses versionCode 25.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.10 uses versionCode 26.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
