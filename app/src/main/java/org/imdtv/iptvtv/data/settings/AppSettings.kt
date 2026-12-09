@@ -120,6 +120,7 @@ enum class DpadAction(@StringRes val labelRes: Int) {
     WATCHED_BACK(R.string.set_b_dpad_watched_back), WATCHED_FORWARD(R.string.set_b_dpad_watched_forward),
     GUIDE(R.string.live_tv_guide), CATEGORIES(R.string.set_a_page_categories), INFO(R.string.set_b_dpad_info),
     INFO_READ_OSD(R.string.set_b_dpad_info_read),
+    CHANNEL_LIST(R.string.live_channel_list),
     SETTINGS(R.string.set_b_settings), MULTI_WATCH(R.string.multi_add), NOTHING(R.string.set_b_dpad_nothing),
 }
 

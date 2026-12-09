@@ -1,5 +1,8 @@
 ﻿<resources>
     <string name="app_name">AstraFlow</string>
+    <string name="live_channel_list">Channel list</string>
+    <string name="live_channel_list_empty">No channels</string>
+    <string name="live_channel_list_loading">Loading channels…</string>
     <string name="set_a_vod_preview">Video preview</string>
     <string name="set_a_vod_preview_expl">Play a preview in the standard Movies &amp; Series overview while a poster has focus.</string>
     <string name="set_a_vod_preview_off">Off</string>

@@ -100,6 +100,7 @@ fun LiveOverlay(
     onAutoHidePaused: (Boolean) -> Unit = {},
     infoReadMode: Boolean = false,
     onMultiWatch: ((ChannelEntity) -> Unit)? = null,
+    onChannelList: () -> Unit = {},
     sleepTimer: org.imdtv.iptvtv.ui.SleepTimerState = org.imdtv.iptvtv.ui.SleepTimerState(),
     onSleepTimerCancel: () -> Unit = {},
     onSleepTimerMinutes: (Int) -> Unit = {},
@@ -319,6 +320,12 @@ fun LiveOverlay(
                 Modifier.fillMaxWidth().height(ACTION_HEIGHT),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                item(key = "channel-list") {
+                    OverlayActionPill(
+                        label = stringResource(R.string.live_channel_list),
+                        onClick = onChannelList,
+                    )
+                }
                 if (showRestart) {
                     item(key = "restart") {
                         OverlayActionPill(

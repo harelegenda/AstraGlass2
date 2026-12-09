@@ -85,12 +85,13 @@ import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.player.PlayerManager
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.ui.live.LiveOverlay
+import org.imdtv.iptvtv.ui.live.LiveChannelListOverlay
 import org.imdtv.iptvtv.ui.live.LiveViewModel
 import org.imdtv.iptvtv.ui.live.TimeshiftOnlyOverlay
 
 private val OK = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
-private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY, INFO_READ_OSD }
+private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY, INFO_READ_OSD, CHANNEL_LIST }
 
 /** Full-screen playback. Live ([liveVm] set) adds the info overlay and Up/Down (or Left/Right) zapping. */
 @Composable
@@ -268,9 +269,26 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val leftHeld = remember { BooleanArray(1) }
     var infoReadOpenedKey by remember { mutableStateOf<Key?>(null) }
     var infoReadDismissKey by remember { mutableStateOf<Key?>(null) }
-    BackHandler(enabled = overlayMode != LiveOverlayMode.HIDDEN) { overlayMode = LiveOverlayMode.HIDDEN }
+    var initialEntry by remember { mutableStateOf<org.imdtv.iptvtv.data.repo.RailEntry?>(null) }
+    val channelListHeldKeys = remember { mutableSetOf<Int>() }
+    fun openChannelList() {
+        initialEntry = liveVm?.entry?.value
+        liveVm?.cancelNumber()
+        leftHeld[0] = false
+        autoHidePaused = false
+        overlayMode = LiveOverlayMode.CHANNEL_LIST
+    }
+    fun closeChannelList() {
+        initialEntry?.let { liveVm?.select(it) }
+        overlayMode = LiveOverlayMode.HIDDEN
+    }
+    BackHandler(enabled = overlayMode != LiveOverlayMode.HIDDEN) {
+        if (overlayMode == LiveOverlayMode.CHANNEL_LIST) closeChannelList()
+        else overlayMode = LiveOverlayMode.HIDDEN
+    }
     LaunchedEffect(overlayMode, lastKey, autoHidePaused, timeshift.isPaused, timeshift.isPreparing, PromptVisibility.reminderVisible) {
         if (PromptVisibility.reminderVisible) return@LaunchedEffect
+        if (overlayMode == LiveOverlayMode.CHANNEL_LIST) return@LaunchedEffect
         if (overlayMode != LiveOverlayMode.HIDDEN) {
             // A focused timeshift control must not keep running playback out of full screen.
             if (!autoHidePaused && !timeshift.isPaused && !timeshift.isPreparing) {
@@ -318,6 +336,52 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 if (pillFocused && event.type == KeyEventType.KeyDown) introInteraction++
                 // Preview runs before child controls consume D-pad/OK, restarting the idle timer.
                 lastKey = System.nanoTime()
+                val code = event.nativeKeyEvent.keyCode
+                // Keep ownership of the whole opening/closing press, even after the overlay disappears.
+                if (live && code in channelListHeldKeys) {
+                    if (event.type == KeyEventType.KeyUp) channelListHeldKeys.remove(code)
+                    return@onPreviewKeyEvent true
+                }
+                if (live && overlayMode == LiveOverlayMode.HIDDEN && event.key == Key.Menu) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        channelListHeldKeys.add(code)
+                        openChannelList()
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                if (live && overlayMode == LiveOverlayMode.CHANNEL_LIST) {
+                    if (event.key == Key.Back || event.key == Key.Menu) {
+                        if (event.type == KeyEventType.KeyDown) {
+                            channelListHeldKeys.add(code)
+                            closeChannelList()
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.key == Key.ChannelUp || event.key == Key.ChannelDown ||
+                        code in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 ||
+                        code in android.view.KeyEvent.KEYCODE_NUMPAD_0..android.view.KeyEvent.KEYCODE_NUMPAD_9) {
+                        return@onPreviewKeyEvent true
+                    }
+                    if (code in setOf(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                            android.view.KeyEvent.KEYCODE_MEDIA_PLAY, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE,
+                            android.view.KeyEvent.KEYCODE_MEDIA_REWIND, android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            channelListHeldKeys.add(code)
+                            closeChannelList()
+                            when (code) {
+                                android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> player.togglePause()
+                                android.view.KeyEvent.KEYCODE_MEDIA_PLAY -> player.setTimeshiftPaused(false)
+                                android.view.KeyEvent.KEYCODE_MEDIA_PAUSE -> player.setTimeshiftPaused(true)
+                                android.view.KeyEvent.KEYCODE_MEDIA_REWIND -> player.seekRelativeMs(-10_000)
+                                android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> player.seekRelativeMs(10_000)
+                            }
+                            overlayMode = LiveOverlayMode.TIMESHIFT_ONLY
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    // Let the list own its navigation; never run numberKey or background zapping here.
+                    return@onPreviewKeyEvent false
+                }
                 if (live && infoReadDismissKey == event.key) {
                     if (event.type == KeyEventType.KeyUp) infoReadDismissKey = null
                     return@onPreviewKeyEvent true
@@ -330,7 +394,6 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     }
                     return@onPreviewKeyEvent true
                 }
-                val code = event.nativeKeyEvent.keyCode
                 if (live && (timeshift.isActive || timeshift.isPreparing) && code in setOf(
                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
                     android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
@@ -464,6 +527,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_FORWARD -> liveVm.toPreviousChannel(-1)
                     org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (first) onGuide()
                     org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (first) onCategories()
+                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_LIST -> if (first) openChannelList()
                     org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first) overlayMode = LiveOverlayMode.NORMAL_OSD
                     org.imdtv.iptvtv.data.settings.DpadAction.INFO_READ_OSD ->
                         if (first && overlayMode == LiveOverlayMode.HIDDEN && !leftHeld[0]) {
@@ -495,6 +559,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     val d = last - down.position
                     val swipe = 48.dp.toPx()
                     when {
+                        overlayMode == LiveOverlayMode.CHANNEL_LIST -> closeChannelList()
                         long -> if (focused?.hasCatchUp == true) liveVm.jumpBack(focused)
                         overlayMode != LiveOverlayMode.HIDDEN -> overlayMode = LiveOverlayMode.HIDDEN
                         kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > kotlin.math.abs(d.x) ->
@@ -523,7 +588,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         true
                     }
                     // By default one pair zaps and the other steps through the channels watched before (Playback Ã¢â‚¬Âº View Previous Channel With).
-                    k != null -> { if (e.type == KeyEventType.KeyDown) arrow(k, e.nativeKeyEvent.repeatCount == 0); true }
+                    k != null -> {
+                        if (e.type == KeyEventType.KeyDown) {
+                            arrow(k, e.nativeKeyEvent.repeatCount == 0)
+                            if (overlayMode == LiveOverlayMode.CHANNEL_LIST) channelListHeldKeys.add(e.nativeKeyEvent.keyCode)
+                        }
+                        true
+                    }
                     // The remote's Channel Up/Down zap whatever the arrow setting (Up = next channel).
                     e.key == Key.ChannelUp || e.key == Key.ChannelDown -> { if (e.type == KeyEventType.KeyDown) liveVm.zapBy(if (e.key == Key.ChannelUp) 1 else -1); true }
                     else -> false
@@ -531,6 +602,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             })
             when (overlayMode) {
                 LiveOverlayMode.HIDDEN -> Unit
+                LiveOverlayMode.CHANNEL_LIST -> LiveChannelListOverlay(
+                    vm = liveVm,
+                    onPick = { channel, keyCode ->
+                        keyCode?.let { channelListHeldKeys.add(it) }
+                        liveVm.switchTo(channel)
+                        overlayMode = LiveOverlayMode.HIDDEN
+                    },
+                )
                 LiveOverlayMode.NORMAL_OSD -> LiveOverlay(
                     liveVm,
                     onGuide = onGuide,
@@ -540,6 +619,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     sleepTimer = sleepTimer, onSleepTimerCancel = onSleepTimerCancel,
                     onSleepTimerMinutes = onSleepTimerMinutes, onSleepTimerEndOfProgram = onSleepTimerEndOfProgram,
                     onMultiWatch = { liveVm.multiWatch.tryEmit(it) },
+                    onChannelList = { openChannelList() },
                 )
                 LiveOverlayMode.TIMESHIFT_ONLY -> TimeshiftOnlyOverlay(player)
                 LiveOverlayMode.INFO_READ_OSD -> LiveOverlay(
