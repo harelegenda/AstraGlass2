@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.Popup
@@ -47,16 +48,23 @@ import androidx.tv.material3.Text
 
 /** A small D-pad menu in a dialog; Back dismisses it. Picking an item does not dismiss by itself. */
 @Composable
-fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, onDismiss: () -> Unit) = ContextMenu(title, items, 0, onDismiss)
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, bottomEndOffset: IntOffset? = null, onDismiss: () -> Unit) = ContextMenu(title, items, 0, bottomEndOffset, onDismiss)
+
+// Preserve positional dismiss callbacks as well as trailing-lambda calls.
+@Composable
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, dismiss: () -> Unit) = ContextMenu(title, items, bottomEndOffset = null, onDismiss = dismiss)
 
 /** As above, with focus starting on item [focusIndex]. */
 @Composable
-fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, onDismiss: () -> Unit) = ContextMenu(title, items, focusIndex, emptySet(), onDismiss)
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, bottomEndOffset: IntOffset? = null, onDismiss: () -> Unit) = ContextMenu(title, items, focusIndex, emptySet(), bottomEndOffset, onDismiss)
+
+@Composable
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, dismiss: () -> Unit) = ContextMenu(title, items, focusIndex, bottomEndOffset = null, onDismiss = dismiss)
 
 /** [more]: labels of items that open another menu (drawn with a ›). */
 @Composable
-fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, more: Set<String>, onDismiss: () -> Unit) {
-    MenuFrame(title, onDismiss) { first ->
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, more: Set<String>, bottomEndOffset: IntOffset? = null, onDismiss: () -> Unit) {
+    MenuFrame(title, onDismiss, bottomEndOffset = bottomEndOffset) { first ->
         items.forEachIndexed { i, (label, action) ->
             MenuItem(label, if (i == focusIndex) Modifier.focusRequester(first) else Modifier, more = label in more, onClick = action)
         }
@@ -87,6 +95,7 @@ internal fun MenuFrame(
     title: String,
     onDismiss: () -> Unit,
     dismissOnClickOutside: Boolean = true,
+    bottomEndOffset: IntOffset? = null,
     content: @Composable (FocusRequester) -> Unit,
 ) {
     TrackModalPrompt()
@@ -115,7 +124,13 @@ internal fun MenuFrame(
             content(first)
         }
     }
-    if (anchor == null) Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(
+    if (bottomEndOffset != null) Popup(
+        alignment = Alignment.BottomEnd,
+        offset = bottomEndOffset,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, dismissOnClickOutside = dismissOnClickOutside),
+    ) { body() }
+    else if (anchor == null) Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(
         dismissOnClickOutside = dismissOnClickOutside,
     )) { body() }
     else Popup(Alignment.BottomStart, anchor, onDismissRequest = onDismiss, properties = PopupProperties(

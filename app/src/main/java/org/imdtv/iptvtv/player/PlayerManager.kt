@@ -900,6 +900,38 @@ class PlayerManager(private val context: Context) {
         if (player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition) else start()
     }
 
+    /** Apply global VOD audio sync immediately; the audio sink reads it when flushed. */
+    fun applyGlobalAudioDelay(ms: Int) {
+        audioDelayMs = ms
+        if (player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
+    }
+
+    data class AudioTrackOption(val label: String, val selected: Boolean, val apply: () -> Unit)
+
+    fun audioTrackOptions(): List<AudioTrackOption> = buildList {
+        player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEach { group ->
+            repeat(group.length) { trackIndex ->
+                val format = group.getTrackFormat(trackIndex)
+                val label = listOfNotNull(
+                    format.label?.takeIf { it.isNotBlank() },
+                    format.language?.takeIf { it.isNotBlank() && it != "und" }?.let {
+                        java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.getDefault())
+                    },
+                    format.channelCount.takeIf { it > 0 }?.let { "$it Kanäle" },
+                    format.codecs?.takeIf { it.isNotBlank() }
+                        ?: format.sampleMimeType?.substringAfter('/')
+                ).distinct().joinToString(" · ").ifBlank { "Spur ${size + 1}" }
+                add(AudioTrackOption(label, group.isTrackSelected(trackIndex)) {
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                        .clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                        .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, trackIndex))
+                        .build()
+                })
+            }
+        }
+    }
+
         /** Asked before a provider stream starts (a recording may hold the login's only connection); true = not now. It
      *  gets a retry that plays without asking again. */
     var guard: ((retry: () -> Unit) -> Boolean)? = null
@@ -1352,6 +1384,9 @@ class PlayerManager(private val context: Context) {
 
     /** The stream playing now, or the one [toForeground] will resume. */
     val currentUrl: String? get() = url ?: resume?.url
+
+    fun currentStreamRequest(): org.imdtv.iptvtv.data.source.StreamRequest? =
+        agentRequest ?: currentUrl?.let { org.imdtv.iptvtv.data.source.streamRequest(it, userAgent, login) }
 
     private data class Resume(val url: String, val userAgent: String?, val login: Login?, val positionMs: Long?, val vod: Boolean, val drm: Drm?, val providerId: Long?, val contentKind: PlaybackContentKind)
     private var login: Login? = null

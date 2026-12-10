@@ -375,6 +375,7 @@ class MainActivity : ComponentActivity() {
                         is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
                             settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.LIVE && top.live, aspect = settings.videoAspect,
                             recordingId = top.recordingId, onRecordingProgress = app::saveRecordingProgress,
+                            currentSettings = settings, updateSettings = settingsVm::update,
                             sleepTimer = app.sleepTimer.collectAsState().value,
                             onSleepTimerCancel = app::cancelSleepTimer, onSleepTimerMinutes = app::setSleepTimerMinutes,
                             onSleepTimerEndOfProgram = app::setSleepTimerEndOfProgram,

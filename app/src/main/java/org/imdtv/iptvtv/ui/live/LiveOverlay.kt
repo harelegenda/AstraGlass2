@@ -320,12 +320,6 @@ fun LiveOverlay(
                 Modifier.fillMaxWidth().height(ACTION_HEIGHT),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item(key = "channel-list") {
-                    OverlayActionPill(
-                        label = stringResource(R.string.live_channel_list),
-                        onClick = onChannelList,
-                    )
-                }
                 if (showRestart) {
                     item(key = "restart") {
                         OverlayActionPill(
@@ -365,16 +359,6 @@ fun LiveOverlay(
                         icon = Icons.Rounded.History,
                         onClick = { sleepOpen = true },
                     )
-                }
-                if (recents.isNotEmpty()) {
-                    item(key = "recent") {
-                        OverlayActionPill(
-                            label = stringResource(R.string.live_overlay_recent),
-                            icon = Icons.Rounded.History,
-                            modifier = Modifier.recentAction(recentActionFocus),
-                            onClick = { recentOrigin = recentActionFocus },
-                        )
-                    }
                 }
                 item(key = "multi-watch") {
                     OverlayActionPill(

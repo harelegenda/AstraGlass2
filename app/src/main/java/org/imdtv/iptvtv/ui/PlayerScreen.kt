@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.imdtv.iptvtv.ui.theme.LocalTheme
+import org.imdtv.iptvtv.ui.theme.ThemeColors
 import org.imdtv.iptvtv.ui.theme.themeBackground
 import org.imdtv.iptvtv.ui.theme.glass
 import org.imdtv.iptvtv.data.settings.ThemeId
@@ -69,6 +70,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.viewinterop.AndroidView
@@ -79,6 +82,8 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import org.imdtv.iptvtv.data.settings.VideoAspect
+import org.imdtv.iptvtv.data.settings.AppSettings
+import org.imdtv.iptvtv.data.settings.AutoFrameRateMode
 import kotlinx.coroutines.delay
 import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.catalogue.displayName
@@ -100,7 +105,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                  recordingId: Long? = null, onRecordingProgress: (Long, Long, Long) -> Unit = { _, _, _ -> },
                  sleepTimer: SleepTimerState = SleepTimerState(), onSleepTimerCancel: () -> Unit = {},
                  onSleepTimerMinutes: (Int) -> Unit = {},
-                 onSleepTimerEndOfProgram: (org.imdtv.iptvtv.data.repo.GuideProgramme) -> Unit = {}) {
+                 onSleepTimerEndOfProgram: (org.imdtv.iptvtv.data.repo.GuideProgramme) -> Unit = {},
+                 currentSettings: AppSettings, updateSettings: ((AppSettings) -> AppSettings) -> Unit) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
     val exoPlayer = player.player
@@ -126,27 +132,57 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val searchContext by player.subtitleSearchContext.collectAsState()
     var onlineOpen by remember { mutableStateOf(false) }
     var sleepOpen by remember { mutableStateOf(false) }
+    var settingsButton by remember { mutableStateOf<android.widget.ImageButton?>(null) }
+    var subtitleButton by remember { mutableStateOf<android.widget.ImageButton?>(null) }
+    var hasSelectedSubtitle by remember { mutableStateOf(false) }
+    var vodSettingsOpen by remember { mutableStateOf(false) }
+    var vodAudioDelayOpen by remember { mutableStateOf(false) }
+    var vodAudioTrackOpen by remember { mutableStateOf(false) }
+    var returnSettingsFocus by remember { mutableStateOf(false) }
+    val vodMenuOpen = vodSettingsOpen || vodAudioDelayOpen || vodAudioTrackOpen
+    var playbackSpeed by remember(exoPlayer) { mutableStateOf(exoPlayer.playbackParameters.speed) }
+    var audioTracks by remember(exoPlayer) { mutableStateOf(player.audioTrackOptions()) }
+    DisposableEffect(exoPlayer) {
+        hasSelectedSubtitle = exoPlayer.currentTracks.groups.any { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT && it.isSelected }
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                audioTracks = player.audioTrackOptions()
+                hasSelectedSubtitle = tracks.groups.any { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT && it.isSelected }
+            }
+            override fun onPlaybackParametersChanged(parameters: androidx.media3.common.PlaybackParameters) {
+                playbackSpeed = parameters.speed
+            }
+        }
+        exoPlayer.addListener(listener)
+        onDispose { exoPlayer.removeListener(listener) }
+    }
     var returnSleepFocus by remember { mutableStateOf(false) }
-    var sleepButton by remember { mutableStateOf<android.widget.Button?>(null) }
+    var sleepButton by remember { mutableStateOf<android.widget.ImageButton?>(null) }
     val sleepLabel = sleepTimerLabel(sleepTimer)
-    DisposableEffect(player, vod, onlineOpen, sleepOpen) {
-        player.seriesPromptsBlocked = onlineOpen || sleepOpen
-        vod?.setDialogOpen(onlineOpen || sleepOpen)
+    DisposableEffect(player, vod, onlineOpen, sleepOpen, vodMenuOpen) {
+        player.seriesPromptsBlocked = onlineOpen || sleepOpen || vodMenuOpen
+        vod?.setDialogOpen(onlineOpen || sleepOpen || vodMenuOpen)
         onDispose { player.seriesPromptsBlocked = false; vod?.setDialogOpen(false) }
     }
     var returnOnlineFocus by remember { mutableStateOf(false) }
     var controller by remember { mutableStateOf<PlayerView?>(null) }
-    var onlineButton by remember { mutableStateOf<android.widget.Button?>(null) }
+    var onlineButton by remember { mutableStateOf<android.widget.ImageButton?>(null) }
+    val onlineSubtitle by player.onlineSubtitle.collectAsState()
     val series = vod?.seriesOverlayState?.collectAsState()?.value ?: SeriesOverlayState()
     var controlsVisible by remember { mutableStateOf(false) }
     var pillFocused by remember { mutableStateOf(false) }
+    var mainPillFocused by remember { mutableStateOf(false) }
+    var dismissPillFocused by remember { mutableStateOf(false) }
     var introHidden by remember(searchContext?.generation) { mutableStateOf(false) }
     var introInteraction by remember { mutableLongStateOf(0L) }
     val pillFocus = remember { FocusRequester() }
     val nextPrompt = series.nextEpisodePrompt
-    val pillVisible = !live && !onlineOpen && !sleepOpen && (nextPrompt != null || (series.introSkipPrompt && !introHidden))
+    val pillVisible = !live && !onlineOpen && !sleepOpen && !vodMenuOpen && (nextPrompt != null || (series.introSkipPrompt && !introHidden))
     val introTimerMayHide by androidx.compose.runtime.rememberUpdatedState(pillVisible && nextPrompt == null && !pillFocused)
     // Native controller callbacks must always see the latest Compose focus/dialog state.
+    val currentPreserveFocus by androidx.compose.runtime.rememberUpdatedState {
+        (pillVisible && pillFocused) || onlineOpen || sleepOpen || vodMenuOpen
+    }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(vod, lifecycle) {
         vod?.setSeriesPlayerVisible(true)
@@ -189,7 +225,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     LaunchedEffect(pillVisible, nextPrompt?.episode?.remoteId) {
         if (vod != null && !live && !pillVisible && (pillFocused || controller?.hasFocus() == false)) {
             pillFocused = false
-            if (!onlineOpen && !sleepOpen && !PromptVisibility.reminderVisible) controller?.requestFocus()
+            if (!onlineOpen && !sleepOpen && !vodMenuOpen && !PromptVisibility.reminderVisible) controller?.requestFocus()
         }
     }
     fun dismissFocusedPill() {
@@ -202,11 +238,18 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
     val onlineTitle = stringResource(R.string.vod_os_title)
     val theme = LocalTheme.current.colors
+    val isLiquidGlass = LocalTheme.current.id == ThemeId.LIQUID_GLASS
+    val currentTheme by androidx.compose.runtime.rememberUpdatedState(theme)
+    val currentIsLiquidGlass by androidx.compose.runtime.rememberUpdatedState(isLiquidGlass)
+    val currentSleepActive by androidx.compose.runtime.rememberUpdatedState(sleepTimer.active)
+    val currentOnlineActive by androidx.compose.runtime.rememberUpdatedState(onlineSubtitle != null)
+    val currentHasSelectedSubtitle by androidx.compose.runtime.rememberUpdatedState(hasSelectedSubtitle)
+    val currentVodMenuOpen by androidx.compose.runtime.rememberUpdatedState(vodMenuOpen)
     LaunchedEffect(searchContext?.generation) { onlineOpen = false }
-    DisposableEffect(onlineOpen, sleepOpen, controller) {
+    DisposableEffect(onlineOpen, sleepOpen, vodMenuOpen, controller) {
         val view = controller
         val timeout = view?.controllerShowTimeoutMs ?: 5000
-        if (onlineOpen || sleepOpen) {
+        if (onlineOpen || sleepOpen || vodMenuOpen) {
             view?.controllerAutoShow = false
             view?.hideController()
         }
@@ -237,6 +280,23 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
     fun closeSleep() { returnSleepFocus = true; sleepOpen = false }
     fun closeOnline() { returnOnlineFocus = true; onlineOpen = false }
+    fun closeVodSettings() {
+        returnSettingsFocus = true
+        vodSettingsOpen = false
+        vodAudioDelayOpen = false
+        vodAudioTrackOpen = false
+    }
+    LaunchedEffect(vodMenuOpen, returnSettingsFocus) {
+        if (!vodMenuOpen && returnSettingsFocus) {
+            withFrameNanos { }
+            returnSettingsFocus = false
+            if (!PromptVisibility.reminderVisible) {
+                controller?.controllerAutoShow = true
+                controller?.showController()
+                settingsButton?.requestFocus() ?: controller?.requestFocus()
+            }
+        }
+    }
     val zapLeftRight = liveVm?.settings?.collectAsState()?.value?.zapLeftRight == true
     val dpadKeys = liveVm?.settings?.collectAsState()?.value?.dpadKeys.orEmpty()
     val dpad = remember(dpadKeys) { org.imdtv.iptvtv.data.settings.parseDpadKeys(dpadKeys) }
@@ -271,6 +331,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var infoReadDismissKey by remember { mutableStateOf<Key?>(null) }
     var initialEntry by remember { mutableStateOf<org.imdtv.iptvtv.data.repo.RailEntry?>(null) }
     val channelListHeldKeys = remember { mutableSetOf<Int>() }
+    val seriesPillHeldKeys = remember { mutableSetOf<Int>() }
     fun openChannelList() {
         initialEntry = liveVm?.entry?.value
         liveVm?.cancelNumber()
@@ -301,8 +362,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .onPreviewKeyEvent { event ->
+                val seriesKeyCode = event.nativeKeyEvent.keyCode
+                if (seriesKeyCode in seriesPillHeldKeys) {
+                    if (event.type == KeyEventType.KeyUp) seriesPillHeldKeys.remove(seriesKeyCode)
+                    return@onPreviewKeyEvent true
+                }
                 val seekbar = controller?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress)
-                if (!live && !onlineOpen && !sleepOpen && pillVisible && nextPrompt != null &&
+                if (!live && !onlineOpen && !sleepOpen && !pillFocused && pillVisible && nextPrompt != null &&
                     event.key == Key.DirectionRight && controller?.hasFocus() != true &&
                     seekbar?.hasFocus() != true && seekbar?.isPressed != true) {
                     if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
@@ -310,14 +376,21 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     }
                     return@onPreviewKeyEvent true
                 }
+                if (pillVisible && pillFocused && event.key in OK) {
+                    if (event.type == KeyEventType.KeyDown) {
+                        seriesPillHeldKeys.add(seriesKeyCode)
+                        if (event.nativeKeyEvent.repeatCount == 0) {
+                            if (dismissPillFocused) vod?.dismissNextEpisode()
+                            else if (mainPillFocused) {
+                                if (nextPrompt != null) vod?.playNextEpisode(autoCompleted = false)
+                                else vod?.skipIntro()
+                            }
+                        }
+                    }
+                    return@onPreviewKeyEvent true
+                }
                 if (pillFocused && nextPrompt != null) {
                     when (event.key) {
-                        in OK -> {
-                            if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                                vod?.playNextEpisode(autoCompleted = false)
-                            }
-                            return@onPreviewKeyEvent true
-                        }
                         Key.DirectionDown, Key.Back -> {
                             if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
                                 dismissFocusedPill()
@@ -433,45 +506,83 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             factory = { ctx -> PlayerView(ctx).also {
                 it.setKeepContentOnPlayerReset(true)
                 it.useController = !live
-                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { (pillVisible && pillFocused) || onlineOpen || sleepOpen }, onVisibilityChanged = { visible ->
+                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { currentPreserveFocus() }, onVisibilityChanged = { visible ->
                     controlsVisible = visible
                 }) } // shown beside the cog only when the file has subtitles
                 controller = it
                 if (!live) {
+                    val subtitleBtn = it.findViewById<android.widget.ImageButton>(androidx.media3.ui.R.id.exo_subtitle)
+                    subtitleButton = subtitleBtn
+                    subtitleBtn?.apply {
+                        styleVodIconButton(this, currentTheme, currentIsLiquidGlass, focused = isFocused, active = currentHasSelectedSubtitle)
+                        setOnFocusChangeListener { _, focused ->
+                            styleVodIconButton(this, currentTheme, currentIsLiquidGlass, focused, currentHasSelectedSubtitle)
+                        }
+                    }
+                    val settingsBtn = it.findViewById<android.widget.ImageButton>(androidx.media3.ui.R.id.exo_settings)
+                    settingsButton = settingsBtn
+                    settingsBtn?.apply {
+                        styleVodIconButton(this, currentTheme, currentIsLiquidGlass, focused = isFocused, active = currentVodMenuOpen)
+                        setOnFocusChangeListener { _, focused ->
+                            styleVodIconButton(this, currentTheme, currentIsLiquidGlass, focused, currentVodMenuOpen)
+                        }
+                    }
+                    settingsBtn?.setOnClickListener {
+                        player.seriesPromptsBlocked = true
+                        vod?.setDialogOpen(true)
+                        controller?.controllerAutoShow = false
+                        controller?.hideController()
+                        audioTracks = player.audioTrackOptions()
+                        vodSettingsOpen = true
+                    }
                     val bar = it.findViewById<ViewGroup>(androidx.media3.ui.R.id.exo_basic_controls)
-                    sleepButton = android.widget.Button(ctx).apply {
-                        text = sleepLabel; contentDescription = sleepLabel; isFocusable = true
+                    val density = ctx.resources.displayMetrics.density
+                    val size48 = (48 * density + 0.5f).toInt()
+                    val margin2 = (2 * density + 0.5f).toInt()
+                    sleepButton = android.widget.ImageButton(ctx).apply {
+                        setImageResource(R.drawable.ic_sleep_timer)
+                        contentDescription = sleepLabel; isFocusable = true
+                        setOnFocusChangeListener { _, focused ->
+                            styleVodIconButton(this, currentTheme, currentIsLiquidGlass, focused, currentSleepActive)
+                        }
                         setOnClickListener {
                             player.seriesPromptsBlocked = true
                             vod?.setDialogOpen(true)
                             sleepOpen = true
                         }
-                    }.also { button -> bar?.addView(button, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
-                    onlineButton = android.widget.Button(ctx).apply {
-                        text = onlineTitle; contentDescription = onlineTitle; isFocusable = true
+                    }.also { button -> bar?.addView(button, 0, android.widget.LinearLayout.LayoutParams(size48, size48).apply {
+                        marginStart = margin2; marginEnd = margin2
+                    }) }
+                    onlineButton = android.widget.ImageButton(ctx).apply {
+                        setImageResource(R.drawable.ic_online_subtitles)
+                        contentDescription = onlineTitle; isFocusable = true
+                        setOnFocusChangeListener { _, focused ->
+                            styleVodIconButton(this, currentTheme, currentIsLiquidGlass, focused, currentOnlineActive)
+                        }
                         setOnClickListener { vod?.setDialogOpen(true); onlineOpen = true }
-                    }.also { button -> bar?.addView(button, 0, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)) }
+                    }.also { button -> bar?.addView(button, 0, android.widget.LinearLayout.LayoutParams(size48, size48).apply {
+                        marginStart = margin2; marginEnd = margin2
+                    }) }
                 }
                 player.attach(it, fullScreen = true)
                 if (live) it.isFocusable = false else it.requestFocus()
             } },
             update = {
+                subtitleButton?.apply {
+                    styleVodIconButton(this, theme, isLiquidGlass, focused = isFocused, active = currentHasSelectedSubtitle)
+                }
+                settingsButton?.apply {
+                    styleVodIconButton(this, theme, isLiquidGlass, focused = isFocused, active = vodSettingsOpen || vodAudioDelayOpen || vodAudioTrackOpen)
+                }
                 sleepButton?.apply {
-                    text = sleepLabel
                     contentDescription = sleepLabel
                     visibility = android.view.View.VISIBLE
-                    setTextColor(android.graphics.Color.WHITE)
-                    backgroundTintList = android.content.res.ColorStateList(
-                        arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-                        intArrayOf(theme.accent.toArgb(), theme.cell.toArgb()))
+                    styleVodIconButton(this, theme, isLiquidGlass, focused = isFocused, active = sleepTimer.active)
                 }
                 onlineButton?.apply {
-                    text = onlineTitle
+                    contentDescription = onlineTitle
                     visibility = if (searchContext != null) android.view.View.VISIBLE else android.view.View.GONE
-                    setTextColor(android.graphics.Color.WHITE)
-                    backgroundTintList = android.content.res.ColorStateList(
-                        arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-                        intArrayOf(theme.accent.toArgb(), theme.cell.toArgb()))
+                    styleVodIconButton(this, theme, isLiquidGlass, focused = isFocused, active = onlineSubtitle != null)
                 }
                 it.resizeMode = when (aspect) {
                 VideoAspect.AUTO -> AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -507,12 +618,72 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                             } else false
                         },
                     focusRequester = pillFocus,
+                    onMainFocusChanged = { mainPillFocused = it },
+                    onDismissFocusChanged = { dismissPillFocused = it },
                     onPlay = { if (nextPrompt != null) vod.playNextEpisode(autoCompleted = false) else vod.skipIntro() },
                     onDismiss = vod::dismissNextEpisode,
                 )
             }
         }
         if (sleepOpen) SleepTimerDialog(sleepTimer, onSleepTimerCancel, onSleepTimerMinutes, ::closeSleep)
+        val vodMenuOffset = with(LocalDensity.current) { IntOffset(-48.dp.roundToPx(), -92.dp.roundToPx()) }
+        if (!live && vodSettingsOpen && !vodAudioDelayOpen && !vodAudioTrackOpen) {
+            val afrLabel = when (currentSettings.autoFrameRateMode) {
+                AutoFrameRateMode.OFF -> "Aus"
+                AutoFrameRateMode.VOD_ONLY -> "Nur VOD"
+                AutoFrameRateMode.ALL -> "Alle"
+            }
+            val delayLabel = if (currentSettings.audioDelayMs > 0) "+${currentSettings.audioDelayMs}" else "${currentSettings.audioDelayMs}"
+            val selectedTrackLabel = audioTracks.firstOrNull { it.selected }?.label ?: "Automatisch"
+            ContextMenu("Wiedergabeeinstellungen", buildList {
+                add("Bildformat: ${stringResource(currentSettings.videoAspect.labelRes)}" to {
+                    updateSettings { it.copy(videoAspect = VideoAspect.entries[(it.videoAspect.ordinal + 1) % VideoAspect.entries.size]) }
+                })
+                add("Auto-Bildrate: $afrLabel" to {
+                    updateSettings { it.copy(autoFrameRateMode = AutoFrameRateMode.entries[(it.autoFrameRateMode.ordinal + 1) % AutoFrameRateMode.entries.size]) }
+                })
+                add("Audio-Sync: $delayLabel ms" to { vodAudioDelayOpen = true })
+                add("Geschwindigkeit: ${playbackSpeed}×" to {
+                    val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+                    exoPlayer.setPlaybackSpeed(speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.size])
+                })
+                if (audioTracks.isNotEmpty()) add("Audio-Spur: $selectedTrackLabel" to { vodAudioTrackOpen = true })
+                add("Im externen Player öffnen" to {
+                    val req = player.currentStreamRequest()
+                    closeVodSettings()
+                    exoPlayer.pause()
+                    if (req == null || !org.imdtv.iptvtv.player.openExternally(context, req, title, exoPlayer.currentPosition)) {
+                        android.widget.Toast.makeText(context,
+                            if (req == null) "Kein Stream verfügbar" else "Kein geeigneter externer Player verfügbar",
+                            android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                })
+            }, bottomEndOffset = vodMenuOffset, onDismiss = ::closeVodSettings)
+        }
+        if (!live && vodAudioDelayOpen) {
+            fun changeDelay(delta: Int?) {
+                val next = if (delta == null) 0 else (player.audioDelayMs.toLong() + delta)
+                    .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt()
+                player.applyGlobalAudioDelay(next)
+                updateSettings { it.copy(audioDelayMs = next) }
+            }
+            ContextMenu("Audio-Sync: ${if (currentSettings.audioDelayMs > 0) "+" else ""}${currentSettings.audioDelayMs} ms", listOf(
+                "−50 ms" to { changeDelay(-50) },
+                "+50 ms" to { changeDelay(50) },
+                "Zurücksetzen (0 ms)" to { changeDelay(null) },
+            ), bottomEndOffset = vodMenuOffset, onDismiss = { vodAudioDelayOpen = false })
+        }
+        if (!live && vodAudioTrackOpen) {
+            ContextMenu("Audio-Spur", audioTracks.map { option ->
+                "${if (option.selected) "✓ " else ""}${option.label}" to {
+                    option.apply()
+                    audioTracks = player.audioTrackOptions()
+                    vodAudioTrackOpen = false
+                }
+            }, focusIndex = audioTracks.indexOfFirst { it.selected }.coerceAtLeast(0),
+                bottomEndOffset = vodMenuOffset,
+                onDismiss = { vodAudioTrackOpen = false })
+        }
         if (onlineOpen && searchContext != null) {
             OnlineSubtitleDialog(player, searchContext!!, onClose = ::closeOnline)
         }
@@ -654,6 +825,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
 @Composable
 private fun SeriesHudPill(
     next: NextEpisodePrompt?, enabled: Boolean, modifier: Modifier, focusRequester: FocusRequester,
+    onMainFocusChanged: (Boolean) -> Unit, onDismissFocusChanged: (Boolean) -> Unit,
     onPlay: () -> Unit, onDismiss: () -> Unit,
 ) {
     val colors = LocalTheme.current.colors
@@ -670,26 +842,32 @@ private fun SeriesHudPill(
     val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
     val surface = if (liquid) colors.panel.copy(alpha = .82f) else
         androidx.compose.ui.graphics.lerp(colors.vodCard, Color.Black, .22f).copy(alpha = .96f)
-    Box(modifier.widthIn(max = 280.dp).height(34.dp)
+    Box(modifier.widthIn(max = 200.dp).height(34.dp)
         .clip(shape)
         .background(surface, shape)
         .then(if (liquid) Modifier.glass(shape, smoked = true) else Modifier)
         .border(1.dp, if (mainFocused || cancelFocused) colors.accent else colors.accent.copy(alpha = .42f), shape)) {
         Row(Modifier.fillMaxWidth().fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).fillMaxHeight()
-                .focusRequester(focusRequester).onFocusChanged { mainFocused = it.isFocused }
+                .focusRequester(focusRequester).onFocusChanged {
+                    mainFocused = it.isFocused
+                    onMainFocusChanged(it.isFocused)
+                }
                 .semantics { contentDescription = if (next == null) skipLabel else "$nextLabel, $episodeLabel, ${next.remainingSeconds}s" }
                 .background(if (mainFocused) colors.focus else Color.Transparent)
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onPlay)
-                .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(episodeLabel ?: skipLabel, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (mainFocused) colors.onFocus else colors.text, modifier = Modifier.weight(1f))
                 Text(next?.let { "${it.remainingSeconds}s" } ?: "›", fontSize = if (next == null) 17.sp else 12.sp,
                     color = if (mainFocused) colors.onFocus else colors.accent)
             }
             if (next != null) {
-                Box(Modifier.width(28.dp).fillMaxHeight().onFocusChanged { cancelFocused = it.isFocused }
+                Box(Modifier.width(28.dp).fillMaxHeight().onFocusChanged {
+                    cancelFocused = it.isFocused
+                    onDismissFocusChanged(it.isFocused)
+                }
                     .semantics { contentDescription = cancelLabel }
                     .background(if (cancelFocused) colors.focus else Color.Transparent)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onDismiss),
@@ -710,6 +888,31 @@ private fun PlayerClock(modifier: Modifier) {
     }
     Text(clockTime(now), fontSize = 14.sp, color = Color.White,
         modifier = modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 4.dp))
+}
+
+private fun styleVodIconButton(
+    button: android.widget.ImageButton,
+    theme: ThemeColors,
+    isLiquidGlass: Boolean,
+    focused: Boolean,
+    active: Boolean = false,
+) {
+    val density = button.resources.displayMetrics.density
+    val size = (48 * density + 0.5f).toInt()
+    button.updateLayoutParams<ViewGroup.LayoutParams> { width = size; height = size }
+    val pad = (12 * density + 0.5f).toInt()
+    button.setPadding(pad, pad, pad, pad)
+    button.scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+    button.backgroundTintList = null
+    button.background = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+        cornerRadius = 24f * density
+        setColor(if (focused) theme.accent.toArgb() else if (isLiquidGlass) 0x8C0A0F1E.toInt() else theme.cell.toArgb())
+        setStroke((density + 0.5f).toInt(), (if (focused || active) theme.accent else theme.outline).toArgb())
+    }
+    button.imageTintList = android.content.res.ColorStateList.valueOf(
+        (if (focused) theme.onFocus else if (active) theme.accent else theme.text).toArgb()
+    )
 }
 
 /** Moves the controller's bottom bar (cog, time) and time bar into the TV-safe area; the dark backdrop stays full-screen. */
