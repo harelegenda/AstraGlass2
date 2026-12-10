@@ -2,6 +2,7 @@
 
 import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.data.metadata.vodDisplayTitle
 
 import androidx.room.withTransaction
 import kotlinx.coroutines.sync.withLock
@@ -1083,7 +1084,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             forceRestart = forceRestart, canStart = canStart, onStarted = {
                 if (item?.kind == Kind.SERIES && ep != null && p != null) {
                     seriesPlayback.start(p.id, item, ep, episodes, url)
-                    if (forceRestart) onPlayerTitleChanged(app.getString(R.string.vod_episode_title, item.name, ep.season, ep.number))
+                    if (forceRestart) onPlayerTitleChanged(app.getString(R.string.vod_episode_title, vodDisplayTitle(item.name), ep.season, ep.number))
                 } else seriesPlayback.clear()
                 if (item != null && p != null) c.watchProgress.start(p.id, item.kind, item.id, episode, url)
             })

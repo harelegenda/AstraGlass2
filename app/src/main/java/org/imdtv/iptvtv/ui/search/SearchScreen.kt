@@ -3,6 +3,8 @@ package org.imdtv.iptvtv.ui.search
 import org.imdtv.iptvtv.ui.OpenOnTap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
+import org.imdtv.iptvtv.data.metadata.displayTitle
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.border
@@ -174,7 +176,7 @@ fun SearchScreen(
                 Column(Modifier.weight(1f)) {
                     @Suppress("UNCHECKED_CAST")
                     ResultList(title, s as Section<Any>, n, returnTo, back, firstResult.takeIf { firstSection == n }, textColor) { i, item, m ->
-                        val name = if (item is ChannelEntity) item.displayName(strip2) else (item as VodItem).name
+                        val name = if (item is ChannelEntity) item.displayName(strip2) else (item as VodItem).displayTitle()
                         ListBar(name, if (item is ChannelEntity) m.channelMenu(item) else m, vod = item !is ChannelEntity) { vm.returnTo = n to i; if (item is ChannelEntity) onChannel(item) else onOpen(item as VodItem) }
                     }
                 }
@@ -291,7 +293,8 @@ private fun ListBar(title: String, modifier: Modifier, vod: Boolean, onClick: ()
     val colors = LocalTheme.current.colors
     FocusBox(onClick = onClick, modifier = modifier) { f ->
         Text(title, fontSize = 14.sp * (if (vod) org.imdtv.iptvtv.ui.LocalVodTitleScale.current else org.imdtv.iptvtv.ui.LocalTitleScale.current), fontWeight = FontWeight.Bold, color = if (f) colors.onFocus else Color.White, maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().background(if (f) colors.focus else colors.cell, RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp))
+            overflow = TextOverflow.Ellipsis, softWrap = false,
+            modifier = Modifier.fillMaxWidth().background(if (f) colors.focus else colors.cell, RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
+                .then(if (f) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
     }
 }

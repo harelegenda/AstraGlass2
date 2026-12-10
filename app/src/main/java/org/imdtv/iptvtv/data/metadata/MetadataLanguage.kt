@@ -1,6 +1,7 @@
 package org.imdtv.iptvtv.data.metadata
 
 import java.util.Locale
+import org.imdtv.iptvtv.ui.vod.VodItem
 
 val METADATA_LANGUAGES = mapOf("de" to "de-DE", "tr" to "tr-TR", "fr" to "fr-FR", "es" to "es-ES",
     "it" to "it-IT", "bs" to "bs-BA", "hr" to "hr-HR", "sr" to "sr-RS", "nl" to "nl-NL",
@@ -43,6 +44,15 @@ internal fun seriesPrefix(title: String): Pair<String, String?> {
     }
     return name to language
 }
+
+fun vodDisplayTitle(raw: String): String {
+    val title = seriesPrefix(raw).first
+        .trim { it.isWhitespace() || it in "|-:" }
+        .trim()
+    return title.ifBlank { raw.trim() }
+}
+
+fun VodItem.displayTitle(): String = vodDisplayTitle(name)
 
 private const val providerTag = "(?:MULTI(?:-?LANG|[- ]?SUB)?|4K|UHD|FHD|HD|HEVC|1080P|720P)"
 private val titleTags = Regex(

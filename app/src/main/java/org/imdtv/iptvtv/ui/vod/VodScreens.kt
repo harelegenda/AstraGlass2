@@ -5,6 +5,7 @@ import org.imdtv.iptvtv.ui.onTouchTap
 import org.imdtv.iptvtv.ui.live.railFocusTrap
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.data.metadata.displayTitle
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.ui.theme.themeBackground
 
@@ -575,9 +576,9 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
             contentAlignment = Alignment.BottomStart,
         ) {
             if (item != null) {
-                Text(item.name, fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 3, modifier = Modifier.background(if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.vodCard else Color.Transparent).padding(7.dp))
+                Text(item.displayTitle(), fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 3, modifier = Modifier.background(if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.vodCard else Color.Transparent).padding(7.dp))
                 val image = posterOverride ?: item.poster
-                if (image != null) AsyncImage(model = image, contentDescription = item.name,
+                if (image != null) AsyncImage(model = image, contentDescription = item.displayTitle(),
                     contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
                     onError = {
                         if (item.kind == Kind.SERIES && (posterOverride == image || posterOverride == null && item.poster == image) && failedPoster.add(image))
@@ -588,8 +589,9 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
                 }
             }
         }
-        if (caption && item != null) Text(item.name, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 15.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 3.dp, top = 6.dp))
+        if (caption && item != null) Text(item.displayTitle(), fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 15.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = if (f) 1 else 2, softWrap = !f, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 3.dp, top = 6.dp)
+                .then(if (f) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
     } }
 }
 
@@ -693,8 +695,10 @@ private fun Meta(item: VodItem, d: VodDetail?, extra: String? = null, resolution
 
 @Composable
 private fun Hero(item: VodItem, d: VodDetail?, modifier: Modifier, extra: String? = null, titleLines: Int = 2, resolution: String? = null) {
+    val displayTitle = item.displayTitle()
     Column(modifier) {
-        Text(item.name, fontSize = 40.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 42.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.ExtraBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = titleLines, overflow = TextOverflow.Ellipsis)
+        Text(displayTitle, fontSize = 40.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 42.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.ExtraBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = titleLines, softWrap = titleLines != 1, overflow = TextOverflow.Ellipsis,
+            modifier = if (titleLines == 1) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 28.dp) else Modifier)
         Meta(item, d, extra, resolution)
         d?.plot?.let {
             Text(it, fontSize = 12.5.sp, lineHeight = 18.sp, color = Color(0xFFD6D6D6), maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -911,7 +915,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     val rows by vm.progress.collectAsState()
     val d = details[item.id]
     val context = androidx.compose.ui.platform.LocalContext.current
-    fun episodeTitle(ep: Episode) = context.getString(R.string.vod_episode_title, item.name, ep.season, ep.number)
+    fun episodeTitle(ep: Episode) = context.getString(R.string.vod_episode_title, item.displayTitle(), ep.season, ep.number)
     val play = remember { FocusRequester() }
     val metadataLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales.toLanguageTags()
     LaunchedEffect(item.id, metadataLocale) { vm.loadDetail(item); withFrameNanos { }; runCatching { play.requestFocus() } }
@@ -993,10 +997,10 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                     val row = rows.find { it.kind == item.kind && it.itemId == item.id && it.episode == "" }
                     val at = resumeAt(row)
                     if (at > 0) {
-                        Btn(stringResource(R.string.vod_btn_resume_from, duration(at)), action(0)) { item.streamUrl?.let { startPlayback(it, item.name, "", at) } }
-                        Btn(stringResource(R.string.vod_btn_from_start), action(1)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
-                    } else Btn(stringResource(R.string.vod_btn_play), action(0)) { item.streamUrl?.let { startPlayback(it, item.name, "", 0) } }
-                    if (stremio) Btn(stringResource(R.string.vod_btn_choose_source), action(2)) { item.streamUrl?.let { chooseSource(it, item.name, "", at) } }
+                        Btn(stringResource(R.string.vod_btn_resume_from, duration(at)), action(0)) { item.streamUrl?.let { startPlayback(it, item.displayTitle(), "", at) } }
+                        Btn(stringResource(R.string.vod_btn_from_start), action(1)) { item.streamUrl?.let { startPlayback(it, item.displayTitle(), "", 0) } }
+                    } else Btn(stringResource(R.string.vod_btn_play), action(0)) { item.streamUrl?.let { startPlayback(it, item.displayTitle(), "", 0) } }
+                    if (stremio) Btn(stringResource(R.string.vod_btn_choose_source), action(2)) { item.streamUrl?.let { chooseSource(it, item.displayTitle(), "", at) } }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite), action(3)) { vm.toggleFavourite(item) }
                     Btn(stringResource(if (listed) R.string.vod_in_watchlist else R.string.vod_add_watchlist), action(4)) { vm.setWatchlisted(item, !listed) }
                     Btn(stringResource(if (row?.completed == true) R.string.vod_btn_watched else R.string.vod_btn_mark_watched), action(5)) { vm.setWatched(item, row?.completed != true) }
