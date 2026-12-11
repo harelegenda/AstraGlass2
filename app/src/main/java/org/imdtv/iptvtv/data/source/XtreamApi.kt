@@ -83,6 +83,8 @@ data class XCategory(
 data class XLiveStream(
     val num: LInt = null,
     val name: LString = null,
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.json.JsonNames("stream_id", "id", "radio_id")
     @SerialName("stream_id") val streamId: LString = null,
     @SerialName("stream_icon") val streamIcon: LString = null,
     @SerialName("epg_channel_id") val epgChannelId: LString = null,

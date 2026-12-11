@@ -162,20 +162,43 @@ class XtreamSource(
     private var cachedLive: List<XLiveStream>? = null
     private var cachedLiveCategories: List<Category> = emptyList()
     private var radioCategoryIds: Set<String> = emptySet()
+    private var radioOnlyStreamIds: Set<String> = emptySet()
+    private val xtreamJson = xtreamJson()
+    private val radioCategoryPattern = Regex("""(?:^|[^a-zA-Z0-9])(web)?radio(?:[^a-zA-Z0-9]|$)""", RegexOption.IGNORE_CASE)
+
+    private fun isRadioCategoryName(name: String?): Boolean =
+        name != null && radioCategoryPattern.containsMatchIn(name)
+
+    private suspend fun fetchRadioStreams(): List<XLiveStream> = try {
+        withBody("get_radio_streams", logFailures = false) { body ->
+            val text = body.readUtf8()
+            val elements = when (val root = xtreamJson.parseToJsonElement(text)) {
+                is JsonArray -> root
+                is JsonObject -> (root["data"] as? JsonArray)
+                    ?: (root["streams"] as? JsonArray)
+                    ?: root.values.filterIsInstance<JsonObject>()
+                else -> emptyList()
+            }
+            elements.mapNotNull { element ->
+                runCatching { xtreamJson.decodeFromJsonElement(XLiveStream.serializer(), element) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    .getOrNull()
+            }
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
 
     private suspend fun liveStreams(): List<XLiveStream> = liveMutex.withLock {
         cachedLive ?: run {
             val categories = categories("get_live_categories", Kind.LIVE)
             val radioIdsByCategory = categories.filter { isRadioCategoryName(it.name) }.map { it.remoteId }.toSet()
             val live = list("get_live_streams", XLiveStream.serializer())
-            val radio = try {
-                list("get_radio_streams", XLiveStream.serializer())
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                emptyList()
-            }
+            val radio = fetchRadioStreams()
             val radioIds = radio.mapNotNull { it.streamId }.toSet()
+            val liveIds = live.mapNotNull { it.streamId }.toSet()
             (live + radio).map { stream ->
                 if (stream.streamId in radioIds || stream.streamType?.contains("radio", ignoreCase = true) == true ||
                     stream.categoryId in radioIdsByCategory)
@@ -184,6 +207,7 @@ class XtreamSource(
             }.distinctBy { it.streamId }.also {
                 cachedLiveCategories = categories
                 radioCategoryIds = radioIdsByCategory
+                radioOnlyStreamIds = radioIds - liveIds
                 cachedLive = it
             }
         }
@@ -211,7 +235,8 @@ class XtreamSource(
                 logo = s.streamIcon,
                 number = s.num,
                 tvgId = s.epgChannelId,
-                streamUrl = s.directSource?.takeIf { it.isNotBlank() } ?: streamUrl("live", "$id.$liveExt"),
+                streamUrl = s.directSource?.takeIf { it.isNotBlank() }
+                    ?: streamUrl(if (id in radioOnlyStreamIds) "radio" else "live", "$id.$liveExt"),
                 archiveDays = s.tvArchiveDuration?.takeIf { s.tvArchive == 1 && it > 0 },
             )
         }
