@@ -223,4 +223,21 @@
     <string name="vod_series_delete">Supprimer la programmation de la série</string>
     <string name="vod_collection">Collection</string>
     <string name="vod_collection_unavailable">Absent de la playlist</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="vod_settings_title">Paramètres de lecture</string>
+    <string name="vod_settings_aspect_fmt">Format d’image : %1$s</string>
+    <string name="vod_settings_afr_fmt">Fréquence d’images automatique : %1$s</string>
+    <string name="vod_settings_afr_off">Désactivée</string>
+    <string name="vod_settings_afr_vod">VOD uniquement</string>
+    <string name="vod_settings_afr_all">Tous</string>
+    <string name="vod_settings_audio_sync_fmt">Synchronisation audio : %1$s ms</string>
+    <string name="vod_settings_audio_sync_reset">Réinitialiser (0 ms)</string>
+    <string name="vod_settings_speed_fmt">Vitesse : %1$s×</string>
+    <string name="vod_settings_audio_track">Piste audio</string>
+    <string name="vod_settings_audio_track_fmt">Piste audio : %1$s</string>
+    <string name="vod_settings_audio_track_auto">Automatique</string>
+    <string name="vod_settings_external_player">Ouvrir dans un lecteur externe</string>
+    <string name="vod_settings_no_stream">Aucun flux disponible</string>
+    <string name="vod_settings_no_external_player">Aucun lecteur externe adapté disponible</string>
 </resources>

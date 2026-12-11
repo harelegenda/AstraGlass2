@@ -158,4 +158,27 @@
     <string name="live_search_programmes">Program ara</string>
     <string name="live_search_programmes_hint">Tüm etkin canlı TV listelerinde program başlıklarını ara</string>
     <string name="live_search_watch_now">Şimdi izle</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Uygulamalar"</string>
+    <string name="apps_title">Uygulamalar</string>
+    <string name="apps_close">Kapat</string>
+    <string name="apps_hint">OK = Başlat · OK tuşunu basılı tut / Menü = Sabitle / Sabitlemeyi kaldır</string>
+    <string name="apps_launch_error">Uygulama başlatılamıyor</string>
+    <string name="apps_pinned_section">Sabitlenmiş uygulamalar</string>
+    <string name="apps_pinned_empty">Yüklü sabitlenmiş uygulama yok</string>
+    <string name="apps_all_section">Tüm uygulamalar</string>
+    <string name="apps_loading">Uygulamalar yükleniyor…</string>
+    <string name="apps_empty">Uygulama bulunamadı</string>
+    <string name="webradio_title">İnternet radyosu</string>
+    <string name="webradio_subtitle">Dile ve ülkeye göre internet radyosu</string>
+    <string name="webradio_top_global">Dünya genelinde en popüler</string>
+    <string name="webradio_search_hint">İstasyon ara…</string>
+    <string name="webradio_hint">OK = Oynat · OK tuşunu basılı tut / Menü = Favoriyi sabitle / Sabitlemeyi kaldır</string>
+    <string name="webradio_favorites">Favoriler</string>
+    <string name="webradio_loading">İstasyonlar yükleniyor…</string>
+    <string name="webradio_empty">İstasyon bulunamadı</string>
+    <string name="webradio_load_error">İstasyonlar yüklenemedi. Lütfen tekrar deneyin.</string>
+    <string name="webradio_retry">Tekrar dene</string>
+    <string name="radio_live_fallback">Canlı radyo</string>
 </resources>

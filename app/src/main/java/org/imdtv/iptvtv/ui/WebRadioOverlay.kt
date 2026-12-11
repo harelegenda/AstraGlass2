@@ -27,6 +27,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import androidx.compose.ui.res.stringResource
+import org.imdtv.iptvtv.R
+import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -61,6 +64,7 @@ fun WebRadioOverlay(
 ) {
     TrackModalPrompt()
     val colors = LocalTheme.current.colors
+    val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val countries = remember(locale) {
         val preferred = prioritizedCountriesForLocale(locale)
@@ -105,7 +109,7 @@ fun WebRadioOverlay(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            error = "Sender konnten nicht geladen werden. Bitte erneut versuchen."
+            error = context.getString(R.string.webradio_load_error)
         }
         loading = false
     }
@@ -132,28 +136,28 @@ fun WebRadioOverlay(
             .then(if (LocalTheme.current.id == ThemeId.LIQUID_GLASS) Modifier.glass(shape, smoked = true) else Modifier)
             .consumeLongOk(press).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Webradio", color = colors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                RadioChip("Schließen", false, Modifier.focusRequester(closeFocus), onDismiss)
+                Text(stringResource(R.string.webradio_title), color = colors.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                RadioChip(stringResource(R.string.apps_close), false, Modifier.focusRequester(closeFocus), onDismiss)
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(3.dp)) {
                 val preferredCount = prioritizedCountriesForLocale(locale).size
                 items(countries.take(preferredCount), key = { it.first }) { (code, name) ->
                     RadioChip(name, country == code) { selectCountry(code) }
                 }
-                item(key = "global") { RadioChip("Top Weltweit", country == null) { selectCountry("") } }
+                item(key = "global") { RadioChip(stringResource(R.string.webradio_top_global), country == null) { selectCountry("") } }
                 items(countries.drop(preferredCount), key = { it.first }) { (code, name) ->
                     RadioChip(name, country == code) { selectCountry(code) }
                 }
             }
-            org.imdtv.iptvtv.ui.search.SearchBar(query, changeQuery, "Sender suchen …", Modifier.fillMaxWidth(),
+            org.imdtv.iptvtv.ui.search.SearchBar(query, changeQuery, stringResource(R.string.webradio_search_hint), Modifier.fillMaxWidth(),
                 color = colors.text, background = colors.cell)
-            Text("OK = Abspielen · Langdruck OK / Menü-Taste = Favorit anpinnen / lösen", color = colors.muted, fontSize = 12.sp)
+            Text(stringResource(R.string.webradio_hint), color = colors.muted, fontSize = 12.sp)
             LazyVerticalGrid(columns = GridCells.Adaptive(230.dp), state = gridState, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (favorites.isNotEmpty()) {
                     item(key = "favorites-heading", span = { GridItemSpan(maxLineSpan) }) {
-                        Text("Favoriten", color = colors.text, fontSize = 20.sp)
+                        Text(stringResource(R.string.webradio_favorites), color = colors.text, fontSize = 20.sp)
                     }
                     items(favorites, key = { "favorite:${it.id}" }) { station ->
                         RadioStationTile(station, true, locale, press, { toggle(station) },
@@ -161,13 +165,13 @@ fun WebRadioOverlay(
                     }
                 }
                 item(key = "stations-heading", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(if (country == null) "Top Weltweit" else countries.firstOrNull { it.first == country }?.second.orEmpty(),
+                    Text(if (country == null) stringResource(R.string.webradio_top_global) else countries.firstOrNull { it.first == country }?.second.orEmpty(),
                         color = colors.text, fontSize = 20.sp)
                 }
                 if (loading || error != null || stations.isEmpty()) item(key = "status", span = { GridItemSpan(maxLineSpan) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(if (loading) "Sender werden geladen …" else error ?: "Keine Sender gefunden", color = colors.muted)
-                        if (error != null) RadioChip("Erneut versuchen", false) { retry++ }
+                        Text(if (loading) stringResource(R.string.webradio_loading) else error ?: stringResource(R.string.webradio_empty), color = colors.muted)
+                        if (error != null) RadioChip(stringResource(R.string.webradio_retry), false) { retry++ }
                     }
                 }
                 items(listedStations, key = { "station:${it.id}" }) { station ->

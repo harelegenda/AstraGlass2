@@ -158,4 +158,27 @@
     <string name="live_search_programmes">Αναζήτηση εκπομπών</string>
     <string name="live_search_programmes_hint">Αναζήτηση τίτλων σε όλες τις ενεργές λίστες ζωντανής TV</string>
     <string name="live_search_watch_now">Προβολή τώρα</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Εφαρμογές"</string>
+    <string name="apps_title">Εφαρμογές</string>
+    <string name="apps_close">Κλείσιμο</string>
+    <string name="apps_hint">OK = Εκκίνηση · Παρατεταμένο OK / Μενού = Καρφίτσωμα / Ξεκαρφίτσωμα</string>
+    <string name="apps_launch_error">Δεν είναι δυνατή η εκκίνηση της εφαρμογής</string>
+    <string name="apps_pinned_section">Καρφιτσωμένες εφαρμογές</string>
+    <string name="apps_pinned_empty">Δεν έχει εγκατασταθεί καμία καρφιτσωμένη εφαρμογή</string>
+    <string name="apps_all_section">Όλες οι εφαρμογές</string>
+    <string name="apps_loading">Φόρτωση εφαρμογών…</string>
+    <string name="apps_empty">Δεν βρέθηκαν εφαρμογές</string>
+    <string name="webradio_title">Διαδικτυακό ραδιόφωνο</string>
+    <string name="webradio_subtitle">Διαδικτυακό ραδιόφωνο ανά γλώσσα και χώρα</string>
+    <string name="webradio_top_global">Κορυφαίοι παγκοσμίως</string>
+    <string name="webradio_search_hint">Αναζήτηση σταθμών…</string>
+    <string name="webradio_hint">OK = Αναπαραγωγή · Παρατεταμένο OK / Μενού = Καρφίτσωμα / Ξεκαρφίτσωμα αγαπημένου</string>
+    <string name="webradio_favorites">Αγαπημένα</string>
+    <string name="webradio_loading">Φόρτωση σταθμών…</string>
+    <string name="webradio_empty">Δεν βρέθηκαν σταθμοί</string>
+    <string name="webradio_load_error">Δεν ήταν δυνατή η φόρτωση των σταθμών. Δοκιμάστε ξανά.</string>
+    <string name="webradio_retry">Δοκιμή ξανά</string>
+    <string name="radio_live_fallback">Ζωντανό ραδιόφωνο</string>
 </resources>

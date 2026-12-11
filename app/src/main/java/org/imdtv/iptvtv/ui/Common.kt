@@ -131,7 +131,7 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
                     .background(if (focused) colors.focus else Color.Transparent)
                     .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Apps, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
-                    Text("  Apps", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.apps_nav_button), color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }

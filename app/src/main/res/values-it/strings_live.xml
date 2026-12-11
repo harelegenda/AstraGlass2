@@ -158,4 +158,27 @@
     <string name="live_search_programmes">Cerca programmi</string>
     <string name="live_search_programmes_hint">Cerca titoli in tutte le playlist TV in diretta attive</string>
     <string name="live_search_watch_now">Guarda ora</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  App"</string>
+    <string name="apps_title">App</string>
+    <string name="apps_close">Chiudi</string>
+    <string name="apps_hint">OK = Avvia · Pressione prolungata OK / Menu = Fissa / Rimuovi</string>
+    <string name="apps_launch_error">Impossibile avviare l’app</string>
+    <string name="apps_pinned_section">App fissate</string>
+    <string name="apps_pinned_empty">Nessuna app fissata installata</string>
+    <string name="apps_all_section">Tutte le app</string>
+    <string name="apps_loading">Caricamento delle app…</string>
+    <string name="apps_empty">Nessuna app trovata</string>
+    <string name="webradio_title">Webradio</string>
+    <string name="webradio_subtitle">Radio Internet per lingua e paese</string>
+    <string name="webradio_top_global">Le più ascoltate nel mondo</string>
+    <string name="webradio_search_hint">Cerca stazioni…</string>
+    <string name="webradio_hint">OK = Riproduci · Pressione prolungata OK / Menu = Fissa / Rimuovi preferito</string>
+    <string name="webradio_favorites">Preferiti</string>
+    <string name="webradio_loading">Caricamento delle stazioni…</string>
+    <string name="webradio_empty">Nessuna stazione trovata</string>
+    <string name="webradio_load_error">Impossibile caricare le stazioni. Riprova.</string>
+    <string name="webradio_retry">Riprova</string>
+    <string name="radio_live_fallback">Radio in diretta</string>
 </resources>

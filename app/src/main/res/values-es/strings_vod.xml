@@ -223,4 +223,21 @@
     <string name="vod_series_delete">Eliminar temporizador de serie</string>
     <string name="vod_collection">Colección</string>
     <string name="vod_collection_unavailable">Fuera de la lista</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="vod_settings_title">Ajustes de reproducción</string>
+    <string name="vod_settings_aspect_fmt">Relación de aspecto: %1$s</string>
+    <string name="vod_settings_afr_fmt">Frecuencia de fotogramas automática: %1$s</string>
+    <string name="vod_settings_afr_off">Desactivada</string>
+    <string name="vod_settings_afr_vod">Solo VOD</string>
+    <string name="vod_settings_afr_all">Todos</string>
+    <string name="vod_settings_audio_sync_fmt">Sincronización de audio: %1$s ms</string>
+    <string name="vod_settings_audio_sync_reset">Restablecer (0 ms)</string>
+    <string name="vod_settings_speed_fmt">Velocidad: %1$s×</string>
+    <string name="vod_settings_audio_track">Pista de audio</string>
+    <string name="vod_settings_audio_track_fmt">Pista de audio: %1$s</string>
+    <string name="vod_settings_audio_track_auto">Automática</string>
+    <string name="vod_settings_external_player">Abrir en un reproductor externo</string>
+    <string name="vod_settings_no_stream">No hay ninguna transmisión disponible</string>
+    <string name="vod_settings_no_external_player">No hay ningún reproductor externo adecuado disponible</string>
 </resources>

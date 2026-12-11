@@ -223,4 +223,21 @@
     <string name="vod_series_delete">Fshi kohëmatësin e serialit</string>
     <string name="vod_collection">Seri filmash</string>
     <string name="vod_collection_unavailable">Nuk është në listë</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="vod_settings_title">Cilësimet e riprodhimit</string>
+    <string name="vod_settings_aspect_fmt">Raporti i figurës: %1$s</string>
+    <string name="vod_settings_afr_fmt">Shpejtësia automatike e kuadrove: %1$s</string>
+    <string name="vod_settings_afr_off">Joaktive</string>
+    <string name="vod_settings_afr_vod">Vetëm VOD</string>
+    <string name="vod_settings_afr_all">Të gjitha</string>
+    <string name="vod_settings_audio_sync_fmt">Sinkronizimi i audios: %1$s ms</string>
+    <string name="vod_settings_audio_sync_reset">Rivendos (0 ms)</string>
+    <string name="vod_settings_speed_fmt">Shpejtësia: %1$s×</string>
+    <string name="vod_settings_audio_track">Pista audio</string>
+    <string name="vod_settings_audio_track_fmt">Pista audio: %1$s</string>
+    <string name="vod_settings_audio_track_auto">Automatike</string>
+    <string name="vod_settings_external_player">Hap në luajtës të jashtëm</string>
+    <string name="vod_settings_no_stream">Nuk ka transmetim të disponueshëm</string>
+    <string name="vod_settings_no_external_player">Nuk ka luajtës të jashtëm të përshtatshëm</string>
 </resources>

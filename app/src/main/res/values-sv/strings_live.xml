@@ -158,4 +158,27 @@
     <string name="live_search_programmes">Sök program</string>
     <string name="live_search_programmes_hint">Sök programtitlar i alla aktiva live-spellistor</string>
     <string name="live_search_watch_now">Titta nu</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Appar"</string>
+    <string name="apps_title">Appar</string>
+    <string name="apps_close">Stäng</string>
+    <string name="apps_hint">OK = Starta · Håll OK / Meny = Fäst / Lossa</string>
+    <string name="apps_launch_error">Det går inte att starta appen</string>
+    <string name="apps_pinned_section">Fästa appar</string>
+    <string name="apps_pinned_empty">Ingen fäst app installerad</string>
+    <string name="apps_all_section">Alla appar</string>
+    <string name="apps_loading">Läser in appar…</string>
+    <string name="apps_empty">Inga appar hittades</string>
+    <string name="webradio_title">Webbradio</string>
+    <string name="webradio_subtitle">Internetradio efter språk och land</string>
+    <string name="webradio_top_global">Populärast i världen</string>
+    <string name="webradio_search_hint">Sök stationer…</string>
+    <string name="webradio_hint">OK = Spela · Håll OK / Meny = Fäst / Lossa favorit</string>
+    <string name="webradio_favorites">Favoriter</string>
+    <string name="webradio_loading">Läser in stationer…</string>
+    <string name="webradio_empty">Inga stationer hittades</string>
+    <string name="webradio_load_error">Det gick inte att läsa in stationerna. Försök igen.</string>
+    <string name="webradio_retry">Försök igen</string>
+    <string name="radio_live_fallback">Direktradio</string>
 </resources>

@@ -158,4 +158,27 @@
     <string name="live_search_programmes">Kërko emisione</string>
     <string name="live_search_programmes_hint">Kërko tituj në të gjitha listat aktive të TV drejtpërdrejt</string>
     <string name="live_search_watch_now">Shiko tani</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Aplikacione"</string>
+    <string name="apps_title">Aplikacione</string>
+    <string name="apps_close">Mbyll</string>
+    <string name="apps_hint">OK = Hap · Mbaj shtypur OK / Menyja = Fikso / Hiq fiksimin</string>
+    <string name="apps_launch_error">Aplikacioni nuk mund të hapet</string>
+    <string name="apps_pinned_section">Aplikacione të fiksuara</string>
+    <string name="apps_pinned_empty">Asnjë aplikacion i fiksuar nuk është instaluar</string>
+    <string name="apps_all_section">Të gjitha aplikacionet</string>
+    <string name="apps_loading">Po ngarkohen aplikacionet…</string>
+    <string name="apps_empty">Nuk u gjetën aplikacione</string>
+    <string name="webradio_title">Radio në internet</string>
+    <string name="webradio_subtitle">Radio në internet sipas gjuhës dhe shtetit</string>
+    <string name="webradio_top_global">Më të dëgjuarat në botë</string>
+    <string name="webradio_search_hint">Kërko stacione…</string>
+    <string name="webradio_hint">OK = Luaj · Mbaj shtypur OK / Menyja = Fikso / Hiq fiksimin e të preferuarës</string>
+    <string name="webradio_favorites">Të preferuarat</string>
+    <string name="webradio_loading">Po ngarkohen stacionet…</string>
+    <string name="webradio_empty">Nuk u gjetën stacione</string>
+    <string name="webradio_load_error">Stacionet nuk mund të ngarkoheshin. Provo përsëri.</string>
+    <string name="webradio_retry">Provo përsëri</string>
+    <string name="radio_live_fallback">Radio drejtpërdrejt</string>
 </resources>

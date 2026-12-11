@@ -1,5 +1,7 @@
 package org.imdtv.iptvtv.ui
 
+import androidx.compose.ui.res.stringResource
+import org.imdtv.iptvtv.R
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -65,7 +67,7 @@ private fun launchApp(context: Context, packageName: String, onDismiss: () -> Un
         true
     }.getOrDefault(false)
     onDismiss()
-    if (!started) Toast.makeText(context, "App kann nicht gestartet werden", Toast.LENGTH_SHORT).show()
+    if (!started) Toast.makeText(context, context.getString(R.string.apps_launch_error), Toast.LENGTH_SHORT).show()
 }
 
 /** A separate focus window leaves the underlying screen and its player mounted. */
@@ -93,13 +95,13 @@ fun AppsLauncherDialog(pinnedAppPackages: List<String>, onTogglePin: (String) ->
             .then(if (LocalGlassBackdrop.current == null) Modifier.background(colors.vodBg) else Modifier)
             .glass(shape).consumeLongOk(press).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Apps", color = colors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.apps_title), color = colors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 FocusBox(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { focused ->
-                    Text("Schließen", color = if (focused) colors.onFocus else colors.text,
+                    Text(stringResource(R.string.apps_close), color = if (focused) colors.onFocus else colors.text,
                         modifier = Modifier.background(if (focused) colors.focus else colors.cell, RoundedCornerShape(10.dp)).padding(10.dp))
                 }
             }
-            Text("OK = Starten · Langdruck OK / Menü-Taste = Anpinnen / Lösen", color = colors.muted, fontSize = 13.sp)
+            Text(stringResource(R.string.apps_hint), color = colors.muted, fontSize = 13.sp)
             LazyVerticalGrid(columns = GridCells.Adaptive(130.dp), modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -111,28 +113,28 @@ fun AppsLauncherDialog(pinnedAppPackages: List<String>, onTogglePin: (String) ->
                             Icon(Icons.Rounded.Radio, contentDescription = null,
                                 tint = if (focused) colors.onFocus else colors.accent, modifier = Modifier.size(42.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("Webradio", color = if (focused) colors.onFocus else colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                                Text("Internetradio nach Sprache & Land", color = if (focused) colors.onFocus else colors.muted, fontSize = 14.sp)
+                                Text(stringResource(R.string.webradio_title), color = if (focused) colors.onFocus else colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.webradio_subtitle), color = if (focused) colors.onFocus else colors.muted, fontSize = 14.sp)
                             }
                         }
                     }
                 }
                 if (pinnedAppPackages.isNotEmpty()) {
                     item(key = "pinned-heading", span = { GridItemSpan(maxLineSpan) }) {
-                        Text("Angepinnte Apps", color = colors.text, fontSize = 18.sp)
+                        Text(stringResource(R.string.apps_pinned_section), color = colors.text, fontSize = 18.sp)
                     }
                     if (pinned.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text("Keine angepinnte App installiert", color = colors.muted, fontSize = 13.sp)
+                        Text(stringResource(R.string.apps_pinned_empty), color = colors.muted, fontSize = 13.sp)
                     }
                     items(pinned, key = { "pinned:${it.packageName}" }) { app ->
                         LauncherAppTile(app, true, press, { onTogglePin(app.packageName) }) { launchApp(context, app.packageName, onDismiss) }
                     }
                 }
                 item(key = "all-heading", span = { GridItemSpan(maxLineSpan) }) {
-                    Text("Alle Apps", color = colors.text, fontSize = 18.sp)
+                    Text(stringResource(R.string.apps_all_section), color = colors.text, fontSize = 18.sp)
                 }
                 if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                    Text(if (apps == null) "Apps werden geladen …" else "Keine Apps gefunden", color = colors.muted, fontSize = 14.sp)
+                    Text(if (apps == null) stringResource(R.string.apps_loading) else stringResource(R.string.apps_empty), color = colors.muted, fontSize = 14.sp)
                 }
                 items(all, key = { "all:${it.packageName}" }) { app ->
                     LauncherAppTile(app, app.packageName in pinnedAppPackages, press,

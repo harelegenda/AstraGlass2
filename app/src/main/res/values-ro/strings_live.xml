@@ -158,4 +158,27 @@
     <string name="live_search_programmes">Caută emisiuni</string>
     <string name="live_search_programmes_hint">Caută titluri în toate listele TV în direct active</string>
     <string name="live_search_watch_now">Urmărește acum</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Aplicații"</string>
+    <string name="apps_title">Aplicații</string>
+    <string name="apps_close">Închide</string>
+    <string name="apps_hint">OK = Pornește · Apăsare lungă OK / Meniu = Fixează / Desprinde</string>
+    <string name="apps_launch_error">Aplicația nu poate fi pornită</string>
+    <string name="apps_pinned_section">Aplicații fixate</string>
+    <string name="apps_pinned_empty">Nicio aplicație fixată instalată</string>
+    <string name="apps_all_section">Toate aplicațiile</string>
+    <string name="apps_loading">Se încarcă aplicațiile…</string>
+    <string name="apps_empty">Nu s-au găsit aplicații</string>
+    <string name="webradio_title">Radio web</string>
+    <string name="webradio_subtitle">Radio pe internet după limbă și țară</string>
+    <string name="webradio_top_global">Cele mai populare din lume</string>
+    <string name="webradio_search_hint">Caută posturi…</string>
+    <string name="webradio_hint">OK = Redă · Apăsare lungă OK / Meniu = Fixează / Desprinde favoritul</string>
+    <string name="webradio_favorites">Favorite</string>
+    <string name="webradio_loading">Se încarcă posturile…</string>
+    <string name="webradio_empty">Nu s-au găsit posturi</string>
+    <string name="webradio_load_error">Posturile nu au putut fi încărcate. Încearcă din nou.</string>
+    <string name="webradio_retry">Încearcă din nou</string>
+    <string name="radio_live_fallback">Radio în direct</string>
 </resources>

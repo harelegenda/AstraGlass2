@@ -174,4 +174,27 @@
     <string name="live_search_programmes">Search programmes</string>
     <string name="live_search_programmes_hint">Search programme titles in all active Live playlists</string>
     <string name="live_search_watch_now">Watch now</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Apps"</string>
+    <string name="apps_title">Apps</string>
+    <string name="apps_close">Close</string>
+    <string name="apps_hint">OK = Launch · Hold OK / Menu = Pin / Unpin</string>
+    <string name="apps_launch_error">Unable to launch app</string>
+    <string name="apps_pinned_section">Pinned apps</string>
+    <string name="apps_pinned_empty">No pinned app installed</string>
+    <string name="apps_all_section">All apps</string>
+    <string name="apps_loading">Loading apps…</string>
+    <string name="apps_empty">No apps found</string>
+    <string name="webradio_title">Webradio</string>
+    <string name="webradio_subtitle">Internet radio by language &amp; country</string>
+    <string name="webradio_top_global">Top Worldwide</string>
+    <string name="webradio_search_hint">Search stations…</string>
+    <string name="webradio_hint">OK = Play · Hold OK / Menu = Pin / Unpin favorite</string>
+    <string name="webradio_favorites">Favorites</string>
+    <string name="webradio_loading">Loading stations…</string>
+    <string name="webradio_empty">No stations found</string>
+    <string name="webradio_load_error">Could not load stations. Please try again.</string>
+    <string name="webradio_retry">Retry</string>
+    <string name="radio_live_fallback">Live Radio</string>
 </resources>

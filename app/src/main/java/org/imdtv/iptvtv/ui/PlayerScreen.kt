@@ -649,32 +649,32 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         val vodMenuOffset = with(LocalDensity.current) { IntOffset(-48.dp.roundToPx(), -92.dp.roundToPx()) }
         if (!live && vodSettingsOpen && !vodAudioDelayOpen && !vodAudioTrackOpen) {
             val afrLabel = when (currentSettings.autoFrameRateMode) {
-                AutoFrameRateMode.OFF -> "Aus"
-                AutoFrameRateMode.VOD_ONLY -> "Nur VOD"
-                AutoFrameRateMode.ALL -> "Alle"
+                AutoFrameRateMode.OFF -> stringResource(R.string.vod_settings_afr_off)
+                AutoFrameRateMode.VOD_ONLY -> stringResource(R.string.vod_settings_afr_vod)
+                AutoFrameRateMode.ALL -> stringResource(R.string.vod_settings_afr_all)
             }
             val delayLabel = if (currentSettings.audioDelayMs > 0) "+${currentSettings.audioDelayMs}" else "${currentSettings.audioDelayMs}"
-            val selectedTrackLabel = audioTracks.firstOrNull { it.selected }?.label ?: "Automatisch"
-            ContextMenu("Wiedergabeeinstellungen", buildList {
-                add("Bildformat: ${stringResource(currentSettings.videoAspect.labelRes)}" to {
+            val selectedTrackLabel = audioTracks.firstOrNull { it.selected }?.label ?: stringResource(R.string.vod_settings_audio_track_auto)
+            ContextMenu(stringResource(R.string.vod_settings_title), buildList {
+                add(stringResource(R.string.vod_settings_aspect_fmt, stringResource(currentSettings.videoAspect.labelRes)) to {
                     updateSettings { it.copy(videoAspect = VideoAspect.entries[(it.videoAspect.ordinal + 1) % VideoAspect.entries.size]) }
                 })
-                add("Auto-Bildrate: $afrLabel" to {
+                add(stringResource(R.string.vod_settings_afr_fmt, afrLabel) to {
                     updateSettings { it.copy(autoFrameRateMode = AutoFrameRateMode.entries[(it.autoFrameRateMode.ordinal + 1) % AutoFrameRateMode.entries.size]) }
                 })
-                add("Audio-Sync: $delayLabel ms" to { vodAudioDelayOpen = true })
-                add("Geschwindigkeit: ${playbackSpeed}×" to {
+                add(stringResource(R.string.vod_settings_audio_sync_fmt, delayLabel) to { vodAudioDelayOpen = true })
+                add(stringResource(R.string.vod_settings_speed_fmt, playbackSpeed.toString()) to {
                     val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
                     exoPlayer.setPlaybackSpeed(speeds[(speeds.indexOf(playbackSpeed) + 1) % speeds.size])
                 })
-                if (audioTracks.isNotEmpty()) add("Audio-Spur: $selectedTrackLabel" to { vodAudioTrackOpen = true })
-                add("Im externen Player öffnen" to {
+                if (audioTracks.isNotEmpty()) add(stringResource(R.string.vod_settings_audio_track_fmt, selectedTrackLabel) to { vodAudioTrackOpen = true })
+                add(stringResource(R.string.vod_settings_external_player) to {
                     val req = player.currentStreamRequest()
                     closeVodSettings()
                     exoPlayer.pause()
                     if (req == null || !org.imdtv.iptvtv.player.openExternally(context, req, title, exoPlayer.currentPosition)) {
                         android.widget.Toast.makeText(context,
-                            if (req == null) "Kein Stream verfügbar" else "Kein geeigneter externer Player verfügbar",
+                            if (req == null) context.getString(R.string.vod_settings_no_stream) else context.getString(R.string.vod_settings_no_external_player),
                             android.widget.Toast.LENGTH_SHORT).show()
                     }
                 })
@@ -687,14 +687,14 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 player.applyGlobalAudioDelay(next)
                 updateSettings { it.copy(audioDelayMs = next) }
             }
-            ContextMenu("Audio-Sync: ${if (currentSettings.audioDelayMs > 0) "+" else ""}${currentSettings.audioDelayMs} ms", listOf(
+            ContextMenu(stringResource(R.string.vod_settings_audio_sync_fmt, (if (currentSettings.audioDelayMs > 0) "+" else "") + currentSettings.audioDelayMs), listOf(
                 "−50 ms" to { changeDelay(-50) },
                 "+50 ms" to { changeDelay(50) },
-                "Zurücksetzen (0 ms)" to { changeDelay(null) },
+                stringResource(R.string.vod_settings_audio_sync_reset) to { changeDelay(null) },
             ), bottomEndOffset = vodMenuOffset, onDismiss = { vodAudioDelayOpen = false })
         }
         if (!live && vodAudioTrackOpen) {
-            ContextMenu("Audio-Spur", audioTracks.map { option ->
+            ContextMenu(stringResource(R.string.vod_settings_audio_track), audioTracks.map { option ->
                 "${if (option.selected) "✓ " else ""}${option.label}" to {
                     option.apply()
                     audioTracks = player.audioTrackOptions()
@@ -1188,7 +1188,7 @@ private fun RadioStageOverlay(
                     Box(Modifier.width(5.dp).height(height).background(colors.accent, RoundedCornerShape(3.dp)))
                 }
             }
-            Text(icyTitle ?: "Live-Radio", color = colors.muted, fontSize = 18.sp, maxLines = 3,
+            Text(icyTitle ?: stringResource(R.string.radio_live_fallback), color = colors.muted, fontSize = 18.sp, maxLines = 3,
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }

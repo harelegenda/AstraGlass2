@@ -174,4 +174,27 @@
     <string name="live_search_programmes">Pretraži emisije</string>
     <string name="live_search_programmes_hint">Pretraži naslove emisija u svim aktivnim TV listama</string>
     <string name="live_search_watch_now">Gledaj sada</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Aplikacije"</string>
+    <string name="apps_title">Aplikacije</string>
+    <string name="apps_close">Zatvori</string>
+    <string name="apps_hint">OK = Pokreni · Dugi pritisak OK / Meni = Zakači / Otkači</string>
+    <string name="apps_launch_error">Aplikaciju nije moguće pokrenuti</string>
+    <string name="apps_pinned_section">Zakačene aplikacije</string>
+    <string name="apps_pinned_empty">Nijedna zakačena aplikacija nije instalirana</string>
+    <string name="apps_all_section">Sve aplikacije</string>
+    <string name="apps_loading">Učitavanje aplikacija …</string>
+    <string name="apps_empty">Nema pronađenih aplikacija</string>
+    <string name="webradio_title">Web radio</string>
+    <string name="webradio_subtitle">Internet radio po jeziku i državi</string>
+    <string name="webradio_top_global">Top u svijetu</string>
+    <string name="webradio_search_hint">Pretraži stanice …</string>
+    <string name="webradio_hint">OK = Pusti · Dugi pritisak OK / Meni = Zakači / Otkači favorit</string>
+    <string name="webradio_favorites">Favoriti</string>
+    <string name="webradio_loading">Učitavanje stanica …</string>
+    <string name="webradio_empty">Nema pronađenih stanica</string>
+    <string name="webradio_load_error">Učitavanje stanica nije uspjelo. Pokušajte ponovo.</string>
+    <string name="webradio_retry">Pokušaj ponovo</string>
+    <string name="radio_live_fallback">Radio uživo</string>
 </resources>

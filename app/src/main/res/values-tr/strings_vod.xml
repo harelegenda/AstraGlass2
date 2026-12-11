@@ -212,4 +212,21 @@
     <string name="vod_series_delete">Dizi zamanlayıcısını sil</string>
     <string name="vod_collection">Film serisi</string>
     <string name="vod_collection_unavailable">Oynatma listesinde yok</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="vod_settings_title">Oynatma ayarları</string>
+    <string name="vod_settings_aspect_fmt">En boy oranı: %1$s</string>
+    <string name="vod_settings_afr_fmt">Otomatik kare hızı: %1$s</string>
+    <string name="vod_settings_afr_off">Kapalı</string>
+    <string name="vod_settings_afr_vod">Yalnızca VOD</string>
+    <string name="vod_settings_afr_all">Tümü</string>
+    <string name="vod_settings_audio_sync_fmt">Ses senkronizasyonu: %1$s ms</string>
+    <string name="vod_settings_audio_sync_reset">Sıfırla (0 ms)</string>
+    <string name="vod_settings_speed_fmt">Hız: %1$s×</string>
+    <string name="vod_settings_audio_track">Ses parçası</string>
+    <string name="vod_settings_audio_track_fmt">Ses parçası: %1$s</string>
+    <string name="vod_settings_audio_track_auto">Otomatik</string>
+    <string name="vod_settings_external_player">Harici oynatıcıda aç</string>
+    <string name="vod_settings_no_stream">Kullanılabilir akış yok</string>
+    <string name="vod_settings_no_external_player">Uygun harici oynatıcı yok</string>
 </resources>

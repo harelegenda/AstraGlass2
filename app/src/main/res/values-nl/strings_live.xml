@@ -158,4 +158,27 @@
     <string name="live_search_programmes">Programma zoeken</string>
     <string name="live_search_programmes_hint">Zoek titels in alle actieve Live-playlists</string>
     <string name="live_search_watch_now">Nu kijken</string>
+
+    <!-- Apps, Webradio and playback settings -->
+    <string name="apps_nav_button">"  Apps"</string>
+    <string name="apps_title">Apps</string>
+    <string name="apps_close">Sluiten</string>
+    <string name="apps_hint">OK = Starten · OK ingedrukt houden / Menu = Vastzetten / Losmaken</string>
+    <string name="apps_launch_error">Kan app niet starten</string>
+    <string name="apps_pinned_section">Vastgezette apps</string>
+    <string name="apps_pinned_empty">Geen vastgezette app geïnstalleerd</string>
+    <string name="apps_all_section">Alle apps</string>
+    <string name="apps_loading">Apps laden…</string>
+    <string name="apps_empty">Geen apps gevonden</string>
+    <string name="webradio_title">Webradio</string>
+    <string name="webradio_subtitle">Internetradio op taal en land</string>
+    <string name="webradio_top_global">Wereldwijd populair</string>
+    <string name="webradio_search_hint">Zenders zoeken…</string>
+    <string name="webradio_hint">OK = Afspelen · OK ingedrukt houden / Menu = Favoriet vastzetten / Losmaken</string>
+    <string name="webradio_favorites">Favorieten</string>
+    <string name="webradio_loading">Zenders laden…</string>
+    <string name="webradio_empty">Geen zenders gevonden</string>
+    <string name="webradio_load_error">Kan zenders niet laden. Probeer het opnieuw.</string>
+    <string name="webradio_retry">Opnieuw proberen</string>
+    <string name="radio_live_fallback">Live radio</string>
 </resources>
