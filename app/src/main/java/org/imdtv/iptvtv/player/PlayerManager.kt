@@ -547,6 +547,13 @@ class PlayerManager(private val context: Context) {
     /** The stream loaded now; null once stopped (including while the app is in the background). */
     val playingUrl: StateFlow<String?> = _playingUrl
 
+    private val _icyTitle = MutableStateFlow<String?>(null)
+    val icyTitle: StateFlow<String?> = _icyTitle
+    private val _audioOnly = MutableStateFlow(false)
+    val audioOnly: StateFlow<Boolean> = _audioOnly
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying: StateFlow<Boolean> = _isPlaying
+
     private val _buffering = MutableStateFlow(false)
     /** Loading (a new stream starting or a rebuffer): full screen shows a spinner instead of a bare black screen. */
     val buffering: StateFlow<Boolean> = _buffering
@@ -667,10 +674,23 @@ class PlayerManager(private val context: Context) {
                 }
             }
 
-            override fun onIsPlayingChanged(isPlaying: Boolean) = onPlayingChanged(isPlaying)
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                _isPlaying.value = isPlaying
+                onPlayingChanged(isPlaying)
+            }
+
+            override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
+                val artist = mediaMetadata.artist?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                val title = mediaMetadata.title?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                val displayTitle = mediaMetadata.displayTitle?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+                _icyTitle.value = if (artist != null && title != null) "$artist – $title" else title ?: displayTitle
+            }
 
             override fun onTracksChanged(tracks: Tracks) {
                 readFormats()
+                val hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }
+                val hasVideo = tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
+                _audioOnly.value = hasAudio && !hasVideo
                 val online = onlineSubtitle.value ?: return
                 if (!acceptsSubtitleGeneration(online.generation)) return
                 val expectedId = pendingOnlineSubtitleId ?: return
@@ -949,6 +969,9 @@ class PlayerManager(private val context: Context) {
             onStarted?.invoke()
             return
         }
+        _icyTitle.value = null
+        _audioOnly.value = false
+        _isPlaying.value = false
         if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL) {
             player.stop(); player.clearMediaItems()
         }
@@ -1428,6 +1451,10 @@ class PlayerManager(private val context: Context) {
     val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
+        _icyTitle.value = null
+        _audioOnly.value = false
+        _isPlaying.value = false
+
         if (fullScreen || sharedTsIngest != null) {
             view?.setKeepContentOnPlayerReset(false)
             view?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_shutter)?.visibility = android.view.View.VISIBLE
@@ -1454,6 +1481,9 @@ class PlayerManager(private val context: Context) {
         _formats.value = StreamFormats.UNKNOWN
         player.stop()
         player.clearMediaItems()
+        _icyTitle.value = null
+        _audioOnly.value = false
+        _isPlaying.value = false
         disposeTimeshift()
         applyDecoder()
         player.volume = 1f

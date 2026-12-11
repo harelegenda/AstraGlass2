@@ -87,8 +87,10 @@ data class XLiveStream(
     @SerialName("stream_icon") val streamIcon: LString = null,
     @SerialName("epg_channel_id") val epgChannelId: LString = null,
     @SerialName("category_id") val categoryId: LString = null,
+    @SerialName("stream_type") val streamType: String? = null,
     @SerialName("tv_archive") val tvArchive: LInt = null,
     @SerialName("tv_archive_duration") val tvArchiveDuration: LInt = null,
+    @SerialName("direct_source") val directSource: String? = null,
 )
 
 @Serializable

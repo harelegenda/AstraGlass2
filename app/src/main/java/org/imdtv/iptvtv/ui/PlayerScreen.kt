@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
@@ -310,6 +311,11 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val error = failure?.takeIf { it.first == focused?.id }?.second
     val buffering by player.buffering.collectAsState()
     val playingUrl by player.playingUrl.collectAsState()
+    val icyTitle by player.icyTitle.collectAsState()
+    val audioOnly by player.audioOnly.collectAsState()
+    val isPlaying by player.isPlaying.collectAsState()
+    val currentChannelIsRadio = liveVm?.currentChannelIsRadio?.collectAsState()?.value == true
+    val logoSource = liveVm?.logoSource?.collectAsState()?.value.orEmpty()
     val renderedFirstFrame by player.renderedFirstFrame.collectAsState()
     val lockedChannel = liveVm?.lockedChannel?.collectAsState()?.value
     var delayedSpinner by remember(playingUrl) { mutableStateOf(false) }
@@ -592,6 +598,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             onRelease = { player.detach(it) },
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
+        if (live && playingUrl != null && lockedChannel == null && (currentChannelIsRadio || audioOnly)) {
+            RadioStageOverlay(liveVm?.previewing ?: focused, name, logoSource, icyTitle, isPlaying)
+        }
         if (vod != null && !live) {
             val bottom by animateDpAsState(if (controlsVisible) 96.dp else 32.dp, tween(220), label = "seriesPillBottom")
             AnimatedVisibility(
@@ -1119,3 +1128,54 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
 
 
 
+
+
+/** Purely visual: the player's existing key handling and OSD retain focus. */
+@Composable
+private fun RadioStageOverlay(
+    channel: org.imdtv.iptvtv.data.db.ChannelEntity?,
+    name: String,
+    logoSource: List<org.imdtv.iptvtv.data.settings.LogoKind>,
+    icyTitle: String?,
+    isPlaying: Boolean,
+) {
+    val colors = LocalTheme.current.colors
+    val liquidGlass = LocalTheme.current.id == ThemeId.LIQUID_GLASS
+    val shape = RoundedCornerShape(28.dp)
+    Box(Modifier.fillMaxSize().background(colors.panel), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(32.dp).widthIn(max = 560.dp).fillMaxWidth()
+                .background(colors.cell, shape)
+                .then(if (liquidGlass) Modifier.glass(shape, smoked = true) else Modifier)
+                .border(1.dp, colors.outline, shape).padding(36.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            if (channel != null) ChannelLogo(channel, logoSource, Modifier.size(112.dp), fallback = {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("\u266b", color = colors.accent, fontSize = 52.sp)
+                }
+            })
+            Text(name, color = colors.text, fontSize = 28.sp, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Row(Modifier.height(32.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(4) { index ->
+                    val height = if (isPlaying) {
+                        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "radioBar$index")
+                        val animated by transition.animateFloat(
+                            initialValue = 7f + index * 2f, targetValue = 30f - index * 3f,
+                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                                animation = tween(460 + index * 130),
+                                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
+                            ), label = "radioBarHeight$index",
+                        )
+                        animated.dp
+                    } else 7.dp
+                    Box(Modifier.width(5.dp).height(height).background(colors.accent, RoundedCornerShape(3.dp)))
+                }
+            }
+            Text(icyTitle ?: "Live-Radio", color = colors.muted, fontSize = 18.sp, maxLines = 3,
+                overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+    }
+}

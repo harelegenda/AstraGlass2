@@ -158,14 +158,51 @@ class XtreamSource(
             c.categoryId?.let { Category(it, c.categoryName ?: it, kind) }
         }
 
-    override suspend fun liveCategories() = categories("get_live_categories", Kind.LIVE)
+    private val liveMutex = Mutex()
+    private var cachedLive: List<XLiveStream>? = null
+    private var cachedLiveCategories: List<Category> = emptyList()
+    private var radioCategoryIds: Set<String> = emptySet()
+
+    private suspend fun liveStreams(): List<XLiveStream> = liveMutex.withLock {
+        cachedLive ?: run {
+            val categories = categories("get_live_categories", Kind.LIVE)
+            val radioIdsByCategory = categories.filter { isRadioCategoryName(it.name) }.map { it.remoteId }.toSet()
+            val live = list("get_live_streams", XLiveStream.serializer())
+            val radio = try {
+                list("get_radio_streams", XLiveStream.serializer())
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            val radioIds = radio.mapNotNull { it.streamId }.toSet()
+            (live + radio).map { stream ->
+                if (stream.streamId in radioIds || stream.streamType?.contains("radio", ignoreCase = true) == true ||
+                    stream.categoryId in radioIdsByCategory)
+                    stream.copy(categoryId = RADIO_CATEGORY_ID)
+                else stream
+            }.distinctBy { it.streamId }.also {
+                cachedLiveCategories = categories
+                radioCategoryIds = radioIdsByCategory
+                cachedLive = it
+            }
+        }
+    }
+
+    override suspend fun liveCategories(): List<Category> {
+        val streams = liveStreams()
+        return if (streams.any { it.streamId != null && it.categoryId == RADIO_CATEGORY_ID })
+            cachedLiveCategories.filterNot { it.remoteId in radioCategoryIds || it.remoteId == RADIO_CATEGORY_ID } +
+                Category(RADIO_CATEGORY_ID, RADIO_CATEGORY_NAME, Kind.LIVE)
+        else cachedLiveCategories
+    }
     override suspend fun vodCategories() = categories("get_vod_categories", Kind.MOVIE)
     override suspend fun seriesCategories() = categories("get_series_categories", Kind.SERIES)
 
     private val liveExt get() = if (streamFormat == StreamFormat.HLS) "m3u8" else "ts"
 
     override suspend fun liveChannels() =
-        list("get_live_streams", XLiveStream.serializer()).mapNotNull { s ->
+        liveStreams().mapNotNull { s ->
             val id = s.streamId ?: return@mapNotNull null
             Channel(
                 remoteId = id,
@@ -174,7 +211,7 @@ class XtreamSource(
                 logo = s.streamIcon,
                 number = s.num,
                 tvgId = s.epgChannelId,
-                streamUrl = streamUrl("live", "$id.$liveExt"),
+                streamUrl = s.directSource?.takeIf { it.isNotBlank() } ?: streamUrl("live", "$id.$liveExt"),
                 archiveDays = s.tvArchiveDuration?.takeIf { s.tvArchive == 1 && it > 0 },
             )
         }

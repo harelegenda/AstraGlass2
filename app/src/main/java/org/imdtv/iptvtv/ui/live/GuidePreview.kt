@@ -152,14 +152,6 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
             }
             onDrawBehind { drawImage(overlay) }
         })
-        Row(
-            Modifier.align(Alignment.TopEnd).padding(top = 30.dp, end = 45.dp).clip(RoundedCornerShape(10.dp))
-                .background(colors.panel).border(1.dp, colors.outline, RoundedCornerShape(10.dp)).padding(horizontal = 7.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(5.dp).clip(CircleShape).background(colors.accent))
-            Text(stringResource(R.string.live_badge_live), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = colors.text)
-        }
     }
 }
 

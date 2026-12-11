@@ -3,6 +3,14 @@ package org.imdtv.iptvtv.data.source
 import org.imdtv.iptvtv.data.model.Kind
 import java.io.InputStream
 
+internal const val RADIO_CATEGORY_ID = "radio:all"
+internal const val RADIO_CATEGORY_NAME = "Radio"
+
+private val RADIO_CATEGORY_PATTERN = Regex("""\b(web)?radio\b""", RegexOption.IGNORE_CASE)
+
+internal fun isRadioCategoryName(name: String?): Boolean =
+    name != null && RADIO_CATEGORY_PATTERN.containsMatchIn(name)
+
 data class M3uEntry(val name: String, val attrs: Map<String, String>, val url: String, val drm: Drm? = null)
 
 data class M3uParseResult(val entries: List<M3uEntry>, val skipped: Int)
@@ -98,7 +106,16 @@ object M3uParser {
         return (days ?: if (packed != null) 7 else null) to packed
     }
 
+    fun isRadio(e: M3uEntry): Boolean {
+        val path = e.url.substringBefore('|').substringBefore('?').substringBefore('#').lowercase()
+        return e.attrs["radio"].equals("true", ignoreCase = true) ||
+            isRadioCategoryName(e.attrs["group-title"]) ||
+            path.contains("/radio/", ignoreCase = true) ||
+            listOf(".mp3", ".aac", ".ogg", ".flac", ".m4a", ".opus").any { path.endsWith(it) }
+    }
+
     fun classify(e: M3uEntry): Kind {
+        if (isRadio(e)) return Kind.LIVE
         val path = e.url.substringBefore('|').substringBefore('?').substringBefore('#')
         val lower = path.lowercase()
         return when {

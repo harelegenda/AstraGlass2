@@ -323,6 +323,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** The channel the guide's preview is playing, or null. */
     val previewing: ChannelEntity? get() = previewed.value?.takeIf { it.id == previewingId.value }
 
+    val currentChannelIsRadio: StateFlow<Boolean> = combine(previewed, previewedUrl, player.playingUrl) { channel, expectedUrl, url ->
+        channel?.takeIf { url != null && expectedUrl == url }?.categoryId
+    }.distinctUntilChanged().mapLatest { categoryId ->
+        categoryId?.let { c.db.categoryDao().get(it)?.remoteId == "radio:all" } ?: false
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     var guidePos: GuidePos? = null
     /** Celestial Retro: the guide is open (else its category menu shows). Kept here so full screen and back returns to it. */
     var retroGuideOpen by androidx.compose.runtime.mutableStateOf(false)

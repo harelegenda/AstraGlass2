@@ -92,8 +92,10 @@ class M3uSource(
     private fun seriesId(title: String) = "series:" + title.trim().lowercase()
 
     private fun categories(entries: List<M3uEntry>, kind: Kind) =
-        entries.mapNotNull { it.attrs["group-title"]?.takeIf(String::isNotBlank) }
-            .distinct().map { Category(it, it, kind) }
+        entries.mapNotNull {
+            if (kind == Kind.LIVE && M3uParser.isRadio(it)) Category(RADIO_CATEGORY_ID, RADIO_CATEGORY_NAME, Kind.LIVE)
+            else it.attrs["group-title"]?.takeIf(String::isNotBlank)?.let { group -> Category(group, group, kind) }
+        }.distinctBy { it.remoteId }
 
     /** The link without its "|Header=…" suffix: the sync key, so a header change doesn't re-key the user's data. */
     private val M3uEntry.key get() = splitStreamHeaders(url).first
@@ -105,7 +107,7 @@ class M3uSource(
     override suspend fun liveChannels() = catalogue().live.map {
         Channel(
             remoteId = it.key,
-            categoryRemoteId = it.attrs["group-title"]?.takeIf(String::isNotBlank),
+            categoryRemoteId = if (M3uParser.isRadio(it)) RADIO_CATEGORY_ID else it.attrs["group-title"]?.takeIf(String::isNotBlank),
             name = it.name,
             logo = it.attrs["tvg-logo"]?.takeIf(String::isNotBlank),
             number = it.attrs["tvg-chno"]?.toIntOrNull(),
