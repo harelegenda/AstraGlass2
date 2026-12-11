@@ -123,7 +123,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             app.stack.collect { stack ->
                 val playerScreen = stack.lastOrNull() as? Screen.Player
-                vod.setSeriesPlayerVisible(playerScreen != null && !playerScreen.live && playerScreen.recordingId == null)
+                vod.setSeriesPlayerVisible(playerScreen != null && !playerScreen.live && playerScreen.recordingId == null && playerScreen.webRadioStation == null)
             }
         }
         // Phones and tablets (#60): Android 15 draws apps under the status bar, which sat over the top of every screen.
@@ -208,11 +208,44 @@ class MainActivity : ComponentActivity() {
                 val rootView = androidx.compose.ui.platform.LocalView.current
                 val savedNativeFocus = remember { arrayOfNulls<android.view.View>(1) }
                 var appsLauncherOpen by remember { mutableStateOf(false) }
+                var appsFromPlayer by remember { mutableStateOf(false) }
+                var webRadioOpen by remember { mutableStateOf(false) }
+                var webRadioFromApps by remember { mutableStateOf(false) }
+                var lastWebRadioStationId by remember { mutableStateOf<String?>(null) }
+                val webRadioLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault()
+                var webRadioCountry by remember {
+                    mutableStateOf(org.imdtv.iptvtv.data.radio.prioritizedCountriesForLocale(webRadioLocale).firstOrNull()?.first.orEmpty())
+                }
+                var webRadioQuery by remember { mutableStateOf("") }
+                var webRadioInterruptedChannel by remember { mutableStateOf<org.imdtv.iptvtv.data.db.ChannelEntity?>(null) }
+                fun closeWebRadio() {
+                    if (webRadioFromApps) {
+                        appsLauncherOpen = true
+                        webRadioFromApps = false
+                    }
+                    webRadioOpen = false
+                }
+                fun returnFromWebRadioPlayer() {
+                    webRadioOpen = true
+                    if (!app.back()) {
+                        webRadioOpen = false
+                    }
+                }
+                LaunchedEffect(top, tab, webRadioOpen, appsLauncherOpen) {
+                    if (top is Screen.Live && tab == Tab.LIVE && !webRadioOpen && !appsLauncherOpen && webRadioInterruptedChannel != null) {
+                        val ch = webRadioInterruptedChannel
+                        webRadioInterruptedChannel = null
+                        live.resumeAfterUserAction()
+                        if (ch != null) live.preview(ch, userInitiated = true)
+                    }
+                }
                 var appsRestorePending by remember { mutableStateOf(false) }
                 val appsButtonFocus = remember { FocusRequester() }
                 val appsNativeFocus = remember { arrayOfNulls<android.view.View>(1) }
-                LaunchedEffect(appsLauncherOpen) {
-                    if (!appsLauncherOpen && appsRestorePending) {
+                LaunchedEffect(appsLauncherOpen, webRadioOpen) {
+                    if (!appsLauncherOpen && !webRadioOpen && appsFromPlayer) {
+                        appsFromPlayer = false
+                    } else if (!appsLauncherOpen && !webRadioOpen && appsRestorePending) {
                         androidx.compose.runtime.withFrameNanos { }
                         appsRestorePending = false
                         val native = appsNativeFocus[0]
@@ -247,8 +280,8 @@ class MainActivity : ComponentActivity() {
                 val lastKey = remember { longArrayOf(0) }
                 // Hold Back: 1 = pressed, 2 = held (the other action done; its release must not also be a Back).
                 val backHold = remember { IntArray(1) }
-                LaunchedEffect(inGuide, settings.guideTimeoutMin, guidePickerOpen, reminderVisible, appsLauncherOpen) {
-                    if (!inGuide || settings.guideTimeoutMin == 0 || guidePickerOpen || reminderVisible || appsLauncherOpen) return@LaunchedEffect
+                LaunchedEffect(inGuide, settings.guideTimeoutMin, guidePickerOpen, reminderVisible, appsLauncherOpen, webRadioOpen) {
+                    if (!inGuide || settings.guideTimeoutMin == 0 || guidePickerOpen || reminderVisible || appsLauncherOpen || webRadioOpen) return@LaunchedEffect
                     val timeout = settings.guideTimeoutMin * 60_000L
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
                     while (true) {
@@ -259,7 +292,9 @@ class MainActivity : ComponentActivity() {
                 }
                 BackHandler {
                     when {
+                        webRadioOpen -> closeWebRadio()
                         appsLauncherOpen -> appsLauncherOpen = false
+                        top is Screen.Player && top.webRadioStation != null -> returnFromWebRadioPlayer()
                         app.cancelMultiPick() -> Unit
                         // Back in the live guide opens the playing channel (menu focused keeps the usual Back).
                         inGuide && settings.backToFullScreen && !menuFocused -> guideToFull()
@@ -319,7 +354,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { e ->
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
-                    if (reminderVisible || appsLauncherOpen) return@onPreviewKeyEvent false
+                    if (reminderVisible || appsLauncherOpen || webRadioOpen) return@onPreviewKeyEvent false
                     if (e.key != Key.Back) return@onPreviewKeyEvent false
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> { backHold[0] = 1; false }
@@ -396,16 +431,18 @@ class MainActivity : ComponentActivity() {
                             if (!external) app.playFullScreen(title, live = false)
                         }, onOpen = app::open)
                         // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
-                        is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
+                        is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId, top.webRadioStation?.id) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { if (top.webRadioStation != null) returnFromWebRadioPlayer() else app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
                             settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.LIVE && top.live, aspect = settings.videoAspect,
-                            recordingId = top.recordingId, onRecordingProgress = app::saveRecordingProgress,
+                            recordingId = top.recordingId, webRadioStation = top.webRadioStation, onRecordingProgress = app::saveRecordingProgress,
                             currentSettings = settings, updateSettings = settingsVm::update,
+                            onOpenApps = { appsFromPlayer = true; appsLauncherOpen = true },
+                            externalOverlayOpen = appsLauncherOpen || webRadioOpen,
                             sleepTimer = app.sleepTimer.collectAsState().value,
                             onSleepTimerCancel = app::cancelSleepTimer, onSleepTimerMinutes = app::setSleepTimerMinutes,
                             onSleepTimerEndOfProgram = app::setSleepTimerEndOfProgram,
                             // Plus, Retro and Gamestation show their categories with the guide already.
                             onCategories = { if (themeId == ThemeId.ASTRA_AUTUMN || themeId == ThemeId.ASTRA_SAGE || themeId == ThemeId.ASTRA_CINEMA || themeId == ThemeId.CELESTIAL_GLASS || themeId == ThemeId.LIQUID_GLASS || themeId == ThemeId.XCUBE_180) live.openRail = true; app.back() },
-                            onSettings = { app.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) }, vod = vod.takeIf { !top.live && top.recordingId == null }) }
+                            onSettings = { app.openSettings(org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) }, vod = vod.takeIf { !top.live && top.recordingId == null && top.webRadioStation == null }) }
                     }
                     }
                     // Xcube 180: Live, Movies, Series and Settings are blades inside one frame (spec §6A.7).
@@ -464,6 +501,31 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onDismiss = { appsLauncherOpen = false },
+                        onOpenWebRadio = { webRadioFromApps = true; webRadioOpen = true; appsLauncherOpen = false },
+                    )
+                    if (webRadioOpen) org.imdtv.iptvtv.ui.WebRadioOverlay(
+                        client = updates.webRadio,
+                        settings = settings,
+                        updateSettings = settingsVm::update,
+                        selectedCountry = webRadioCountry,
+                        onSelectCountry = { webRadioCountry = it },
+                        searchQuery = webRadioQuery,
+                        onSearchQueryChange = { webRadioQuery = it },
+                        initialFocusStationId = lastWebRadioStationId,
+                        onDismiss = ::closeWebRadio,
+                        onPlay = { station ->
+                            reminderSwitchJob?.cancel()
+                            vod.clearSeriesPlayback()
+                            if (webRadioInterruptedChannel == null) {
+                                webRadioInterruptedChannel = live.focused.value
+                            }
+                            live.suppressPreviewAfterSleepTimer()
+                            app.player.play(url = station.streamUrl, userAgent = "AstraFlow/1.0", vod = false)
+                            appsRestorePending = false
+                            lastWebRadioStationId = station.id
+                            webRadioOpen = false
+                            app.playWebRadio(station)
+                        },
                     )
                     if (exitHint) org.imdtv.iptvtv.ui.InfoBar(
                         buildAnnotatedString {

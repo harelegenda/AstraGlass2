@@ -31,6 +31,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import androidx.tv.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Radio
+import androidx.tv.material3.Icon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.ui.theme.LocalGlassBackdrop
@@ -67,7 +70,8 @@ private fun launchApp(context: Context, packageName: String, onDismiss: () -> Un
 
 /** A separate focus window leaves the underlying screen and its player mounted. */
 @Composable
-fun AppsLauncherDialog(pinnedAppPackages: List<String>, onTogglePin: (String) -> Unit, onDismiss: () -> Unit) {
+fun AppsLauncherDialog(pinnedAppPackages: List<String>, onTogglePin: (String) -> Unit, onDismiss: () -> Unit,
+                       onOpenWebRadio: () -> Unit) {
     TrackModalPrompt()
     val context = LocalContext.current
     val colors = LocalTheme.current.colors
@@ -99,6 +103,20 @@ fun AppsLauncherDialog(pinnedAppPackages: List<String>, onTogglePin: (String) ->
             LazyVerticalGrid(columns = GridCells.Adaptive(130.dp), modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                item(key = "webradio", span = { GridItemSpan(maxLineSpan) }) {
+                    FocusBox(onClick = onOpenWebRadio) { focused ->
+                        Row(Modifier.fillMaxWidth().background(if (focused) colors.focus else colors.cell, RoundedCornerShape(14.dp))
+                            .border(1.dp, colors.accent, RoundedCornerShape(14.dp)).padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Icon(Icons.Rounded.Radio, contentDescription = null,
+                                tint = if (focused) colors.onFocus else colors.accent, modifier = Modifier.size(42.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Webradio", color = if (focused) colors.onFocus else colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Text("Internetradio nach Sprache & Land", color = if (focused) colors.onFocus else colors.muted, fontSize = 14.sp)
+                            }
+                        }
+                    }
+                }
                 if (pinnedAppPackages.isNotEmpty()) {
                     item(key = "pinned-heading", span = { GridItemSpan(maxLineSpan) }) {
                         Text("Angepinnte Apps", color = colors.text, fontSize = 18.sp)

@@ -1,6 +1,7 @@
 ﻿<resources>
     <string name="app_name">AstraFlow</string>
     <string name="live_channel_list">Channel list</string>
+    <string name="dpad_apps_webradio">Apps &amp; Webradio</string>
     <string name="live_channel_list_empty">No channels</string>
     <string name="live_channel_list_loading">Loading channels…</string>
     <string name="set_a_vod_preview">Video preview</string>

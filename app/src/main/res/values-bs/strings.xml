@@ -1,6 +1,7 @@
 ﻿<resources>
     <string name="set_a_vod_preview">Video pregled</string>
     <string name="live_channel_list">Lista kanala</string>
+    <string name="dpad_apps_webradio">Aplikacije i Webradio</string>
     <string name="live_channel_list_empty">Nema kanala</string>
     <string name="live_channel_list_loading">Učitavanje kanala…</string>
     <string name="set_a_vod_preview_expl">Reproduciraj pregled u standardnom prikazu filmova i serija dok je poster u fokusu.</string>

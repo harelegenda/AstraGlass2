@@ -1,6 +1,7 @@
 ﻿<resources>
     <string name="set_a_vod_preview">Video-Vorschau</string>
     <string name="live_channel_list">Senderliste</string>
+    <string name="dpad_apps_webradio">Apps &amp; Webradio</string>
     <string name="live_channel_list_empty">Keine Sender</string>
     <string name="live_channel_list_loading">Sender werden geladen…</string>
     <string name="set_a_vod_preview_expl">Vorschau in der Standardübersicht für Filme &amp; Serien abspielen, solange ein Poster fokussiert ist.</string>

@@ -78,6 +78,7 @@ class AppContainer(context: Context) {
             })
     }
     val json: Json = xtreamJson()
+    val webRadio by lazy { org.imdtv.iptvtv.data.radio.WebRadioClient(http, json) }
     val onlineSubtitles by lazy { org.imdtv.iptvtv.data.subtitles.OnlineSubtitleRepository(appContext, http, identityResolver = { search ->
         metadata.resolveSubtitleImdb(search, settings.settings.first())
     }) }

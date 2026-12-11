@@ -103,11 +103,13 @@ private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY, INFO_RE
 @Composable
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null,
+                 webRadioStation: org.imdtv.iptvtv.data.radio.WebRadioStation? = null,
                  recordingId: Long? = null, onRecordingProgress: (Long, Long, Long) -> Unit = { _, _, _ -> },
                  sleepTimer: SleepTimerState = SleepTimerState(), onSleepTimerCancel: () -> Unit = {},
                  onSleepTimerMinutes: (Int) -> Unit = {},
                  onSleepTimerEndOfProgram: (org.imdtv.iptvtv.data.repo.GuideProgramme) -> Unit = {},
-                 currentSettings: AppSettings, updateSettings: ((AppSettings) -> AppSettings) -> Unit) {
+                 currentSettings: AppSettings, updateSettings: ((AppSettings) -> AppSettings) -> Unit,
+                 onOpenApps: () -> Unit = {}, externalOverlayOpen: Boolean = false) {
     val live = liveVm != null
     val context = androidx.compose.ui.platform.LocalContext.current
     val exoPlayer = player.player
@@ -332,6 +334,15 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val timeshift by player.timeshiftUiState.collectAsState()
     var autoHidePaused by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
+    var externalOverlayWasOpen by remember { mutableStateOf(externalOverlayOpen) }
+    LaunchedEffect(externalOverlayOpen) {
+        val restoreFocus = externalOverlayWasOpen && !externalOverlayOpen
+        externalOverlayWasOpen = externalOverlayOpen
+        if (restoreFocus && liveVm != null) {
+            withFrameNanos { }
+            runCatching { keys.requestFocus() }
+        }
+    }
     val leftHeld = remember { BooleanArray(1) }
     var infoReadOpenedKey by remember { mutableStateOf<Key?>(null) }
     var infoReadDismissKey by remember { mutableStateOf<Key?>(null) }
@@ -598,8 +609,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             onRelease = { player.detach(it) },
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
-        if (live && playingUrl != null && lockedChannel == null && (currentChannelIsRadio || audioOnly)) {
-            RadioStageOverlay(liveVm?.previewing ?: focused, name, logoSource, icyTitle, isPlaying)
+        if (webRadioStation != null || (live && playingUrl != null && lockedChannel == null && (currentChannelIsRadio || audioOnly))) {
+            RadioStageOverlay(liveVm?.previewing ?: focused, webRadioStation?.name ?: name, logoSource, icyTitle, isPlaying, webRadioStation?.logoUrl)
         }
         if (vod != null && !live) {
             val bottom by animateDpAsState(if (controlsVisible) 96.dp else 32.dp, tween(220), label = "seriesPillBottom")
@@ -708,6 +719,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (first) onGuide()
                     org.imdtv.iptvtv.data.settings.DpadAction.CATEGORIES -> if (first) onCategories()
                     org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_LIST -> if (first) openChannelList()
+                    org.imdtv.iptvtv.data.settings.DpadAction.APPS -> if (first) onOpenApps()
                     org.imdtv.iptvtv.data.settings.DpadAction.INFO -> if (first) overlayMode = LiveOverlayMode.NORMAL_OSD
                     org.imdtv.iptvtv.data.settings.DpadAction.INFO_READ_OSD ->
                         if (first && overlayMode == LiveOverlayMode.HIDDEN && !leftHeld[0]) {
@@ -1138,6 +1150,7 @@ private fun RadioStageOverlay(
     logoSource: List<org.imdtv.iptvtv.data.settings.LogoKind>,
     icyTitle: String?,
     isPlaying: Boolean,
+    logoUrl: String? = null,
 ) {
     val colors = LocalTheme.current.colors
     val liquidGlass = LocalTheme.current.id == ThemeId.LIQUID_GLASS
@@ -1156,6 +1169,7 @@ private fun RadioStageOverlay(
                     Text("\u266b", color = colors.accent, fontSize = 52.sp)
                 }
             })
+            else WebRadioLogo(logoUrl, Modifier.size(112.dp))
             Text(name, color = colors.text, fontSize = 28.sp, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Row(Modifier.height(32.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -121,6 +121,7 @@ enum class DpadAction(@StringRes val labelRes: Int) {
     GUIDE(R.string.live_tv_guide), CATEGORIES(R.string.set_a_page_categories), INFO(R.string.set_b_dpad_info),
     INFO_READ_OSD(R.string.set_b_dpad_info_read),
     CHANNEL_LIST(R.string.live_channel_list),
+    APPS(R.string.dpad_apps_webradio),
     SETTINGS(R.string.set_b_settings), MULTI_WATCH(R.string.multi_add), NOTHING(R.string.set_b_dpad_nothing),
 }
 
@@ -171,6 +172,7 @@ enum class SeriesAutoNextMode { OFF, COUNTDOWN, AT_END }
 
 data class AppSettings(
     val pinnedAppPackages: List<String> = emptyList(),
+    val favoriteWebRadiosJson: String = "",
     val theme: ThemeId = ThemeId.ASTRA_CINEMA,
     val autoplayOnScroll: Boolean = false,
     val audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE,

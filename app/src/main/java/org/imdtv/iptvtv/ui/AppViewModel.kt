@@ -40,7 +40,8 @@ sealed interface Screen {
     data object Search : Screen
     data class Detail(val item: VodItem) : Screen
     /** [recordingId]: a recording is playing; its position is saved on Back. */
-    data class Player(val title: String, val live: Boolean, val recordingId: Long? = null) : Screen
+    data class Player(val title: String, val live: Boolean, val recordingId: Long? = null,
+                      val webRadioStation: org.imdtv.iptvtv.data.radio.WebRadioStation? = null) : Screen
     data object Recordings : Screen
     data object Sports : Screen
     data class SportsMatch(val game: org.imdtv.iptvtv.data.sports.Game) : Screen
@@ -235,6 +236,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openSettings(group: org.imdtv.iptvtv.ui.settings.SettingsGroup) = push(Screen.Settings(group))
 
     fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live))
+    fun playWebRadio(station: org.imdtv.iptvtv.data.radio.WebRadioStation) = push(Screen.Player(station.name, live = false, webRadioStation = station))
 
     fun addToMulti(ch: ChannelEntity) {
         multiChannels.value = withMulti(multiChannels.value, ch)
@@ -326,7 +328,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // A channel played from search: there is no preview to return to.
         if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()
         // Catch-up opened from live full screen: back to the live stream.
-        if (top is Screen.Player && !top.live && (stack.value.last() as? Screen.Player)?.live == true) resumeLive()
+        if (top is Screen.Player && !top.live && top.webRadioStation == null && (stack.value.last() as? Screen.Player)?.live == true) resumeLive()
         // Back from Settings on the first-run form: a restore there has added playlists, so go on to the guide (#37).
         if (top is Screen.Settings && stack.value == listOf(Screen.Setup())) viewModelScope.launch {
             if (c.providerRepository.activeProviderId.first() != null && stack.value == listOf(Screen.Setup())) done()
