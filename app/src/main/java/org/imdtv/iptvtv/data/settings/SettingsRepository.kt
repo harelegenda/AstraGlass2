@@ -21,6 +21,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     val lastWhatsNewVersion: Flow<String?> = prefs.data.map { it[whatsNewVersion] }
     suspend fun markWhatsNewShown(version: String) { prefs.edit { it[whatsNewVersion] = version } }
     private val theme = stringPreferencesKey("theme")
+    private val pinnedAppPackages = stringPreferencesKey("pinned_app_packages")
     private val themeColour = stringPreferencesKey("theme_colour")
     private val autoplay = booleanPreferencesKey("autoplay_on_scroll")
     private val decoder = stringPreferencesKey("audio_decoder")
@@ -188,6 +189,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
         return AppSettings(
+            pinnedAppPackages = this[pinnedAppPackages]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(),
             theme = themeIdOf(this[theme]),
             themeColour = ThemeColour.entries.find { it.name == this[themeColour] } ?: d.themeColour,
             autoplayOnScroll = this[autoplay] ?: d.autoplayOnScroll,
@@ -298,6 +300,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     }
 
     private fun MutablePreferences.write(s: AppSettings) {
+        this[pinnedAppPackages] = s.pinnedAppPackages.joinToString("\n")
         this[theme] = s.theme.name
         this[themeColour] = s.themeColour.name
         this[autoplay] = s.autoplayOnScroll

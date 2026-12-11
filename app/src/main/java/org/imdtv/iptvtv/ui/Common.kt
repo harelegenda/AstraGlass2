@@ -1,6 +1,8 @@
 package org.imdtv.iptvtv.ui
 
 import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import org.imdtv.iptvtv.ui.theme.opaque
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -96,7 +98,8 @@ fun FocusBox(
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier, selectedFocus: FocusRequester? = null, showClock: Boolean = true,
-           showDate: Boolean = false, pingMs: Int? = null, tabs: List<Tab> = visibleTabs(false)) {
+           showDate: Boolean = false, pingMs: Int? = null, tabs: List<Tab> = visibleTabs(false), onOpenApps: (() -> Unit)? = null,
+           appsFocus: FocusRequester? = null) {
     // Entering the menu from below lands on the current tab, not the nearest one.
     Row(
         modifier.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup()
@@ -117,6 +120,18 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
                 ) {
                     Icon(painterResource(t.icon), contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
                     Text("  " + stringResource(t.labelRes), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg)
+                }
+            }
+        }
+        if (onOpenApps != null) {
+            FocusBox(onClick = onOpenApps, modifier = if (appsFocus != null) Modifier.focusRequester(appsFocus) else Modifier) { focused ->
+                val colors = LocalTheme.current.colors
+                val fg = if (focused) colors.onFocus else colors.text
+                Row(Modifier.clip(RoundedCornerShape(15.dp))
+                    .background(if (focused) colors.focus else Color.Transparent)
+                    .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
+                    Text("  Apps", color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }

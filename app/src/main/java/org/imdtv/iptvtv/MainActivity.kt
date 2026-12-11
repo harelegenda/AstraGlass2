@@ -207,6 +207,22 @@ class MainActivity : ComponentActivity() {
                 val reminderScope = androidx.compose.runtime.rememberCoroutineScope()
                 val rootView = androidx.compose.ui.platform.LocalView.current
                 val savedNativeFocus = remember { arrayOfNulls<android.view.View>(1) }
+                var appsLauncherOpen by remember { mutableStateOf(false) }
+                var appsRestorePending by remember { mutableStateOf(false) }
+                val appsButtonFocus = remember { FocusRequester() }
+                val appsNativeFocus = remember { arrayOfNulls<android.view.View>(1) }
+                LaunchedEffect(appsLauncherOpen) {
+                    if (!appsLauncherOpen && appsRestorePending) {
+                        androidx.compose.runtime.withFrameNanos { }
+                        appsRestorePending = false
+                        val native = appsNativeFocus[0]
+                        if (native?.isAttachedToWindow != true || !native.requestFocus()) {
+                            if (!runCatching { screenFocus.restoreFocusedChild() }.getOrDefault(false))
+                                runCatching { screenFocus.requestFocus() }
+                        }
+                        runCatching { appsButtonFocus.requestFocus() }
+                    }
+                }
                 val reminderVisible = org.imdtv.iptvtv.ui.PromptVisibility.reminderVisible
                 var menuFocused by remember { mutableStateOf(false) }
                 var exitHint by remember { mutableStateOf(false) }
@@ -231,8 +247,8 @@ class MainActivity : ComponentActivity() {
                 val lastKey = remember { longArrayOf(0) }
                 // Hold Back: 1 = pressed, 2 = held (the other action done; its release must not also be a Back).
                 val backHold = remember { IntArray(1) }
-                LaunchedEffect(inGuide, settings.guideTimeoutMin, guidePickerOpen, reminderVisible) {
-                    if (!inGuide || settings.guideTimeoutMin == 0 || guidePickerOpen || reminderVisible) return@LaunchedEffect
+                LaunchedEffect(inGuide, settings.guideTimeoutMin, guidePickerOpen, reminderVisible, appsLauncherOpen) {
+                    if (!inGuide || settings.guideTimeoutMin == 0 || guidePickerOpen || reminderVisible || appsLauncherOpen) return@LaunchedEffect
                     val timeout = settings.guideTimeoutMin * 60_000L
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
                     while (true) {
@@ -243,6 +259,7 @@ class MainActivity : ComponentActivity() {
                 }
                 BackHandler {
                     when {
+                        appsLauncherOpen -> appsLauncherOpen = false
                         app.cancelMultiPick() -> Unit
                         // Back in the live guide opens the playing channel (menu focused keeps the usual Back).
                         inGuide && settings.backToFullScreen && !menuFocused -> guideToFull()
@@ -265,7 +282,14 @@ class MainActivity : ComponentActivity() {
                     TopNav(tab, onSelect = selectTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }, menuFocus,
                         showClock = settings.showDateTime,
                         showDate = settings.showDate, pingMs = pingMs,
-                        tabs = org.imdtv.iptvtv.ui.visibleTabs(settings.recordingOn, settings.sportsTab))
+                        tabs = org.imdtv.iptvtv.ui.visibleTabs(settings.recordingOn, settings.sportsTab),
+                        appsFocus = appsButtonFocus,
+                        onOpenApps = {
+                            appsNativeFocus[0] = rootView.findFocus()?.takeIf { it !== rootView }
+                            runCatching { screenFocus.saveFocusedChild() }
+                            appsRestorePending = true
+                            appsLauncherOpen = true
+                        })
                 }
                 val themeId = LocalTheme.current.id
                 // A channel from search: its category becomes the guide's, so zapping and Back behave as from the guide.
@@ -295,7 +319,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { e ->
                     lastKey[0] = android.os.SystemClock.uptimeMillis()
-                    if (reminderVisible) return@onPreviewKeyEvent false
+                    if (reminderVisible || appsLauncherOpen) return@onPreviewKeyEvent false
                     if (e.key != Key.Back) return@onPreviewKeyEvent false
                     when {
                         e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0 -> { backHold[0] = 1; false }
@@ -431,6 +455,16 @@ class MainActivity : ComponentActivity() {
                     org.imdtv.iptvtv.data.update.WhatsNewPrompt(updates.updater)
                     org.imdtv.iptvtv.ui.settings.PairingPrompt((application as IptvApp).container.sync)
                     org.imdtv.iptvtv.ui.ParentalPrompt((application as IptvApp).container.parental, settings)
+                    if (appsLauncherOpen) org.imdtv.iptvtv.ui.AppsLauncherDialog(
+                        pinnedAppPackages = settings.pinnedAppPackages,
+                        onTogglePin = { packageName ->
+                            settingsVm.update { current ->
+                                current.copy(pinnedAppPackages = if (packageName in current.pinnedAppPackages)
+                                    current.pinnedAppPackages - packageName else current.pinnedAppPackages + packageName)
+                            }
+                        },
+                        onDismiss = { appsLauncherOpen = false },
+                    )
                     if (exitHint) org.imdtv.iptvtv.ui.InfoBar(
                         buildAnnotatedString {
                             val hint = androidx.compose.ui.res.stringResource(org.imdtv.iptvtv.R.string.live_exit_hint, "\u0000")
