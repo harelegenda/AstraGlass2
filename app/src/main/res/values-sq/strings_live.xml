@@ -181,4 +181,8 @@
     <string name="webradio_load_error">Stacionet nuk mund të ngarkoheshin. Provo përsëri.</string>
     <string name="webradio_retry">Provo përsëri</string>
     <string name="radio_live_fallback">Radio drejtpërdrejt</string>
+    <string name="webradio_quick_list_title">Stacionet</string>
+    <string name="webradio_tab_favorites">Të preferuarat</string>
+    <string name="webradio_tab_current">Lista aktuale</string>
+    <string name="webradio_stage_hint">Lart/Poshtë = Ndërro · OK = Lista e stacioneve</string>
 </resources>

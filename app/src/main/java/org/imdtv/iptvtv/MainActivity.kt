@@ -218,6 +218,16 @@ class MainActivity : ComponentActivity() {
                 }
                 var webRadioQuery by remember { mutableStateOf("") }
                 var webRadioInterruptedChannel by remember { mutableStateOf<org.imdtv.iptvtv.data.db.ChannelEntity?>(null) }
+                fun selectWebRadioStation(
+                    next: org.imdtv.iptvtv.data.radio.WebRadioStation,
+                    queue: List<org.imdtv.iptvtv.data.radio.WebRadioStation>,
+                    currentList: List<org.imdtv.iptvtv.data.radio.WebRadioStation>,
+                    source: org.imdtv.iptvtv.ui.RadioQueueSource,
+                ) {
+                    app.player.play(url = next.streamUrl, userAgent = "AstraFlow/1.0", vod = false)
+                    lastWebRadioStationId = next.id
+                    app.updateWebRadioPlayer(next, queue, currentList, source)
+                }
                 fun closeWebRadio() {
                     if (webRadioFromApps) {
                         appsLauncherOpen = true
@@ -431,9 +441,11 @@ class MainActivity : ComponentActivity() {
                             if (!external) app.playFullScreen(title, live = false)
                         }, onOpen = app::open)
                         // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
-                        is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId, top.webRadioStation?.id) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { if (top.webRadioStation != null) returnFromWebRadioPlayer() else app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
+                        is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId, if (top.webRadioStation != null) "webradio-session" else null) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { if (top.webRadioStation != null) returnFromWebRadioPlayer() else app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
                             settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.LIVE && top.live, aspect = settings.videoAspect,
                             recordingId = top.recordingId, webRadioStation = top.webRadioStation, onRecordingProgress = app::saveRecordingProgress,
+                            webRadioQueue = top.webRadioQueue, webRadioCurrentList = top.webRadioCurrentList,
+                            webRadioQueueSource = top.webRadioQueueSource, onWebRadioSelect = ::selectWebRadioStation,
                             currentSettings = settings, updateSettings = settingsVm::update,
                             onOpenApps = { appsFromPlayer = true; appsLauncherOpen = true },
                             externalOverlayOpen = appsLauncherOpen || webRadioOpen,
@@ -513,7 +525,7 @@ class MainActivity : ComponentActivity() {
                         onSearchQueryChange = { webRadioQuery = it },
                         initialFocusStationId = lastWebRadioStationId,
                         onDismiss = ::closeWebRadio,
-                        onPlay = { station ->
+                        onPlay = { station, queue, currentList, source ->
                             reminderSwitchJob?.cancel()
                             vod.clearSeriesPlayback()
                             if (webRadioInterruptedChannel == null) {
@@ -524,7 +536,7 @@ class MainActivity : ComponentActivity() {
                             appsRestorePending = false
                             lastWebRadioStationId = station.id
                             webRadioOpen = false
-                            app.playWebRadio(station)
+                            app.playWebRadio(station, queue, currentList, source)
                         },
                     )
                     if (exitHint) org.imdtv.iptvtv.ui.InfoBar(

@@ -181,4 +181,8 @@
     <string name="webradio_load_error">Nie udało się wczytać stacji. Spróbuj ponownie.</string>
     <string name="webradio_retry">Spróbuj ponownie</string>
     <string name="radio_live_fallback">Radio na żywo</string>
+    <string name="webradio_quick_list_title">Stacje</string>
+    <string name="webradio_tab_favorites">Ulubione</string>
+    <string name="webradio_tab_current">Bieżąca lista</string>
+    <string name="webradio_stage_hint">Góra/Dół = Zmień · OK = Lista stacji</string>
 </resources>

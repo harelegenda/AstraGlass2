@@ -181,4 +181,8 @@
     <string name="webradio_load_error">İstasyonlar yüklenemedi. Lütfen tekrar deneyin.</string>
     <string name="webradio_retry">Tekrar dene</string>
     <string name="radio_live_fallback">Canlı radyo</string>
+    <string name="webradio_quick_list_title">İstasyonlar</string>
+    <string name="webradio_tab_favorites">Favoriler</string>
+    <string name="webradio_tab_current">Geçerli liste</string>
+    <string name="webradio_stage_hint">Yukarı/Aşağı = Değiştir · OK = İstasyon listesi</string>
 </resources>

@@ -181,4 +181,8 @@
     <string name="webradio_load_error">Impossible de charger les stations. Veuillez réessayer.</string>
     <string name="webradio_retry">Réessayer</string>
     <string name="radio_live_fallback">Radio en direct</string>
+    <string name="webradio_quick_list_title">Stations</string>
+    <string name="webradio_tab_favorites">Favoris</string>
+    <string name="webradio_tab_current">Liste actuelle</string>
+    <string name="webradio_stage_hint">Haut/Bas = Changer · OK = Liste des stations</string>
 </resources>

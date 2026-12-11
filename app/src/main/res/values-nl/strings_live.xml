@@ -181,4 +181,8 @@
     <string name="webradio_load_error">Kan zenders niet laden. Probeer het opnieuw.</string>
     <string name="webradio_retry">Opnieuw proberen</string>
     <string name="radio_live_fallback">Live radio</string>
+    <string name="webradio_quick_list_title">Zenders</string>
+    <string name="webradio_tab_favorites">Favorieten</string>
+    <string name="webradio_tab_current">Huidige lijst</string>
+    <string name="webradio_stage_hint">Omhoog/Omlaag = Wisselen · OK = Zenderlijst</string>
 </resources>

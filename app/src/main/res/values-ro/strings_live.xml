@@ -181,4 +181,8 @@
     <string name="webradio_load_error">Posturile nu au putut fi încărcate. Încearcă din nou.</string>
     <string name="webradio_retry">Încearcă din nou</string>
     <string name="radio_live_fallback">Radio în direct</string>
+    <string name="webradio_quick_list_title">Posturi</string>
+    <string name="webradio_tab_favorites">Favorite</string>
+    <string name="webradio_tab_current">Lista curentă</string>
+    <string name="webradio_stage_hint">Sus/Jos = Schimbă · OK = Lista posturilor</string>
 </resources>

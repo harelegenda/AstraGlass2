@@ -197,4 +197,8 @@
     <string name="webradio_load_error">Učitavanje stanica nije uspjelo. Pokušajte ponovo.</string>
     <string name="webradio_retry">Pokušaj ponovo</string>
     <string name="radio_live_fallback">Radio uživo</string>
+    <string name="webradio_quick_list_title">Stanice</string>
+    <string name="webradio_tab_favorites">Favoriti</string>
+    <string name="webradio_tab_current">Trenutna lista</string>
+    <string name="webradio_stage_hint">Gore/Dole = Promijeni · OK = Lista stanica</string>
 </resources>

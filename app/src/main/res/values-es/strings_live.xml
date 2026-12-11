@@ -181,4 +181,8 @@
     <string name="webradio_load_error">No se pudieron cargar las emisoras. Inténtalo de nuevo.</string>
     <string name="webradio_retry">Reintentar</string>
     <string name="radio_live_fallback">Radio en directo</string>
+    <string name="webradio_quick_list_title">Emisoras</string>
+    <string name="webradio_tab_favorites">Favoritos</string>
+    <string name="webradio_tab_current">Lista actual</string>
+    <string name="webradio_stage_hint">Arriba/Abajo = Cambiar · OK = Lista de emisoras</string>
 </resources>

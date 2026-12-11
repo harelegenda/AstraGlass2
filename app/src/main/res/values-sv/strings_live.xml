@@ -181,4 +181,8 @@
     <string name="webradio_load_error">Det gick inte att läsa in stationerna. Försök igen.</string>
     <string name="webradio_retry">Försök igen</string>
     <string name="radio_live_fallback">Direktradio</string>
+    <string name="webradio_quick_list_title">Stationer</string>
+    <string name="webradio_tab_favorites">Favoriter</string>
+    <string name="webradio_tab_current">Aktuell lista</string>
+    <string name="webradio_stage_hint">Upp/Ned = Byt · OK = Stationslista</string>
 </resources>

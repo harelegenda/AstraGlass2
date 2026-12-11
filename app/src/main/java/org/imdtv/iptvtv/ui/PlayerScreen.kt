@@ -29,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -86,7 +87,9 @@ import org.imdtv.iptvtv.data.settings.VideoAspect
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.settings.AutoFrameRateMode
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.data.radio.WebRadioStation
 import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.player.PlayerManager
 import androidx.tv.material3.Text
@@ -104,6 +107,10 @@ private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY, INFO_RE
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null,
                  webRadioStation: org.imdtv.iptvtv.data.radio.WebRadioStation? = null,
+                 webRadioQueue: List<WebRadioStation> = emptyList(),
+                 webRadioCurrentList: List<WebRadioStation> = emptyList(),
+                 webRadioQueueSource: RadioQueueSource = RadioQueueSource.CURRENT,
+                 onWebRadioSelect: (WebRadioStation, List<WebRadioStation>, List<WebRadioStation>, RadioQueueSource) -> Unit = { _, _, _, _ -> },
                  recordingId: Long? = null, onRecordingProgress: (Long, Long, Long) -> Unit = { _, _, _ -> },
                  sleepTimer: SleepTimerState = SleepTimerState(), onSleepTimerCancel: () -> Unit = {},
                  onSleepTimerMinutes: (Int) -> Unit = {},
@@ -111,6 +118,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                  currentSettings: AppSettings, updateSettings: ((AppSettings) -> AppSettings) -> Unit,
                  onOpenApps: () -> Unit = {}, externalOverlayOpen: Boolean = false) {
     val live = liveVm != null
+    val radioMode = !live && webRadioStation != null
+    val radioQueue = remember(webRadioQueue) { webRadioQueue.distinctBy { it.id } }
+    val radioIndex = radioQueue.indexOfFirst { it.id == webRadioStation?.id }
+    var radioListOpen by remember { mutableStateOf(false) }
+    var radioTab by remember { mutableStateOf(webRadioQueueSource) }
+    val radioKeys = remember { FocusRequester() }
+    val radioHeldKeys = remember { mutableSetOf<Int>() }
     val context = androidx.compose.ui.platform.LocalContext.current
     val exoPlayer = player.player
     val reportRecordingProgress by androidx.compose.runtime.rememberUpdatedState(onRecordingProgress)
@@ -143,6 +157,16 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var vodAudioTrackOpen by remember { mutableStateOf(false) }
     var returnSettingsFocus by remember { mutableStateOf(false) }
     val vodMenuOpen = vodSettingsOpen || vodAudioDelayOpen || vodAudioTrackOpen
+    val radioInputBlocked = externalOverlayOpen || onlineOpen || sleepOpen || vodMenuOpen ||
+        PromptVisibility.reminderVisible || PromptVisibility.modalCount > 0
+    LaunchedEffect(radioMode, radioListOpen, radioInputBlocked) {
+        if (radioInputBlocked) radioHeldKeys.clear()
+        if (radioMode && !radioListOpen && !radioInputBlocked) {
+            withFrameNanos { }
+            radioKeys.requestFocus()
+        }
+    }
+    BackHandler(enabled = radioMode && radioListOpen && !radioInputBlocked) { radioListOpen = false }
     var playbackSpeed by remember(exoPlayer) { mutableStateOf(exoPlayer.playbackParameters.speed) }
     var audioTracks by remember(exoPlayer) { mutableStateOf(player.audioTrackOptions()) }
     DisposableEffect(exoPlayer) {
@@ -307,6 +331,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val name = focused?.displayName(liveVm.strip.collectAsState().value) ?: title
     // Kept with the channel it is for: a stream that fails inside play() reports before a zap's effects run.
     var failure by remember { mutableStateOf<Pair<Long?, String>?>(null) }
+    LaunchedEffect(webRadioStation?.id) { if (radioMode) failure = null }
     val shownName by androidx.compose.runtime.rememberUpdatedState(if (live) name else title) // the zapped-to channel, not the first
     // The view model's value, not the composed one: a zap sets it, then plays, before the next recomposition.
     LaunchedEffect(Unit) { player.errors.collect { failure = liveVm?.focused?.value?.id to context.getString(R.string.live_err_cant_play, shownName, org.imdtv.iptvtv.player.playErrorText(context, it)) } }
@@ -379,6 +404,41 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
             .onPreviewKeyEvent { event ->
+                if (radioMode) {
+                    if (radioInputBlocked) return@onPreviewKeyEvent false
+                    val code = event.nativeKeyEvent.keyCode
+                    if (code in radioHeldKeys) {
+                        if (event.type == KeyEventType.KeyUp) radioHeldKeys.remove(code)
+                        return@onPreviewKeyEvent true
+                    }
+                    if (event.key == Key.Menu || (!radioListOpen && event.key in OK)) {
+                        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                            radioHeldKeys.add(code)
+                            if (!radioListOpen) radioTab = webRadioQueueSource
+                            radioListOpen = !radioListOpen
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                    if (!radioListOpen) {
+                        val delta = when (event.key) {
+                            Key.DirectionUp, Key.ChannelDown -> -1
+                            Key.DirectionDown, Key.ChannelUp -> 1
+                            else -> 0
+                        }
+                        if (delta != 0) {
+                            if (event.type == KeyEventType.KeyDown && radioQueue.isNotEmpty()) {
+                                val index = if (radioIndex < 0) {
+                                    if (delta > 0) 0 else radioQueue.lastIndex
+                                } else (radioIndex + delta + radioQueue.size) % radioQueue.size
+                                val next = radioQueue[index]
+                                if (next.id != webRadioStation?.id)
+                                    onWebRadioSelect(next, radioQueue, webRadioCurrentList, webRadioQueueSource)
+                            }
+                            return@onPreviewKeyEvent true
+                        }
+                    }
+                    return@onPreviewKeyEvent false
+                }
                 val seriesKeyCode = event.nativeKeyEvent.keyCode
                 if (seriesKeyCode in seriesPillHeldKeys) {
                     if (event.type == KeyEventType.KeyUp) seriesPillHeldKeys.remove(seriesKeyCode)
@@ -522,12 +582,12 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         AndroidView(
             factory = { ctx -> PlayerView(ctx).also {
                 it.setKeepContentOnPlayerReset(true)
-                it.useController = !live
-                if (!live) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { currentPreserveFocus() }, onVisibilityChanged = { visible ->
+                it.useController = !live && !radioMode
+                if (!live && !radioMode) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { currentPreserveFocus() }, onVisibilityChanged = { visible ->
                     controlsVisible = visible
                 }) } // shown beside the cog only when the file has subtitles
                 controller = it
-                if (!live) {
+                if (!live && !radioMode) {
                     val subtitleBtn = it.findViewById<android.widget.ImageButton>(androidx.media3.ui.R.id.exo_subtitle)
                     subtitleButton = subtitleBtn
                     subtitleBtn?.apply {
@@ -582,7 +642,11 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     }) }
                 }
                 player.attach(it, fullScreen = true)
-                if (live) it.isFocusable = false else it.requestFocus()
+                if (live || radioMode) {
+                    it.isFocusable = false
+                    it.isFocusableInTouchMode = false
+                    it.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                } else it.requestFocus()
             } },
             update = {
                 subtitleButton?.apply {
@@ -610,7 +674,27 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
         if (webRadioStation != null || (live && playingUrl != null && lockedChannel == null && (currentChannelIsRadio || audioOnly))) {
-            RadioStageOverlay(liveVm?.previewing ?: focused, webRadioStation?.name ?: name, logoSource, icyTitle, isPlaying, webRadioStation?.logoUrl)
+            RadioStageOverlay(liveVm?.previewing ?: focused, webRadioStation?.name ?: name, logoSource, icyTitle, isPlaying, webRadioStation?.logoUrl,
+                queue = radioQueue, index = radioIndex, showHint = radioMode)
+        }
+        if (radioMode) {
+            Box(Modifier.fillMaxSize().focusRequester(radioKeys)
+                .focusable(enabled = !radioListOpen && !radioInputBlocked))
+        }
+        if (radioMode && radioListOpen) {
+            RadioQuickList(
+                stationId = webRadioStation!!.id,
+                favorites = remember(currentSettings.favoriteWebRadiosJson) { favoriteStations(currentSettings) },
+                currentList = webRadioCurrentList,
+                selectedTab = radioTab,
+                onTab = { radioTab = it },
+                inputBlocked = radioInputBlocked,
+                onPick = { chosen, stations, keyCode ->
+                    keyCode?.let { radioHeldKeys.add(it) }
+                    onWebRadioSelect(chosen, stations, webRadioCurrentList, radioTab)
+                    radioListOpen = false
+                },
+            )
         }
         if (vod != null && !live) {
             val bottom by animateDpAsState(if (controlsVisible) 96.dp else 32.dp, tween(220), label = "seriesPillBottom")
@@ -1142,6 +1226,82 @@ private fun OnlineSubtitleDialog(player: PlayerManager, search: SubtitleSearchCo
 
 
 
+/** Compact in-player picker; playback and the player surface remain mounted. */
+@Composable
+private fun RadioQuickList(
+    stationId: String,
+    favorites: List<WebRadioStation>,
+    currentList: List<WebRadioStation>,
+    selectedTab: RadioQueueSource,
+    onTab: (RadioQueueSource) -> Unit,
+    inputBlocked: Boolean,
+    onPick: (WebRadioStation, List<WebRadioStation>, Int?) -> Unit,
+) {
+    val colors = LocalTheme.current.colors
+    val stations = remember(selectedTab, favorites, currentList) {
+        (if (selectedTab == RadioQueueSource.FAVORITES) favorites else currentList).distinctBy { it.id }
+    }
+    val listState = rememberLazyListState()
+    val stationFocus = remember { FocusRequester() }
+    val tabFocus = remember { FocusRequester() }
+    val targetIndex = stations.indexOfFirst { it.id == stationId }.coerceAtLeast(0)
+    LaunchedEffect(selectedTab, stations, inputBlocked) {
+        if (!inputBlocked) {
+            if (stations.isNotEmpty()) {
+                listState.scrollToItem(targetIndex)
+                androidx.compose.runtime.snapshotFlow {
+                    listState.layoutInfo.visibleItemsInfo.any { it.index == targetIndex }
+                }.first { it }
+            }
+            withFrameNanos { }
+            if (stations.isEmpty()) tabFocus.requestFocus() else stationFocus.requestFocus()
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
+        Column(Modifier.width(480.dp).heightIn(max = 430.dp).background(colors.panel, RoundedCornerShape(20.dp))
+            .border(1.dp, colors.outline, RoundedCornerShape(20.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.webradio_quick_list_title), color = colors.text, fontSize = 22.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                RadioQueueSource.entries.forEach { tab ->
+                    FocusBox(onClick = { onTab(tab) }, modifier =
+                        (if (tab == selectedTab) Modifier.focusRequester(tabFocus) else Modifier)) { focused ->
+                        Text(stringResource(if (tab == RadioQueueSource.FAVORITES) R.string.webradio_tab_favorites else R.string.webradio_tab_current),
+                            color = if (focused) colors.onFocus else colors.text, fontSize = 14.sp,
+                            modifier = Modifier.background(if (focused) colors.focus else colors.cell, RoundedCornerShape(10.dp))
+                                .border(1.dp, if (tab == selectedTab) colors.accent else colors.outline, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp))
+                    }
+                }
+            }
+            if (stations.isEmpty()) Text(stringResource(R.string.webradio_empty), color = colors.muted)
+            LazyColumn(state = listState, modifier = Modifier.weight(1f, fill = false),
+                contentPadding = PaddingValues(3.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(stations, key = { it.id }) { station ->
+                    FocusBox(onClick = { if (!inputBlocked) onPick(station, stations, null) }, modifier =
+                        (if (station.id == stations[targetIndex].id) Modifier.focusRequester(stationFocus) else Modifier)
+                            .onPreviewKeyEvent { event ->
+                                if (!inputBlocked && event.key in OK) {
+                                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0)
+                                        onPick(station, stations, event.nativeKeyEvent.keyCode)
+                                    true
+                                } else false
+                            }) { focused ->
+                        Row(Modifier.fillMaxWidth().background(if (focused) colors.focus else colors.cell, RoundedCornerShape(10.dp))
+                            .padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            WebRadioLogo(station.logoUrl, Modifier.size(36.dp))
+                            Text(station.name, color = if (focused) colors.onFocus else colors.text,
+                                fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            if (station.id == stationId) Text("\u266b", color = if (focused) colors.onFocus else colors.accent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** Purely visual: the player's existing key handling and OSD retain focus. */
 @Composable
 private fun RadioStageOverlay(
@@ -1151,6 +1311,9 @@ private fun RadioStageOverlay(
     icyTitle: String?,
     isPlaying: Boolean,
     logoUrl: String? = null,
+    queue: List<WebRadioStation> = emptyList(),
+    index: Int = -1,
+    showHint: Boolean = false,
 ) {
     val colors = LocalTheme.current.colors
     val liquidGlass = LocalTheme.current.id == ThemeId.LIQUID_GLASS
@@ -1160,16 +1323,16 @@ private fun RadioStageOverlay(
             Modifier.padding(32.dp).widthIn(max = 560.dp).fillMaxWidth()
                 .background(colors.cell, shape)
                 .then(if (liquidGlass) Modifier.glass(shape, smoked = true) else Modifier)
-                .border(1.dp, colors.outline, shape).padding(36.dp),
+                .border(1.dp, colors.outline, shape).padding(if (showHint) 24.dp else 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            verticalArrangement = Arrangement.spacedBy(if (showHint) 12.dp else 20.dp),
         ) {
             if (channel != null) ChannelLogo(channel, logoSource, Modifier.size(112.dp), fallback = {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("\u266b", color = colors.accent, fontSize = 52.sp)
                 }
             })
-            else WebRadioLogo(logoUrl, Modifier.size(112.dp))
+            else WebRadioLogo(logoUrl, Modifier.size(if (showHint) 84.dp else 112.dp))
             Text(name, color = colors.text, fontSize = 28.sp, maxLines = 2,
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Row(Modifier.height(32.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1190,6 +1353,18 @@ private fun RadioStageOverlay(
             }
             Text(icyTitle ?: stringResource(R.string.radio_live_fallback), color = colors.muted, fontSize = 18.sp, maxLines = 3,
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (queue.size > 1 && index in queue.indices) {
+                Text("${index + 1} / ${queue.size}", color = colors.muted, fontSize = 14.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("‹ ${queue[(index - 1 + queue.size) % queue.size].name}", modifier = Modifier.weight(1f),
+                        color = colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${queue[(index + 1) % queue.size].name} ›", modifier = Modifier.weight(1f),
+                        color = colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                }
+            }
+            if (showHint) Text(stringResource(R.string.webradio_stage_hint), color = colors.muted.copy(alpha = .7f),
+                fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

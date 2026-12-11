@@ -197,4 +197,8 @@
     <string name="webradio_load_error">Sender konnten nicht geladen werden. Bitte erneut versuchen.</string>
     <string name="webradio_retry">Erneut versuchen</string>
     <string name="radio_live_fallback">Live-Radio</string>
+    <string name="webradio_quick_list_title">Sender</string>
+    <string name="webradio_tab_favorites">Favoriten</string>
+    <string name="webradio_tab_current">Aktuelle Liste</string>
+    <string name="webradio_stage_hint">Hoch/Runter = Umschalten · OK = Senderliste</string>
 </resources>

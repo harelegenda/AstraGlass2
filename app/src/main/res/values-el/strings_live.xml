@@ -181,4 +181,8 @@
     <string name="webradio_load_error">Δεν ήταν δυνατή η φόρτωση των σταθμών. Δοκιμάστε ξανά.</string>
     <string name="webradio_retry">Δοκιμή ξανά</string>
     <string name="radio_live_fallback">Ζωντανό ραδιόφωνο</string>
+    <string name="webradio_quick_list_title">Σταθμοί</string>
+    <string name="webradio_tab_favorites">Αγαπημένα</string>
+    <string name="webradio_tab_current">Τρέχουσα λίστα</string>
+    <string name="webradio_stage_hint">Πάνω/Κάτω = Αλλαγή · OK = Λίστα σταθμών</string>
 </resources>

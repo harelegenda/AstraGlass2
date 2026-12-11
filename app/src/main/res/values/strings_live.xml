@@ -197,4 +197,8 @@
     <string name="webradio_load_error">Could not load stations. Please try again.</string>
     <string name="webradio_retry">Retry</string>
     <string name="radio_live_fallback">Live Radio</string>
+    <string name="webradio_quick_list_title">Stations</string>
+    <string name="webradio_tab_favorites">Favorites</string>
+    <string name="webradio_tab_current">Current list</string>
+    <string name="webradio_stage_hint">Up/Down = Switch · OK = Station list</string>
 </resources>

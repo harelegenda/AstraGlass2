@@ -44,7 +44,9 @@ import org.imdtv.iptvtv.ui.theme.glass
 
 private val webRadioJson = xtreamJson()
 
-private fun favoriteStations(settings: AppSettings): List<WebRadioStation> =
+enum class RadioQueueSource { FAVORITES, CURRENT }
+
+internal fun favoriteStations(settings: AppSettings): List<WebRadioStation> =
     runCatching { webRadioJson.decodeFromString<List<WebRadioStation>>(settings.favoriteWebRadiosJson) }
         .getOrDefault(emptyList()).distinctBy { it.id }
 
@@ -54,7 +56,7 @@ fun WebRadioOverlay(
     client: WebRadioClient,
     settings: AppSettings,
     updateSettings: ((AppSettings) -> AppSettings) -> Unit,
-    onPlay: (WebRadioStation) -> Unit,
+    onPlay: (station: WebRadioStation, queue: List<WebRadioStation>, currentList: List<WebRadioStation>, source: RadioQueueSource) -> Unit,
     onDismiss: () -> Unit,
     selectedCountry: String = prioritizedCountriesForLocale(LocalConfiguration.current.locales[0] ?: Locale.getDefault()).firstOrNull()?.first.orEmpty(),
     onSelectCountry: (String) -> Unit = {},
@@ -161,7 +163,7 @@ fun WebRadioOverlay(
                     }
                     items(favorites, key = { "favorite:${it.id}" }) { station ->
                         RadioStationTile(station, true, locale, press, { toggle(station) },
-                            Modifier.focusRequester(stationFocus.getOrPut(station.id) { FocusRequester() })) { onPlay(station) }
+                            Modifier.focusRequester(stationFocus.getOrPut(station.id) { FocusRequester() })) { onPlay(station, favorites, stations, RadioQueueSource.FAVORITES) }
                     }
                 }
                 item(key = "stations-heading", span = { GridItemSpan(maxLineSpan) }) {
@@ -176,7 +178,7 @@ fun WebRadioOverlay(
                 }
                 items(listedStations, key = { "station:${it.id}" }) { station ->
                     RadioStationTile(station, false, locale, press, { toggle(station) },
-                        Modifier.focusRequester(stationFocus.getOrPut(station.id) { FocusRequester() })) { onPlay(station) }
+                        Modifier.focusRequester(stationFocus.getOrPut(station.id) { FocusRequester() })) { onPlay(station, stations, stations, RadioQueueSource.CURRENT) }
                 }
             }
         }

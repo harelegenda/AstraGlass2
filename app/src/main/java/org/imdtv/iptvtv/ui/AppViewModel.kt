@@ -2,6 +2,7 @@ package org.imdtv.iptvtv.ui
 
 import org.imdtv.iptvtv.data.source.uiText
 import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.data.radio.WebRadioStation
 import android.app.Application
 import android.os.SystemClock
 import kotlinx.coroutines.Job
@@ -41,7 +42,10 @@ sealed interface Screen {
     data class Detail(val item: VodItem) : Screen
     /** [recordingId]: a recording is playing; its position is saved on Back. */
     data class Player(val title: String, val live: Boolean, val recordingId: Long? = null,
-                      val webRadioStation: org.imdtv.iptvtv.data.radio.WebRadioStation? = null) : Screen
+                      val webRadioStation: WebRadioStation? = null,
+                      val webRadioQueue: List<WebRadioStation> = emptyList(),
+                      val webRadioCurrentList: List<WebRadioStation> = emptyList(),
+                      val webRadioQueueSource: RadioQueueSource = RadioQueueSource.CURRENT) : Screen
     data object Recordings : Screen
     data object Sports : Screen
     data class SportsMatch(val game: org.imdtv.iptvtv.data.sports.Game) : Screen
@@ -236,7 +240,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openSettings(group: org.imdtv.iptvtv.ui.settings.SettingsGroup) = push(Screen.Settings(group))
 
     fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live))
-    fun playWebRadio(station: org.imdtv.iptvtv.data.radio.WebRadioStation) = push(Screen.Player(station.name, live = false, webRadioStation = station))
+    fun playWebRadio(station: WebRadioStation, queue: List<WebRadioStation>, currentList: List<WebRadioStation>, source: RadioQueueSource) =
+        push(Screen.Player(station.name, live = false, webRadioStation = station,
+            webRadioQueue = queue, webRadioCurrentList = currentList, webRadioQueueSource = source))
+
+    fun updateWebRadioPlayer(station: WebRadioStation, queue: List<WebRadioStation>, currentList: List<WebRadioStation>, source: RadioQueueSource) {
+        val current = stack.value
+        val top = current.lastOrNull() as? Screen.Player ?: return
+        if (top.webRadioStation == null) return
+        setStack(current.dropLast(1) + top.copy(title = station.name, webRadioStation = station,
+            webRadioQueue = queue, webRadioCurrentList = currentList, webRadioQueueSource = source))
+    }
 
     fun addToMulti(ch: ChannelEntity) {
         multiChannels.value = withMulti(multiChannels.value, ch)
