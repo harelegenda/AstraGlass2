@@ -7,6 +7,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.border
@@ -64,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -76,6 +81,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import android.view.ViewGroup
 import androidx.core.view.updateLayoutParams
@@ -675,7 +682,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         )
         if (webRadioStation != null || (live && playingUrl != null && lockedChannel == null && (currentChannelIsRadio || audioOnly))) {
             RadioStageOverlay(liveVm?.previewing ?: focused, webRadioStation?.name ?: name, logoSource, icyTitle, isPlaying, webRadioStation?.logoUrl,
-                queue = radioQueue, index = radioIndex, showHint = radioMode)
+                queue = radioQueue, index = radioIndex, showHint = radioMode, station = webRadioStation)
         }
         if (radioMode) {
             Box(Modifier.fillMaxSize().focusRequester(radioKeys)
@@ -1314,53 +1321,103 @@ private fun RadioStageOverlay(
     queue: List<WebRadioStation> = emptyList(),
     index: Int = -1,
     showHint: Boolean = false,
+    station: WebRadioStation? = null,
 ) {
     val colors = LocalTheme.current.colors
     val liquidGlass = LocalTheme.current.id == ThemeId.LIQUID_GLASS
     val shape = RoundedCornerShape(28.dp)
-    Box(Modifier.fillMaxSize().background(colors.panel), contentAlignment = Alignment.Center) {
+    val pulse = if (isPlaying) {
+        val transition = rememberInfiniteTransition(label = "radioStudio")
+        val breathing by transition.animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ), label = "radioBreathing",
+        )
+        breathing
+    } else 0f
+    Box(Modifier.fillMaxSize().background(colors.panel).background(
+        Brush.radialGradient(listOf(
+            colors.accent.copy(alpha = if (isPlaying) 0.16f else 0.06f), Color.Transparent,
+        )),
+    ), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.padding(32.dp).widthIn(max = 560.dp).fillMaxWidth()
+            Modifier.padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 560.dp).fillMaxWidth()
                 .background(colors.cell, shape)
                 .then(if (liquidGlass) Modifier.glass(shape, smoked = true) else Modifier)
-                .border(1.dp, colors.outline, shape).padding(if (showHint) 24.dp else 36.dp),
+                .border(1.dp, colors.outline, shape).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (showHint) 12.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (channel != null) ChannelLogo(channel, logoSource, Modifier.size(112.dp), fallback = {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("\u266b", color = colors.accent, fontSize = 52.sp)
-                }
-            })
-            else WebRadioLogo(logoUrl, Modifier.size(if (showHint) 84.dp else 112.dp))
-            Text(name, color = colors.text, fontSize = 28.sp, maxLines = 2,
+            Row(
+                Modifier.background(colors.panel.copy(alpha = 0.65f), RoundedCornerShape(50))
+                    .border(1.dp, colors.outline, RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(7.dp).background(if (isPlaying) colors.accent else colors.muted, CircleShape))
+                Text("ON AIR", color = colors.muted, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+            }
+            Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(132.dp).border(1.5.dp,
+                    colors.accent.copy(alpha = if (isPlaying) 0.10f + pulse * 0.12f else 0.08f), CircleShape))
+                Box(Modifier.size(112.dp).border(1.5.dp,
+                    colors.accent.copy(alpha = if (isPlaying) 0.18f + pulse * 0.20f else 0.12f), CircleShape))
+                if (channel != null) ChannelLogo(channel, logoSource, Modifier.size(88.dp), fallback = {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Text("\u266b", color = colors.accent, fontSize = 44.sp)
+                    }
+                })
+                else WebRadioLogo(logoUrl, Modifier.size(88.dp))
+            }
+            Text(name, color = colors.text, fontSize = 24.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Row(Modifier.height(32.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(4) { index ->
-                    val height = if (isPlaying) {
-                        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "radioBar$index")
-                        val animated by transition.animateFloat(
-                            initialValue = 7f + index * 2f, targetValue = 30f - index * 3f,
-                            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                                animation = tween(460 + index * 130),
-                                repeatMode = androidx.compose.animation.core.RepeatMode.Reverse,
-                            ), label = "radioBarHeight$index",
-                        )
-                        animated.dp
-                    } else 7.dp
-                    Box(Modifier.width(5.dp).height(height).background(colors.accent, RoundedCornerShape(3.dp)))
+            Row(Modifier.height(34.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                repeat(16) { bar ->
+                    val distance = minOf(bar, 15 - bar)
+                    val envelope = (distance + 1) / 8f
+                    val wave = (kotlin.math.sin(pulse * kotlin.math.PI * 2 + distance * 0.55).toFloat() + 1f) / 2f
+                    val height = if (isPlaying) (6f + 28f * envelope * (0.3f + 0.7f * wave)).dp else 6.dp
+                    Box(Modifier.width(4.dp).height(height).background(
+                        if (distance % 2 == 0) colors.accent else colors.accent.copy(alpha = 0.72f),
+                        RoundedCornerShape(3.dp),
+                    ))
                 }
             }
-            Text(icyTitle ?: stringResource(R.string.radio_live_fallback), color = colors.muted, fontSize = 18.sp, maxLines = 3,
+            Text(icyTitle ?: stringResource(R.string.radio_live_fallback), color = colors.text, fontSize = 17.sp, maxLines = 2,
+                modifier = Modifier.background(colors.panel.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                    .border(1.dp, colors.outline, RoundedCornerShape(14.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (station != null) {
+                val badges = listOfNotNull(
+                    station.countryName.ifBlank { station.countryCode }.trim().takeIf { it.isNotEmpty() },
+                    "${station.bitrate} kbps".takeIf { station.bitrate > 0 },
+                    station.tags.split(',').firstOrNull()?.trim()?.takeIf { it.isNotEmpty() },
+                )
+                if (badges.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    badges.forEach { badge ->
+                        Text(badge, color = colors.muted, fontSize = 11.sp, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                                .background(colors.panel.copy(alpha = 0.5f), RoundedCornerShape(50))
+                                .padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
+                }
+            }
             if (queue.size > 1 && index in queue.indices) {
-                Text("${index + 1} / ${queue.size}", color = colors.muted, fontSize = 14.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("‹ ${queue[(index - 1 + queue.size) % queue.size].name}", modifier = Modifier.weight(1f),
-                        color = colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("${queue[(index + 1) % queue.size].name} ›", modifier = Modifier.weight(1f),
-                        color = colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("${index + 1} / ${queue.size}", color = colors.muted, fontSize = 14.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text("‹ ${queue[(index - 1 + queue.size) % queue.size].name}", modifier = Modifier.weight(1f),
+                            color = colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${queue[(index + 1) % queue.size].name} ›", modifier = Modifier.weight(1f),
+                            color = colors.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    }
                 }
             }
             if (showHint) Text(stringResource(R.string.webradio_stage_hint), color = colors.muted.copy(alpha = .7f),
