@@ -75,6 +75,15 @@ class WebRadioClient(private val http: OkHttpClient, private val json: Json) {
     }
 }
 
+fun allWebRadioCountriesForLocale(locale: Locale): List<Pair<String, String>> {
+    val preferred = prioritizedCountriesForLocale(locale)
+    return preferred + (Locale.getISOCountries().toList() + "XK").distinct()
+        .filter { code -> preferred.none { it.first == code } }
+        .map { it to Locale("", it).getDisplayCountry(locale) }
+        .filter { it.second.isNotEmpty() }
+        .sortedBy { it.second }
+}
+
 fun prioritizedCountriesForLocale(locale: Locale): List<Pair<String, String>> {
     val country = locale.country.uppercase(Locale.ROOT).takeIf { it.length == 2 }
     val preferred = when (locale.language.lowercase(Locale.ROOT)) {

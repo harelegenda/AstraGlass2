@@ -1,0 +1,6 @@
+<resources>
+    <string name="set_a_page_radio_countries">Radio</string>
+    <string name="set_a_page_radio_countries_expl">Show or hide Webradio countries</string>
+    <string name="set_a_show_all_radio_countries">Show all Webradio countries</string>
+    <string name="set_a_hide_all_radio_countries">Hide all Webradio countries</string>
+</resources>

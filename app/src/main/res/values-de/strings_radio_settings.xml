@@ -1,0 +1,6 @@
+<resources>
+    <string name="set_a_page_radio_countries">Radio</string>
+    <string name="set_a_page_radio_countries_expl">Webradio-Länder ein- oder ausblenden</string>
+    <string name="set_a_show_all_radio_countries">Alle Webradio-Länder einblenden</string>
+    <string name="set_a_hide_all_radio_countries">Alle Webradio-Länder ausblenden</string>
+</resources>

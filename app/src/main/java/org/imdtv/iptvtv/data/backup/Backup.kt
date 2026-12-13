@@ -205,10 +205,12 @@ data class BSettings(
     val mergeChannels: Boolean = AppSettings().mergeChannels,
     val mergeAcross: Boolean = AppSettings().mergeAcross,
     val mergeBy: String = AppSettings().mergeBy.name,
+    val hiddenWebRadioCountries: Set<String> = emptySet(),
 ) {
     fun toAppSettings(lastLiveChannelId: Long?): AppSettings {
         val d = AppSettings()
         return AppSettings(
+            hiddenWebRadioCountries = hiddenWebRadioCountries,
             theme = themeIdOf(theme),
             themeColour = ThemeColour.entries.find { it.name == themeColour } ?: d.themeColour,
             autoplayOnScroll = autoplayOnScroll,
@@ -286,6 +288,7 @@ data class BSettings(
             keepAwake = s.keepAwake, smbServer = s.smbServer, smbShare = s.smbShare, smbFolder = s.smbFolder, smbUser = s.smbUser, playlistUpdateHours = s.playlistUpdateHours,
             sportsTab = s.sportsTab, sports = s.sports.toList(), sportsSport = s.sportsSport, sportsLeagues = s.sportsLeagues.toList(),
             sportsTeams = s.sportsTeams.toList(), sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
+            hiddenWebRadioCountries = s.hiddenWebRadioCountries,
         )
     }
 }

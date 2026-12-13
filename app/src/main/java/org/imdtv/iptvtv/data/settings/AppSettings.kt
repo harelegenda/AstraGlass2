@@ -173,6 +173,7 @@ enum class SeriesAutoNextMode { OFF, COUNTDOWN, AT_END }
 data class AppSettings(
     val pinnedAppPackages: List<String> = emptyList(),
     val favoriteWebRadiosJson: String = "",
+    val hiddenWebRadioCountries: Set<String> = emptySet(),
     val theme: ThemeId = ThemeId.ASTRA_CINEMA,
     val autoplayOnScroll: Boolean = false,
     val audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE,

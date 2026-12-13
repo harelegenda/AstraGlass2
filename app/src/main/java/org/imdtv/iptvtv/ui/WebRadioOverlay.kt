@@ -68,16 +68,19 @@ fun WebRadioOverlay(
     val colors = LocalTheme.current.colors
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
-    val countries = remember(locale) {
-        val preferred = prioritizedCountriesForLocale(locale)
-        preferred + (Locale.getISOCountries().toList() + "XK").distinct()
-            .filter { code -> preferred.none { it.first == code } }
-            .map { it to Locale("", it).getDisplayCountry(locale) }.sortedBy { it.second }
+    val visibleCountries = remember(locale, settings.hiddenWebRadioCountries) {
+        allWebRadioCountriesForLocale(locale).filterNot { it.first.uppercase() in settings.hiddenWebRadioCountries }
     }
+    val preferredCodes = remember(locale) { prioritizedCountriesForLocale(locale).map { it.first }.toSet() }
     // Local fallbacks keep callers without state callbacks interactive.
     var country by remember(selectedCountry) { mutableStateOf(selectedCountry.takeIf { it.isNotEmpty() }) }
     var query by remember(searchQuery) { mutableStateOf(searchQuery) }
     val selectCountry: (String) -> Unit = { country = it.takeIf { code -> code.isNotEmpty() }; onSelectCountry(it) }
+    LaunchedEffect(country, visibleCountries) {
+        if (!country.isNullOrEmpty() && visibleCountries.none { it.first == country }) {
+            selectCountry(visibleCountries.firstOrNull()?.first.orEmpty())
+        }
+    }
     val changeQuery: (String) -> Unit = { query = it; onSearchQueryChange(it) }
     var stations by remember { mutableStateOf(emptyList<WebRadioStation>()) }
     var loading by remember { mutableStateOf(true) }
@@ -142,12 +145,11 @@ fun WebRadioOverlay(
                 RadioChip(stringResource(R.string.apps_close), false, Modifier.focusRequester(closeFocus), onDismiss)
             }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(3.dp)) {
-                val preferredCount = prioritizedCountriesForLocale(locale).size
-                items(countries.take(preferredCount), key = { it.first }) { (code, name) ->
+                items(visibleCountries.filter { it.first in preferredCodes }, key = { it.first }) { (code, name) ->
                     RadioChip(name, country == code) { selectCountry(code) }
                 }
                 item(key = "global") { RadioChip(stringResource(R.string.webradio_top_global), country == null) { selectCountry("") } }
-                items(countries.drop(preferredCount), key = { it.first }) { (code, name) ->
+                items(visibleCountries.filterNot { it.first in preferredCodes }, key = { it.first }) { (code, name) ->
                     RadioChip(name, country == code) { selectCountry(code) }
                 }
             }
@@ -167,7 +169,7 @@ fun WebRadioOverlay(
                     }
                 }
                 item(key = "stations-heading", span = { GridItemSpan(maxLineSpan) }) {
-                    Text(if (country == null) stringResource(R.string.webradio_top_global) else countries.firstOrNull { it.first == country }?.second.orEmpty(),
+                    Text(if (country == null) stringResource(R.string.webradio_top_global) else visibleCountries.firstOrNull { it.first == country }?.second.orEmpty(),
                         color = colors.text, fontSize = 20.sp)
                 }
                 if (loading || error != null || stations.isEmpty()) item(key = "status", span = { GridItemSpan(maxLineSpan) }) {

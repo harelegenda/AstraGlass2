@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -23,6 +24,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val theme = stringPreferencesKey("theme")
     private val pinnedAppPackages = stringPreferencesKey("pinned_app_packages")
     private val favoriteWebRadios = stringPreferencesKey("favorite_web_radios")
+    private val hiddenWebRadioCountriesKey = stringSetPreferencesKey("hidden_web_radio_countries")
     private val themeColour = stringPreferencesKey("theme_colour")
     private val autoplay = booleanPreferencesKey("autoplay_on_scroll")
     private val decoder = stringPreferencesKey("audio_decoder")
@@ -191,6 +193,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         val d = AppSettings()
         return AppSettings(
             favoriteWebRadiosJson = this[favoriteWebRadios].orEmpty(),
+            hiddenWebRadioCountries = this[hiddenWebRadioCountriesKey]?.map { it.trim().uppercase() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet(),
             pinnedAppPackages = this[pinnedAppPackages]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(),
             theme = themeIdOf(this[theme]),
             themeColour = ThemeColour.entries.find { it.name == this[themeColour] } ?: d.themeColour,
@@ -304,6 +307,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private fun MutablePreferences.write(s: AppSettings) {
         this[pinnedAppPackages] = s.pinnedAppPackages.joinToString("\n")
         this[favoriteWebRadios] = s.favoriteWebRadiosJson
+        this[hiddenWebRadioCountriesKey] = s.hiddenWebRadioCountries
         this[theme] = s.theme.name
         this[themeColour] = s.themeColour.name
         this[autoplay] = s.autoplayOnScroll

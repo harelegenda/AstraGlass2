@@ -72,6 +72,9 @@ import org.imdtv.iptvtv.data.db.CategoryEntity
 import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.ui.TextPrompt
 import org.imdtv.iptvtv.ui.ContextMenu
+import androidx.compose.ui.platform.LocalConfiguration
+import java.util.Locale
+import org.imdtv.iptvtv.data.radio.allWebRadioCountriesForLocale
 
 /** Pages of Channels & categories; a page with a parent opens from (and Back returns to) that page.
  *  [title]/[explanation] are English-only compatibility copies for SettingsScreen.kt: use [titleRes]/[explanationRes]. */
@@ -83,6 +86,7 @@ enum class ChannelPage(@StringRes val titleRes: Int, @StringRes val explanationR
     YOUR_CATEGORIES(R.string.set_a_page_your_categories, R.string.set_a_page_your_categories_expl, "Your categories", "Create, rename and delete your own categories", parent = CATEGORIES),
     CATEGORY_NAME_CLEANUP(R.string.set_a_page_category_cleanup, R.string.set_a_page_category_cleanup_expl, "Category name clean-up", "Remove or rename prefixes and suffixes in category names", parent = CATEGORIES),
     PROVIDER_CATEGORIES(R.string.set_a_page_provider_categories, R.string.set_a_page_provider_categories_expl, "Manage provider categories", "Show, hide and reorder the playlist's categories", parent = CATEGORIES),
+    RADIO_COUNTRIES(R.string.set_a_page_radio_countries, R.string.set_a_page_radio_countries_expl, "Radio", "Show or hide Webradio countries", parent = CATEGORIES),
     LIVE_CATEGORIES(R.string.set_a_page_live_categories, R.string.set_a_page_live_categories_expl, "Live", "Live TV categories", parent = PROVIDER_CATEGORIES),
     MOVIE_CATEGORIES(R.string.set_a_page_movie_categories, R.string.set_a_page_movie_categories_expl, "Movies", "Movie categories", parent = PROVIDER_CATEGORIES),
     SERIES_CATEGORIES(R.string.set_a_page_series_categories, R.string.set_a_page_series_categories_expl, "Series", "Series categories", parent = PROVIDER_CATEGORIES),
@@ -160,7 +164,7 @@ fun ChannelPageView(
             ChannelPage.CHANNEL_LOGOS -> { BackHandler(onBack = onClose); ChannelLogosPage(vm, first) }
             ChannelPage.CATEGORIES -> {
                 BackHandler(onBack = onClose)
-                PageRows(listOf(ChannelPage.LANGUAGES, ChannelPage.YOUR_CATEGORIES, ChannelPage.PROVIDER_CATEGORIES, ChannelPage.CATEGORY_NAME_CLEANUP), vm, first, openers, onOpen)
+                PageRows(listOf(ChannelPage.LANGUAGES, ChannelPage.YOUR_CATEGORIES, ChannelPage.PROVIDER_CATEGORIES, ChannelPage.RADIO_COUNTRIES, ChannelPage.CATEGORY_NAME_CLEANUP), vm, first, openers, onOpen)
                 val s by vm.settings.collectAsState()
                 SwitchRow(stringResource(R.string.set_a_recently_watched), stringResource(R.string.set_a_recently_watched_expl), s.showRecent) { on -> vm.update { it.copy(showRecent = on) } }
                 SwitchRow(stringResource(R.string.set_a_rail_hold_jump), stringResource(R.string.set_a_rail_hold_jump_expl), s.railHoldJump) { on -> vm.update { it.copy(railHoldJump = on) } }
@@ -169,6 +173,7 @@ fun ChannelPageView(
             ChannelPage.LIVE_CATEGORIES -> CategoryListPage(vm, Kind.LIVE, first, onClose)
             ChannelPage.MOVIE_CATEGORIES -> CategoryListPage(vm, Kind.MOVIE, first, onClose)
             ChannelPage.SERIES_CATEGORIES -> CategoryListPage(vm, Kind.SERIES, first, onClose)
+            ChannelPage.RADIO_COUNTRIES -> RadioCountriesPage(vm, first, onClose)
             ChannelPage.LANGUAGES -> { BackHandler(onBack = onClose); LanguagesPage(vm, first) }
             ChannelPage.CHANNEL_NAME_CLEANUP -> { BackHandler(onBack = onClose); NameCleanupPage(vm, first, category = false) }
             ChannelPage.CATEGORY_NAME_CLEANUP -> { BackHandler(onBack = onClose); NameCleanupPage(vm, first, category = true) }
@@ -210,6 +215,36 @@ internal fun PageRows(pages: List<ChannelPage>, vm: SettingsViewModel, first: Fo
         val m = Modifier.focusRequester(openers.getValue(p))
         SettingRow(stringResource(p.titleRes), stringResource(p.explanationRes), if (p == ChannelPage.YOUR_CATEGORIES) "${groups.size} ›" else "›",
             if (i == 0) m.focusRequester(first) else m) { onOpen(p) }
+    }
+}
+
+@Composable
+private fun RadioCountriesPage(vm: SettingsViewModel, first: FocusRequester, onClose: () -> Unit) {
+    val settings by vm.settings.collectAsState()
+    val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
+    val allCountries = remember(locale) { allWebRadioCountriesForLocale(locale) }
+    BackHandler(onBack = onClose)
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+            SettingRow(stringResource(R.string.set_a_show_all), stringResource(R.string.set_a_show_all_radio_countries), null, Modifier.focusRequester(first)) {
+                vm.update { it.copy(hiddenWebRadioCountries = emptySet()) }
+            }
+        }
+        item {
+            SettingRow(stringResource(R.string.set_a_hide_all), stringResource(R.string.set_a_hide_all_radio_countries), null) {
+                vm.update { it.copy(hiddenWebRadioCountries = allCountries.map { country -> country.first.uppercase() }.toSet()) }
+            }
+        }
+        items(allCountries, key = { it.first }) { (code, countryName) ->
+            val normalizedCode = code.uppercase()
+            val isVisible = normalizedCode !in settings.hiddenWebRadioCountries
+            SettingRow(title = countryName, explanation = code, value = null, toggle = isVisible) {
+                vm.update {
+                    it.copy(hiddenWebRadioCountries = if (normalizedCode in it.hiddenWebRadioCountries)
+                        it.hiddenWebRadioCountries - normalizedCode else it.hiddenWebRadioCountries + normalizedCode)
+                }
+            }
+        }
     }
 }
 
