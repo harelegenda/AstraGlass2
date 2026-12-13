@@ -381,9 +381,11 @@ class RecordingRepository(
     fun requestSetWatched(id: Long, watched: Boolean) = scope.launch { setWatched(id, watched) }
 
     suspend fun refreshCatalog(stores: List<RecordingStore>) {
-        retryPendingCleanup(stores)
+        // Finish cleanup before scanning so it cannot delete a newly restored recording.
+        retryPendingCleanup(stores).join()
         val seen = HashSet<String>()
         stores.forEach { store ->
+            val scanStarted = now()
             val files = try { store.listRecordings() } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 android.util.Log.w(TAG, "couldn't scan ${store.kind.label()} recordings: $e")
@@ -397,8 +399,14 @@ class RecordingRepository(
             for (file in files) {
                 if (!seen.add(file.location)) continue
                 db.withTransaction {
-                    // Check at adoption, serialized with markDeletedAndRemove, never just a scan snapshot.
-                    if (dao.deletedAtLocation(file.location) != null) return@withTransaction
+                    // Only restore an SMB file after failed cleanup, never a stale scan racing a new deletion.
+                    val deleted = dao.deletedAtLocation(file.location)
+                    if (deleted != null) {
+                        if (store.kind != RecStorage.SMB || deleted.cleaned || deleted.deletedAt >= scanStarted)
+                            return@withTransaction
+                        db.openHelper.writableDatabase.execSQL(
+                            "DELETE FROM deleted_recording WHERE location = ?", arrayOf<Any>(file.location))
+                    }
                     val old = dao.atLocation(file.location)
                     val sidecar = sidecars[file.location]
                     val base = old ?: file.toBaseRecording(store.kind)

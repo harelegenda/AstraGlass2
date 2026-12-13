@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.recording
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
@@ -10,6 +14,7 @@ import com.hierynomus.mssmb2.SMB2CreateDisposition
 import com.hierynomus.mssmb2.SMB2CreateOptions
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.smbj.SMBClient
+import com.hierynomus.smbj.SmbConfig
 import com.hierynomus.smbj.auth.AuthenticationContext
 import com.hierynomus.smbj.share.DiskShare
 import com.hierynomus.smbj.share.File as SmbFile
@@ -17,8 +22,90 @@ import java.io.Closeable
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.net.ConnectException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import android.net.Uri
+
+internal object SmbNetworkBinder {
+    @Volatile private var connectivityManager: ConnectivityManager? = null
+
+    fun init(context: Context) {
+        connectivityManager = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+    }
+
+    fun isPrivateHomeHost(host: String): Boolean {
+        if (host.endsWith(".local", ignoreCase = true) || host.endsWith(".fritz.box", ignoreCase = true)) return true
+        val parts = host.split('.')
+        if (parts.size != 4) return false
+        val octets = parts.map { part ->
+            if (part.isEmpty() || part.any { it !in '0'..'9' }) return false
+            part.toIntOrNull()?.takeIf { it in 0..255 } ?: return false
+        }
+        return octets[0] == 10 || (octets[0] == 192 && octets[1] == 168) ||
+            (octets[0] == 172 && octets[1] in 16..31)
+    }
+
+    fun resolveLocalNetwork(host: String): Network? {
+        if (!isPrivateHomeHost(host)) return null
+        val cm = connectivityManager ?: return null
+        return runCatching {
+            cm.allNetworks.mapNotNull { network ->
+                val capabilities = cm.getNetworkCapabilities(network) ?: return@mapNotNull null
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
+                when {
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> network to 0
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> network to 1
+                    else -> null
+                }
+            }.minByOrNull { it.second }?.first
+        }.getOrNull()
+    }
+}
+
+private class LocalNetworkSocketFactory(
+    private val network: Network,
+    private val connectTimeoutMs: Int = 15_000
+) : javax.net.SocketFactory() {
+    override fun createSocket(): Socket {
+        val socket = Socket()
+        try {
+            network.bindSocket(socket)
+            return socket
+        } catch (e: IOException) {
+            runCatching { socket.close() }
+            throw IOException("SMB-Socket konnte nicht an LAN/WLAN gebunden werden. Ein aktives VPN blockiert möglicherweise den lokalen LAN-Zugriff.", e)
+        }
+    }
+
+    private fun connect(port: Int, localAddress: InetAddress?, localPort: Int?, address: () -> InetAddress): Socket {
+        val socket = createSocket()
+        try {
+            if (localPort != null) socket.bind(InetSocketAddress(localAddress, localPort))
+            socket.connect(InetSocketAddress(address(), port), connectTimeoutMs)
+            return socket
+        } catch (e: Exception) {
+            runCatching { socket.close() }
+            throw e
+        }
+    }
+
+    override fun createSocket(host: String, port: Int): Socket =
+        connect(port, null, null) { network.getByName(host) }
+
+    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+        connect(port, localHost, localPort) { network.getByName(host) }
+
+    override fun createSocket(host: InetAddress, port: Int): Socket =
+        connect(port, null, null) { host }
+
+    override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+        connect(port, localAddress, localPort) { address }
+}
 
 /** Settings › Recording › Network share. [folder] is inside the share ("" = its top). */
 data class SmbSettings(val server: String, val share: String, val folder: String, val user: String, val password: String) {
@@ -26,6 +113,29 @@ data class SmbSettings(val server: String, val share: String, val folder: String
 }
 
 fun smbLocation(server: String, share: String, path: String) = "smb://$server/$share/$path"
+
+internal data class ParsedSmbHost(val host: String, val port: Int?)
+
+internal fun parseSmbHost(rawServer: String, rawShare: String = ""): Pair<ParsedSmbHost, String> {
+    val server = rawServer.trim().replace(Regex("^smb:", RegexOption.IGNORE_CASE), "")
+        .replace('\\', '/').trim('/').split('/').map { it.trim() }
+    val authority = server.first()
+    val share = rawShare.trim().trim('/', '\\').trim().ifEmpty { server.getOrNull(1).orEmpty() }
+    // Brackets distinguish an IPv6 literal from the optional port separator.
+    val bracketed = authority.startsWith("[")
+    val host = if (bracketed) authority.substringAfter('[').substringBefore(']')
+        else if (authority.count { it == ':' } == 1) authority.substringBefore(':').trim() else authority
+    val portText = if (bracketed) {
+        require(']' in authority) { "Ungültige SMB-Serveradresse" }
+        authority.substringAfter(']').also { require(it.isEmpty() || it.startsWith(':')) { "Ungültige SMB-Serveradresse" } }
+            .takeIf { it.isNotEmpty() }?.removePrefix(":")
+    } else if (authority.count { it == ':' } == 1) authority.substringAfter(':') else null
+    val port = portText?.let {
+        it.trim().toIntOrNull()?.takeIf { value -> value in 1..65535 }
+            ?: throw IllegalArgumentException("Ungültiger SMB-Port (1–65535 erwartet)")
+    }
+    return ParsedSmbHost(host, port) to share
+}
 
 /** (server, share, path inside the share) of an smb:// location; null if it isn't one. */
 fun parseSmbLocation(location: String): Triple<String, String, String>? {
@@ -40,22 +150,68 @@ internal class Connected(val share: DiskShare, private val closers: List<AutoClo
     override fun close() = closers.asReversed().forEach { runCatching { it.close() } }
 }
 
+private fun buildSmbClient(multiProtocol: Boolean, network: Network?): SMBClient =
+    SMBClient(
+        SmbConfig.builder()
+            .withMultiProtocolNegotiate(multiProtocol)
+            .withTimeout(30, TimeUnit.SECONDS)
+            .withSoTimeout(60, TimeUnit.SECONDS)
+            .withSocketFactory(if (network != null) LocalNetworkSocketFactory(network, 15_000)
+                else com.hierynomus.protocol.commons.socket.ProxySocketFactory(15_000))
+            .build()
+    )
+
 /** Also used by the share as a playlist (data/source/SmbSource.kt). */
 internal fun connectShare(s: SmbSettings, server: String = s.server, shareName: String = s.share): Connected {
-    val client = SMBClient(com.hierynomus.smbj.SmbConfig.builder().withTimeout(30, TimeUnit.SECONDS).withSoTimeout(60, TimeUnit.SECONDS).build())
+    val (parsed, cleanShare) = parseSmbHost(server, shareName)
+    val (cleanHost, port) = parsed
+    require(cleanHost.isNotBlank()) { "SMB-Server fehlt" }
+    require(cleanShare.isNotBlank()) { "SMB-Freigabe (Share) fehlt" }
+    val localNetwork = SmbNetworkBinder.resolveLocalNetwork(cleanHost)
+    var client = buildSmbClient(multiProtocol = false, network = localNetwork)
     try {
-        val conn = client.connect(server)
         val auth = if (s.user.isBlank()) AuthenticationContext.guest() else {
             // "DOMAIN\user" logins are common on Windows shares.
             val (domain, user) = if ('\\' in s.user) s.user.substringBefore('\\') to s.user.substringAfter('\\') else "" to s.user
             AuthenticationContext(user, s.password.toCharArray(), domain)
         }
-        val session = conn.authenticate(auth)
-        val share = session.connectShare(shareName) as? DiskShare ?: throw IOException("$shareName is not a folder share")
+        fun connectAndAuthenticate(): Pair<com.hierynomus.smbj.connection.Connection, com.hierynomus.smbj.session.Session> {
+            val conn = if (port != null) client.connect(cleanHost, port) else client.connect(cleanHost)
+            return conn to conn.authenticate(auth)
+        }
+        val (conn, session) = try {
+            connectAndAuthenticate()
+        } catch (e: Exception) {
+            val causes = generateSequence<Throwable>(e) { it.cause }.take(16).toList()
+            val authFailure = causes.filterIsInstance<com.hierynomus.mssmb2.SMBApiException>()
+                .any { it.statusCode == 0xC000006DL || it.statusCode == 0xC0000022L }
+            val canRetry = causes.any {
+                it is com.hierynomus.protocol.transport.TransportException || it is com.hierynomus.mssmb2.SMBApiException
+            }
+            if (causes.any { it is kotlinx.coroutines.CancellationException } || authFailure || !canRetry) throw e
+            runCatching { client.close() }
+            client = buildSmbClient(multiProtocol = true, network = localNetwork)
+            connectAndAuthenticate()
+        }
+        val share = session.connectShare(cleanShare) as? DiskShare ?: throw IOException("Freigabe '$cleanShare' ist keine Dateifreigabe")
         return Connected(share, listOf(client, conn, session, share))
     } catch (e: Exception) {
-        client.close()
-        throw e
+        runCatching { client.close() }
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        val causes = generateSequence<Throwable>(e) { it.cause }.take(16).toList()
+        val statuses = causes.filterIsInstance<com.hierynomus.mssmb2.SMBApiException>().map { it.statusCode }
+        val message = when {
+            causes.any { it is UnknownHostException } -> "Server '$cleanHost' nicht gefunden"
+            causes.any { it is ConnectException } ->
+                "Verbindung zu $cleanHost:${port ?: 445} abgelehnt"
+            causes.any { it is SocketTimeoutException } ->
+                "Server $cleanHost:${port ?: 445} nicht erreichbar (Zeitüberschreitung)"
+            statuses.any { it == 0xC000006DL || it == 0xC0000022L } ->
+                "Anmeldung fehlgeschlagen (Benutzername/Passwort prüfen)"
+            0xC00000CCL in statuses -> "Freigabe (Share) '$cleanShare' nicht gefunden"
+            else -> null
+        }
+        throw if (message != null) IOException(message, e) else e
     }
 }
 

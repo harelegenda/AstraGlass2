@@ -39,6 +39,9 @@ import java.util.concurrent.TimeUnit
 /** Manual dependency wiring. */
 class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
+    init {
+        org.imdtv.iptvtv.recording.SmbNetworkBinder.init(appContext)
+    }
     val localPlaylists by lazy { org.imdtv.iptvtv.data.source.LocalPlaylistStore(appContext) }
     val db: AppDatabase by lazy { AppDatabase.create(appContext) }
     val http: OkHttpClient by lazy {
@@ -394,8 +397,12 @@ class AppContainer(context: Context) {
         }
     }
 
-    fun smbSettings(s: org.imdtv.iptvtv.data.settings.AppSettings) =
-        org.imdtv.iptvtv.recording.SmbSettings(s.smbServer.trim(), s.smbShare.trim(), s.smbFolder.trim(), s.smbUser.trim(), s.smbPassword)
+    fun smbSettings(s: org.imdtv.iptvtv.data.settings.AppSettings): org.imdtv.iptvtv.recording.SmbSettings {
+        val (host, share) = org.imdtv.iptvtv.recording.parseSmbHost(s.smbServer, s.smbShare)
+        val server = if (':' in host.host) "[${host.host}]" else host.host
+        return org.imdtv.iptvtv.recording.SmbSettings(
+            server + (host.port?.let { ":$it" } ?: ""), share, s.smbFolder.trim(), s.smbUser.trim(), s.smbPassword)
+    }
 }
 
 /** API 25: verify the medium and nearest existing parent before accepting an absent file. */

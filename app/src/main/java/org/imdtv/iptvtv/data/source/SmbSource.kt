@@ -17,7 +17,8 @@ import org.imdtv.iptvtv.recording.connectShare
 
 /** (server, share, folder inside it) from "\\nas\Media\Films", "nas/Media", "smb://nas/Media/Films/"; null without a share. */
 fun parseShareAddress(typed: String): Triple<String, String, String>? {
-    val parts = typed.trim().removePrefix("smb:").replace('\\', '/').trim('/').split('/').filter { it.isNotBlank() }
+    val parts = typed.trim().replace(Regex("^smb:", RegexOption.IGNORE_CASE), "")
+        .replace('\\', '/').trim('/').split('/').map { it.trim() }.filter { it.isNotBlank() }
     if (parts.size < 2) return null
     return Triple(parts[0], parts[1], parts.drop(2).joinToString("/"))
 }
