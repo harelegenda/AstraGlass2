@@ -9,7 +9,7 @@
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in v1.0.0](#new-in-v100) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Full v1.0.0 feature set](#full-v100-feature-set) · [New in v1.0.0](#new-in-v100-since-v0910) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,98 +17,60 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-## New in v1.0.0
+## New in v1.0.0 (since v0.9.10)
 
-- **DVR & Recordings (Local & SMB2/3):** Schedule recordings or record immediately to local storage or over your home network to a NAS / FRITZ!Box (`SMB2/3`), including local LAN socket binding.
-- **Web Radio Country Management:** Control visible web radio countries under **Settings → Categories → Radio**, together (**Show all** / **Hide all**) or individually.
-- **Backup & Restore:** Full backup and restore, including category and web radio country filters.
+- **Web radio browser & player:** Browse stations with country priority based on the device language and region. The player adds Ambient Glow, an **ON AIR** indicator, a 16-bar visualizer and station metadata, with direct station zapping and quick selection from **Favorites** or the **Current list**. Under **Settings → Categories → Radio**, show or hide all countries together or choose them individually. Xtream and M3U radio detection and Xtream response handling have also been improved.
+- **TV app launcher:** Open installed TV apps directly, pin favorites and launch the app browser through a freely assignable D-pad action.
+- **New Live TV channel list:** A fullscreen, two-column channel-list overlay automatically adapts to the active theme.
+- **Player & VOD polish:** Redesigned OSD buttons, series HUD and VOD settings menu, cleaner display titles and smooth marquee scrolling for long titles.
+- **SportsHub expansion:** Additional Balkan and FIBA basketball competitions, FibaLiveStats enrichment and a new basketball data feed; see the basketball row below for the full competition list.
+- **Localization (14 languages):** The app launcher, web radio and VOD settings are fully translated into all 14 UI languages, including Bosnian.
+- **SMB/NAS & PVR:** SMB2/3 connections to private home-network addresses, such as a FRITZ!Box or NAS, are now explicitly bound to the local LAN/Wi-Fi network. Live TV, timeshift and PVR use the shared stream connection described in the full feature set below.
 
-- **Smoother Live-TV Playback & Reconnect Recovery:** Added TS overlap deduplication on stream reconnects to prevent brief backward jumps, isolated timeshift write backpressure from live playback, and increased the live startup buffer reserve.
-- **Improved HTTP 401 & User-Agent Fallback:** Extended automatic player user-agent rotation (including `Lavf` and `ExoPlayer` profiles) to `SharedTsIngest` and `HTTP 401` responses.
-- **Faster Timeshift D-Pad Control:** Focused "Back to Live" by default when opening the timeshift overlay with full circular D-Pad navigation.
-- **QR-Code Smartphone Entry for TMDB API Key:** Enter your TMDB API key or bearer token quickly via smartphone QR scan in Settings → Movies & Series.
-- **Polished Launcher Icons:** Added a deep AstraFlow night-blue background across adaptive and legacy launcher icons so Fire TV tiles look crisp without gray framing.
+## Full v1.0.0 feature set
 
-- **Instant TMDB Movie Collections & Smarter Recommendations:** Movie collections now load in parallel with provider details and appear within seconds using progressive local playlist matching, paired with language-prioritized matching and flicker-free local similarity scoring.
-- **Smooth Live-TV Guide D-Pad Navigation:** Fixed D-Pad left navigation from the filter bar (`All / Catch up / Search`) back through the channel list and category rail (including Favorites).
-- **Built-in Sleep Timer (Live TV & VOD):** In-memory sleep timer (`15 / 30 / 45 / 60 / 90 min` or *End of current program* in Live TV) that stays active across channel switches, returns TV devices cleanly to the home screen upon expiration for automatic system standby, and never interrupts background PVR recordings.
-- **Direct On-Screen TV EPG Reminders & Lead Time:** Non-blocking TV reminder banner at program start with instant multi-playlist channel switching and configurable lead time (`0 / 2 / 5 / 10 min`) under Settings → EPG.
-- **Multi-Playlist EPG Search in Guide:** Search currently airing and upcoming programs across all enabled live playlists directly from the guide action row.
+The following sections cover the complete feature set, including features introduced before v1.0.0.
 
-- **Auto Frame Rate Matching (AFR):** Optional automatic display refresh-rate matching in Playback settings (*Off*, *Movies, Series & Recordings*, *All*) with 2-second stability delay during fast zapping.
-- **Live OSD Recent Channels Strip & VOD My List:** Dedicated *Recent* quick-switcher pill in the Live TV OSD (up to 8 recent channels) and a separate *My List* watchlist row for movies and series.
-- **EPG Series Recording (Auto-Timers):** Schedule automatic recurring recordings directly from the TV Guide or Search with episode deduplication and a *Series Timers* manager under Recordings.
-- **Long-Press OK VOD Category Reordering:** Reorder Movies and Series categories directly via long-press `OK` across all UI themes without opening Settings.
+### Web radio and TV app launcher
 
-- **SportsHub** finds channels carrying a match across multiple playlists.
-- **M3U file import** lets you pick a file in the TV file browser or scan the TV’s QR code and upload a playlist from your phone.
-- **Live TV guide** pins global favourites, recently watched channels and custom categories above the playlists. Playlists appear in A–Z order and can be expanded or collapsed individually.
-- **Stream playback** resolves `.php` redirects before opening the stream and uses a four-stage User-Agent fallback for provider compatibility.
-- **Playlist storage** supports immediate playlist deletion. AstraFlow cleans up associated data and periodically compacts the database to reclaim space.
-- **Recording playback** shows the duration and lets you seek to a point in the recording.
-
-- **Faster channel zapping & refined OSD/VOD overlays:** reduced live start buffer (750 ms) with native frame hold and 7.5s delayed timeshift attach across both full-screen and TV Guide mini-preview, compact uniform 96×32 dp OSD action pills, end-of-episode VOD next-episode countdown, and persistent manual EPG picker.
-- **External player & Stremio add-on URLs:** launch movies, series, or live channels in an external video app (returning cleanly to live playback if canceled), add Stremio add-ons directly via manifest URL without an account, and improved SportsHub ESPN VPN compatibility.
-
-- **Multi-Watch (Grid & Picture-in-Picture):** watch up to 4 live channels simultaneously in a 2×2 grid or Picture-in-Picture layout, swap the main stream without restarting playback, keep audio focused exclusively on the active tile, and launch directly from the Live TV OSD **Multiview** pill, channel menu, or D-pad key mapping.
-- **Xtream account status & global EPG time offset:** view subscription status, expiration date, and active/max connections directly in Xtream playlist settings, plus configure a single global EPG time offset (-12h to +12h) across all guides at once.
-
-- **SportsHub live match switching:** live-sport badges appear on channels and matching TV Guide programme cells. The Live TV OSD's **Live matches now** switcher shows the score and match minute/status and switches to the selected channel in one click.
-- **Improved Live TV OSD and EPG reading:** a compact, two-row glass-pill action bar focuses directly on **Start from beginning** for catch-up channels. The channel/programme info card has a high-contrast, theme-adapted background. The 15-second `INFO_READ_OSD` mode shows the full, scrollable EPG description and can be assigned to D-pad Right or another D-pad button.
-- **Clearer Guide navigation and catch-up listings:** Left in the channel column always opens the category rail, separately from navigation along the EPG timeline. The channel context menu lists catch-up programmes chronologically with date, 24-hour time and title.
-- **Series artwork fallbacks:** asynchronous TMDB/TVmaze lookups fill missing or invalid series posters and episode stills, with poster results persisted in Room. Title normalization handles common abbreviations, prefixes and special characters more reliably.
-
-- **Catch-up & restart controls:** filter channels by category or **All / Catch-up (N)**, spot highlighted catch-up and replay badges on channels and past EPG programmes, and use **Start from beginning** in the Live TV OSD.
-- **PVR comfort manager:** automatic `.json` sidecar metadata for local, USB and SMB/NAS recordings, matched against the catalog; D-pad sorting by newest, alphabetically or channel; recording details with EPG descriptions; and automatic resume with watched status.
-- **Expanded backup & restore:** Google Drive is a fourth backup destination, using a privacy-friendly OAuth 2.0 Device Flow with phone QR-code login and only the `drive.file` scope. Optionally back up Plex, Jellyfin, Emby, Stremio and SMB configurations—never credentials or tokens.
-- **VOD next-episode overlay:** focus moves to the overlay as soon as it appears, with one-click controls: `OK` or D-pad Right to start, D-pad Down or Back to close.
-
-- **Single-connection Live TV, Timeshift & PVR:** live playback, timeshift and recording share a single stream connection, enabling simultaneous timeshift and recording on single-connection playlists.
-- **Disk-spooled PVR & Timeshift:** local disk spools with backpressure prevent buffer overflows on SMB/NAS shares, complemented by MPEG-TS stream re-syncing, detailed recording diagnostics and a 5-minute (256 MiB) timeshift preset.
-- **Cleaner Live TV OSD:** `OK` opens a streamlined channel overlay with EPG details on top and a dedicated **Timeshift** button below; selecting it or using media rewind/fast-forward opens the standalone timeshift controls.
-- **New Astra Sage theme & Astra Autumn refinements:** added the pastel-green **Astra Sage** theme (with light/dark modes and custom accent colours) and unified **Astra Autumn** with full accent-colour focus support, a balanced light palette and clearer video previews.
-- **Consistent theme styling:** popups, context menus, dialogs and input fields follow the active theme's colours, while QR codes retain a white background.
-- **VOD auto-preview & episode thumbnails:** 35-second auto-previews on the home screen and series episodes, plus improved TMDB and Xtream episode artwork fallback.
-- **Ko-fi support in About:** open a QR-code popup to support AstraFlow development.
-- **Improved GuidePicker EPG search:** matching results appear directly while typing, including for queries such as "ARENA SPORT 5 HD SR".
-- **Smoother TV Guide scrolling** and a **fullscreen video surface fix**.
-- **More reliable EPG refresh after standby.**
-- **Corrected country detection:** BIH and EPG source tokens such as `bihepgiptv` are recognised as Bosnia and Herzegovina (BA), not Bahrain (BH).
-- **Expanded SportsHub:** added boxing, darts and handball.
-
-- **Online subtitle search:** keyless lookup via TMDB → IMDb, with an optional OpenSubtitles API key entered via QR code; 23.976 ↔ 25 fps conversion, ±0.5s / ±5.0s delay adjustments and cue sync.
-- **Live TV timeshift:** pause, seek by ±10s or through the timeline, and return to live. A sliding-window buffer uses device storage, USB or SMB, with immediate cleanup on channel changes and dual-stream instant startup.
-- **Seamless EPG preview transition:** continue from the guide's live preview into full-screen playback without interruption.
-
-- **Backup destinations:** back up and restore using device storage, USB drives or SMB/NAS shares, without exporting playlist login credentials.
-- **Built-in GitHub in-app updater:** check for releases and install APK updates from within the app. This replaces the manual-update-only limitation described below.
-
-- **Bosanski localization:** Bosnian joins the UI language selection, bringing the total to 14 languages.
-- **Themes:** the new Astra Autumn joins Astra Cinema and Celestial Glass. Astra Cinema now supports design colour and light/dark mode controls; Astra Autumn also offers colour and mode settings.
-- **Expanded SportsHub:** 3. Liga, Croatian HNL, WWin liga BiH, Austrian Bundesliga, EuroLeague and EuroCup, plus selected major ATP/WTA tennis tournaments, alongside football, NFL, NBA, NHL and Formula 1 coverage.
-- **VOD category browsing:** a **Show all ›** button (**Alle anzeigen ›** in German) opens the full category from its preview rail.
-- **Faster Bosnian TMDB lookup:** streamlined language fallbacks, on-demand description translation for films, series and episodes, and controls to store or clear metadata and translation caches.
-- **PVR improvements:** an SMB folder browser for FRITZ!NAS and other compatible shares, background recording and recovery of unfinished recordings when the service resumes. Android background restrictions and deep standby still apply.
-
-## Everything inside
+| Feature | Capabilities |
+|---|---|
+| Web radio browser | Xtream and M3U radio support; country priority based on device language and region |
+| Web radio player | Ambient Glow, **ON AIR** indicator, 16-bar visualizer and station metadata |
+| Station switching | Direct station zapping and quick selection with **Favorites** and **Current list** tabs |
+| Radio country management | **Settings → Categories → Radio**: **Show all**, **Hide all** or individual country selection; country filters are included in backup and restore |
+| TV app launcher | Open installed TV apps, pin favorites and open the launcher through a freely assignable D-pad action |
+| Localization | App launcher, web radio and VOD settings translated into all 14 UI languages, including Bosnian |
 
 ### Live TV and EPG
 
 - Multiple playlists: Xtream logins, M3U links and Stalker portals (beta), with separate Live TV, Movies and Series switches.
-- Live preview while browsing the guide, last-channel startup, recently watched channels and remote channel switching.
+- Live preview while browsing the guide, seamless transition to fullscreen playback, last-channel startup, recently watched channels and remote channel switching.
+- Fullscreen, two-column channel-list overlay that automatically adapts to the active theme.
+- Redesigned OSD action buttons, theme-adapted programme information, a recent-channel quick switcher and an assignable full-description EPG reading mode; persistent manual EPG selection with search results while typing.
+- Multi-Watch: up to four live channels in a grid or Picture-in-Picture layout, with audio from the active tile and main-stream switching without restarting playback.
+- Live TV timeshift: pause, seek and return to live, using device storage, USB or SMB; dedicated controls and default focus on **Back to Live**.
+- Shared stream connection for Live TV, timeshift and PVR, including simultaneous timeshift and recording on single-connection playlists; disk spooling and backpressure handling for SMB/NAS destinations.
+- Reconnect overlap deduplication, isolated timeshift write backpressure, redirect handling and automatic User-Agent fallback, including HTTP 401 responses.
 - Provider EPG, optional built-in open-source EPG and your own XMLTV sources, with configurable source priority and guide borrowing between similar channels.
-- Configurable guide retention, programme search, reminders and EPG recording actions.
-- Favourites, custom categories, hidden channels/categories, custom channel numbers and ordering.
+- Configurable guide retention, multi-playlist programme search, on-screen reminders with adjustable lead time, a global EPG time offset and EPG recording actions.
+- Favourites, custom categories, hidden channels/categories, custom channel numbers and ordering; global favourites, recents and custom groups above individually collapsible A–Z playlists.
 - Merge duplicate HD, 4K and RAW channels; choose logo sources and guide text sizing.
 - Provider-dependent catch-up and restart for supported Xtream/M3U channels, with an **All / Catch-up (N)** quick filter, highlighted catch-up/replay badges and a **Start from beginning** action in the Live TV OSD.
 - Live-sport badges on channels and matching EPG programmes, plus a Live TV OSD switcher for current matches.
 - Precise D-pad navigation between the channel column and EPG timeline, and chronological catch-up listings in the channel context menu.
 - HLS, DASH and MPEG-TS playback; supported M3U DRM configuration with ClearKey or Widevine.
 - Audio/subtitle selection where available, aspect-ratio controls and an optional player clock.
+- Optional automatic frame rate matching for VOD/recordings or all playback, external-player support and a Live TV/VOD sleep timer that survives channel switches without interrupting background recordings.
+- Xtream account status, subscription expiration and active/maximum connection information in playlist settings.
 
 ### Movies and series
 
-- Posters, film details, seasons, episodes, resume playback and Continue watching.
+- Posters, film details, seasons, episodes, resume playback, Continue watching and a separate **My List** watchlist.
+- Redesigned series HUD and VOD settings menu, cleaned display titles and smooth marquee scrolling for long titles.
+- TMDB movie collections with progressive local playlist matching and local recommendations.
+- Long-press **OK** to reorder movie and series categories across all themes.
+- Home-screen and episode auto-previews, plus online subtitle search with optional OpenSubtitles API key, frame-rate conversion and subtitle delay/cue synchronization.
 - Asynchronous TMDB/TVmaze fallbacks for missing or invalid series posters and episode stills, with series poster persistence.
 - Improved title normalization for artwork matching, including common abbreviations, prefixes and special characters.
 - VOD next-episode overlay with immediate focus and one-click start (`OK` / D-pad Right) or close (D-pad Down / Back).
@@ -136,7 +98,7 @@ All **nine sports** and their configured competitions:
 | Football — European clubs | Champions League, Europa League, Conference League |
 | Football — International | World Cup, World Cup Qualifying (Europe), European Championship, Euro Qualifying, Nations League, International Friendlies, Gold Cup, CONCACAF Nations League, Copa América, AFC Asian Cup, Africa Cup of Nations |
 | American football | NFL |
-| Basketball | NBA, EuroLeague, EuroCup |
+| Basketball | NBA, EuroLeague, EuroCup; ABA Liga, ABA League 2, Prvenstvo BiH, Croatian Premijer liga, Serbian KLS; Basketball Champions League, FIBA EuroBasket & Qualifiers, FIBA World Cup & Qualifiers. Balkan/FIBA coverage uses the new basketball data feed with FibaLiveStats enrichment where available. |
 | Ice hockey | NHL |
 | Tennis | Selected major ATP/WTA tournaments: main-draw singles, with set scores and tie-break details |
 | Motorsport | Formula 1 sessions and race results |
@@ -144,26 +106,27 @@ All **nine sports** and their configured competitions:
 | Darts | PDC Darts |
 | Handball | Handball-Bundesliga, French LNH Division 1, EHF Champions League, EHF European League |
 
-Data comes from ESPN, OpenLigaDB (3. Liga), GOAL API (HNL/BiH), EuroLeague services and Jolpica for F1 driver/team information. Some competitions are fetched only when followed. Availability of tables, lineups and details varies by source; tennis coverage excludes qualifying and tournaments outside the configured selection. HNL/BiH requests require a configured GOAL API key.
+Data comes from ESPN, OpenLigaDB (3. Liga), GOAL API (HNL/BiH), EuroLeague services, the new basketball data feed for Balkan/FIBA competitions, FibaLiveStats for available basketball live-score and period details, and Jolpica for F1 driver/team information. Some competitions are fetched only when followed. Availability of tables, lineups and details varies by source; tennis coverage excludes qualifying and tournaments outside the configured selection. HNL/BiH requests require a configured GOAL API key.
 
 ### Recording / PVR
 
-- Record immediately or schedule from the EPG.
-- Save to internal storage, USB storage or an SMB network share.
+- Record immediately or schedule from the EPG; recording playback shows duration and supports seeking.
+- Save to internal storage, USB storage or an SMB2/3 network share; connections to private home-network addresses (for example FRITZ!Box / NAS) are explicitly bound to the local LAN/Wi-Fi network.
+- Live TV, timeshift and PVR share one stream connection; local disk spooling handles slower SMB/NAS writes.
 - Automatic `.json` sidecar metadata for local, USB and SMB/NAS recordings, matched against the catalog.
 - Sort recordings with the D-pad by newest first, alphabetically or channel; open details with the EPG description, resume automatically and track watched status.
 - Browse SMB folders, including compatible FRITZ!NAS shares, from recording settings.
 - Configure early starts, late finishes and keeping the box awake.
 - Recording runs in an Android foreground service while the app UI is in the background, with recovery of unfinished recordings when the service resumes.
 
-A provider must allow enough simultaneous connections for playback and recording. Deep standby or Android service restrictions can prevent a start or interrupt recording; recovery does not restore missing footage. DASH and encrypted streams cannot be recorded. Captures are saved as received as .ts files. Live TV timeshift and automatic recurring series recordings are available. Schedule series recordings from the TV Guide or Search with episode deduplication, and manage them under Recordings > Series Timers.
+Live TV, timeshift and PVR of the same shared stream use one provider connection. Independent streams require enough simultaneous connections from the provider. Deep standby or Android service restrictions can prevent a start or interrupt recording; recovery does not restore missing footage. DASH and encrypted streams cannot be recorded. Captures are saved as received as .ts files. Live TV timeshift and automatic recurring series recordings are available. Schedule series recordings from the TV Guide or Search with episode deduplication, and manage them under Recordings > Series Timers.
 
 Local and USB recordings use the app's storage and are removed on uninstall; recordings saved on an SMB share remain there.
 
 ### Media servers
 
 - **Plex, Jellyfin, Emby, Stremio and SMB/NAS** libraries alongside your IPTV VOD.
-- Select libraries/catalogs and browse their films and series.
+- Select libraries/catalogs and browse their films and series; add Stremio add-ons directly by manifest URL without an account.
 - Continue watching sync with supported Plex, Jellyfin and Stremio integrations.
 - Background playlist/library refresh and incremental updates where the source supports them.
 
@@ -174,23 +137,29 @@ Media-server configurations can optionally be included in backups; credentials a
 ### Setup, protection and sync
 
 - Add or edit a playlist from a phone using the TV's QR form.
+- Import M3U files through the TV file picker or upload them from a phone using the TV's QR code.
+- Enter TMDB API keys or bearer tokens through a smartphone QR form.
+- Immediate playlist deletion with associated-data cleanup, bounded artwork caching and periodic database compaction.
 - Remote playlist setup through **[astraflow.stream/upload](https://astraflow.stream/upload)** using the device ID and device key shown on the TV.
 - PIN parental controls with a backup word, rating/category/channel locks and configurable unlock duration.
 - Backup and restore using device storage, USB drives, SMB/NAS shares or Google Drive. Google Drive uses an OAuth 2.0 Device Flow with QR-code login and only the `drive.file` scope. Playlist login credentials are never exported.
 - Optionally include Plex, Jellyfin, Emby, Stremio and SMB media-server configurations in backups, strictly without credentials or tokens.
 - Master-/follower-sync between boxes on your home network, including playlists, credentials and settings after pairing.
 - Optional startup when the TV box starts.
+- Ko-fi support through a QR-code popup in About.
 - Built-in GitHub in-app updater: check for releases and install APK updates from within the app.
 
 ### Themes
 
-The four offered themes are **Astra Cinema**, **Celestial Glass**, **Astra Autumn** and **Astra Sage** (pastel green). Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance.
+The four offered themes are **Astra Cinema**, **Celestial Glass**, **Astra Autumn** and **Astra Sage** (pastel green). Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance. Popups, menus, dialogs and input fields follow the active theme; QR codes keep a white background. Adaptive and legacy launcher icons use an AstraFlow night-blue background.
 
 ### Languages
 
 All **14 UI languages**, plus the system default:
 
 **Bosanski**, English, French, Spanish, Polish, Dutch, German, Italian, Portuguese, Turkish, Romanian, Greek, Swedish and Albanian.
+
+The app launcher, web radio and VOD settings are fully translated into all 14 UI languages, including Bosnian.
 
 UI language selection does not guarantee translated provider content or metadata; those depend on source availability and translation settings.
 
