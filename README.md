@@ -2,14 +2,14 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v0.9.10</h1>
+<h1 align="center">AstraFlow v1.0.0</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in 0.9.10](#new-in-0910-stability--qol-hotfix) · [New in 0.9.9](#new-in-099-hotfix--performance-update) · [New in 0.9.7](#new-in-097) · [New in 0.9.6](#new-in-096) · [New in 0.9.5](#new-in-095) · [New in 0.9.4](#new-in-094) · [New in 0.9.3](#new-in-093) · [New in 0.9.2](#new-in-092) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Features](#everything-inside) · [New in v1.0.0](#new-in-v100) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,7 +17,11 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-## New in 0.9.10 (Stability & QoL Hotfix)
+## New in v1.0.0
+
+- **DVR & Recordings (Local & SMB2/3):** Schedule recordings or record immediately to local storage or over your home network to a NAS / FRITZ!Box (`SMB2/3`), including local LAN socket binding.
+- **Web Radio Country Management:** Control visible web radio countries under **Settings → Categories → Radio**, together (**Show all** / **Hide all**) or individually.
+- **Backup & Restore:** Full backup and restore, including category and web radio country filters.
 
 - **Smoother Live-TV Playback & Reconnect Recovery:** Added TS overlap deduplication on stream reconnects to prevent brief backward jumps, isolated timeshift write backpressure from live playback, and increased the live startup buffer reserve.
 - **Improved HTTP 401 & User-Agent Fallback:** Extended automatic player user-agent rotation (including `Lavf` and `ExoPlayer` profiles) to `SharedTsIngest` and `HTTP 401` responses.
@@ -25,22 +29,16 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **QR-Code Smartphone Entry for TMDB API Key:** Enter your TMDB API key or bearer token quickly via smartphone QR scan in Settings → Movies & Series.
 - **Polished Launcher Icons:** Added a deep AstraFlow night-blue background across adaptive and legacy launcher icons so Fire TV tiles look crisp without gray framing.
 
-## New in 0.9.9 (Hotfix & Performance Update)
-
 - **Instant TMDB Movie Collections & Smarter Recommendations:** Movie collections now load in parallel with provider details and appear within seconds using progressive local playlist matching, paired with language-prioritized matching and flicker-free local similarity scoring.
 - **Smooth Live-TV Guide D-Pad Navigation:** Fixed D-Pad left navigation from the filter bar (`All / Catch up / Search`) back through the channel list and category rail (including Favorites).
 - **Built-in Sleep Timer (Live TV & VOD):** In-memory sleep timer (`15 / 30 / 45 / 60 / 90 min` or *End of current program* in Live TV) that stays active across channel switches, returns TV devices cleanly to the home screen upon expiration for automatic system standby, and never interrupts background PVR recordings.
 - **Direct On-Screen TV EPG Reminders & Lead Time:** Non-blocking TV reminder banner at program start with instant multi-playlist channel switching and configurable lead time (`0 / 2 / 5 / 10 min`) under Settings → EPG.
 - **Multi-Playlist EPG Search in Guide:** Search currently airing and upcoming programs across all enabled live playlists directly from the guide action row.
 
-## New in 0.9.7
-
 - **Auto Frame Rate Matching (AFR):** Optional automatic display refresh-rate matching in Playback settings (*Off*, *Movies, Series & Recordings*, *All*) with 2-second stability delay during fast zapping.
 - **Live OSD Recent Channels Strip & VOD My List:** Dedicated *Recent* quick-switcher pill in the Live TV OSD (up to 8 recent channels) and a separate *My List* watchlist row for movies and series.
 - **EPG Series Recording (Auto-Timers):** Schedule automatic recurring recordings directly from the TV Guide or Search with episode deduplication and a *Series Timers* manager under Recordings.
 - **Long-Press OK VOD Category Reordering:** Reorder Movies and Series categories directly via long-press `OK` across all UI themes without opening Settings.
-
-## New in 0.9.6
 
 - **SportsHub** finds channels carrying a match across multiple playlists.
 - **M3U file import** lets you pick a file in the TV file browser or scan the TV’s QR code and upload a playlist from your phone.
@@ -48,8 +46,6 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **Stream playback** resolves `.php` redirects before opening the stream and uses a four-stage User-Agent fallback for provider compatibility.
 - **Playlist storage** supports immediate playlist deletion. AstraFlow cleans up associated data and periodically compacts the database to reclaim space.
 - **Recording playback** shows the duration and lets you seek to a point in the recording.
-
-## New in 0.9.5
 
 - **Faster channel zapping & refined OSD/VOD overlays:** reduced live start buffer (750 ms) with native frame hold and 7.5s delayed timeshift attach across both full-screen and TV Guide mini-preview, compact uniform 96×32 dp OSD action pills, end-of-episode VOD next-episode countdown, and persistent manual EPG picker.
 - **External player & Stremio add-on URLs:** launch movies, series, or live channels in an external video app (returning cleanly to live playback if canceled), add Stremio add-ons directly via manifest URL without an account, and improved SportsHub ESPN VPN compatibility.
@@ -62,14 +58,10 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **Clearer Guide navigation and catch-up listings:** Left in the channel column always opens the category rail, separately from navigation along the EPG timeline. The channel context menu lists catch-up programmes chronologically with date, 24-hour time and title.
 - **Series artwork fallbacks:** asynchronous TMDB/TVmaze lookups fill missing or invalid series posters and episode stills, with poster results persisted in Room. Title normalization handles common abbreviations, prefixes and special characters more reliably.
 
-## New in 0.9.4
-
 - **Catch-up & restart controls:** filter channels by category or **All / Catch-up (N)**, spot highlighted catch-up and replay badges on channels and past EPG programmes, and use **Start from beginning** in the Live TV OSD.
 - **PVR comfort manager:** automatic `.json` sidecar metadata for local, USB and SMB/NAS recordings, matched against the catalog; D-pad sorting by newest, alphabetically or channel; recording details with EPG descriptions; and automatic resume with watched status.
 - **Expanded backup & restore:** Google Drive is a fourth backup destination, using a privacy-friendly OAuth 2.0 Device Flow with phone QR-code login and only the `drive.file` scope. Optionally back up Plex, Jellyfin, Emby, Stremio and SMB configurations—never credentials or tokens.
 - **VOD next-episode overlay:** focus moves to the overlay as soon as it appears, with one-click controls: `OK` or D-pad Right to start, D-pad Down or Back to close.
-
-## New in 0.9.3
 
 - **Single-connection Live TV, Timeshift & PVR:** live playback, timeshift and recording share a single stream connection, enabling simultaneous timeshift and recording on single-connection playlists.
 - **Disk-spooled PVR & Timeshift:** local disk spools with backpressure prevent buffer overflows on SMB/NAS shares, complemented by MPEG-TS stream re-syncing, detailed recording diagnostics and a 5-minute (256 MiB) timeshift preset.
@@ -84,18 +76,12 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **Corrected country detection:** BIH and EPG source tokens such as `bihepgiptv` are recognised as Bosnia and Herzegovina (BA), not Bahrain (BH).
 - **Expanded SportsHub:** added boxing, darts and handball.
 
-## New in 0.9.2
-
 - **Online subtitle search:** keyless lookup via TMDB → IMDb, with an optional OpenSubtitles API key entered via QR code; 23.976 ↔ 25 fps conversion, ±0.5s / ±5.0s delay adjustments and cue sync.
 - **Live TV timeshift:** pause, seek by ±10s or through the timeline, and return to live. A sliding-window buffer uses device storage, USB or SMB, with immediate cleanup on channel changes and dual-stream instant startup.
 - **Seamless EPG preview transition:** continue from the guide's live preview into full-screen playback without interruption.
 
-## New in 0.9.1
-
 - **Backup destinations:** back up and restore using device storage, USB drives or SMB/NAS shares, without exporting playlist login credentials.
 - **Built-in GitHub in-app updater:** check for releases and install APK updates from within the app. This replaces the manual-update-only limitation described below.
-
-## New in 0.9.0
 
 - **Bosanski localization:** Bosnian joins the UI language selection, bringing the total to 14 languages.
 - **Themes:** the new Astra Autumn joins Astra Cinema and Celestial Glass. Astra Cinema now supports design colour and light/dark mode controls; Astra Autumn also offers colour and mode settings.
@@ -210,7 +196,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v0.9.10.
+Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v1.0.0.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -267,7 +253,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version 0.9.10 uses versionCode 26.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.0.0 uses versionCode 27.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
