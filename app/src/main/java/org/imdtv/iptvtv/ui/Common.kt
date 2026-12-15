@@ -122,16 +122,16 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
                     Text("  " + stringResource(t.labelRes), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg)
                 }
             }
-        }
-        if (onOpenApps != null) {
-            FocusBox(onClick = onOpenApps, modifier = if (appsFocus != null) Modifier.focusRequester(appsFocus) else Modifier) { focused ->
-                val colors = LocalTheme.current.colors
-                val fg = if (focused) colors.onFocus else colors.text
-                Row(Modifier.clip(RoundedCornerShape(15.dp))
-                    .background(if (focused) colors.focus else Color.Transparent)
-                    .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Apps, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
-                    Text(stringResource(R.string.apps_nav_button), color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            if (t == Tab.SEARCH && onOpenApps != null) {
+                FocusBox(onClick = onOpenApps, modifier = if (appsFocus != null) Modifier.focusRequester(appsFocus) else Modifier) { focused ->
+                    val colors = LocalTheme.current.colors
+                    val fg = if (focused) colors.onFocus else colors.text
+                    Row(Modifier.clip(RoundedCornerShape(15.dp))
+                        .background(if (focused) colors.focus else Color.Transparent)
+                        .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Apps, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
+                        Text(stringResource(R.string.apps_nav_button), color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
                 }
             }
         }
