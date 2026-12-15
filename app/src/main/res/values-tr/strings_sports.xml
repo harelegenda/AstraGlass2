@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">Takip edilen bir takım oynamadan 5 dakika önce bir uyarı, rehber gösteriyorsa İzle ile. Uygulama açıkken skorlar alınır</string>
     <string name="sports_reminder_body">%1$s saat %2$s\'de başlıyor</string>
     <string name="sports_reminder_match">Maç ayrıntıları</string>
+    <string name="sports_fix_channel">Kanal ata</string>
+    <string name="sports_channel_automatic">Otomatik seçime dön</string>
+    <string name="sports_channel_fixed">Atanan kanal: %1$s</string>
+    <string name="sports_channel_missing">Atanan kanal artık kullanılamıyor</string>
+    <string name="sports_select_channel">Kanal seç</string>
+    <string name="sports_no_channels">Kanal bulunamadı</string>
 </resources>

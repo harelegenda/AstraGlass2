@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.imdtv.iptvtv.IptvApp
+import org.imdtv.iptvtv.data.db.CategoryEntity
 import org.imdtv.iptvtv.data.db.ChannelEntity
+import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.sports.Fetched
@@ -27,6 +29,18 @@ import org.imdtv.iptvtv.data.sports.favouritesFirst
 import java.time.LocalDate
 
 enum class SportsPage { GAMES, TEAMS, LEAGUES, STANDINGS, SETTINGS }
+
+data class PickableChannel(val channel: ChannelEntity, val categoryName: String, val providerName: String)
+
+private val sportsChannelKeywords = listOf(
+    "sport", "arena", "dazn", "eurosport", "bein", "espn", "viaplay", "sky sport",
+    "tnt sports", "bt sport", "sportklub", "max sport", "polsat sport", "nova sport",
+    "telekom sport", "fussball", "fußball", "football", "soccer", "basketball", "nba",
+    "tennis", "f1", "formula", "motogp", "ufc", "boxing", "hockey", "nhl", "nfl", "handball",
+)
+
+internal fun isSportsCategoryOrChannel(categoryName: String, channelName: String): Boolean =
+    sportsChannelKeywords.any { categoryName.contains(it, ignoreCase = true) || channelName.contains(it, ignoreCase = true) }
 
 /** Where a game is on: the channel and the programme that names both teams. */
 data class OnTv(val ch: ChannelEntity, val p: GuideProgramme) { fun liveAt(t: Long) = p.start <= t && t < p.stop }
@@ -165,6 +179,43 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     /** SportsHub retains its Where to watch API; matching and its five-minute cache are shared with Live TV. */
     suspend fun onTv(g: Game, strip: List<String>): OnTv? = whereToWatch(g, strip).firstOrNull()
     suspend fun whereToWatch(g: Game, strip: List<String>): List<OnTv> = c.liveSportsMatches.whereToWatch(g, strip)
+
+    fun pickedChannelFor(gameId: String): PickedEventChannel? =
+        parsePickedEventChannels(settings.value.sportsEventChannelsJson)[gameId]
+
+    fun setPickedChannel(gameId: String, channel: ChannelEntity?) {
+        viewModelScope.launch {
+            c.settings.update { current ->
+                val picked = parsePickedEventChannels(current.sportsEventChannelsJson).toMutableMap()
+                if (channel == null) picked.remove(gameId)
+                else picked[gameId] = PickedEventChannel(channel.providerId, channel.remoteId, channel.id, channel.tvgId, channel.name)
+                current.copy(sportsEventChannelsJson = encodePickedEventChannels(picked))
+            }
+            c.liveSportsMatches.invalidate()
+        }
+    }
+
+    suspend fun allEnabledLiveChannels(): List<PickableChannel> =
+        c.db.providerDao().all()
+            .filter { it.enabled && !it.type.mediaServer && it.loads(Kind.LIVE) }
+            .sortedBy { it.name }
+            .flatMap { provider ->
+                val visibleCategories = c.db.categoryDao().all(provider.id, Kind.LIVE)
+                    .filter { !it.hidden }.associateBy { it.id }
+                c.db.channelDao().byProvider(provider.id)
+                    .filter { ch -> !ch.hidden && ch.mergedInto == null && ch.categoryId != null && visibleCategories.containsKey(ch.categoryId) }
+                    .map { ch ->
+                        val category = visibleCategories.getValue(ch.categoryId!!)
+                        PickableChannel(ch, category.name, provider.name) to category
+                    }
+            }
+            .sortedWith(compareByDescending<Pair<PickableChannel, CategoryEntity>> {
+                isSportsCategoryOrChannel(it.first.categoryName, it.first.channel.name)
+            }.thenBy { it.second.sortOrder }
+                .thenBy { it.second.name.lowercase() }
+                .thenBy { it.first.channel.number ?: Int.MAX_VALUE }
+                .thenBy { it.first.channel.name.lowercase() })
+            .map { it.first }
 
     /** The favourite team's card focused: its game in the preview (playing if on now, else its score card). */
     fun focusHero(g: Game, strip: List<String>) {

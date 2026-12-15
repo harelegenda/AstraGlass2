@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">Un avviso 5 minuti prima che giochi una squadra seguita, con Guarda se la guida la trasmette. I punteggi vengono scaricati mentre l\'app è aperta</string>
     <string name="sports_reminder_body">%1$s inizia alle %2$s</string>
     <string name="sports_reminder_match">Dettagli partita</string>
+    <string name="sports_fix_channel">Assegna canale</string>
+    <string name="sports_channel_automatic">Ripristina automatico</string>
+    <string name="sports_channel_fixed">Canale assegnato: %1$s</string>
+    <string name="sports_channel_missing">Il canale assegnato non è più disponibile</string>
+    <string name="sports_select_channel">Seleziona canale</string>
+    <string name="sports_no_channels">Nessun canale trovato</string>
 </resources>

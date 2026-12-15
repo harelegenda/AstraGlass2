@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">En påminnelse 5 minuter innan ett lag du följer spelar, med Titta när guiden visar matchen. Resultat hämtas då medan appen är öppen</string>
     <string name="sports_reminder_body">%1$s börjar %2$s</string>
     <string name="sports_reminder_match">Matchdetaljer</string>
+    <string name="sports_fix_channel">Tilldela kanal</string>
+    <string name="sports_channel_automatic">Återställ till automatiskt</string>
+    <string name="sports_channel_fixed">Tilldelad kanal: %1$s</string>
+    <string name="sports_channel_missing">Den tilldelade kanalen är inte längre tillgänglig</string>
+    <string name="sports_select_channel">Välj kanal</string>
+    <string name="sports_no_channels">Inga kanaler hittades</string>
 </resources>

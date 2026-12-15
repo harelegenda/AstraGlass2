@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">Powiadomienie 5 minut przed meczem obserwowanej drużyny, z Oglądaj, gdy przewodnik go pokazuje. Wyniki są wtedy pobierane, gdy aplikacja jest otwarta</string>
     <string name="sports_reminder_body">%1$s zaczyna się o %2$s</string>
     <string name="sports_reminder_match">Szczegóły meczu</string>
+    <string name="sports_fix_channel">Przypisz kanał</string>
+    <string name="sports_channel_automatic">Przywróć automatyczny wybór</string>
+    <string name="sports_channel_fixed">Przypisany kanał: %1$s</string>
+    <string name="sports_channel_missing">Przypisany kanał nie jest już dostępny</string>
+    <string name="sports_select_channel">Wybierz kanał</string>
+    <string name="sports_no_channels">Nie znaleziono kanałów</string>
 </resources>

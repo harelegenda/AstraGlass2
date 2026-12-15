@@ -121,4 +121,10 @@
     <string name="sports_reminders_expl">Ein Hinweis 5 Minuten bevor ein verfolgtes Team spielt, mit Ansehen, wenn der Guide es zeigt. Ergebnisse werden dann geladen, solange die App offen ist</string>
     <string name="sports_reminder_body">%1$s beginnt um %2$s</string>
     <string name="sports_reminder_match">Spieldetails</string>
+    <string name="sports_fix_channel">Sender zuweisen</string>
+    <string name="sports_channel_automatic">Auf Automatisch zurücksetzen</string>
+    <string name="sports_channel_fixed">Zugewiesener Sender: %1$s</string>
+    <string name="sports_channel_missing">Zugewiesener Sender nicht mehr verfügbar</string>
+    <string name="sports_select_channel">Sender auswählen</string>
+    <string name="sports_no_channels">Keine Sender gefunden</string>
 </resources>

@@ -37,6 +37,40 @@ import org.imdtv.iptvtv.data.sports.sdbMatch
 import org.imdtv.iptvtv.data.sports.raceMatch
 import org.imdtv.iptvtv.data.sports.teamNames
 import java.time.LocalDate
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import org.imdtv.iptvtv.data.model.Kind
+import org.imdtv.iptvtv.data.repo.GuideRepository
+import org.imdtv.iptvtv.data.sports.usualEnd
+
+@Serializable
+data class PickedEventChannel(
+    val providerId: Long,
+    val remoteId: String,
+    val channelId: Long = 0L,
+    val tvgId: String? = null,
+    val name: String = "",
+)
+
+private val pickedChannelsJson = Json { ignoreUnknownKeys = true }
+
+fun parsePickedEventChannels(raw: String): Map<String, PickedEventChannel> =
+    runCatching { pickedChannelsJson.decodeFromString<Map<String, PickedEventChannel>>(raw) }.getOrDefault(emptyMap())
+
+fun encodePickedEventChannels(channels: Map<String, PickedEventChannel>): String =
+    runCatching { pickedChannelsJson.encodeToString(channels) }.getOrDefault("{}")
+
+/** Stable playlist identity first; every fallback stays within that playlist. */
+internal fun PickedEventChannel.resolve(channels: List<ChannelEntity>): ChannelEntity? {
+    val candidates = channels.filter { it.providerId == providerId }
+    return candidates.firstOrNull { it.remoteId == remoteId }
+        ?: candidates.firstOrNull { channelId != 0L && it.id == channelId }
+        ?: tvgId?.takeIf { it.isNotBlank() }?.let { id -> candidates.filter { it.tvgId == id }.singleOrNull() }
+        ?: name.takeIf { it.isNotBlank() }?.let { n -> candidates.filter { it.name.equals(n, ignoreCase = true) }.singleOrNull() }
+}
 
 data class MatchedLiveGame(val game: Game, val onTv: OnTv, val isEpgProgramMatch: Boolean)
 
@@ -57,6 +91,7 @@ class LiveSportsMatchService(
         val matchTvLanguage: Boolean,
         val epgOffsetMin: Int,
         val generation: Long,
+        val sportsEventChannelsJson: String,
     )
     private data class LookupKey(val gameId: String, val context: SearchContext)
     private data class TvCache(val loadedAt: Long, val matches: List<MatchedChannel>)
@@ -80,9 +115,12 @@ class LiveSportsMatchService(
             override fun onInvalidated(tables: Set<String>) = invalidate()
         })
         scope.launch { providers.activeProviderId.drop(1).collect { invalidate() } }
+        scope.launch {
+            settings.settings.map { it.sportsEventChannelsJson }.distinctUntilChanged().drop(1).collect { invalidate() }
+        }
     }
 
-    private fun invalidate() = synchronized(cacheLock) {
+    fun invalidate() = synchronized(cacheLock) {
         generation++
         tvCache.clear()
         refreshedContext = null
@@ -92,10 +130,10 @@ class LiveSportsMatchService(
     private suspend fun searchContext(strip: List<String>, preferences: AppSettings): SearchContext {
         val version = synchronized(cacheLock) { generation }
         val active = providers.activeProviderId.first()
-        val playlists = db.providerDao().all().filter { it.enabled && !it.type.mediaServer }
+        val playlists = db.providerDao().all().filter { it.enabled && !it.type.mediaServer && it.loads(Kind.LIVE) }
             .sortedWith(compareBy({ it.id != active }, { it.name }, { it.id }))
             .map { Playlist(it.id, if (it.id == active) strip.toList() else channelStrip(it.nameStrip, preferences.removeNameSymbols)) }
-        return SearchContext(playlists, preferences.matchTvLanguage, preferences.epgTimeOffsetMinutes, version)
+        return SearchContext(playlists, preferences.matchTvLanguage, preferences.epgTimeOffsetMinutes, version, preferences.sportsEventChannelsJson)
     }
 
     private data class MatchedChannel(val onTv: OnTv, val isEpgProgramMatch: Boolean)
@@ -104,7 +142,7 @@ class LiveSportsMatchService(
         whereToWatch(game, strip).firstOrNull()
 
     suspend fun whereToWatch(game: Game, strip: List<String>): List<OnTv> {
-        if (over(game)) return emptyList()
+        if (over(game) && game.id !in parsePickedEventChannels(settings.settings.first().sportsEventChannelsJson)) return emptyList()
         return whereToWatchDetailed(game, searchContext(strip, settings.settings.first())).map { it.onTv }
     }
 
@@ -115,9 +153,20 @@ class LiveSportsMatchService(
             tvCache[key]?.takeIf { now - it.loadedAt < CACHE_MS }?.let { return it.matches }
             inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
-                    val found = context.playlists.flatMap { playlist ->
+                    val picked = parsePickedEventChannels(context.sportsEventChannelsJson)[game.id]?.let { selection ->
+                        if (context.playlists.none { it.id == selection.providerId }) null
+                        else selection.resolve(db.channelDao().byProvider(selection.providerId))
+                    }?.let { channel ->
+                        val programme = searchOrEmpty {
+                            GuideRepository(db).programmes(channel.providerId, listOf(channel), now, now + 1,
+                                context.epgOffsetMin)[channel.id].orEmpty()
+                        }.firstOrNull() ?: GuideProgramme(channel.name, null, null, game.start, usualEnd(game))
+                        MatchedChannel(OnTv(channel, programme), false)
+                    }
+                    val automatic = if (over(game)) emptyList() else context.playlists.flatMap { playlist ->
                         lookup(game, playlist.id, playlist.strip, context, now)
-                    }.distinctBy { it.onTv.ch.id }
+                    }
+                    val found = (listOfNotNull(picked) + automatic).distinctBy { it.onTv.ch.providerId to it.onTv.ch.remoteId }
                     synchronized(cacheLock) {
                         if (generation == context.generation) {
                             tvCache.entries.removeAll { now - it.value.loadedAt >= CACHE_MS }

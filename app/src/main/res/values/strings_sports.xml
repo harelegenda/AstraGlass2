@@ -125,4 +125,10 @@
     <string name="sports_reminders_expl">A popup 5 minutes before a followed team plays, with Watch when the guide shows it. Scores are then fetched while the app is open</string>
     <string name="sports_reminder_body">%1$s starts at %2$s</string>
     <string name="sports_reminder_match">Match details</string>
+    <string name="sports_fix_channel">Assign channel</string>
+    <string name="sports_channel_automatic">Reset to automatic</string>
+    <string name="sports_channel_fixed">Fixed channel: %1$s</string>
+    <string name="sports_channel_missing">Assigned channel is no longer available</string>
+    <string name="sports_select_channel">Select channel</string>
+    <string name="sports_no_channels">No channels found</string>
 </resources>

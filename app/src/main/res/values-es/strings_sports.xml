@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">Un aviso 5 minutos antes de que juegue un equipo que sigues, con Ver si la guía lo emite. Los marcadores se descargan mientras la app está abierta</string>
     <string name="sports_reminder_body">%1$s empieza a las %2$s</string>
     <string name="sports_reminder_match">Detalles del partido</string>
+    <string name="sports_fix_channel">Asignar canal</string>
+    <string name="sports_channel_automatic">Restablecer a automático</string>
+    <string name="sports_channel_fixed">Canal asignado: %1$s</string>
+    <string name="sports_channel_missing">El canal asignado ya no está disponible</string>
+    <string name="sports_select_channel">Seleccionar canal</string>
+    <string name="sports_no_channels">No se encontraron canales</string>
 </resources>

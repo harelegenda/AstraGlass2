@@ -125,4 +125,10 @@
     <string name="sports_reminders_expl">Skočni podsjetnik 5 minuta prije utakmice praćenog tima, uz opciju gledanja kada je dostupna u TV vodiču. Podaci se učitavaju dok je aplikacija otvorena</string>
     <string name="sports_reminder_body">%1$s počinje u %2$s</string>
     <string name="sports_reminder_match">Detalji utakmice</string>
+    <string name="sports_fix_channel">Dodijeli kanal</string>
+    <string name="sports_channel_automatic">Vrati na automatski</string>
+    <string name="sports_channel_fixed">Dodijeljeni kanal: %1$s</string>
+    <string name="sports_channel_missing">Dodijeljeni kanal više nije dostupan</string>
+    <string name="sports_select_channel">Odaberi kanal</string>
+    <string name="sports_no_channels">Nema pronađenih kanala</string>
 </resources>

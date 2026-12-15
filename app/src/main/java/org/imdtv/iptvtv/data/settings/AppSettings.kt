@@ -301,6 +301,7 @@ data class AppSettings(
     /** Settings › Playlists › Update playlists every: each playlist (media servers too) is synced again once this old. */
     val playlistUpdateHours: Int = 24,
     /** SportsHub (#26): its tab after Recordings; nothing is fetched until the screen opens. */
+    val sportsEventChannelsJson: String = "",
     val sportsTab: Boolean = true,
     val spoilerFree: Boolean = false,
     val sportsReminders: Boolean = false,

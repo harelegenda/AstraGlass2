@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">Une alerte 5 minutes avant qu\'une équipe suivie joue, avec Regarder si le guide le diffuse. Les scores sont alors chargés tant que l\'appli est ouverte</string>
     <string name="sports_reminder_body">%1$s commence à %2$s</string>
     <string name="sports_reminder_match">Détails du match</string>
+    <string name="sports_fix_channel">Attribuer une chaîne</string>
+    <string name="sports_channel_automatic">Revenir au mode automatique</string>
+    <string name="sports_channel_fixed">Chaîne attribuée : %1$s</string>
+    <string name="sports_channel_missing">La chaîne attribuée n’est plus disponible</string>
+    <string name="sports_select_channel">Choisir une chaîne</string>
+    <string name="sports_no_channels">Aucune chaîne trouvée</string>
 </resources>

@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">O notificare cu 5 minute înainte ca o echipă urmărită să joace, cu Vizionează când ghidul îl arată. Scorurile se descarcă cât timp aplicația e deschisă</string>
     <string name="sports_reminder_body">%1$s începe la %2$s</string>
     <string name="sports_reminder_match">Detalii meci</string>
+    <string name="sports_fix_channel">Atribuie canal</string>
+    <string name="sports_channel_automatic">Revino la automat</string>
+    <string name="sports_channel_fixed">Canal atribuit: %1$s</string>
+    <string name="sports_channel_missing">Canalul atribuit nu mai este disponibil</string>
+    <string name="sports_select_channel">Selectează canalul</string>
+    <string name="sports_no_channels">Nu s-au găsit canale</string>
 </resources>

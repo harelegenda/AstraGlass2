@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">Een melding 5 minuten voordat een gevolgd team speelt, met Kijken als de gids het uitzendt. Scores worden dan opgehaald zolang de app open is</string>
     <string name="sports_reminder_body">%1$s begint om %2$s</string>
     <string name="sports_reminder_match">Wedstrijddetails</string>
+    <string name="sports_fix_channel">Zender toewijzen</string>
+    <string name="sports_channel_automatic">Terug naar automatisch</string>
+    <string name="sports_channel_fixed">Toegewezen zender: %1$s</string>
+    <string name="sports_channel_missing">De toegewezen zender is niet meer beschikbaar</string>
+    <string name="sports_select_channel">Zender selecteren</string>
+    <string name="sports_no_channels">Geen zenders gevonden</string>
 </resources>

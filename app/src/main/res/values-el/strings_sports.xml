@@ -90,4 +90,10 @@
     <string name="sports_reminders_expl">Ειδοποίηση 5 λεπτά πριν παίξει μια ομάδα που ακολουθείτε, με Παρακολούθηση όταν το δείχνει ο οδηγός. Τα σκορ φορτώνονται όσο η εφαρμογή είναι ανοιχτή</string>
     <string name="sports_reminder_body">Το %1$s ξεκινά στις %2$s</string>
     <string name="sports_reminder_match">Λεπτομέρειες αγώνα</string>
+    <string name="sports_fix_channel">Αντιστοίχιση καναλιού</string>
+    <string name="sports_channel_automatic">Επαναφορά σε αυτόματο</string>
+    <string name="sports_channel_fixed">Επιλεγμένο κανάλι: %1$s</string>
+    <string name="sports_channel_missing">Το επιλεγμένο κανάλι δεν είναι πλέον διαθέσιμο</string>
+    <string name="sports_select_channel">Επιλογή καναλιού</string>
+    <string name="sports_no_channels">Δεν βρέθηκαν κανάλια</string>
 </resources>

@@ -31,6 +31,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import org.imdtv.iptvtv.ui.search.SearchBar
+import org.imdtv.iptvtv.ui.TrackModalPrompt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,20 +87,44 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (ChannelEntity) -> Unit) {
     val colors = LocalTheme.current.colors
     LaunchedEffect(game.id) { vm.pollMatch(game) }
-    val spoilerFree = vm.settings.collectAsState().value.spoilerFree
+    val settings by vm.settings.collectAsState()
+    val spoilerFree = settings.spoilerFree
     val fetched = vm.match.collectAsState().value.let { f -> if (spoilerFree && f != null) f.copy(value = f.value.spoilerFree()) else f }
     val failed by vm.matchFailed.collectAsState()
     val strip by live.strip.collectAsState()
-    val watch by produceState(emptyList<OnTv>(), game.id) { value = vm.whereToWatch(game, strip) }
+    val watch by produceState(emptyList<OnTv>(), game.id, settings.sportsEventChannelsJson) { value = vm.whereToWatch(game, strip) }
     val firstWatch = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val assignChannel = remember { FocusRequester() }
+    val eventsFocus = remember { FocusRequester() }
+    var pickerOpen by remember(game.id) { mutableStateOf(false) }
+    var restoreFocus by remember(game.id) { mutableStateOf(false) }
+    val picked = vm.pickedChannelFor(game.id)
+    val enabledChannels by produceState<List<PickableChannel>?>(null, game.id, settings.sportsEventChannelsJson, pickerOpen) {
+        value = vm.allEnabledLiveChannels()
+    }
+    val resolvedPicked = picked?.resolve(enabledChannels.orEmpty().map { it.channel })
     val m = fetched?.value
     val g = m?.game ?: if (spoilerFree) game.spoilerFree() else game
+    val hasEvents = g.league.sport == Sport.FOOTBALL && g.race == null && g.tennis == null && !m?.events.isNullOrEmpty()
+    val actionNavigation = Modifier.focusProperties {
+        if (watch.isNotEmpty()) up = firstWatch
+        if (hasEvents) down = eventsFocus
+    }
+    LaunchedEffect(game.id, watch.isNotEmpty(), pickerOpen) {
+        if (!pickerOpen) {
+            withFrameNanos { }
+            runCatching { (if (restoreFocus || watch.isEmpty()) assignChannel else firstWatch).requestFocus() }
+            restoreFocus = false
+        }
+    }
+    if (pickerOpen) EventChannelPicker(vm, onDismiss = { pickerOpen = false; restoreFocus = true }) { channel ->
+        vm.setPickedChannel(game.id, channel)
+        pickerOpen = false
+        restoreFocus = true
+    }
     Box(Modifier.sportsBackground()) {
-        when {
-            m == null && !failed -> Spinner(Modifier.align(Alignment.Center), 24.dp, colors.muted)
-            m == null -> Text(stringResource(R.string.sports_unavailable), fontSize = 14.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center))
-            // TV-safe margins (overscan crops the edges on some TVs; 12 dp cut off the left panel and the TV icon), as the rest of the app.
-            else -> Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Keep channel actions available even while match details are loading or unavailable.
+        Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Where to watch: every channel showing it, best first (an IPTV playlist often has several).
                 if (watch.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
                     // A TV icon instead of the words, so more channels fit.
@@ -100,15 +136,36 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                     Column(Modifier.weight(1f).horizontalScroll(row), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(watch.take(split), watch.drop(split)).filter { it.isNotEmpty() }.forEachIndexed { r, line ->
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                line.forEachIndexed { i, tv -> WatchCard(tv, if (r == 0 && i == 0) Modifier.focusRequester(firstWatch) else Modifier) { onFull(tv.ch) } }
+                                line.forEachIndexed { i, tv ->
+                                    val lastRow = r == 1 || watch.size <= split
+                                    WatchCard(tv, (if (r == 0 && i == 0) Modifier.focusRequester(firstWatch) else Modifier)
+                                        .focusProperties { if (lastRow) down = assignChannel }) { onFull(tv.ch) }
+                                }
                             }
                         }
                     }
                     // More channels to the right: like the SportsHub box's "more below" marker.
                     if (row.canScrollForward) Text("▸", fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(start = 6.dp)
                         .clip(RoundedCornerShape(8.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 8.dp))
-                    // Nothing else on the page takes focus: start (and come back from full screen) on the first channel.
-                    LaunchedEffect(Unit) { runCatching { firstWatch.requestFocus() } }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (picked != null && enabledChannels != null) Text(
+                        if (resolvedPicked != null) stringResource(R.string.sports_channel_fixed, resolvedPicked.name)
+                        else stringResource(R.string.sports_channel_missing),
+                        color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f))
+                    ChannelAction(stringResource(R.string.sports_fix_channel), Modifier.focusRequester(assignChannel).then(actionNavigation)) { pickerOpen = true }
+                    if (picked != null) ChannelAction(stringResource(R.string.sports_channel_automatic), actionNavigation) {
+                        assignChannel.requestFocus()
+                        vm.setPickedChannel(game.id, null)
+                    }
+                }
+                if (m == null) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (!failed) Spinner(Modifier, 24.dp, colors.muted)
+                        else Text(stringResource(R.string.sports_unavailable), fontSize = 14.sp, color = colors.muted)
+                    }
+                    return@Column
                 }
                 if (g.race != null) {
                     LaunchedEffect(Unit) { if (!g.league.sdb) vm.loadDriverTeams() }
@@ -136,9 +193,58 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                             TeamCard(t, g, m.stats, home = i == 0, modifier = Modifier.weight(1f), kit = kitOf(t.side.id), side = if (football) 118.dp else 190.dp)
                         }
                     }
-                    if (football) EventsPanel(m.events, ::kitOf, Modifier.width(170.dp).fillMaxHeight())
+                    if (football) EventsPanel(m.events, ::kitOf, Modifier.width(170.dp).fillMaxHeight()
+                        .focusRequester(eventsFocus).focusProperties { up = assignChannel })
+                }
+        }
+    }
+}
+
+@Composable
+private fun ChannelAction(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = FocusBox(onClick, modifier) { focused ->
+    val colors = LocalTheme.current.colors
+    Text(label, color = if (focused) colors.vodBg else colors.text, fontSize = 12.sp,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (focused) Color.White else colors.cell)
+            .padding(horizontal = 12.dp, vertical = 7.dp))
+}
+
+@Composable
+private fun EventChannelPicker(vm: SportsViewModel, onDismiss: () -> Unit, onPick: (ChannelEntity) -> Unit) {
+    TrackModalPrompt()
+    val colors = LocalTheme.current.colors
+    var query by remember { mutableStateOf("") }
+    val channels by produceState<List<PickableChannel>?>(null) { value = vm.allEnabledLiveChannels() }
+    val visible = remember(channels, query) { channels.orEmpty().filter { item ->
+        item.channel.name.contains(query, ignoreCase = true) ||
+            item.categoryName.contains(query, ignoreCase = true) || item.providerName.contains(query, ignoreCase = true)
+    } }
+    val field = remember { FocusRequester() }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { field.requestFocus() } }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.width(680.dp).heightIn(max = 480.dp)
+            .background(colors.vodBg, RoundedCornerShape(16.dp)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.sports_select_channel), color = colors.text, fontSize = 20.sp)
+            SearchBar(query, { query = it }, stringResource(R.string.live_picker_search),
+                Modifier.fillMaxWidth().focusRequester(field).focusProperties { if (visible.isNotEmpty()) down = first },
+                color = colors.text, background = colors.cell)
+            if (channels == null) Spinner(Modifier.size(24.dp), 24.dp, colors.muted)
+            else if (visible.isEmpty()) Text(stringResource(R.string.sports_no_channels), color = colors.muted, fontSize = 14.sp)
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                itemsIndexed(visible, key = { _, item -> item.channel.id }) { index, item ->
+                    FocusBox({ onPick(item.channel) }, Modifier.fillMaxWidth()
+                        .then(if (index == 0) Modifier.focusRequester(first).focusProperties { up = field } else Modifier)) { focused ->
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(if (focused) Color.White else colors.cell).padding(10.dp)) {
+                            Text(item.channel.name, color = if (focused) colors.vodBg else colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(listOf(item.categoryName, item.providerName).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = if (focused) colors.vodBg else colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
             }
+            ChannelAction(stringResource(R.string.live_cancel), onClick = onDismiss)
         }
     }
 }
