@@ -119,4 +119,10 @@
     <string name="sports_sport_boxing">Boks</string>
     <string name="sports_sport_darts">Pikado</string>
     <string name="sports_sport_handball">Rukomet</string>
+    <string name="sports_spoiler_free">Bez spojlera</string>
+    <string name="sports_spoiler_free_expl">Sakrij rezultate, događaje utakmice, statistiku i nedavnu formu</string>
+    <string name="sports_reminders">Podsjetnici za utakmice</string>
+    <string name="sports_reminders_expl">Skočni podsjetnik 5 minuta prije utakmice praćenog tima, uz opciju gledanja kada je dostupna u TV vodiču. Podaci se učitavaju dok je aplikacija otvorena</string>
+    <string name="sports_reminder_body">%1$s počinje u %2$s</string>
+    <string name="sports_reminder_match">Detalji utakmice</string>
 </resources>

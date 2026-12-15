@@ -37,6 +37,11 @@ internal fun sameCountry(a: String?, b: String?) = a == null || b == null || a =
 /** The preview pane: a game, and the channel playing it (null = the score card). */
 data class Pane(val game: Game, val tv: OnTv?, val looked: Boolean)
 
+const val REMIND_BEFORE_GAME = 5 * 60_000L
+
+/** A game worth a reminder: still to start, at a known time, one of [keys]' teams playing (race weekends left out: every session would remind). */
+internal fun remindable(g: Game, keys: Set<String>) = g.state == GameState.PRE && g.timed && g.race == null && keys.any(g::has)
+
 class SportsViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
     private val sports get() = c.sports
@@ -66,6 +71,24 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     private fun dayLeagues(s: Sport) = leagues(s).filter { !it.optIn || it.id in settings.value.sportsLeagues }
 
     fun day(): LocalDate = LocalDate.now().plusDays(dayOffset.value.toLong())
+
+    val dueGame = MutableStateFlow<Game?>(null)
+    // shortcut: kept in memory, so a restart before kick-off reminds again; persist it if that annoys anyone.
+    private val reminded = HashSet<String>()
+
+    /** While the app is open with reminders on: today's games of followed teams, each one's popup [REMIND_BEFORE_GAME] before it starts. */
+    suspend fun watchReminders() {
+        while (true) {
+            val keys = settings.value.sportsTeams.map { org.imdtv.iptvtv.data.sports.favouriteTeamKey(it) }.toSet()
+            val sports = Sport.entries.filter { sp -> keys.any { it.startsWith(sp.key + ":") } }
+            val now = System.currentTimeMillis()
+            val next = (if (keys.isEmpty()) null else runCatching { this.sports.day(sports.flatMap { dayLeagues(it) }, LocalDate.now()) }.getOrNull())?.value.orEmpty()
+                .filter { g -> remindable(g, keys) && g.start > now && g.id !in reminded }.sortedBy { it.start }
+            next.firstOrNull { it.start - REMIND_BEFORE_GAME <= now }?.takeIf { dueGame.value == null }?.let { reminded += it.id; dueGame.value = it }
+            val wait = next.firstOrNull { it.id !in reminded }?.let { it.start - REMIND_BEFORE_GAME - now } ?: (30 * 60_000L)
+            delay(wait.coerceIn(30_000L, 30 * 60_000L))
+        }
+    }
 
     suspend fun warm(strip: List<String>) {
         c.providerRepository.activeProviderId.first()?.let { c.search.warm(it, strip, listOf(org.imdtv.iptvtv.data.model.Kind.LIVE)) }

@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Box</string>
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handbal</string>
+    <string name="sports_spoiler_free">Fără spoilere</string>
+    <string name="sports_spoiler_free_expl">Ascunde scorurile, rezultatele, fazele meciului și forma recentă</string>
+    <string name="sports_reminders">Mementouri meciuri</string>
+    <string name="sports_reminders_expl">O notificare cu 5 minute înainte ca o echipă urmărită să joace, cu Vizionează când ghidul îl arată. Scorurile se descarcă cât timp aplicația e deschisă</string>
+    <string name="sports_reminder_body">%1$s începe la %2$s</string>
+    <string name="sports_reminder_match">Detalii meci</string>
 </resources>

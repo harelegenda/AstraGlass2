@@ -502,6 +502,14 @@ class MainActivity : ComponentActivity() {
                     }
                     org.imdtv.iptvtv.data.update.UpdatePrompt(updates.updater, updates.background)
                     org.imdtv.iptvtv.data.update.WhatsNewPrompt(updates.updater)
+                    LaunchedEffect(settings.sportsReminders, settings.sportsTeams, settings.sportsLeagues) {
+                        sportsVm.dueGame.value = null
+                        if (settings.sportsReminders) sportsVm.watchReminders()
+                    }
+                    org.imdtv.iptvtv.ui.sports.GameReminderPrompt(sportsVm, live, onWatch = { ch ->
+                        while (app.stack.value.last() is Screen.Player && app.back()) Unit
+                        selectTab(Tab.LIVE); searchChannel(ch)
+                    }, onMatch = app::openMatch)
                     org.imdtv.iptvtv.ui.settings.PairingPrompt((application as IptvApp).container.sync)
                     org.imdtv.iptvtv.ui.ParentalPrompt((application as IptvApp).container.parental, settings)
                     if (appsLauncherOpen) org.imdtv.iptvtv.ui.AppsLauncherDialog(

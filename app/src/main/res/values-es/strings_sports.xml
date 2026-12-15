@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Boxeo</string>
     <string name="sports_sport_darts">Dardos</string>
     <string name="sports_sport_handball">Balonmano</string>
+    <string name="sports_spoiler_free">Sin spoilers</string>
+    <string name="sports_spoiler_free_expl">Ocultar marcadores, resultados, incidencias del partido y forma reciente</string>
+    <string name="sports_reminders">Recordatorios de partidos</string>
+    <string name="sports_reminders_expl">Un aviso 5 minutos antes de que juegue un equipo que sigues, con Ver si la guía lo emite. Los marcadores se descargan mientras la app está abierta</string>
+    <string name="sports_reminder_body">%1$s empieza a las %2$s</string>
+    <string name="sports_reminder_match">Detalles del partido</string>
 </resources>

@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Boxe</string>
     <string name="sports_sport_darts">Dardos</string>
     <string name="sports_sport_handball">Andebol</string>
+    <string name="sports_spoiler_free">Sem spoilers</string>
+    <string name="sports_spoiler_free_expl">Ocultar marcadores, resultados, lances do jogo e forma recente</string>
+    <string name="sports_reminders">Lembretes de jogos</string>
+    <string name="sports_reminders_expl">Um aviso 5 minutos antes de uma equipa seguida jogar, com Ver quando o guia o transmite. Os resultados são obtidos enquanto a app está aberta</string>
+    <string name="sports_reminder_body">%1$s começa às %2$s</string>
+    <string name="sports_reminder_match">Detalhes do jogo</string>
 </resources>

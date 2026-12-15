@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Boks</string>
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Piłka ręczna</string>
+    <string name="sports_spoiler_free">Bez spoilerów</string>
+    <string name="sports_spoiler_free_expl">Ukryj wyniki, rezultaty, zdarzenia meczu i ostatnią formę</string>
+    <string name="sports_reminders">Przypomnienia o meczach</string>
+    <string name="sports_reminders_expl">Powiadomienie 5 minut przed meczem obserwowanej drużyny, z Oglądaj, gdy przewodnik go pokazuje. Wyniki są wtedy pobierane, gdy aplikacja jest otwarta</string>
+    <string name="sports_reminder_body">%1$s zaczyna się o %2$s</string>
+    <string name="sports_reminder_match">Szczegóły meczu</string>
 </resources>

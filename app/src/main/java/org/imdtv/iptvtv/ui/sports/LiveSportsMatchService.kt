@@ -8,6 +8,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.drop
@@ -24,6 +27,7 @@ import org.imdtv.iptvtv.data.search.GuideHit
 import org.imdtv.iptvtv.data.search.SearchRepository
 import org.imdtv.iptvtv.data.settings.SettingsRepository
 import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.spoilerFree
 import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.LEAGUES
 import org.imdtv.iptvtv.data.sports.SportsRepository
@@ -64,7 +68,10 @@ class LiveSportsMatchService(
     private var refreshedContext: SearchContext? = null
     private var refreshedAt = 0L
     private val _liveMatches = MutableStateFlow(LiveSportsSnapshot())
-    val liveMatches: StateFlow<LiveSportsSnapshot> = _liveMatches.asStateFlow()
+    val liveMatches: StateFlow<LiveSportsSnapshot> = combine(_liveMatches, settings.settings) { snapshot, preferences ->
+        if (preferences.spoilerFree) snapshot.copy(matches = snapshot.matches.map { it.copy(game = it.game.spoilerFree()) })
+        else snapshot
+    }.stateIn(scope, SharingStarted.Eagerly, LiveSportsSnapshot())
 
     init {
         db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(

@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Boxe</string>
     <string name="sports_sport_darts">Fléchettes</string>
     <string name="sports_sport_handball">Handball</string>
+    <string name="sports_spoiler_free">Sans spoiler</string>
+    <string name="sports_spoiler_free_expl">Masquer les scores, les résultats, les faits de match et la forme récente</string>
+    <string name="sports_reminders">Rappels de match</string>
+    <string name="sports_reminders_expl">Une alerte 5 minutes avant qu\'une équipe suivie joue, avec Regarder si le guide le diffuse. Les scores sont alors chargés tant que l\'appli est ouverte</string>
+    <string name="sports_reminder_body">%1$s commence à %2$s</string>
+    <string name="sports_reminder_match">Détails du match</string>
 </resources>

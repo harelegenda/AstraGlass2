@@ -55,6 +55,7 @@ import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.sports.EventKind
 import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.spoilerFree
 import org.imdtv.iptvtv.data.sports.KeyEvent
 import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.Player
@@ -74,13 +75,14 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (ChannelEntity) -> Unit) {
     val colors = LocalTheme.current.colors
     LaunchedEffect(game.id) { vm.pollMatch(game) }
-    val fetched by vm.match.collectAsState()
+    val spoilerFree = vm.settings.collectAsState().value.spoilerFree
+    val fetched = vm.match.collectAsState().value.let { f -> if (spoilerFree && f != null) f.copy(value = f.value.spoilerFree()) else f }
     val failed by vm.matchFailed.collectAsState()
     val strip by live.strip.collectAsState()
     val watch by produceState(emptyList<OnTv>(), game.id) { value = vm.whereToWatch(game, strip) }
     val firstWatch = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val m = fetched?.value
-    val g = m?.game ?: game
+    val g = m?.game ?: if (spoilerFree) game.spoilerFree() else game
     Box(Modifier.sportsBackground()) {
         when {
             m == null && !failed -> Spinner(Modifier.align(Alignment.Center), 24.dp, colors.muted)

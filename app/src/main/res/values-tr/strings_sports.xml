@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Boks</string>
     <string name="sports_sport_darts">Dart</string>
     <string name="sports_sport_handball">Hentbol</string>
+    <string name="sports_spoiler_free">Spoiler yok</string>
+    <string name="sports_spoiler_free_expl">Skorları, sonuçları, maç olaylarını ve son formu gizle</string>
+    <string name="sports_reminders">Maç hatırlatıcıları</string>
+    <string name="sports_reminders_expl">Takip edilen bir takım oynamadan 5 dakika önce bir uyarı, rehber gösteriyorsa İzle ile. Uygulama açıkken skorlar alınır</string>
+    <string name="sports_reminder_body">%1$s saat %2$s\'de başlıyor</string>
+    <string name="sports_reminder_match">Maç ayrıntıları</string>
 </resources>

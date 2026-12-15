@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Boksen</string>
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handbal</string>
+    <string name="sports_spoiler_free">Spoilervrij</string>
+    <string name="sports_spoiler_free_expl">Verberg scores, uitslagen, wedstrijdmomenten en recente vorm</string>
+    <string name="sports_reminders">Wedstrijdherinneringen</string>
+    <string name="sports_reminders_expl">Een melding 5 minuten voordat een gevolgd team speelt, met Kijken als de gids het uitzendt. Scores worden dan opgehaald zolang de app open is</string>
+    <string name="sports_reminder_body">%1$s begint om %2$s</string>
+    <string name="sports_reminder_match">Wedstrijddetails</string>
 </resources>

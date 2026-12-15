@@ -202,6 +202,11 @@ fun favouriteName(fav: String) = fav.split(':', limit = 3).getOrNull(2).orEmpty(
 fun favouriteTeamKey(fav: String) = fav.split(':', limit = 3).take(2).joinToString(":")
 
 data class Player(val jersey: String, val name: String, val position: String, val starter: Boolean, val place: Int, val subbedIn: Boolean, val subbedOut: Boolean)
+fun Game.spoilerFree(): Game = copy(home = home.copy(score = null, form = null), away = away.copy(score = null, form = null),
+    detail = if (state == GameState.POST) "FT" else detail.takeIf { state == GameState.IN && race == null && !detail.any { it.isLetter() && it.isLowerCase() } } ?: "",
+    race = race?.copy(order = emptyList()), tennis = null, basketball = null)
+fun Match.spoilerFree(): Match = copy(game = game?.spoilerFree(), stats = emptyList(), events = emptyList(), teams = teams.map { it.copy(side = it.side.copy(score = null, form = null), form = emptyList()) })
+
 data class FormGame(val result: String, val score: String, val opponent: String, val atVs: String, val league: String, val date: Long)
 data class TeamSheet(val side: Side, val formation: String?, val starters: List<Player>, val subs: List<Player>, val form: List<FormGame>)
 data class StatLine(val label: String, val home: String, val away: String)

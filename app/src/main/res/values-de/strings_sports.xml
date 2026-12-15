@@ -115,4 +115,10 @@
     <string name="sports_sport_boxing">Boxen</string>
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handball</string>
+    <string name="sports_spoiler_free">Spoilerfrei</string>
+    <string name="sports_spoiler_free_expl">Ergebnisse, Spielereignisse und die letzte Form ausblenden</string>
+    <string name="sports_reminders">Spiel-Erinnerungen</string>
+    <string name="sports_reminders_expl">Ein Hinweis 5 Minuten bevor ein verfolgtes Team spielt, mit Ansehen, wenn der Guide es zeigt. Ergebnisse werden dann geladen, solange die App offen ist</string>
+    <string name="sports_reminder_body">%1$s beginnt um %2$s</string>
+    <string name="sports_reminder_match">Spieldetails</string>
 </resources>

@@ -79,6 +79,7 @@ import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.spoilerFree
 import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.LEAGUES
 import org.imdtv.iptvtv.data.sports.League
@@ -297,6 +298,8 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
 @Composable
 fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) -> Unit, first: Modifier = Modifier) {
     SwitchRow(stringResource(R.string.sports_show_tab), stringResource(R.string.sports_show_tab_expl), s.sportsTab, first) { on -> update { it.copy(sportsTab = on) } }
+    SwitchRow(stringResource(R.string.sports_spoiler_free), stringResource(R.string.sports_spoiler_free_expl), s.spoilerFree) { on -> update { it.copy(spoilerFree = on) } }
+    SwitchRow(stringResource(R.string.sports_reminders), stringResource(R.string.sports_reminders_expl), s.sportsReminders) { on -> update { it.copy(sportsReminders = on) } }
     SwitchRow(stringResource(R.string.sports_preview_fade), stringResource(R.string.sports_preview_fade_expl), s.sportsPreviewFade) { on -> update { it.copy(sportsPreviewFade = on) } }
     SwitchRow(stringResource(R.string.sports_team_results), stringResource(R.string.sports_team_results_expl), s.sportsTeamResults) { on -> update { it.copy(sportsTeamResults = on) } }
     SwitchRow(stringResource(R.string.sports_focus_preview), stringResource(R.string.sports_focus_preview_expl), s.sportsFocusPreview) { on -> update { it.copy(sportsFocusPreview = on) } }
@@ -343,9 +346,9 @@ internal class SportsReturnFocus(val id: String?) {
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sport: Sport, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
     val offset by vm.dayOffset.collectAsState()
-    val fetched by vm.games.collectAsState()
+    val fetched = vm.games.collectAsState().value.let { f -> if (s.spoilerFree && f != null) f.copy(value = f.value.map { it.spoilerFree() }) else f }
     val failed by vm.failed.collectAsState()
-    val pane by vm.pane.collectAsState()
+    val pane = vm.pane.collectAsState().value.let { p -> if (s.spoilerFree && p != null) p.copy(game = p.game.spoilerFree()) else p }
     val lineups by vm.lineupsOut.collectAsState()
     val strip by live.strip.collectAsState()
     val colors = LocalTheme.current.colors
@@ -808,10 +811,10 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
         catch (_: Exception) { tableFailed = true }
     }
     val football = sport == Sport.FOOTBALL
-    val form by produceState(emptyMap<String, String>(), league, tables) {
+    val form by produceState(emptyMap<String, String>(), league, tables, s.spoilerFree) {
         value = emptyMap()
         val ids = tables?.value?.flatMap { t -> t.rows.map { it.team.id } }?.toSet() ?: return@produceState
-        if (football) value = league?.let { vm.form(it, ids) }.orEmpty()
+        if (football && !s.spoilerFree) value = league?.let { vm.form(it, ids) }.orEmpty()
     }
     val favTeams = s.sportsTeams.map(::favouriteTeamKey).toSet()
     val picker = remember { FocusRequester() }

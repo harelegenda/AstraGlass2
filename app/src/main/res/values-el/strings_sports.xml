@@ -84,4 +84,10 @@
     <string name="sports_sport_boxing">Πυγμαχία</string>
     <string name="sports_sport_darts">Βελάκια</string>
     <string name="sports_sport_handball">Χάντμπολ</string>
+    <string name="sports_spoiler_free">Χωρίς spoiler</string>
+    <string name="sports_spoiler_free_expl">Απόκρυψη σκορ, αποτελεσμάτων, γεγονότων αγώνα και πρόσφατης φόρμας</string>
+    <string name="sports_reminders">Υπενθυμίσεις αγώνων</string>
+    <string name="sports_reminders_expl">Ειδοποίηση 5 λεπτά πριν παίξει μια ομάδα που ακολουθείτε, με Παρακολούθηση όταν το δείχνει ο οδηγός. Τα σκορ φορτώνονται όσο η εφαρμογή είναι ανοιχτή</string>
+    <string name="sports_reminder_body">Το %1$s ξεκινά στις %2$s</string>
+    <string name="sports_reminder_match">Λεπτομέρειες αγώνα</string>
 </resources>

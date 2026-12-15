@@ -119,4 +119,10 @@
     <string name="sports_sport_boxing">Boxing</string>
     <string name="sports_sport_darts">Darts</string>
     <string name="sports_sport_handball">Handball</string>
+    <string name="sports_spoiler_free">Spoiler-free</string>
+    <string name="sports_spoiler_free_expl">Hide scores, results, match events and recent form</string>
+    <string name="sports_reminders">Game reminders</string>
+    <string name="sports_reminders_expl">A popup 5 minutes before a followed team plays, with Watch when the guide shows it. Scores are then fetched while the app is open</string>
+    <string name="sports_reminder_body">%1$s starts at %2$s</string>
+    <string name="sports_reminder_match">Match details</string>
 </resources>
