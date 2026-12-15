@@ -43,7 +43,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.imdtv.iptvtv.data.model.Kind
-import org.imdtv.iptvtv.data.repo.GuideRepository
 import org.imdtv.iptvtv.data.sports.usualEnd
 
 @Serializable
@@ -95,6 +94,17 @@ class LiveSportsMatchService(
     )
     private data class LookupKey(val gameId: String, val context: SearchContext)
     private data class TvCache(val loadedAt: Long, val matches: List<MatchedChannel>)
+    private data class PlaylistLookup(
+        val context: SearchRepository.SportsContext,
+        val guide: Map<SearchRepository.SportsQuery, List<GuideHit>>,
+    )
+    private data class RefreshLookup(
+        val now: Long,
+        val playlists: Map<Long, PlaylistLookup>,
+        val picked: Map<String, PickedEventChannel>,
+        val categories: MutableMap<Long, String?> = HashMap(),
+        val fallbackChannels: MutableMap<Long, List<ChannelEntity>> = HashMap(),
+    )
     private val tvCache = HashMap<LookupKey, TvCache>()
     private val inFlight = HashMap<LookupKey, Deferred<List<MatchedChannel>>>()
     private val cacheLock = Any()
@@ -110,7 +120,8 @@ class LiveSportsMatchService(
 
     init {
         db.invalidationTracker.addObserver(object : InvalidationTracker.Observer(
-            arrayOf("programme", "epg_link", "epg_source", "channel", "provider", "category"),
+            // Import batches write programme; epg_source publishes the completed generation.
+            arrayOf("epg_link", "epg_source", "channel", "provider", "category"),
         ) {
             override fun onInvalidated(tables: Set<String>) = invalidate()
         })
@@ -146,25 +157,31 @@ class LiveSportsMatchService(
         return whereToWatchDetailed(game, searchContext(strip, settings.settings.first())).map { it.onTv }
     }
 
-    private suspend fun whereToWatchDetailed(game: Game, context: SearchContext): List<MatchedChannel> {
+    private suspend fun whereToWatchDetailed(game: Game, context: SearchContext, refresh: RefreshLookup? = null): List<MatchedChannel> {
         val key = LookupKey(game.id, context)
         val now = System.currentTimeMillis()
         val pending = synchronized(cacheLock) {
             tvCache[key]?.takeIf { now - it.loadedAt < CACHE_MS }?.let { return it.matches }
             inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
-                    val picked = parsePickedEventChannels(context.sportsEventChannelsJson)[game.id]?.let { selection ->
+                    val loaded = refresh ?: refreshLookup(listOf(game), context, now)
+                    val picked = loaded.picked[game.id]?.let { selection ->
                         if (context.playlists.none { it.id == selection.providerId }) null
-                        else selection.resolve(db.channelDao().byProvider(selection.providerId))
+                        else {
+                            val direct = selection.channelId.takeIf { it != 0L }?.let { db.channelDao().get(it) }
+                            direct?.takeIf { it.providerId == selection.providerId && it.remoteId == selection.remoteId }
+                                ?: selection.resolve(loaded.fallbackChannels.getOrPut(selection.providerId) {
+                                    db.channelDao().byProvider(selection.providerId)
+                                })
+                        }
                     }?.let { channel ->
                         val programme = searchOrEmpty {
-                            GuideRepository(db).programmes(channel.providerId, listOf(channel), now, now + 1,
-                                context.epgOffsetMin)[channel.id].orEmpty()
+                            listOfNotNull(search.sportsProgramme(loaded.playlists.getValue(channel.providerId).context, channel, now))
                         }.firstOrNull() ?: GuideProgramme(channel.name, null, null, game.start, usualEnd(game))
                         MatchedChannel(OnTv(channel, programme), false)
                     }
                     val automatic = if (over(game)) emptyList() else context.playlists.flatMap { playlist ->
-                        lookup(game, playlist.id, playlist.strip, context, now)
+                        lookup(game, loaded.playlists.getValue(playlist.id), loaded, context, loaded.now)
                     }
                     val found = (listOfNotNull(picked) + automatic).distinctBy { it.onTv.ch.providerId to it.onTv.ch.remoteId }
                     synchronized(cacheLock) {
@@ -183,7 +200,7 @@ class LiveSportsMatchService(
     }
 
     /**
-     * Refreshes only when requested by an open Guide/OSD, at most once per five minutes.
+     * Refreshes only when requested by an open Guide/OSD, at most once per fifteen minutes.
      * SportsHub and Live TV share the same per-game lookup cache.
      */
     suspend fun refreshLiveMatchesIfStale(strip: List<String>) {
@@ -199,9 +216,10 @@ class LiveSportsMatchService(
                 ?: throw IllegalStateException("Live sports results are unavailable")
             val now = System.currentTimeMillis()
             val games = fetched.value.filter { it.state == GameState.IN }.distinctBy { it.id }
+            val loaded = refreshLookup(games, context, now)
             val found = buildList {
                 for (game in games) {
-                    for (match in whereToWatchDetailed(game, context)) {
+                    for (match in whereToWatchDetailed(game, context, loaded)) {
                         add(MatchedLiveGame(game, match.onTv, match.isEpgProgramMatch))
                     }
                 }
@@ -228,8 +246,33 @@ class LiveSportsMatchService(
             emptyList()
         }
 
+    private fun queries(game: Game): Collection<String> {
+        val regional = org.imdtv.iptvtv.data.sports.regionalTvNames(game.league)
+        return when {
+            game.race != null && game.league.sdbWords != null -> game.league.sdbWords!!.toSet()
+            game.race != null -> listOf("formula 1", "f1", "grand prix")
+            else -> teamNames(game.home, regional, game.league.sport == org.imdtv.iptvtv.data.sports.Sport.BASKETBALL)
+        }
+    }
+
+    private fun guideQuery(game: Game, query: String, now: Long): SearchRepository.SportsQuery {
+        val at = maxOf(now, game.start)
+        return SearchRepository.SportsQuery(query, at, at + 10 * 60_000,
+            sports = org.imdtv.iptvtv.data.sports.regionalTvNames(game.league))
+    }
+
+    private suspend fun refreshLookup(games: List<Game>, context: SearchContext, now: Long): RefreshLookup {
+        val requests = games.filterNot { over(it) }.flatMap { game -> queries(game).map { guideQuery(game, it, now) } }.distinct()
+        val playlists = context.playlists.associate { playlist ->
+            val metadata = search.sportsContext(playlist.id, playlist.strip, context.epgOffsetMin)
+            val guide = searchOrEmpty { listOf(search.sportsGuide(metadata, requests)) }.firstOrNull().orEmpty()
+            playlist.id to PlaylistLookup(metadata, guide)
+        }
+        return RefreshLookup(now, playlists, parsePickedEventChannels(context.sportsEventChannelsJson))
+    }
+
     private suspend fun lookup(
-        game: Game, providerId: Long, strip: List<String>, context: SearchContext, now: Long,
+        game: Game, playlist: PlaylistLookup, refresh: RefreshLookup, context: SearchContext, now: Long,
     ): List<MatchedChannel> {
         val at = maxOf(now, game.start)
         val hits = LinkedHashMap<Long, Pair<GuideHit, Int>>()
@@ -237,21 +280,14 @@ class LiveSportsMatchService(
         val regional = org.imdtv.iptvtv.data.sports.regionalTvNames(game.league)
         val race = game.race
         val sdb = game.league.sdbWords?.takeIf { race != null }
-        val names = when {
-            sdb != null -> sdb.toSet()
-            race != null -> listOf("formula 1", "f1", "grand prix")
-            else -> teamNames(game.home, regional, game.league.sport == org.imdtv.iptvtv.data.sports.Sport.BASKETBALL)
-        }
+        val names = queries(game)
         fun strength(text: String) = when {
             sdb != null -> sdbMatch(text, game)
             race != null -> raceMatch(text, race)
             else -> gameMatch(text, game.home, game.away, regional, game.league.sport == org.imdtv.iptvtv.data.sports.Sport.BASKETBALL)
         }
         for (query in names) {
-            searchOrEmpty {
-                search.guide(providerId, strip, query, at, cap = 300, inDesc = true,
-                    startsBy = at + 10 * 60_000, sports = regional, globalOffsetMinutes = context.epgOffsetMin)
-            }
+            playlist.guide[guideQuery(game, query, now)].orEmpty()
                 .filter { it.p.start <= at + 10 * 60_000 && it.p.stop > at }
                 .also { on ->
                     android.util.Log.i(
@@ -270,7 +306,7 @@ class LiveSportsMatchService(
             val key = org.imdtv.iptvtv.data.logos.logoKey(hit.ch.name)?.key ?: continue
             sameName.getOrPut(key) {
                 searchOrEmpty {
-                    search.universal(providerId, strip, key.replace('-', ' '), cap = 100, vod = { emptyList() }).channels.items
+                    search.sportsChannels(playlist.context, key.replace('-', ' '), sports = false)
                 }
             }
                 .filter {
@@ -285,7 +321,7 @@ class LiveSportsMatchService(
         }
         for (query in names) {
             searchOrEmpty {
-                search.universal(providerId, strip, query, cap = 100, vod = { emptyList() }, sports = regional).channels.items
+                search.sportsChannels(playlist.context, query, sports = regional)
             }
                 .filter { !hits.containsKey(it.id) }
                 .forEach { channel ->
@@ -299,7 +335,7 @@ class LiveSportsMatchService(
         }
         val lang = org.imdtv.iptvtv.data.catalogue.tvLanguage()
         val home = java.util.Locale.getDefault().country
-        val categoryNames = HashMap<Long, String?>()
+        val categoryNames = refresh.categories
         suspend fun place(channel: ChannelEntity): Int {
             val category = channel.categoryId?.let { id ->
                 if (categoryNames.containsKey(id)) categoryNames[id]
@@ -335,6 +371,6 @@ class LiveSportsMatchService(
     }
 
     private companion object {
-        const val CACHE_MS = 5 * 60_000L
+        const val CACHE_MS = 15 * 60_000L
     }
 }

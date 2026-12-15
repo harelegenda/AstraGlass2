@@ -397,6 +397,19 @@ abstract class ProgrammeDao {
     )
     abstract suspend fun searchWithDesc(keys: List<String>, now: Long, pattern: String, limit: Int, from: Long, until: Long): List<ProgrammeEntity>
 
+    /** Bounded SportsHub scan, using the existing (epgChannelKey, start) index. */
+    @Query(
+        """SELECT * FROM programme WHERE epgChannelKey IN (:keys)
+           AND epgChannelKey >= :afterKey
+           AND start BETWEEN :from AND :until AND stop > :now
+           AND gen = (SELECT gen FROM epg_source WHERE id = programme.sourceId)
+           AND (epgChannelKey > :afterKey OR (epgChannelKey = :afterKey AND
+               (start > :afterStart OR (start = :afterStart AND id > :afterId))))
+           ORDER BY epgChannelKey, start, id LIMIT :limit"""
+    )
+    abstract suspend fun sportsPage(keys: List<String>, now: Long, from: Long, until: Long,
+                                    afterKey: String, afterStart: Long, afterId: Long, limit: Int): List<ProgrammeEntity>
+
     @Insert abstract suspend fun insertAll(list: List<ProgrammeEntity>)
     /** For use inside [androidx.room.RoomDatabase.runInTransaction] on a background thread. */
     @Insert abstract fun insertAllBlocking(list: List<ProgrammeEntity>)

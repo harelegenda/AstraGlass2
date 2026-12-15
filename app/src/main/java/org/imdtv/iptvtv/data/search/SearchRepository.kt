@@ -33,6 +33,114 @@ data class SearchResults(val channels: Section<ChannelEntity>, val movies: Secti
  * hide/show, rename) or a clean-up list change, so a query is a scan of folded strings in memory, off the main thread.
  */
 class SearchRepository(private val db: AppDatabase) {
+    internal class SportsContext(
+        val channels: Map<Long, ChannelEntity>,
+        val names: List<Hit<ChannelEntity>>,
+        val sportsNames: Map<Long, String>,
+        val links: Map<String, org.imdtv.iptvtv.data.db.EpgLinkEntity>,
+        val channelLinks: Map<Long, org.imdtv.iptvtv.data.db.EpgLinkEntity>,
+        val sources: Map<Long, org.imdtv.iptvtv.data.db.EpgSourceEntity>,
+        val offsets: Map<String, Long>,
+        val globalOffsetMinutes: Int,
+        val slack: Long,
+    )
+
+    internal data class SportsQuery(val query: String, val now: Long, val startsBy: Long,
+                                    val sports: Boolean, val inDesc: Boolean = true, val cap: Int = 300)
+
+    /** Refresh-local metadata; never retains programme candidates between refreshes. */
+    internal suspend fun sportsContext(providerId: Long, strip: List<String>, globalOffsetMinutes: Int): SportsContext {
+        val entries = index(providerId, Kind.LIVE, strip)
+        val channels = entries.map { it.id }.chunked(SQL_CHUNK)
+            .flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
+        val order = entries.withIndex().associate { (i, e) -> e.id to i }
+        val channelLinks = db.epgDao().links(providerId).associateBy { it.channelId }
+        val links = channelLinks.values.filter { it.channelId in channels }
+            .sortedBy { order[it.channelId] }.distinctBy { ProgrammeEntity.key(it.sourceId, it.xmltvId) }
+            .associateBy { ProgrammeEntity.key(it.sourceId, it.xmltvId) }
+        val sources = db.epgDao().sources(providerId).associateBy { it.id }
+        val maxOffset = maxOf(channels.values.maxOfOrNull { kotlin.math.abs(it.epgOffsetMinutes ?: 0) } ?: 0,
+            sources.values.maxOfOrNull { kotlin.math.abs(it.offsetMinutes) } ?: 0)
+        val offsets = links.mapValues { (_, link) ->
+            sources[link.sourceId]?.let { source ->
+                (effectiveOffsetMinutes(channels.getValue(link.channelId), source) + globalOffsetMinutes) * 60_000L
+            } ?: 0L
+        }
+        return SportsContext(channels, entries.mapNotNull { e -> channels[e.id]?.let { Hit(it, e.folded, e.number) } },
+            entries.associate { it.id to foldForSports(it.folded) },
+            links, channelLinks, sources, offsets, globalOffsetMinutes, (maxOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L)
+    }
+
+    internal suspend fun sportsProgramme(context: SportsContext, channel: ChannelEntity, now: Long): org.imdtv.iptvtv.data.repo.GuideProgramme? {
+        val link = context.channelLinks[channel.id] ?: return null
+        val source = context.sources[link.sourceId] ?: return null
+        val offset = (effectiveOffsetMinutes(channel, source) + context.globalOffsetMinutes) * 60_000L
+        return db.programmeDao().window(listOf(ProgrammeEntity.key(link.sourceId, link.xmltvId)), now - offset, now + 1 - offset)
+            .firstOrNull()?.let { org.imdtv.iptvtv.data.repo.GuideProgramme(it.title, it.desc ?: it.subTitle,
+                it.episodeNum, it.start + offset, it.stop + offset, it.ageRating, it.subTitle, it.episodeSystem) }
+    }
+
+    internal fun sportsChannels(context: SportsContext, query: String, sports: Boolean, cap: Int = 100): List<ChannelEntity> {
+        val words = queryWords(if (sports) foldForSports(query) else query)
+        if (words.isEmpty()) return emptyList()
+        return rank(context.names.filter { matchesAll(if (sports) context.sportsNames.getValue(it.item.id) else it.folded, words) }, words).take(cap)
+    }
+
+    /** One paged EPG traversal for every query in a playlist. Only capped matches survive each page. */
+    internal suspend fun sportsGuide(context: SportsContext, queries: List<SportsQuery>): Map<SportsQuery, List<GuideHit>> =
+        withContext(Dispatchers.Default) {
+            val words = queries.distinct().associateWith { queryWords(if (it.sports) foldForSports(it.query) else it.query) }
+                .filter { (q, w) -> q.cap > 0 && w.isNotEmpty() }
+            if (words.isEmpty() || context.links.isEmpty()) return@withContext emptyMap()
+            val comparator = compareBy<GuideHit> { it.p.start }
+            val matches = words.keys.associateWith { java.util.PriorityQueue(comparator.reversed()) }
+            val from = if (words.keys.any { !it.inDesc }) Long.MIN_VALUE
+                else words.keys.minOf { it.startsBy - 86_400_000L } - context.slack
+            val until = if (words.keys.any { !it.inDesc }) Long.MAX_VALUE
+                else words.keys.maxOf { it.startsBy } + context.slack
+            val now = words.keys.minOf { it.now } - context.slack
+            for (keys in context.links.keys.chunked(SQL_CHUNK)) {
+                var afterKey = ""
+                var afterStart = Long.MIN_VALUE
+                var afterId = Long.MIN_VALUE
+                do {
+                    val page = db.programmeDao().sportsPage(keys, now, from, until, afterKey, afterStart, afterId, 256)
+                    for (row in page) {
+                        val channel = context.channels[context.links[row.epgChannelKey]?.channelId] ?: continue
+                        val offset = context.offsets.getValue(row.epgChannelKey)
+                        val start = row.start + offset
+                        val stop = row.stop + offset
+                        // Normalize each requested text variant once, independent of the number of team aliases/games.
+                        var title: String? = null
+                        var text: String? = null
+                        var sportsTitle: String? = null
+                        var sportsText: String? = null
+                        var hit: GuideHit? = null
+                        for ((q, w) in words) {
+                            if (stop <= q.now || (q.inDesc && (row.start < q.startsBy - 86_400_000L - context.slack ||
+                                row.start > q.startsBy + context.slack))) continue
+                            val queue = matches.getValue(q)
+                            if (queue.size >= q.cap && start >= requireNotNull(queue.peek()).p.start) continue
+                            val folded = when {
+                                q.sports && q.inDesc -> sportsText ?: foldForSports(row.title + " " + row.desc.orEmpty()).also { sportsText = it }
+                                q.sports -> sportsTitle ?: foldForSports(row.title).also { sportsTitle = it }
+                                q.inDesc -> text ?: foldForSearch(row.title + " " + row.desc.orEmpty()).also { text = it }
+                                else -> title ?: foldForSearch(row.title).also { title = it }
+                            }
+                            if (!matchesAll(folded, w)) continue
+                            val found = hit ?: GuideHit(channel, org.imdtv.iptvtv.data.repo.GuideProgramme(
+                                row.title, row.desc ?: row.subTitle, row.episodeNum, start, stop,
+                                row.ageRating, row.subTitle, row.episodeSystem)).also { hit = it }
+                            if (queue.size == q.cap) queue.poll()
+                            queue.add(found)
+                        }
+                    }
+                    page.lastOrNull()?.let { afterKey = it.epgChannelKey; afterStart = it.start; afterId = it.id }
+                } while (page.size == 256)
+            }
+            matches.mapValues { (_, queue) -> queue.sortedWith(comparator) }
+        }
+
     /** Bumped by every write that could change results; screens re-run their query on it. */
     val version = kotlinx.coroutines.flow.MutableStateFlow(0L)
 
@@ -88,6 +196,11 @@ class SearchRepository(private val db: AppDatabase) {
                       globalOffsetMinutes: Int = 0): List<GuideHit> = withContext(Dispatchers.Default) {
         val words = queryWords(if (sports) foldForSports(query) else query)
         if (words.isEmpty()) return@withContext emptyList()
+        if (sports) {
+            val context = sportsContext(providerId, strip, globalOffsetMinutes)
+            val request = SportsQuery(query, now, startsBy, sports = true, inDesc = inDesc, cap = cap)
+            return@withContext sportsGuide(context, listOf(request))[request].orEmpty()
+        }
         val order = index(providerId, Kind.LIVE, strip).withIndex().associate { (i, e) -> e.id to i }
         val links = order.keys.chunked(SQL_CHUNK).flatMap { db.epgDao().linksFor(it) }
             .sortedBy { order[it.channelId] }.distinctBy { ProgrammeEntity.key(it.sourceId, it.xmltvId) }
@@ -100,9 +213,8 @@ class SearchRepository(private val db: AppDatabase) {
         // Rows are on the guide's clock until shifted below: widen by the largest offset, so none ending "now" is missed.
         val maxExistingOffset = maxOf(db.channelDao().maxEpgOffset(providerId), sources.values.maxOfOrNull { kotlin.math.abs(it.offsetMinutes) } ?: 0)
         val slack = (maxExistingOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L
-        // Sports: select the bounded time window before folding; raw SQL LIKE cannot fold diacritics.
-        val rows = byKey.keys.chunked(SQL_CHUNK).flatMap { if (inDesc) db.programmeDao().searchWithDesc(it, now - slack, if (sports) "%" else pattern, if (sports) Int.MAX_VALUE else cap, startsBy - 86_400_000L - slack, startsBy + slack) else db.programmeDao().search(it, now - slack, pattern, cap) }
-            .filter { matchesAll((if (sports) ::foldForSports else ::foldForSearch)(if (inDesc) it.title + " " + it.desc.orEmpty() else it.title), words) }
+        val rows = byKey.keys.chunked(SQL_CHUNK).flatMap { if (inDesc) db.programmeDao().searchWithDesc(it, now - slack, pattern, cap, startsBy - 86_400_000L - slack, startsBy + slack) else db.programmeDao().search(it, now - slack, pattern, cap) }
+            .filter { matchesAll(foldForSearch(if (inDesc) it.title + " " + it.desc.orEmpty() else it.title), words) }
         val channels = rows.mapNotNull { byKey[it.epgChannelKey]?.channelId }.distinct().chunked(SQL_CHUNK).flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
         rows.mapNotNull { r ->
             val ch = channels[byKey[r.epgChannelKey]?.channelId] ?: return@mapNotNull null

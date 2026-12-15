@@ -336,14 +336,15 @@ class PlayerManager(private val context: Context) {
     }
 
     /** Swaps in a player built for [wantedDecoder], keeping the listener and the attached view. */
-    private fun applyDecoder() {
+    private fun applyDecoder(forceRebuild: Boolean = false) {
         player.setSeekParameters(SeekParameters.DEFAULT)
-        if (wantedDecoder == audioDecoder && wantedBufferSeconds == bufferSeconds) return
+        if (!forceRebuild && wantedDecoder == audioDecoder && wantedBufferSeconds == bufferSeconds) return
         val old = player
         old.removeListener(listener)
         old.removeAnalyticsListener(diagnostics)
         player = build(wantedDecoder, wantedBufferSeconds).also { it.addListener(listener); it.addAnalyticsListener(diagnostics); applySubtitles(it) }
-        player.volume = desiredVolume
+        player.volume = if (forceRebuild) old.volume else desiredVolume
+        if (forceRebuild) player.trackSelectionParameters = old.trackSelectionParameters
         player.setSeekParameters(SeekParameters.DEFAULT)
         audioDecoder = wantedDecoder
         bufferSeconds = wantedBufferSeconds
@@ -653,6 +654,7 @@ class PlayerManager(private val context: Context) {
 
     private val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
+                if (state != Player.STATE_READY) resetFreezeWindow()
                 Log.i(TAG, "state ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[state]} ${tail(url)}")
                 if (state == Player.STATE_READY) {
                     retries = 0
@@ -675,8 +677,13 @@ class PlayerManager(private val context: Context) {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying) resetFreezeWindow()
                 _isPlaying.value = isPlaying
                 onPlayingChanged(isPlaying)
+            }
+
+            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
+                resetFreezeWindow()
             }
 
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) {
@@ -687,6 +694,7 @@ class PlayerManager(private val context: Context) {
             }
 
             override fun onTracksChanged(tracks: Tracks) {
+                if (!tracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) resetFreezeWindow()
                 readFormats()
                 val hasAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }
                 val hasVideo = tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO }
@@ -726,9 +734,26 @@ class PlayerManager(private val context: Context) {
         }
     private var attachedAt = 0L
 
+    private var freezeWindowStartMs: Long = 0L
+    private var freezeBaseRendered: Int = -1
+    private var freezeBaseDropped: Int = -1
+    private var freezeLastRecoveryMs: Long = 0L
+    private var freezeRecoveryAttempts: Int = 0
+
+    private fun resetFreezeWindow() {
+        freezeWindowStartMs = 0L
+        freezeBaseRendered = -1
+        freezeBaseDropped = -1
+    }
+
     @androidx.annotation.VisibleForTesting
     internal var playbackGeneration = 0L
-        private set
+        private set(value) {
+            field = value
+            freezeRecoveryAttempts = 0
+            freezeLastRecoveryMs = 0L
+            resetFreezeWindow()
+        }
     private val _subtitleSearchContext = kotlinx.coroutines.flow.MutableStateFlow<org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext?>(null)
     val subtitleSearchContext: kotlinx.coroutines.flow.StateFlow<org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext?> = _subtitleSearchContext
     data class ActiveOnlineSubtitle(val generation: Long, val original: java.io.File, val file: java.io.File,
@@ -1013,15 +1038,70 @@ class PlayerManager(private val context: Context) {
     }
 
     private val stall = StallClock(START_STALL_MS, STALL_MS)
+
+    /** A moving audio clock can hide a stuck hardware video decoder from the position watchdog. */
+    private fun checkVideoFreeze(nowElapsed: Long): Boolean {
+        val attachedView = view
+        val surfaceReady = attachedView?.isAttachedToWindow == true && attachedView.player === player &&
+            when (val surface = attachedView.videoSurfaceView) {
+                is android.view.SurfaceView -> surface.holder.surface.isValid
+                is android.view.TextureView -> surface.isAvailable
+                else -> false
+            }
+        if (currentContentKind != PlaybackContentKind.LIVE || purpose != PlaybackPurpose.NORMAL ||
+            timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT || player.playbackState != Player.STATE_READY ||
+            !player.isPlaying || !surfaceReady || !player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)) {
+            resetFreezeWindow()
+            return false
+        }
+        val counters = player.videoDecoderCounters ?: run { resetFreezeWindow(); return false }
+        counters.ensureUpdated()
+        val rendered = counters.renderedOutputBufferCount
+        val dropped = counters.droppedBufferCount
+        if (freezeWindowStartMs == 0L || rendered < freezeBaseRendered || dropped < freezeBaseDropped ||
+            rendered > freezeBaseRendered) {
+            freezeWindowStartMs = nowElapsed
+            freezeBaseRendered = rendered
+            freezeBaseDropped = dropped
+            return false
+        }
+        val droppedFrames = dropped - freezeBaseDropped
+        if (rendered != freezeBaseRendered || droppedFrames < 150 || nowElapsed - freezeWindowStartMs < 8_000L ||
+            freezeRecoveryAttempts >= 2 || nowElapsed - freezeLastRecoveryMs < 30_000L) return false
+
+        val generation = playbackGeneration
+        val frozenPlayer = player
+        freezeRecoveryAttempts++
+        freezeLastRecoveryMs = nowElapsed
+        resetFreezeWindow()
+        stall.reset()
+        Log.w(TAG, "video freeze recovery $freezeRecoveryAttempts/2, dropped=$droppedFrames")
+        if (generation != playbackGeneration || player !== frozenPlayer) return true
+        if (freezeRecoveryAttempts == 1) {
+            frozenPlayer.stop()
+            if (generation != playbackGeneration || player !== frozenPlayer) return true
+            frozenPlayer.prepare()
+            if (generation == playbackGeneration && player === frozenPlayer) frozenPlayer.play()
+        } else {
+            applyDecoder(forceRebuild = true)
+            if (generation != playbackGeneration) return true
+            player.play()
+            if (generation == playbackGeneration) start()
+        }
+        return true
+    }
+
     // A live stream can freeze with no error (picture and sound stop); loading it again is what fixed it by hand.
     private val watchdog = object : Runnable {
         override fun run() {
             if (url == null || vod) return
             handler.postDelayed(this, WATCH_MS)
+            val nowElapsed = android.os.SystemClock.elapsedRealtime()
+            if (checkVideoFreeze(nowElapsed)) return
             if (timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return
             // IDLE = a retry is pending; not playing = paused on purpose.
             if (player.playbackState == Player.STATE_IDLE || !player.playWhenReady) return stall.reset()
-            if (stall.update(player.currentPosition, android.os.SystemClock.elapsedRealtime())) {
+            if (stall.update(player.currentPosition, nowElapsed)) {
                 Log.w(TAG, "stalled in ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[player.playbackState]}, reloading ${tail(url)}")
                 stall.reset() // the reconnect gets the start limit, or a slow provider would be reloaded in a loop
                 start()
@@ -1375,6 +1455,7 @@ class PlayerManager(private val context: Context) {
     fun attach(view: PlayerView, fullScreen: Boolean = false) {
         Log.i(TAG, "attach ${view.hashCode()} (was ${this.view?.hashCode()}, window ${view.isAttachedToWindow})")
         if (this.view === view) return
+        resetFreezeWindow()
         view.videoSurfaceView?.addOnLayoutChangeListener { surface, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
                 surface.post { surface.invalidate() }
@@ -1394,6 +1475,7 @@ class PlayerManager(private val context: Context) {
     fun detach(view: PlayerView) {
         Log.i(TAG, "detach ${view.hashCode()} (current ${this.view?.hashCode()})")
         if (this.view !== view) return
+        resetFreezeWindow()
         if (fullScreen || sharedTsIngest != null) view.setKeepContentOnPlayerReset(false)
         fullScreen = false
         _fullScreenBound.value = false
