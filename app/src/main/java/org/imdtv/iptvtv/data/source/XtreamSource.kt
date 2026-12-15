@@ -121,8 +121,11 @@ class XtreamSource(
 
     /** The server's time zone (server_info.timezone), which catch-up start times are in; null when unknown or the call fails. */
     suspend fun serverTimeZone(): java.util.TimeZone? = try {
-        json.decodeFromString(XAuthResponse.serializer(), get(null)).serverInfo?.timezone
-            ?.takeIf { it in java.util.TimeZone.getAvailableIDs() }?.let(java.util.TimeZone::getTimeZone)
+        json.decodeFromString(XAuthResponse.serializer(), get(null)).serverInfo?.let { i ->
+            serverZone(i.timezone, i.timeNow, i.timestampNow?.toLongOrNull()).also {
+                android.util.Log.i("Xtream", "server time zone ${i.timezone}, clock ${i.timeNow} at ${i.timestampNow}: using ${it?.id} (${it?.rawOffset?.div(60_000)} min)")
+            }
+        }
     } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { null }
 
     private suspend fun <T> call(action: String, strategy: DeserializationStrategy<T>, vararg params: Pair<String, String>): T {

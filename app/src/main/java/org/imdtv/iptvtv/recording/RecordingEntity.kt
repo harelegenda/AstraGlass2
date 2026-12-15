@@ -110,3 +110,6 @@ interface RecordingDao {
     suspend fun setWatched(id: Long, watched: Boolean)
     @Query("UPDATE recording SET bytes = :bytes WHERE id = :id") suspend fun setBytes(id: Long, bytes: Long)
 }
+
+/** A past programme saved from its archive, rather than recorded live. */
+val RecordingEntity.fromCatchUp get() = actualStart?.let { scheduledEnd <= it } == true

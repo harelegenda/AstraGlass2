@@ -65,6 +65,8 @@ sealed interface CaptureEnd {
     data class WriteError(val message: String) : CaptureEnd
     data class StorageError(val failure: CaptureFailure, val full: Boolean = false) : CaptureEnd
     data class Unsupported(val why: String) : CaptureEnd
+    /** A byte range was requested, but the provider did not return partial content. */
+    data object CantResume : CaptureEnd
 }
 
 /**
@@ -98,9 +100,11 @@ class StreamCapture(
         providerId: Long? = null,
         recordingId: Long? = null,
         onWriterFinalized: (CaptureEnd?) -> Unit = {},
+        wholeFile: Boolean = false,
+        from: Long = 0,
         onBytes: (Long) -> Unit,
     ): CaptureEnd = captureInternal(req, out, deadline, freeBytes, shareDirectTs, providerId, recordingId,
-        onWriterFinalized, onBytes)
+        onWriterFinalized, wholeFile, from, onBytes)
 
     @OptIn(InternalCoroutinesApi::class)
     private suspend fun captureInternal(
@@ -112,12 +116,14 @@ class StreamCapture(
         providerId: Long?,
         recordingId: Long?,
         onWriterFinalized: (CaptureEnd?) -> Unit,
+        wholeFile: Boolean,
+        from: Long,
         onBytes: (Long) -> Unit,
     ): CaptureEnd =
         withContext(Dispatchers.IO) {
             val spoolManager = pvrSpoolManager
             val spool = try {
-                if (shareDirectTs && recordingId != null && isDirectTsUrl(req.url) &&
+                if (!wholeFile && shareDirectTs && recordingId != null && isDirectTsUrl(req.url) &&
                     sharedTsIngest != null && spoolManager != null) {
                     spoolManager.create(recordingId)
                 } else null
@@ -155,7 +161,7 @@ class StreamCapture(
                         if (playlist == null) {
                             phase = if (req.url.substringBefore('?').endsWith(".m3u8", ignoreCase = true))
                                 CapturePhase.PLAYLIST else CapturePhase.DIRECT_STREAM
-                            val ingest = sharedTsIngest?.takeIf { shareDirectTs && isDirectTsUrl(req.url) }
+                            val ingest = sharedTsIngest?.takeIf { !wholeFile && shareDirectTs && isDirectTsUrl(req.url) }
                             val parsed = if (ingest != null) {
                                 val subscription = ingest.subscribe(req, TsIngestConsumer.CAPTURE, providerId, recordingId)
                                 activeSubscription.set(subscription)
@@ -221,8 +227,14 @@ class StreamCapture(
                                     activeSubscription.compareAndSet(subscription, null)
                                     subscription.close()
                                 }
-                            } else fetch(req, req.url.toHttpUrl(), phase, activeCall) { r ->
-                                if (!r.isSuccessful) throw responseFailure(phase, r.code, w.accepted == 0L)
+                            } else fetch(req, req.url.toHttpUrl(), phase, activeCall,
+                                identity = wholeFile,
+                                range = (from + w.accepted).takeIf { wholeFile && it > 0 && seq.last < 0 }) { r ->
+                                if (!r.isSuccessful) throw responseFailure(phase, r.code,
+                                    if (wholeFile) from + w.accepted > 0 else w.accepted == 0L)
+                                // accepted includes queued writes: total may lag behind the HTTP reader.
+                                if (wholeFile && from + w.accepted > 0 && seq.last < 0 && r.code != 206)
+                                    throw Ended(CaptureEnd.CantResume)
                                 val body = r.body!!.source()
                                 body.request(16)
                                 if (body.buffer.snapshot().utf8().removePrefix("\uFEFF").startsWith("#EXTM3U")) {
@@ -230,6 +242,17 @@ class StreamCapture(
                                     parseHls(body.readUtf8(), r.request.url)?.let { it to r.request.url }
                                 } else {
                                     phase = CapturePhase.DIRECT_STREAM
+                                    if (wholeFile) {
+                                        // Preserve every byte so the file offset also is the HTTP Range offset.
+                                        val buffer = ByteArray(16 * 1024)
+                                        val input = body.inputStream()
+                                        while (clock() < deadline) {
+                                            val n = input.read(buffer)
+                                            if (n < 0) break
+                                            if (n > 0) w.write(buffer, n)
+                                        }
+                                        throw Ended(if (from + w.accepted == 0L) CaptureEnd.Refused(null) else CaptureEnd.Finished)
+                                    }
                                     copy(body.inputStream(), w, deadline, phase, r.body?.contentType()?.toString())
                                     if (clock() < deadline) {
                                         val failure = CaptureFailure(
@@ -244,7 +267,7 @@ class StreamCapture(
                             }
                             when (val p = parsed?.first) {
                                 is Hls.Master -> { phase = CapturePhase.PLAYLIST; hls = p.variants.maxBy { it.bandwidth }.url }
-                                is Hls.Media -> { phase = CapturePhase.PLAYLIST; hls = parsed.second; appendMedia(p, req, w, seq, deadline, activeCall) { phase = it } }
+                                is Hls.Media -> { phase = CapturePhase.PLAYLIST; hls = parsed.second; appendMedia(p, req, w, seq, deadline, activeCall, wholeFile) { phase = it } }
                                 null -> Unit
                             }
                         } else {
@@ -254,7 +277,7 @@ class StreamCapture(
                                 parseHls(r.body!!.string(), r.request.url) as? Hls.Media
                                     ?: throw IOException("Invalid HLS media playlist")
                             }
-                            appendMedia(media, req, w, seq, deadline, activeCall) { phase = it }
+                            appendMedia(media, req, w, seq, deadline, activeCall, wholeFile) { phase = it }
                             if (clock() < deadline) sleep((media.targetSec * 500L).coerceIn(1_000, 6_000))
                         }
                         if (w.total > before) { failingSince = null; backoff = 1_000 }
@@ -265,7 +288,7 @@ class StreamCapture(
                         if (failure.phase == CapturePhase.STORAGE) {
                             throw Ended(CaptureEnd.StorageError(failure))
                         }
-                        if (w.accepted == 0L) throw Ended(CaptureEnd.Refused(failure.httpCode, failure))
+                        if (w.accepted == 0L && from == 0L) throw Ended(CaptureEnd.Refused(failure.httpCode, failure))
                         hls = null
                         val since = failingSince ?: clock().also { failingSince = it }
                         if (clock() - since >= retryForMs) throw Ended(CaptureEnd.StreamLost(failure))
@@ -302,6 +325,7 @@ class StreamCapture(
         seq: Seq,
         deadline: Long,
         activeCall: AtomicReference<Call?>,
+        wholeFile: Boolean = false,
         setPhase: (CapturePhase) -> Unit,
     ) {
         m.unsupported?.let { throw Ended(CaptureEnd.Unsupported(it)) }
@@ -326,7 +350,8 @@ class StreamCapture(
                 safeMessage = "HLS playlist ended",
                 retryCategory = if (w.accepted == 0L) RetryCategory.NEVER else RetryCategory.TRANSIENT,
             )
-            throw Ended(if (w.accepted == 0L) CaptureEnd.Refused(null, failure) else CaptureEnd.StreamLost(failure))
+            throw Ended(if (w.accepted == 0L) CaptureEnd.Refused(null, failure)
+                else if (wholeFile) CaptureEnd.Finished else CaptureEnd.StreamLost(failure))
         }
     }
 
@@ -374,9 +399,15 @@ class StreamCapture(
         url: HttpUrl,
         phase: CapturePhase,
         activeCall: AtomicReference<Call?>,
+        range: Long? = null,
+        identity: Boolean = false,
         use: suspend (Response) -> T,
     ): T {
-        val call = http.newCall(Request.Builder().url(url).apply { req.headers.forEach { (k, v) -> header(k, v) } }.build())
+        val call = http.newCall(Request.Builder().url(url).apply {
+            req.headers.forEach { (k, v) -> header(k, v) }
+            if (identity) header("Accept-Encoding", "identity")
+            range?.let { header("Range", "bytes=$it-") }
+        }.build())
         activeCall.set(call)
         val handle = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) { call.cancel() }
         try {

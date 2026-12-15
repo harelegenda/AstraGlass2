@@ -9,6 +9,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.imdtv.iptvtv.data.db.EpisodeStatus
 import org.imdtv.iptvtv.data.db.AppDatabase
+import org.imdtv.iptvtv.data.db.ChannelEntity
+import org.imdtv.iptvtv.data.db.ProviderEntity
 import org.imdtv.iptvtv.data.db.login
 import org.imdtv.iptvtv.data.source.streamRequest
 import org.imdtv.iptvtv.data.source.isStalkerLink
@@ -21,7 +23,8 @@ import java.io.OutputStream
  */
 suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, capture: StreamCapture, otherStreams: () -> Boolean,
                          now: () -> Long = System::currentTimeMillis, resolve: suspend (String) -> String = { it },
-                         onRetryCategory: (RetryCategory) -> Unit = {}, preparationTimeoutMs: Long = 60_000L): RecStatus {
+                         onRetryCategory: (RetryCategory) -> Unit = {}, preparationTimeoutMs: Long = 60_000L,
+                         catchUp: suspend (ProviderEntity, ChannelEntity, Long, Long) -> List<String> = { _, _, _, _ -> emptyList() }): RecStatus {
     val dao = db.recordingDao()
     val row = dao.get(id) ?: return RecStatus.FAILED
     suspend fun finish(status: RecStatus, reason: String?, location: String?, bytes: Long): RecStatus {
@@ -42,7 +45,8 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         }
         return status
     }
-    if (row.scheduledEnd <= now()) {
+    val past = row.fromCatchUp
+    if (!past && row.scheduledEnd <= now()) {
         Log.i(TAG, "id=$id status=expired_before_capture")
         return finish(RecStatus.MISSED, "Missed \u2014 programme already ended", row.location, row.bytes)
     }
@@ -52,22 +56,28 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     ch.drmType?.let { return finish(RecStatus.FAILED, "This channel uses DRM ($it) and can't be recorded", null, 0) }
     // The service retries this whole preparation with backoff. Real requests also probe network
     // readiness without requiring ACCESS_NETWORK_STATE or assuming that Wi-Fi is already awake.
-    val linkBudget = minOf(15_000L, preparationTimeoutMs, row.scheduledEnd - now())
+    val linkBudget = minOf(15_000L, preparationTimeoutMs, if (past) Long.MAX_VALUE else row.scheduledEnd - now())
     if (linkBudget <= 0) return finish(RecStatus.MISSED, "Missed \u2014 programme already ended", null, 0)
+    var links: List<String>? = null
     val link = try {
-        withTimeoutOrNull(linkBudget) { resolve(ch.streamUrl).takeIf { it.isNotBlank() } }
+        withTimeoutOrNull(linkBudget) {
+            if (past) {
+                links = catchUp(p, ch, row.scheduledStart, row.scheduledEnd)
+                links?.firstOrNull() ?: return@withTimeoutOrNull null
+            } else resolve(ch.streamUrl).takeIf { it.isNotBlank() }
+        }
             ?: run {
                 onRetryCategory(RetryCategory.TRANSIENT)
                 Log.w(TAG, "id=$id status=link_resolution_timeout_or_empty")
-                return finish(RecStatus.FAILED, "Failed \u2014 stream link unavailable", null, 0)
+                return finish(RecStatus.FAILED, "Failed \u2014 stream link unavailable", row.location, row.bytes)
             }
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
         val retry = if (e is IllegalArgumentException || e is SecurityException) RetryCategory.NEVER else RetryCategory.TRANSIENT
         onRetryCategory(retry)
         Log.w(TAG, "id=$id status=link_resolution_failed category=${retry.name}")
-        return finish(RecStatus.FAILED, "Failed \u2014 stream link resolution failed", null, 0)
+        return finish(RecStatus.FAILED, "Failed \u2014 stream link resolution failed", row.location, row.bytes)
     }
-    if (row.scheduledEnd <= now()) return finish(RecStatus.MISSED, "Missed \u2014 programme already ended", null, 0)
+    if (!past && row.scheduledEnd <= now()) return finish(RecStatus.MISSED, "Missed \u2014 programme already ended", null, 0)
     val request = try { streamRequest(link, p.userAgent, p.login()) } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -75,16 +85,21 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         return finish(RecStatus.FAILED, "Failed \u2014 invalid stream request", null, 0)
     }
     val others = otherStreams()
+    val resume = past && row.location != null && row.bytes > 0
+    if (resume && row.storage != store.kind)
+        return finish(RecStatus.STOPPED, "Stopped — original recording storage unavailable", row.location, row.bytes)
+    val from = if (resume) row.bytes else 0L
     val (location, raw) = try {
-        store.create(recordingFileName(row.channelName, row.title, now()))
+        if (resume) row.location!! to store.append(row.location!!) else store.create(recordingFileName(row.channelName, row.title, now()))
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
-        if (storageFailure(e) == CaptureEnd.StorageFull) return finish(RecStatus.FAILED, "Stopped — storage full", null, 0)
+        if (storageFailure(e) == CaptureEnd.StorageFull) return finish(RecStatus.FAILED, "Stopped — storage full", row.location, row.bytes)
         Log.w(TAG, "id=$id status=storage_create_failed")
-        return finish(RecStatus.FAILED, "Failed \u2014 recording storage unavailable", null, 0)
+        return finish(RecStatus.FAILED, "Failed \u2014 recording storage unavailable", row.location, row.bytes)
     }
     val out = Counting(raw)
     try {
-        dao.update(row.copy(status = RecStatus.RECORDING, actualStart = now(), storage = store.kind, location = location))
+        dao.update(row.copy(status = RecStatus.RECORDING, actualStart = row.actualStart ?: now(), actualEnd = null,
+            statusReason = null, storage = store.kind, location = location))
     } catch (e: Exception) {
         val closeFailure = withContext(NonCancellable) { finishRecordingOutput(out) }
         if (closeFailure != null) Log.w(TAG, "id=$id status=storage_close_failed")
@@ -94,13 +109,25 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
     var writerFinalized = false
     var writerFailure: CaptureEnd? = null
     suspend fun done(status: RecStatus, reason: String?): RecStatus {
-        if (out.count == 0L) { runCatching { store.delete(location) }; return finish(status, reason, null, 0) }
-        return finish(status, reason, location, out.count)
+        val closeFailure = if (past) finishRecordingOutput(out) else null
+        val finalStatus = if (closeFailure != null) RecStatus.STOPPED else status
+        val finalReason = if (reason == "Stopped — storage full") reason else closeFailure?.storageReason() ?: reason
+        if (from + out.count == 0L) { runCatching { store.delete(location) }; return finish(finalStatus, finalReason, null, 0) }
+        return finish(finalStatus, finalReason, location, from + out.count)
     }
     return try {
         val end = try {
-            capture.capture(request, out, row.scheduledEnd, store::freeBytes,
-                shareDirectTs = !isStalkerLink(ch.streamUrl),
+            // A refused first catch-up URL may use the provider's alternative form. Each
+            // capture drains its writer, but the underlying file stays open until done().
+            val sink = if (past) object : FilterOutputStream(out) {
+                override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun close() = flush()
+            } else out
+            val free: () -> Long? = if (store.kind == RecStorage.SMB) ({ null }) else store::freeBytes
+            suspend fun run(url: String) = capture.capture(if (url == link) request else streamRequest(url, p.userAgent, p.login()),
+                sink, if (past) Long.MAX_VALUE else row.scheduledEnd, free,
+                wholeFile = past, from = from,
+                shareDirectTs = !past && !isStalkerLink(ch.streamUrl),
                 providerId = p.id,
                 recordingId = id,
                 onBytes = { b ->
@@ -108,9 +135,13 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
                         captureStarted = true
                         Log.i(TAG, "id=$id status=capture_started")
                     }
-                    runBlocking { dao.setBytes(id, b) }
+                    runBlocking { dao.setBytes(id, from + b) }
                 },
                 onWriterFinalized = { failure -> writerFinalized = true; writerFailure = failure })
+            var result = run(link)
+            if (result is CaptureEnd.Refused && past && out.count == 0L && links.orEmpty().size > 1)
+                result = run(links!![1])
+            result
         } finally {
             withContext(NonCancellable) { capture.cleanupSpool(id) }
         }
@@ -132,11 +163,12 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
             is CaptureEnd.StorageError -> done(RecStatus.STOPPED,
                 if (end.full) "Stopped — storage full" else end.failure.storageReason())
             is CaptureEnd.Unsupported -> done(RecStatus.FAILED, "This channel can't be recorded (${end.why})")
+            CaptureEnd.CantResume -> done(RecStatus.STOPPED, CANT_RESUME)
         }
     } catch (e: CancellationException) {
         withContext(NonCancellable) {
             // Stopped at (or after) its end, e.g. handed over to the next programme on the channel: that's a finished one.
-            val endedNormally = (dao.get(id)?.scheduledEnd ?: Long.MAX_VALUE) <= now() + 1_000
+            val endedNormally = !past && (dao.get(id)?.scheduledEnd ?: Long.MAX_VALUE) <= now() + 1_000
             val closeFailure = if (writerFinalized) writerFailure else finishRecordingOutput(out)
             if (closeFailure != null) done(RecStatus.STOPPED, closeFailure.storageReason())
             else done(if (endedNormally) RecStatus.DONE else RecStatus.STOPPED, null)
@@ -161,6 +193,7 @@ private class Counting(out: OutputStream) : FilterOutputStream(out) {
 }
 
 private const val TAG = "IptvRecord"
+const val CANT_RESUME = "Stopped — the provider can't resume this download"
 
 /** Always attempt close after a failed final flush, retaining storage-full priority. */
 internal fun finishRecordingOutput(out: OutputStream): CaptureEnd? {

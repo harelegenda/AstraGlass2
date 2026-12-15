@@ -258,6 +258,21 @@ class AppContainer(context: Context) {
     /** First access on the main thread, like the player (first played movie or episode). */
     val watchProgress by lazy { org.imdtv.iptvtv.player.WatchProgress(playerManager, db.progressDao(), background) { providerRepository.reportProgress(it) } }
 
+    /** Catch-up links for [start]–[stop] on [ch], best first (empty = none). M3U uses the channel's catchup-source; Xtream (or an M3U
+     *  marked xc) asks in the server's time zone (the TV's when it doesn't say), on the panel's own clock. Its archive is indexed by its
+     *  own guide, so when that guide needs an offset (-60: an hour ahead, a UK provider 7 Dec), the programme is asked for at its time
+     *  on that guide; otherwise catch-up played the hour before. */
+    suspend fun catchUpLinks(prov: ProviderEntity, ch: org.imdtv.iptvtv.data.db.ChannelEntity, start: Long, stop: Long): List<String> {
+        if (prov.type == org.imdtv.iptvtv.data.db.ProviderType.M3U) {
+            org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, start, stop, System.currentTimeMillis())?.let { return listOf(it) }
+            if (ch.catchupSource?.substringBefore('|') != "xc") return emptyList()
+        }
+        val zone = (sourceFor(prov) as? XtreamSource)?.serverTimeZone() ?: java.util.TimeZone.getDefault()
+        val shift = -(db.epgDao().sources(prov.id).firstOrNull { it.origin == org.imdtv.iptvtv.data.db.ORIGIN_PLAYLIST }?.offsetMinutes ?: 0) * 60_000L
+        if (shift != 0L) android.util.Log.i("CatchUp", "on the panel's clock: ${shift / 60_000} min")
+        return org.imdtv.iptvtv.data.source.catchUpUrls(ch.streamUrl, start + shift, stop + shift, zone)
+    }
+
     /** The player is showing a provider stream (read from any thread; false before the player exists). */
     fun isWatching(): Boolean = player.isInitialized() && playerManager.playingUrl.value?.let { !org.imdtv.iptvtv.recording.isRecordingLocation(it) } == true
 

@@ -502,24 +502,11 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         catchUpJob = viewModelScope.launch {
             if (!c.parental.allow(lockedNow(ch, p), "c${ch.id}@${p.start}", p.stop, ask = true)) return@launch
             val prov = c.db.providerDao().get(ch.providerId) ?: return@launch
-            if (prov.type == org.imdtv.iptvtv.data.db.ProviderType.M3U) {
-                val url = org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, p.start, p.stop, System.currentTimeMillis())
-                if (url != null) {
-                    if (sleepTimerStopped.value || generation != playbackGeneration) return@launch
-                    previewed.value = null
-                    player.play(url, prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
-                    openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
-                    return@launch
-                }
-                if (ch.catchupSource?.substringBefore('|') != "xc") return@launch
-            }
-            // Start times are in the server's time zone; the TV's is the best guess when the server doesn't say.
-            val zone = (c.sourceFor(prov) as? org.imdtv.iptvtv.data.source.XtreamSource)?.serverTimeZone() ?: java.util.TimeZone.getDefault()
-            val urls = org.imdtv.iptvtv.data.source.catchUpUrls(ch.streamUrl, p.start, p.stop, zone)
+            val urls = c.catchUpLinks(prov, ch, p.start, p.stop)
             if (urls.isEmpty() || sleepTimerStopped.value || generation != playbackGeneration) return@launch
             previewed.value = null
             // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
-            player.play(urls[0], prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, fallbackUrl = urls[1], lengthMs = p.stop - p.start,
+            player.play(urls[0], prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, fallbackUrl = urls.getOrNull(1), lengthMs = p.stop - p.start,
                 channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId)
             openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
         }
@@ -965,6 +952,18 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     /** (channelId, programme start) of scheduled/recording programmes: the guide's dot and the menu's mark. */
     val marks: StateFlow<Set<Pair<Long, Long>>> = c.recordings.marks().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+    /** Past catch-up downloads must not mark the programme currently on air. */
+    val liveRecordingChannels: StateFlow<Set<Long>> = c.recordings.running
+        .map { m -> m.values.filter { it.scheduledEnd > System.currentTimeMillis() }.mapNotNull { it.channelId }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
+
+    fun recordCatchUp(ch: ChannelEntity, p: org.imdtv.iptvtv.data.repo.GuideProgramme) {
+        viewModelScope.launch {
+            if (!c.parental.allow(lockedNow(ch, p), "c${ch.id}@${p.start}", p.stop, ask = true)) return@launch
+            c.recordings.recordCatchUp(ch, ch.displayName(strip.value), p)
+        }
+    }
+
     /** Channel id → the recording running on it. */
     val recordingOnChannel: StateFlow<Map<Long, Long>> = c.recordings.running
         .map { m -> m.values.mapNotNull { r -> r.channelId?.let { it to r.id } }.toMap() }

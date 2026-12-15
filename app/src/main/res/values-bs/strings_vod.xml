@@ -280,4 +280,9 @@
     <string name="vod_settings_external_player">Otvori u eksternom plejeru</string>
     <string name="vod_settings_no_stream">Stream nije dostupan</string>
     <string name="vod_settings_no_external_player">Nema dostupnog eksternog plejera</string>
+    <string name="vod_rec_status_saving">Preuzimanje iz arhive · %1$s</string>
+    <string name="vod_rec_resume_q">Preuzimanje emisije %1$s je prekinuto. Nastaviti?</string>
+    <string name="vod_rec_resume_download">Nastavi preuzimanje</string>
+    <string name="vod_rec_not_now">Ne sada</string>
+    <string name="vod_rec_reason_cant_resume">Zaustavljeno — pružatelj usluge ne podržava nastavak ovog preuzimanja</string>
 </resources>

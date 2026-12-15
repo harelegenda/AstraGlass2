@@ -205,7 +205,7 @@ fun GuideGrid(
     val focused = vm.focused.collectAsState()
     val strip by vm.strip.collectAsState()
     val marks by vm.marks.collectAsState()
-    val recordingOnChannel by vm.recordingOnChannel.collectAsState()
+    val recordingOnChannel by vm.liveRecordingChannels.collectAsState()
     val catchUpCount by vm.catchUpCount.collectAsState()
     val catchUpOnly by vm.catchUpOnly.collectAsState()
     val allFocus = remember { FocusRequester() }

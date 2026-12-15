@@ -74,7 +74,7 @@ class RecordingService : Service() {
                     }
                 }
                 val initial = container.db.recordingDao().get(id) ?: return@launch
-                if (initial.scheduledEnd <= System.currentTimeMillis()) {
+                if (!initial.fromCatchUp && initial.scheduledEnd <= System.currentTimeMillis()) {
                     Log.i("IptvRecord", "id=$id status=expired_before_start")
                     container.db.recordingDao().update(initial.copy(status = RecStatus.MISSED,
                         statusReason = "Missed \u2014 programme already ended"))
@@ -82,7 +82,8 @@ class RecordingService : Service() {
                 }
                 cleanup.join()
                 val s = container.settings.settings.first()
-                val store = container.recordingStore(s)
+                val store = container.recordingStore(if (initial.fromCatchUp && initial.location != null)
+                    s.copy(recordTo = initial.storage ?: s.recordTo) else s)
                 if (store == null) {
                     container.db.recordingDao().get(id)?.let {
                         container.db.recordingDao().update(it.copy(status = RecStatus.FAILED, statusReason = "Failed \u2014 no USB drive found"))
@@ -93,7 +94,8 @@ class RecordingService : Service() {
                 }
                 container.db.recordingDao().get(id)?.let { r ->
                     repo.running.update { it + (id to r) }
-                    if (r.status == RecStatus.RECORDING && r.location != null) prepareRecordingPart(id, container.db, System.currentTimeMillis())
+                    if (!r.fromCatchUp && r.status == RecStatus.RECORDING && r.location != null)
+                        prepareRecordingPart(id, container.db, System.currentTimeMillis())
                 }
                 withContext(Dispatchers.Main) { notify(repo.running.value.values.map { it.title }) }
                 var retries = 0
@@ -106,6 +108,7 @@ class RecordingService : Service() {
                     val status = runRecording(id, container.db, store, capture,
                         otherStreams = { repo.running.value.size > 1 || container.isWatching() },
                         resolve = container.stalkerLinks::resolve, onRetryCategory = { retryCategory = it },
+                        catchUp = container::catchUpLinks,
                         preparationTimeoutMs = (retryDeadline - SystemClock.elapsedRealtime()).coerceAtLeast(1L))
                     val row = container.db.recordingDao().get(id) ?: break
                     // A later stream outage gets its own bounded recovery window.
@@ -130,7 +133,10 @@ class RecordingService : Service() {
                     if (retryRecording(retryCategory))
                         Log.e("IptvRecord", "id=$id status=network_retry_window_exhausted")
                     Log.i("IptvRecord", "id=$id status=${status.name} category=${retryCategory.name}")
-                    if (status == RecStatus.FAILED || row.statusReason != null && status == RecStatus.STOPPED)
+                    if (row.fromCatchUp && status == RecStatus.STOPPED && row.bytes > 0 &&
+                        row.statusReason?.startsWith("Stopped — stream lost") == true)
+                        repo.prompt.value = Prompt.ResumeDownload(id, row.title)
+                    else if (status == RecStatus.FAILED || row.statusReason != null && status == RecStatus.STOPPED)
                         repo.prompt.value = Prompt.Notice(getString(R.string.vod_rec_notice_title_reason, row.title,
                             row.statusReason?.let { recordingReason(this@RecordingService, it) }.orEmpty()))
                     break

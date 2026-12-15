@@ -158,14 +158,35 @@ class RecordingRepository(
         val t = now()
         val r = row(ch, displayName, s, current?.title ?: "Live recording", current?.desc, t,
             current?.let { it.stop + s.endLateMin * MIN } ?: (t + NO_GUIDE_CAP), null)
-        val others = runningOn(ch.providerId)
-        val w = watchingOn(ch.providerId)
-        suspend fun go() { val id = dao.insert(r); if (started(r.copy(id = id))) prompt.value = Prompt.Notice("Recording ${r.title}", res = R.string.vod_rec_notice_recording, args = listOf(r.title)) }
-        val (otherConnections, _) = uniqueCaptureCount(others, ch.providerId)
-        val sharingWithPlayer = w > 0 && sharedCaptureOwners(ch.providerId).any { id -> others.any { it.id == id } }
-        val sameStream = sameDirectTsAlreadyActive(ch.providerId, ch.id)
+        startNow(r, displayName)
+    }
+
+    suspend fun recordCatchUp(ch: ChannelEntity, displayName: String, p: GuideProgramme) {
+        if (p.stop > now() || !settings().recordingOn) return
+        recordingPriority(ch.providerId) {
+            val r = row(ch, displayName, settings(), p.title, p.desc, p.start, p.stop, null).copy(actualStart = now())
+            startNow(r, displayName)
+        }
+    }
+
+    /** Survives dismissal of the recording menu or interruption prompt. */
+    fun requestResumeDownload(id: Long) = scope.launch { resumeDownload(id) }
+
+    suspend fun resumeDownload(id: Long) {
+        val r = dao.get(id)?.takeIf { it.fromCatchUp && it.status == RecStatus.STOPPED && it.location != null && it.bytes > 0 } ?: return
+        if (!settings().recordingOn || id in running.value) return
+        recordingPriority(r.providerId) { startNow(r, r.channelName) }
+    }
+
+    private suspend fun startNow(r: RecordingEntity, displayName: String) {
+        val others = runningOn(r.providerId)
+        val w = watchingOn(r.providerId)
+        suspend fun go() { val id = if (r.id == 0L) dao.insert(r) else r.id.also { dao.update(r.copy(statusReason = null)) }; if (started(r.copy(id = id))) prompt.value = Prompt.Notice("Recording ${r.title}", res = R.string.vod_rec_notice_recording, args = listOf(r.title)) }
+        val (otherConnections, _) = uniqueCaptureCount(others, r.providerId)
+        val sharingWithPlayer = w > 0 && sharedCaptureOwners(r.providerId).any { id -> others.any { it.id == id } }
+        val sameStream = !r.fromCatchUp && r.channelId?.let { sameDirectTsAlreadyActive(r.providerId, it) } == true
         val decision = gateForSharedDirectStream(
-            limit = if (sameStream) null else limitFor(ch.providerId),
+            limit = if (sameStream) null else limitFor(r.providerId),
             inUse = otherConnections + w - (if (sharingWithPlayer) 1 else 0),
             canFree = if (sharingWithPlayer) 0 else w,
             sameSharedStream = sameStream,
@@ -470,7 +491,7 @@ class RecordingRepository(
 
     private suspend fun inUseFor(r: RecordingEntity): Pair<Int, Int> {
         // A back-to-back recording on the same channel hands its connection over at this start.
-        val others = runningOn(r.providerId).filter { it.channelId != r.channelId && it.id != r.id }
+        val others = runningOn(r.providerId).filter { (it.channelId != r.channelId || it.fromCatchUp) && it.id != r.id }
         val (otherConnections, _) = uniqueCaptureCount(others, r.providerId)
         val w = watchingOn(r.providerId)
         val sharingWithPlayer = w > 0 && sharedCaptureOwners(r.providerId).any { id -> others.any { it.id == id } }
@@ -544,7 +565,7 @@ class RecordingRepository(
             Gate.ASK -> { stopPlayer(); prompt.value = Prompt.Notice("Recording ${r.title} — watching stopped", leavePlayer = true, res = R.string.vod_rec_notice_watching_stopped, args = listOf(r.title)) }
             Gate.GO -> Unit
         }
-        running.value.values.filter { it.channelId == r.channelId && it.id != r.id }.forEach { stopService(it.id) }
+        running.value.values.filter { !it.fromCatchUp && it.channelId == r.channelId && it.id != r.id }.forEach { stopService(it.id) }
         accept(r)
     }
 

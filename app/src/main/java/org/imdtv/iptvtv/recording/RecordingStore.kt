@@ -14,6 +14,8 @@ interface RecordingStore {
     /** A new file named [fileName] (or "… (2).ts" if taken): its location and an open stream. */
     fun create(fileName: String): Pair<String, OutputStream>
     fun delete(location: String)
+    /** Open the existing file for an interrupted catch-up download. */
+    fun append(location: String): OutputStream = throw java.io.IOException("Cannot append here")
     fun freeBytes(): Long?
     fun listRecordings(): List<RecordingFile>
     fun readSidecar(location: String): RecordingSidecar?
@@ -42,6 +44,11 @@ class FileStore(override val kind: RecStorage, private val dir: File) : Recordin
         val file = File(location)
         file.delete()
         File(file.parentFile, file.nameWithoutExtension + ".json").delete()
+    }
+    override fun append(location: String): OutputStream {
+        val file = recordingFile(location)
+        if (!file.isFile) throw java.io.IOException("Recording file is unavailable")
+        return FileOutputStream(file, true)
     }
     override fun freeBytes(): Long? = generateSequence(dir) { it.parentFile }.firstOrNull { it.exists() }?.usableSpace?.takeIf { it > 0 }
 
