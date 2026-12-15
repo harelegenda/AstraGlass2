@@ -96,4 +96,10 @@
     <string name="sports_channel_missing">Το επιλεγμένο κανάλι δεν είναι πλέον διαθέσιμο</string>
     <string name="sports_select_channel">Επιλογή καναλιού</string>
     <string name="sports_no_channels">Δεν βρέθηκαν κανάλια</string>
+    <string name="sports_live_match_info">Πληροφορίες αγώνα</string>
+    <string name="sports_live_events">Γεγονότα</string>
+    <string name="sports_live_stats">Στατιστικά</string>
+    <string name="sports_live_lineups">Συνθέσεις</string>
+    <string name="sports_live_no_details">Δεν υπάρχουν διαθέσιμες λεπτομέρειες</string>
+    <string name="sports_live_spoiler_hidden">Τα σκορ και τα γεγονότα αποκρύπτονται στη λειτουργία χωρίς σπόιλερ.</string>
 </resources>

@@ -96,4 +96,10 @@
     <string name="sports_channel_missing">Atanan kanal artık kullanılamıyor</string>
     <string name="sports_select_channel">Kanal seç</string>
     <string name="sports_no_channels">Kanal bulunamadı</string>
+    <string name="sports_live_match_info">Maç bilgisi</string>
+    <string name="sports_live_events">Olaylar</string>
+    <string name="sports_live_stats">İstatistikler</string>
+    <string name="sports_live_lineups">Kadrolar</string>
+    <string name="sports_live_no_details">Ayrıntı bulunmuyor</string>
+    <string name="sports_live_spoiler_hidden">Skorlar ve olaylar spoiler içermeyen modda gizlenir.</string>
 </resources>

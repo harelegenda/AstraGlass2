@@ -131,4 +131,10 @@
     <string name="sports_channel_missing">Assigned channel is no longer available</string>
     <string name="sports_select_channel">Select channel</string>
     <string name="sports_no_channels">No channels found</string>
+    <string name="sports_live_match_info">Match info</string>
+    <string name="sports_live_events">Events</string>
+    <string name="sports_live_stats">Statistics</string>
+    <string name="sports_live_lineups">Lineups</string>
+    <string name="sports_live_no_details">No details available</string>
+    <string name="sports_live_spoiler_hidden">Scores and events hidden in spoiler-free mode.</string>
 </resources>

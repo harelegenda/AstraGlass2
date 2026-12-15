@@ -71,6 +71,9 @@ import org.imdtv.iptvtv.data.repo.ChannelSort
 import org.imdtv.iptvtv.data.db.SortBy
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.settings.LogoKind
+import org.imdtv.iptvtv.data.sports.Fetched
+import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.Match
 
 private fun bosniaSourceHint(vararg values: String?): String? =
     "BA".takeIf {
@@ -270,6 +273,14 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     val liveSportsMatches = c.liveSportsMatches.liveMatches
+    private val _explicitSportsGame = MutableStateFlow<Pair<Long, Game>?>(null)
+    val explicitSportsGame: StateFlow<Pair<Long, Game>?> = _explicitSportsGame.asStateFlow()
+
+    fun setExplicitSportsGame(channelId: Long, game: Game?) {
+        _explicitSportsGame.value = game?.let { channelId to it }
+    }
+
+    suspend fun loadLiveMatchDetails(game: Game): Fetched<Match> = c.sports.match(game)
     val multiWatch = kotlinx.coroutines.flow.MutableSharedFlow<ChannelEntity>(extraBufferCapacity = 1)
 
     fun tilePlayer(): org.imdtv.iptvtv.player.PlayerManager =
@@ -393,6 +404,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Before switching playlists: forget the old one's position so the guide opens the new one from the top. */
     fun resetForPlaylistSwitch() {
+        _explicitSportsGame.value = null
         selectionRevision++
         restoreComplete.value = false
         // Entry null until the new rail arrives: keys such as "recent" exist in every playlist and would keep the old list.
@@ -589,6 +601,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false) {
         if (userInitiated) resumeAfterUserAction()
         if (sleepTimerStopped.value || (!ask && !restoreComplete.value)) return
+        _explicitSportsGame.value?.let { (channelId, _) ->
+            if (channelId != ch.id && channelId != ch.mergedInto) _explicitSportsGame.value = null
+        }
         val generation = ++playbackGeneration
         previewed.value = ch
         previewJob?.cancel() // a latency check for the channel scrolled past stops here

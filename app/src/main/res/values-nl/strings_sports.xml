@@ -96,4 +96,10 @@
     <string name="sports_channel_missing">De toegewezen zender is niet meer beschikbaar</string>
     <string name="sports_select_channel">Zender selecteren</string>
     <string name="sports_no_channels">Geen zenders gevonden</string>
+    <string name="sports_live_match_info">Wedstrijdinfo</string>
+    <string name="sports_live_events">Gebeurtenissen</string>
+    <string name="sports_live_stats">Statistieken</string>
+    <string name="sports_live_lineups">Opstellingen</string>
+    <string name="sports_live_no_details">Geen details beschikbaar</string>
+    <string name="sports_live_spoiler_hidden">Scores en gebeurtenissen zijn verborgen in de spoilervrije modus.</string>
 </resources>

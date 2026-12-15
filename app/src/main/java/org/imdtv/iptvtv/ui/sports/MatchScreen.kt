@@ -84,7 +84,7 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 /** Two stacked team cards (mock-match.png): name, badge and recent form · lineup on a pitch · competition, where to watch and subs. */
 @Composable
-fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (ChannelEntity) -> Unit) {
+fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (ChannelEntity, Game) -> Unit) {
     val colors = LocalTheme.current.colors
     LaunchedEffect(game.id) { vm.pollMatch(game) }
     val settings by vm.settings.collectAsState()
@@ -139,7 +139,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                                 line.forEachIndexed { i, tv ->
                                     val lastRow = r == 1 || watch.size <= split
                                     WatchCard(tv, (if (r == 0 && i == 0) Modifier.focusRequester(firstWatch) else Modifier)
-                                        .focusProperties { if (lastRow) down = assignChannel }) { onFull(tv.ch) }
+                                        .focusProperties { if (lastRow) down = assignChannel }) { onFull(tv.ch, game) }
                                 }
                             }
                         }

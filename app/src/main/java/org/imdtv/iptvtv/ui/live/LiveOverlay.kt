@@ -38,6 +38,8 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.SportsSoccer
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.focusable
@@ -80,6 +82,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import org.imdtv.iptvtv.data.sports.Fetched
+import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.GameState
+import org.imdtv.iptvtv.data.sports.Match
+import org.imdtv.iptvtv.data.sports.spoilerFree
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.ui.ChannelLogo
@@ -119,11 +131,36 @@ fun LiveOverlay(
     val timeshift by vm.player.timeshiftUiState.collectAsState()
     val settings by vm.settings.collectAsState()
     val liveSports by vm.liveSportsMatches.collectAsState()
+    val explicitGame by vm.explicitSportsGame.collectAsState()
     val colors = LocalTheme.current.colors
     var quickSwitcherOpen by remember { mutableStateOf(false) }
+    var matchPanelOpen by remember { mutableStateOf(false) }
+    val matchInfoFocus = remember { FocusRequester() }
+    var returnMatchInfoFocus by remember { mutableStateOf(false) }
     LaunchedEffect(vm) { vm.refreshLiveMatchesIfStale() }
     BackHandler(enabled = quickSwitcherOpen) { quickSwitcherOpen = false }
-    val ch = channels.find { it.id == focused?.id } ?: focused ?: return
+    val channel = channels.find { it.id == focused?.id } ?: focused
+    val currentLiveGame = remember(liveSports, explicitGame, channel?.id, channel?.mergedInto) {
+        channel?.let { ch ->
+            explicitGame?.takeIf { it.first == ch.id || it.first == ch.mergedInto }?.second
+                ?: liveSports.matches.firstOrNull {
+                    it.game.state == GameState.IN && (
+                        it.onTv.ch.id == ch.id ||
+                            (ch.mergedInto != null && it.onTv.ch.id == ch.mergedInto) ||
+                            it.onTv.ch.mergedInto == ch.id
+                        )
+                }?.game
+        }
+    }
+    LaunchedEffect(channel?.id, currentLiveGame == null) { matchPanelOpen = false }
+    LaunchedEffect(matchPanelOpen, returnMatchInfoFocus) {
+        if (!matchPanelOpen && returnMatchInfoFocus) {
+            withFrameNanos { }
+            if (currentLiveGame != null) runCatching { matchInfoFocus.requestFocus() }
+            returnMatchInfoFocus = false
+        }
+    }
+    val ch = channel ?: return
     val progs = programmes[ch.id] ?: recentProgs[ch.id].orEmpty()
     val cur = progs.firstOrNull { it.start <= now && now < it.stop }
     val restartProgramme = cur?.takeIf { it.start > 0 }
@@ -166,6 +203,7 @@ fun LiveOverlay(
             restartFocus -> restartFocus.takeIf { showRestart }
             timeshiftActionFocus -> timeshiftActionFocus.takeIf { showTimeshift }
             liveSportsFocus -> liveSportsFocus.takeIf { liveSports.loaded }
+            matchInfoFocus -> matchInfoFocus.takeIf { currentLiveGame != null }
             recentActionFocus -> recentActionFocus.takeIf { recents.isNotEmpty() }
             else -> recentOrigin
         } ?: settingsFocus
@@ -206,7 +244,9 @@ fun LiveOverlay(
     // Keys in a menu (a dialog) don't reach the full-screen timer: hold the overlay open while one shows.
     val menuOpen = menus.menu != null
     val reminderVisible = org.imdtv.iptvtv.ui.PromptVisibility.reminderVisible
-    LaunchedEffect(menuOpen, recentRowVisible, sleepOpen, reminderVisible) { onAutoHidePaused(menuOpen || recentRowVisible || sleepOpen || reminderVisible) }
+    LaunchedEffect(menuOpen, recentRowVisible, sleepOpen, reminderVisible, matchPanelOpen, quickSwitcherOpen) {
+        onAutoHidePaused(menuOpen || recentRowVisible || sleepOpen || reminderVisible || matchPanelOpen || quickSwitcherOpen)
+    }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { onAutoHidePaused(false) } }
     LaunchedEffect(showRestart, showTimeshift, infoReadMode, reminderVisible) {
         if (initialFocusSet || infoReadMode || reminderVisible) return@LaunchedEffect
@@ -378,6 +418,16 @@ fun LiveOverlay(
                         )
                     }
                 }
+                if (currentLiveGame != null) {
+                    item(key = "match-info") {
+                        OverlayActionPill(
+                            label = stringResource(R.string.sports_live_match_info),
+                            icon = Icons.Rounded.SportsSoccer,
+                            modifier = Modifier.recentAction(matchInfoFocus),
+                            onClick = { matchPanelOpen = true },
+                        )
+                    }
+                }
             }
             if (recentRowVisible) {
                 LazyRow(
@@ -407,7 +457,119 @@ fun LiveOverlay(
                 onPick = { onPick(it) },
             )
         }
+        if (matchPanelOpen && currentLiveGame != null) {
+            LiveMatchDetailPanel(currentLiveGame, vm, settings.spoilerFree) {
+                returnMatchInfoFocus = true
+                matchPanelOpen = false
+            }
+        }
     }
+}
+
+@Composable
+private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boolean, onClose: () -> Unit) {
+    var loaded by remember(game.id, game.league.id) { mutableStateOf<Fetched<Match>?>(null) }
+    var loading by remember(game.id, game.league.id) { mutableStateOf(true) }
+    LaunchedEffect(vm, game.id, game.league.id) {
+        while (isActive) {
+            try {
+                loaded = vm.loadLiveMatchDetails(game)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Retain the last successful snapshot until the next refresh.
+            } finally {
+                loading = false
+            }
+            delay(30_000)
+        }
+    }
+    val shownMatch = if (spoilerFree) loaded?.value?.spoilerFree() else loaded?.value
+    val shownGame = shownMatch?.game ?: if (spoilerFree) game.spoilerFree() else game
+    val listState = rememberLazyListState()
+    val listFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    Popup(alignment = Alignment.CenterEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+        BackHandler(onBack = onClose)
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            listFocus.requestFocus()
+        }
+        Column(
+            Modifier.width(440.dp).fillMaxHeight().background(Color(0xE610141D)).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.sports_live_match_info), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(shownGame.home.name, modifier = Modifier.weight(1f), color = Color.White, fontSize = 17.sp)
+                val score = if (!spoilerFree && !shownGame.home.score.isNullOrBlank() && !shownGame.away.score.isNullOrBlank())
+                    "${shownGame.home.score} : ${shownGame.away.score}" else "VS"
+                Text(score, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(shownGame.away.name, modifier = Modifier.weight(1f), color = Color.White, fontSize = 17.sp, textAlign = TextAlign.End)
+            }
+            Text(shownGame.detail, color = Color.White.copy(alpha = .75f), fontSize = 14.sp)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f).fillMaxWidth().focusRequester(listFocus)
+                    .onPreviewKeyEvent { event ->
+                        when (event.key) {
+                            Key.DirectionUp, Key.DirectionDown -> {
+                                if (event.type == KeyEventType.KeyDown) scope.launch {
+                                    listState.scrollBy(if (event.key == Key.DirectionUp) -100f else 100f)
+                                }
+                                true
+                            }
+                            else -> false
+                        }
+                    }.focusable(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (spoilerFree) item {
+                    Text(stringResource(R.string.sports_live_spoiler_hidden), color = Color.White.copy(alpha = .75f), fontSize = 13.sp)
+                }
+                shownMatch?.venue?.takeIf { it.isNotBlank() }?.let { venue ->
+                    item { Text(venue, color = Color.White.copy(alpha = .75f), fontSize = 13.sp) }
+                }
+                val events = shownMatch?.events.orEmpty()
+                if (events.isNotEmpty()) {
+                    item { MatchPanelHeading(stringResource(R.string.sports_live_events)) }
+                    itemsIndexed(events) { _, ev ->
+                        Text("${ev.minute}  ${ev.kind}  ${ev.who.joinToString(", ")}", color = Color.White, fontSize = 14.sp)
+                    }
+                }
+                val stats = shownMatch?.stats.orEmpty()
+                if (stats.isNotEmpty()) {
+                    item { MatchPanelHeading(stringResource(R.string.sports_live_stats)) }
+                    itemsIndexed(stats) { _, stat ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stat.away, color = Color.White, fontSize = 14.sp)
+                            Text(stat.label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 14.sp)
+                            Text(stat.home, color = Color.White, fontSize = 14.sp)
+                        }
+                    }
+                }
+                val teams = shownMatch?.teams.orEmpty().filter { it.starters.isNotEmpty() || it.subs.isNotEmpty() }
+                if (teams.isNotEmpty()) {
+                    item { MatchPanelHeading(stringResource(R.string.sports_live_lineups)) }
+                    teams.forEach { team ->
+                        item { Text(team.side.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        itemsIndexed(team.starters + team.subs) { _, player ->
+                            Text(listOf(player.jersey, player.name, player.position).filter { it.isNotBlank() }.joinToString("  "), color = Color.White, fontSize = 14.sp)
+                        }
+                    }
+                }
+                if (events.isEmpty() && stats.isEmpty() && teams.isEmpty()) item {
+                    if (loading) Text("…", color = Color.White, fontSize = 20.sp)
+                    else Text(stringResource(R.string.sports_live_no_details), color = Color.White.copy(alpha = .75f), fontSize = 14.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchPanelHeading(text: String) {
+    Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable

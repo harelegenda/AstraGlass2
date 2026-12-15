@@ -430,7 +430,10 @@ class MainActivity : ComponentActivity() {
                         }
                         // SportsHub (#26): one Glass layout for every theme for now; full size where the theme has no top nav.
                         Screen.Sports -> org.imdtv.iptvtv.ui.sports.SportsScreen(sportsVm, live, nav, { ch -> sportsVm.returning = true; full(ch) }, { g -> sportsVm.returning = true; app.openMatch(g) })
-                        is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game, full)
+                        is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game) { ch, game ->
+                            live.setExplicitSportsGame(ch.id, game)
+                            full(ch)
+                        }
                         Screen.MultiWatch -> multiWatchHost()
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
                             val external = settings.externalPlayer && (org.imdtv.iptvtv.player.canOpenExternally(url) ||

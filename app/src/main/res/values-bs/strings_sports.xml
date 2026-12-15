@@ -131,4 +131,10 @@
     <string name="sports_channel_missing">Dodijeljeni kanal više nije dostupan</string>
     <string name="sports_select_channel">Odaberi kanal</string>
     <string name="sports_no_channels">Nema pronađenih kanala</string>
+    <string name="sports_live_match_info">Info o utakmici</string>
+    <string name="sports_live_events">Događaji</string>
+    <string name="sports_live_stats">Statistika</string>
+    <string name="sports_live_lineups">Sastavi</string>
+    <string name="sports_live_no_details">Nema dostupnih detalja</string>
+    <string name="sports_live_spoiler_hidden">Rezultati i događaji su skriveni u režimu bez spojlera.</string>
 </resources>

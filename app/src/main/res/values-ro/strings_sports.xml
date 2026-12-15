@@ -96,4 +96,10 @@
     <string name="sports_channel_missing">Canalul atribuit nu mai este disponibil</string>
     <string name="sports_select_channel">Selectează canalul</string>
     <string name="sports_no_channels">Nu s-au găsit canale</string>
+    <string name="sports_live_match_info">Info meci</string>
+    <string name="sports_live_events">Evenimente</string>
+    <string name="sports_live_stats">Statistici</string>
+    <string name="sports_live_lineups">Echipe de start</string>
+    <string name="sports_live_no_details">Nu sunt disponibile detalii</string>
+    <string name="sports_live_spoiler_hidden">Scorurile și evenimentele sunt ascunse în modul fără spoilere.</string>
 </resources>

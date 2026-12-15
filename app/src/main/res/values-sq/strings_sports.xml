@@ -96,4 +96,10 @@
     <string name="sports_channel_missing">Kanali i caktuar nuk është më i disponueshëm</string>
     <string name="sports_select_channel">Zgjidh kanalin</string>
     <string name="sports_no_channels">Nuk u gjetën kanale</string>
+    <string name="sports_live_match_info">Info për ndeshjen</string>
+    <string name="sports_live_events">Ngjarjet</string>
+    <string name="sports_live_stats">Statistikat</string>
+    <string name="sports_live_lineups">Formacionet</string>
+    <string name="sports_live_no_details">Nuk ka detaje të disponueshme</string>
+    <string name="sports_live_spoiler_hidden">Rezultatet dhe ngjarjet janë fshehur në modalitetin pa zbulime.</string>
 </resources>

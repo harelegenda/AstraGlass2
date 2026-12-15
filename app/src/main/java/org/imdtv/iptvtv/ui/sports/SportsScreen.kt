@@ -458,7 +458,10 @@ private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsView
         LaunchedEffect(tv?.ch?.id) { if (tv != null) live.preview(tv.ch, ask = false) else live.player.stop() }
         val fade = s.sportsPreviewFade && LocalGlassBackdrop.current == null // Liquid: framed, like its guide
         LaunchedEffect(toPane, pane?.game?.id) { if (toPane != null && pane?.game?.id == toPane) { toPane = null; runCatching { paneFocus.requestFocus() } } }
-        FocusBox(onClick = { tv?.let { onFull(it.ch) } ?: pane?.game?.let(onMatch) },
+        FocusBox(onClick = { tv?.let {
+            live.setExplicitSportsGame(it.ch.id, pane?.game)
+            onFull(it.ch)
+        } ?: pane?.game?.let(onMatch) },
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(previewW, previewH).focusRequester(paneFocus)
                 .focusProperties { canFocus = pane != null }
                 // Unhandled (card scrolled away): the usual Down.

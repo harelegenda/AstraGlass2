@@ -127,4 +127,10 @@
     <string name="sports_channel_missing">Zugewiesener Sender nicht mehr verfügbar</string>
     <string name="sports_select_channel">Sender auswählen</string>
     <string name="sports_no_channels">Keine Sender gefunden</string>
+    <string name="sports_live_match_info">Spielinfo</string>
+    <string name="sports_live_events">Ereignisse</string>
+    <string name="sports_live_stats">Statistiken</string>
+    <string name="sports_live_lineups">Aufstellungen</string>
+    <string name="sports_live_no_details">Keine Details verfügbar</string>
+    <string name="sports_live_spoiler_hidden">Spielstände und Ereignisse sind im Spoiler-Free-Modus ausgeblendet.</string>
 </resources>

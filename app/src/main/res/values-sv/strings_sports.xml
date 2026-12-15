@@ -96,4 +96,10 @@
     <string name="sports_channel_missing">Den tilldelade kanalen är inte längre tillgänglig</string>
     <string name="sports_select_channel">Välj kanal</string>
     <string name="sports_no_channels">Inga kanaler hittades</string>
+    <string name="sports_live_match_info">Matchinfo</string>
+    <string name="sports_live_events">Händelser</string>
+    <string name="sports_live_stats">Statistik</string>
+    <string name="sports_live_lineups">Laguppställningar</string>
+    <string name="sports_live_no_details">Inga detaljer tillgängliga</string>
+    <string name="sports_live_spoiler_hidden">Resultat och händelser döljs i spoilerfritt läge.</string>
 </resources>
