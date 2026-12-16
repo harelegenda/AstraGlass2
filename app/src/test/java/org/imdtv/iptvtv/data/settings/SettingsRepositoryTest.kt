@@ -150,7 +150,7 @@ class SettingsRepositoryTest {
     }
 
     @Test fun cinemaAndGlassKeepIndependentColoursAndModesAcrossReloadAndReset() = runTest {
-        val cinema = AppSettings(themeColour = ThemeColour.PURPLE, themeDark = true)
+        val cinema = AppSettings(theme = ThemeId.ASTRA_CINEMA, themeColour = ThemeColour.PURPLE, themeDark = true)
         repo.update { cinema.withTheme(ThemeId.CELESTIAL_GLASS).copy(themeColour = ThemeColour.TEAL) }
         val glass = SettingsRepository(prefs).settings.first()
         assertEquals(ThemeColour.TEAL, glass.themeColour)
@@ -312,7 +312,7 @@ class SettingsRepositoryTest {
         assertEquals(ThemeColour.PURPLE, restored.themeColour)
         assertTrue(restored.themeDark)
         repo.update { it.resetAppearance() }
-        assertEquals(ThemeId.ASTRA_CINEMA, repo.settings.first().theme)
+        assertEquals(ThemeId.ASTRA_SAGE, repo.settings.first().theme)
         assertTrue(repo.settings.first().themeLooks.isEmpty())
     }
 

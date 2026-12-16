@@ -127,7 +127,7 @@ data class Theme(val id: ThemeId, val colors: ThemeColors)
 
 fun themeOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false) = Theme(id, colorsOf(id, colour, dark))
 
-val LocalTheme = staticCompositionLocalOf { themeOf(ThemeId.ASTRA_CINEMA) }
+val LocalTheme = staticCompositionLocalOf { themeOf(ThemeId.ASTRA_SAGE) }
 
 /** Cinema, Autumn, Sage and the glass themes share Inter; the legacy layouts keep the TV's default font. */
 fun usesInter(id: ThemeId) = id == ThemeId.ASTRA_CINEMA || id == ThemeId.ASTRA_AUTUMN ||

@@ -11,9 +11,9 @@ import org.imdtv.iptvtv.data.settings.ThemeColour
 import org.imdtv.iptvtv.data.settings.themeIdOf
 
 class ThemesTest {
-    @Test fun cinemaIsTheDefaultAndFourThemesAreOffered() {
-        assertEquals(ThemeId.ASTRA_CINEMA, org.imdtv.iptvtv.data.settings.AppSettings().theme)
-        assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf(null))
+    @Test fun sageIsTheDefaultAndFourThemesAreOffered() {
+        assertEquals(ThemeId.ASTRA_SAGE, org.imdtv.iptvtv.data.settings.AppSettings().theme)
+        assertEquals(ThemeId.ASTRA_SAGE, themeIdOf(null))
         assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf("ASTRA_CINEMA"))
         assertEquals(ThemeId.CELESTIAL_GLASS, themeIdOf("CELESTIAL_GLASS"))
         assertEquals(ThemeId.ASTRA_SAGE, themeIdOf("ASTRA_SAGE"))
@@ -169,13 +169,13 @@ class ThemesTest {
         assertEquals(Color(0xFF0E1512), colorsOf(ThemeId.ASTRA_SAGE, dark = true).bg.first())
     }
 
-    @Test fun autumnLookSurvivesThemeSwitchAndResetRestoresCinema() {
+    @Test fun autumnLookSurvivesThemeSwitchAndResetRestoresSage() {
         val autumn = org.imdtv.iptvtv.data.settings.AppSettings().withTheme(ThemeId.ASTRA_AUTUMN)
             .copy(themeColour = ThemeColour.RED, themeDark = true)
         val restored = autumn.withTheme(ThemeId.ASTRA_CINEMA).withTheme(ThemeId.ASTRA_AUTUMN)
         assertEquals(ThemeColour.RED, restored.themeColour)
         assertTrue(restored.themeDark)
-        assertEquals(ThemeId.ASTRA_CINEMA, restored.resetAppearance().theme)
+        assertEquals(ThemeId.ASTRA_SAGE, restored.resetAppearance().theme)
         assertEquals(ThemeId.ASTRA_AUTUMN, themeIdOf("ASTRA_AUTUMN"))
     }
 }

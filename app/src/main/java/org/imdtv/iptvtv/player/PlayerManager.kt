@@ -432,7 +432,30 @@ class PlayerManager(private val context: Context) {
         updateTimeshiftState()
     }
     fun togglePause() { setTimeshiftPaused(player.playWhenReady) }
+    /** True when catch-up accepted the unclamped wall-clock target. False keeps local seeking available. */
+    var onSeekPastBufferToCatchUp: ((targetWallClockMs: Long) -> Boolean)? = null
+    internal var onPlaybackStopped: (() -> Unit)? = null
+    private var timeshiftWallClockOriginMs: Long? = null
+    private var localTimeshiftStartMs = 0L
+
     fun seekRelativeMs(deltaMs: Long) {
+        if (deltaMs < 0 && currentContentKind == PlaybackContentKind.LIVE && url != null) {
+            val segments = timeshift?.segments.orEmpty()
+            val endMs = segments.lastOrNull()?.let { it.startMs + it.durationMs }
+            val originMs = timeshiftWallClockOriginMs
+                ?: endMs?.let { (System.currentTimeMillis() - it).also { origin -> timeshiftWallClockOriginMs = origin } }
+            val window = if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL && !player.currentTimeline.isEmpty)
+                player.currentTimeline.getWindow(player.currentMediaItemIndex, androidx.media3.common.Timeline.Window()) else null
+            val positionMs = window?.let { localTimeshiftStartMs + it.positionInFirstPeriodMs + player.currentPosition } ?: endMs
+            val targetWallClockMs = if (originMs != null && positionMs != null)
+                originMs + positionMs + deltaMs else System.currentTimeMillis() + deltaMs
+            val oldestWallClockMs = if (originMs != null && segments.isNotEmpty())
+                originMs + maxOf(segments.first().startMs,
+                    window?.let { localTimeshiftStartMs + it.positionInFirstPeriodMs } ?: segments.first().startMs) else null
+            // Check before TimeshiftControls.seek / attachLocal can clamp away the requested time.
+            if ((oldestWallClockMs == null || targetWallClockMs < oldestWallClockMs) &&
+                onSeekPastBufferToCatchUp?.invoke(targetWallClockMs) == true) return
+        }
         if (timeshift == null && timeshiftTransition?.isActive != true && delayedTimeshift?.isActive != true) return
         if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) {
             if (deltaMs < 0) switchToLocal(false, deltaMs)
@@ -460,6 +483,7 @@ class PlayerManager(private val context: Context) {
     private fun attachLocal() {
         val engine = timeshift ?: return
         if (!timeshiftAvailable) return
+        localTimeshiftStartMs = engine.segments.firstOrNull()?.startMs ?: 0L
         val source = androidx.media3.exoplayer.hls.HlsMediaSource.Factory(engine.factory())
             .createMediaSource(MediaItem.Builder().setUri(engine.uri).setLiveConfiguration(
                 MediaItem.LiveConfiguration.Builder()
@@ -477,6 +501,11 @@ class PlayerManager(private val context: Context) {
     }
     private fun updateTimeshiftState() {
         val engine = timeshift ?: return
+        // The local playlist has relative segment times, without EXT-X-PROGRAM-DATE-TIME.
+        // Anchor its published end once; paused playback must keep the same wall-clock position.
+        if (timeshiftWallClockOriginMs == null) engine.segments.lastOrNull()?.let {
+            timeshiftWallClockOriginMs = System.currentTimeMillis() - it.startMs - it.durationMs
+        }
         if (timeshiftPlaybackMode != TimeshiftPlaybackMode.LOCAL) {
             val duration = engine.segments.sumOf { it.durationMs }
             _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState(
@@ -509,6 +538,8 @@ class PlayerManager(private val context: Context) {
     private fun timeshiftNotice(id: Int) { android.widget.Toast.makeText(context, id, android.widget.Toast.LENGTH_LONG).show() }
     private fun disposeTimeshift(): kotlinx.coroutines.Job? {
         timeshiftGeneration++
+        timeshiftWallClockOriginMs = null
+        localTimeshiftStartMs = 0L
         delayedTimeshift?.cancel(); delayedTimeshift = null
         timeshiftFirstFrame?.cancel(); timeshiftFirstFrame = null
         val pendingTransition = timeshiftTransition
@@ -1533,6 +1564,7 @@ class PlayerManager(private val context: Context) {
     val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
+        onPlaybackStopped?.invoke()
         _icyTitle.value = null
         _audioOnly.value = false
         _isPlaying.value = false

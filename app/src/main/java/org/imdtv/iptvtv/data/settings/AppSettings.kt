@@ -17,7 +17,7 @@ enum class ThemeId(val label: String, @StringRes val labelRes: Int) {
 val APPEARANCE_THEMES = listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE)
 
 fun themeIdOf(stored: String?): ThemeId =
-    if (stored == null) ThemeId.ASTRA_CINEMA else ThemeId.entries.find { it.name == stored } ?: ThemeId.CELESTIAL_GLASS
+    if (stored == null) ThemeId.ASTRA_SAGE else ThemeId.entries.find { it.name == stored } ?: ThemeId.CELESTIAL_GLASS
 
 /**
  * User-selectable design colours. ARGB stops: [glass] is Celestial Glass's dark→light gradient, [liquid] Liquid Glass's
@@ -174,7 +174,7 @@ data class AppSettings(
     val pinnedAppPackages: List<String> = emptyList(),
     val favoriteWebRadiosJson: String = "",
     val hiddenWebRadioCountries: Set<String> = emptySet(),
-    val theme: ThemeId = ThemeId.ASTRA_CINEMA,
+    val theme: ThemeId = ThemeId.ASTRA_SAGE,
     val autoplayOnScroll: Boolean = false,
     val audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE,
     val lastChannelOnStart: Boolean = true,

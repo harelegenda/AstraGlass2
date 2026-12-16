@@ -364,6 +364,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var overlayMode by remember { mutableStateOf(LiveOverlayMode.HIDDEN) }
     var lastKey by remember { mutableLongStateOf(0L) }
     val timeshift by player.timeshiftUiState.collectAsState()
+    val playbackSession by player.frameRateSession.collectAsState()
     var autoHidePaused by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     var externalOverlayWasOpen by remember { mutableStateOf(externalOverlayOpen) }
@@ -551,7 +552,9 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     }
                     return@onPreviewKeyEvent true
                 }
-                if (live && (timeshift.isActive || timeshift.isPreparing) && code in setOf(
+                if (live && playbackSession?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.LIVE &&
+                    (timeshift.isActive || timeshift.isPreparing ||
+                        (code == android.view.KeyEvent.KEYCODE_MEDIA_REWIND && liveVm?.previewing?.hasCatchUp == true)) && code in setOf(
                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
                     android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
                     android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {

@@ -198,7 +198,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             favoriteWebRadiosJson = this[favoriteWebRadios].orEmpty(),
             hiddenWebRadioCountries = this[hiddenWebRadioCountriesKey]?.map { it.trim().uppercase() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet(),
             pinnedAppPackages = this[pinnedAppPackages]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(),
-            theme = themeIdOf(this[theme]),
+            theme = this[theme]?.let { themeIdOf(it) } ?: d.theme,
             themeColour = ThemeColour.entries.find { it.name == this[themeColour] } ?: d.themeColour,
             autoplayOnScroll = this[autoplay] ?: d.autoplayOnScroll,
             autoFrameRateMode = AutoFrameRateMode.entries.find { it.name == this[autoFrameRateMode] } ?: AutoFrameRateMode.OFF,
