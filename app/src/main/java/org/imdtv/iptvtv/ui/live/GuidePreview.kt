@@ -1,7 +1,8 @@
 package org.imdtv.iptvtv.ui.live
 
 import org.imdtv.iptvtv.ui.theme.opaque
-import androidx.compose.foundation.basicMarquee
+import org.imdtv.iptvtv.ui.safeMarquee
+import org.imdtv.iptvtv.ui.marqueeSupported
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
 
@@ -160,7 +161,8 @@ fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifie
 @Composable
 private fun HeaderTitle(text: String, fontSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier, fontWeight: FontWeight? = null) = androidx.compose.runtime.key(text) {
     Text(text, fontSize = fontSize, fontWeight = fontWeight, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1,
-        modifier = modifier.basicMarquee(MARQUEE_TIMES))
+        overflow = if (marqueeSupported) androidx.compose.ui.text.style.TextOverflow.Clip else androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = modifier.safeMarquee(MARQUEE_TIMES))
 }
 
 @Composable

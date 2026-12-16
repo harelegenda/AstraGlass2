@@ -151,14 +151,22 @@ class StalkerClient(
             .header("Cookie", "mac=${URLEncoder.encode(login.mac, "UTF-8")}; stb_lang=en; timezone=${URLEncoder.encode(java.util.TimeZone.getDefault().id, "UTF-8")}")
             .apply { tok?.let { header("Authorization", "Bearer $it") } }
             .build()
-        http.newCall(req).execute().use { resp ->
-            if (resp.code == 401 || resp.code == 403) throw Expired()
-            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-            val text = resp.body!!.string()
-            if ("Authorization failed" in text) throw Expired()
-            val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: throw Expired() // HTML/text: not (or no longer) logged in
-            root["js"] ?: JsonNull
+        for (attempt in 0..RATE_LIMIT_RETRIES) {
+            val wait = http.newCall(req).execute().use { resp ->
+                if (resp.code == 401 || resp.code == 403) throw Expired()
+                // Close the response before waiting, so retries do not hold portal connections.
+                if (resp.code == 429 && attempt < RATE_LIMIT_RETRIES) rateLimitWait(resp.header("Retry-After"), attempt)
+                else {
+                    if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
+                    val text = resp.body!!.string()
+                    if ("Authorization failed" in text) throw Expired()
+                    val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject ?: throw Expired() // HTML/text: not (or no longer) logged in
+                    return@withContext root["js"] ?: JsonNull
+                }
+            }
+            kotlinx.coroutines.delay(wait)
         }
+        error("unreachable: the last attempt returns or throws")
     }
 
     /** Every row of a paged `get_ordered_list`, four pages at a time. */
@@ -188,6 +196,12 @@ class StalkerClient(
         return cmdUrl((js as? JsonObject)?.str("cmd")) ?: fallback ?: throw StalkerException("The portal didn't give a stream link for this item", R.string.set_b_st_no_link)
     }
 }
+
+internal const val RATE_LIMIT_RETRIES = 6
+
+/** Retry-After in seconds (capped at 60), otherwise exponential backoff: 2, 4, 8... seconds. */
+internal fun rateLimitWait(retryAfter: String?, attempt: Int): Long =
+    retryAfter?.trim()?.toLongOrNull()?.coerceIn(1, 60)?.times(1000) ?: (2000L shl attempt.coerceAtMost(4))
 
 private fun String.toHttpUrlOrNull() = runCatching { toHttpUrl() }.getOrNull()
 

@@ -60,6 +60,9 @@ data class VodItem(
     val providerId: Long,
 )
 
+/** Movie and series tables can contain the same id. */
+val VodItem.detailKey get() = kind to id
+
 data class CollectionCard(val part: org.imdtv.iptvtv.data.metadata.TmdbCollectionPart, val item: VodItem?,
     val checkingAvailability: Boolean = false)
 data class VodCollection(val name: String?, val cards: List<CollectionCard>)
@@ -273,7 +276,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         categoryReturn = categoryReturn?.copy(ready = true)
         gridCategory.value = null
     }
-    val details = MutableStateFlow<Map<Long, VodDetail>>(emptyMap())
+    val details = MutableStateFlow<Map<Pair<Kind, Long>, VodDetail>>(emptyMap())
     private fun providerDetailKey(item: VodItem) = Triple(item.providerId, item.kind, item.remoteId)
     private val providerDetails = mutableMapOf<Triple<Long, Kind, String>, VodDetail>()
     private val providerDetailRequests = ProviderDetailRequests(viewModelScope)
@@ -313,7 +316,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun leaveCollection(item: VodItem) {
-        if (lastDetailItem?.id != item.id) return
+        if (lastDetailItem?.detailKey != item.detailKey) return
         detailRequests.invalidate()
         lastDetailItem = null
         collectionGeneration++
@@ -440,7 +443,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             durationSecs = ep.durationSecs
         } else {
             url = item.streamUrl ?: return null
-            durationSecs = (providerDetails[providerDetailKey(item)] ?: details.value[item.id])?.durationSecs
+            durationSecs = (providerDetails[providerDetailKey(item)] ?: details.value[item.detailKey])?.durationSecs
         }
         if (!current() || !(url.startsWith("http://", true) || url.startsWith("https://", true))) return null
         // Read controls once, after provider IO; previews never ask for a PIN.
@@ -636,7 +639,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private var episodeJob: kotlinx.coroutines.Job? = null
     private var episodeGeneration = 0L
     private var selection: Pair<Long, String>? = null
-    private val episodeOrigins = mutableMapOf<Long, Map<String, org.imdtv.iptvtv.data.metadata.EpisodeDescription>>()
+    private val episodeOrigins = mutableMapOf<Pair<Kind, Long>, Map<String, org.imdtv.iptvtv.data.metadata.EpisodeDescription>>()
     private val translatedEpisodes = mutableMapOf<Pair<Long, String>, String>()
     fun leaveEpisodes() { episodeRequests.cancel(); selection = null; episodeGeneration++; episodeJob?.cancel() }
     fun selectEpisode(item: VodItem, remoteId: String) {
@@ -646,7 +649,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         episodeJob?.cancel()
         episodeGeneration++
         selection = key
-        val origin = episodeOrigins[item.id]?.get(remoteId) ?: return
+        val origin = episodeOrigins[item.detailKey]?.get(remoteId) ?: return
         if (translatedEpisodes.containsKey(key)) return
         episodeJob?.cancel()
         val generation = ++episodeGeneration
@@ -661,12 +664,12 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 !c.settings.settings.first().autoTranslateDescriptions) return@select
             if (translatedEpisodes.size >= 128) translatedEpisodes.remove(translatedEpisodes.keys.first())
             translatedEpisodes[key] = text
-            details.value[item.id]?.let { d -> details.value = details.value + (item.id to d.copy(
+            details.value[item.detailKey]?.let { d -> details.value = details.value + (item.detailKey to d.copy(
                 episodes = d.episodes.map { if (it.remoteId == remoteId) it.copy(plot = text) else it })) }
         }
     }
 
-    private val subtitleMetadata = mutableMapOf<Long, org.imdtv.iptvtv.data.metadata.MetadataResult>()
+    private val subtitleMetadata = mutableMapOf<Pair<Kind, Long>, org.imdtv.iptvtv.data.metadata.MetadataResult>()
     val subtitleSearchContext get() = player.subtitleSearchContext
     private var lastDetailItem: VodItem? = null
     private fun currentAppLanguage(): String = org.imdtv.iptvtv.ui.AppLanguage.get(getApplication())
@@ -703,7 +706,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         }
         lastDetailItem = item
         refreshMetadataLanguage()
-        detailRequests.load(item.id) { isCurrent ->
+        detailRequests.load(item.detailKey) { isCurrent ->
             val foreground = c.metadataPrefetch.foreground()
             try {
                 val settings = c.settings.settings.first()
@@ -716,8 +719,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         ensureProviderDetail(item).also { result ->
                             val base = (result as? ProviderDetailResult.Ready)?.detail
                             if (base != null && isCurrent() && currentAppLanguage() == appLanguage) {
-                                val current = details.value[item.id]
-                                details.value = details.value + (item.id to base.copy(
+                                val current = details.value[item.detailKey]
+                                details.value = details.value + (item.detailKey to base.copy(
                                     plot = current?.plot ?: base.plot, poster = current?.poster ?: base.poster))
                             }
                         }
@@ -739,7 +742,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                                 initial.imdbId ?: item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, initial.plot, emptyList(),
                                 covers = listOf(item.poster, initial.poster, initial.backdrop), options = options,
                                 allowTranslation = settings.autoTranslateDescriptions, detailYear = initial.year, genre = initial.genre,
-                                providerTmdbId = knownMovieTmdbIds[item.id]?.toInt() ?: initial.tmdbId,
+                                providerTmdbId = knownMovieTmdbIds[item.id]?.takeIf { item.kind == Kind.MOVIE }?.toInt() ?: initial.tmdbId,
                                 detailTitle = initial.metadataTitle,
                                 onCollection = { ref, tmdbId -> withContext(Dispatchers.Main.immediate) {
                                     if (!collectionReported && isCurrent() && currentAppLanguage() == appLanguage && lastDetailItem == item) {
@@ -750,7 +753,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                                 } },
                                 onPlot = { plot -> withContext(Dispatchers.Main.immediate) {
                                     if (isCurrent() && currentAppLanguage() == appLanguage)
-                                        details.value = details.value + (item.id to (details.value[item.id] ?: initial).copy(plot = plot))
+                                        details.value = details.value + (item.detailKey to (details.value[item.detailKey] ?: initial).copy(plot = plot))
                                 } })
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { Log.w("IptvVod", "Metadata enrichment unavailable"); null }
@@ -761,7 +764,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (!isCurrent() || currentAppLanguage() != appLanguage) return@load
                 if (item.kind == Kind.SERIES && validImageUrl(item.poster) == null)
                     d.poster?.let { persistSeriesPoster(item, it, item.poster) }
-                details.value = details.value + (item.id to d)
+                details.value = details.value + (item.detailKey to d)
                 try {
                     val newIdentity = (d.tmdbId != null && d.tmdbId != initial.tmdbId) ||
                         (d.imdbId != null && d.imdbId != initial.imdbId) ||
@@ -772,7 +775,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         org.imdtv.iptvtv.data.metadata.MetadataResult(d.plot, d.episodes) else null
                     val enriched = quickResult?.takeIf { it.tmdbId != null || !newIdentity } ?: c.metadata.enrichDetail(item.kind, item.name, item.year,
                         d.imdbId ?: item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, d.plot, d.episodes,
-                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = settings.autoTranslateDescriptions, detailYear = d.year, genre = d.genre, providerTmdbId = knownMovieTmdbIds[item.id]?.toInt() ?: d.tmdbId,
+                        covers = listOf(item.poster, d.poster, d.backdrop), options = options, allowTranslation = settings.autoTranslateDescriptions, detailYear = d.year, genre = d.genre, providerTmdbId = knownMovieTmdbIds[item.id]?.takeIf { item.kind == Kind.MOVIE }?.toInt() ?: d.tmdbId,
                         detailTitle = d.metadataTitle,
                         onCollection = { ref, tmdbId -> withContext(Dispatchers.Main.immediate) {
                             if (!collectionReported && isCurrent() && currentAppLanguage() == appLanguage && lastDetailItem == item) {
@@ -783,16 +786,16 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                         } },
                         onPlot = { plot -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                             if (isCurrent() && currentAppLanguage() == appLanguage)
-                                details.value = details.value + (item.id to (details.value[item.id] ?: d).copy(plot = plot))
+                                details.value = details.value + (item.detailKey to (details.value[item.detailKey] ?: d).copy(plot = plot))
                         } })
                     if (isCurrent() && currentAppLanguage() == appLanguage) {
                         if (item.kind == Kind.SERIES && validImageUrl(item.poster) == null)
                             enriched.posterUrl?.let { persistSeriesPoster(item, it, item.poster) }
-                        subtitleMetadata[item.id] = enriched
+                        subtitleMetadata[item.detailKey] = enriched
                         if (item.kind == Kind.MOVIE) enriched.tmdbId?.let { rememberMovieTmdbId(item, it) }
                         if (!collectionReported && lastDetailItem == item) loadCollection(item, enriched.collection, options)
-                        episodeOrigins[item.id] = enriched.episodeDescriptions
-                        details.value = details.value + (item.id to d.copy(plot = enriched.plot ?: d.plot, poster = d.poster ?: enriched.posterUrl, episodes = enriched.episodes.map {
+                        episodeOrigins[item.detailKey] = enriched.episodeDescriptions
+                        details.value = details.value + (item.detailKey to d.copy(plot = enriched.plot ?: d.plot, poster = d.poster ?: enriched.posterUrl, episodes = enriched.episodes.map {
                             it.copy(plot = translatedEpisodes[item.id to it.remoteId] ?: it.plot)
                         }))
                         selection?.takeIf { it.first == item.id }?.let { selectEpisode(item, it.second) }
@@ -816,7 +819,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     org.imdtv.iptvtv.data.metadata.metadataLanguage(item.name, "auto", metadataAppLanguage.value, categoryName),
                     tvmaze = settings.tvmazeImages,
                 )
-                val detail = providerDetails[providerDetailKey(item)] ?: details.value[item.id]
+                val detail = providerDetails[providerDetailKey(item)] ?: details.value[item.detailKey]
                 val poster = c.metadata.resolveSeriesPoster(item.name, item.year,
                     item.remoteId.takeIf { Regex("tt\\d+").matches(it) }, options, detail?.metadataTitle)
                     ?.let { validImageUrl(it) } ?: return@launch
@@ -849,7 +852,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val settings = c.settings.settings.first()
-                val detail = providerDetails[providerDetailKey(item)] ?: details.value[item.id]
+                val detail = providerDetails[providerDetailKey(item)] ?: details.value[item.detailKey]
                 val categoryName = item.categoryId?.let { c.db.categoryDao().get(it) }
                     ?.takeIf { it.providerId == item.providerId && it.kind == Kind.SERIES }?.name
                 val options = org.imdtv.iptvtv.data.metadata.MetadataOptions(
@@ -865,8 +868,8 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     listOf(failedThumb, item.poster, detail?.poster, detail?.backdrop),
                     options, detail?.metadataTitle).singleOrNull() ?: return@launch
                 val thumbnail = validImageUrl(enriched.thumb) ?: return@launch
-                val current = details.value[item.id] ?: return@launch
-                details.value = details.value + (item.id to current.copy(episodes = current.episodes.map {
+                val current = details.value[item.detailKey] ?: return@launch
+                details.value = details.value + (item.detailKey to current.copy(episodes = current.episodes.map {
                     if (it.remoteId == episode.remoteId) it.copy(
                         season = enriched.season, number = enriched.number, thumb = thumbnail,
                         plot = it.plot?.takeIf(String::isNotBlank) ?: enriched.plot,
@@ -951,7 +954,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (!current()) return@launch
                 val episodes = if (transition != null) transition.episodes else if (item?.kind == Kind.SERIES) {
                     (ensureProviderDetail(item) as? ProviderDetailResult.Ready)?.detail?.episodes
-                        ?: details.value[item.id]?.episodes.orEmpty()
+                        ?: details.value[item.detailKey]?.episodes.orEmpty()
                 } else emptyList()
                 if (!current()) return@launch
                 val real = if (url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) && p != null) {
@@ -1072,12 +1075,12 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                           episodes: List<Episode> = emptyList(), forceRestart: Boolean = false,
                           canStart: () -> Boolean = { true }) {
         val ep = episodes.find { it.remoteId == episode }
-        val meta = subtitleMetadata[item?.id]
+        val meta = subtitleMetadata[item?.detailKey]
         val searchContext = item?.let {
             org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext(0, episode.isNotEmpty(), it.name,
                 org.imdtv.iptvtv.data.metadata.cleanSeriesTitle(meta?.originalTitle ?: it.name), meta?.tmdbId,
                 meta?.imdbId ?: it.remoteId.takeIf { id -> Regex("tt\\d+").matches(id) },
-                it.year ?: details.value[it.id]?.year, ep?.season, ep?.number, currentAppLanguage(), meta?.originalTitle)
+                it.year ?: details.value[it.detailKey]?.year, ep?.season, ep?.number, currentAppLanguage(), meta?.originalTitle)
         }
         player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs, subtitleContext = searchContext, providerId = p?.id,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY,

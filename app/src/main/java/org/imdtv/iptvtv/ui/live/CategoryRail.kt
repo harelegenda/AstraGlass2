@@ -11,7 +11,8 @@ import androidx.compose.runtime.getValue
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import org.imdtv.iptvtv.ui.safeMarquee
+import org.imdtv.iptvtv.ui.marqueeSupported
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,8 +220,8 @@ internal fun Rail(
                     ) {
                         val fg = if (f || isMoving) LocalTheme.current.colors.onFocus else if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White
                         Text((if (isMoving) "↕ " else "") + rc.entry.titleText(), fontSize = 14.sp, color = fg, maxLines = 1,
-                            overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).then(if (f) Modifier.basicMarquee(RAIL_MARQUEE_TIMES) else Modifier))
+                            overflow = if (f && marqueeSupported) TextOverflow.Clip else TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).then(if (f) Modifier.safeMarquee(RAIL_MARQUEE_TIMES) else Modifier))
                         Text(rc.count.toString(), fontSize = 11.sp, color = if (f || isMoving) fg else LocalTheme.current.colors.muted)
                     }
                 }
@@ -305,8 +306,8 @@ internal fun SectionRowBox(title: String, trailing: String, header: Boolean, nes
         ) {
             val fg = if (f && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.onFocus else if (f) focusFg else if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White
             Text(title, fontSize = 14.sp, fontWeight = if (header) FontWeight.SemiBold else FontWeight.Normal, color = fg, maxLines = 1,
-                overflow = if (f) TextOverflow.Clip else TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).then(if (f) Modifier.basicMarquee(RAIL_MARQUEE_TIMES) else Modifier))
+                overflow = if (f && marqueeSupported) TextOverflow.Clip else TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).then(if (f) Modifier.safeMarquee(RAIL_MARQUEE_TIMES) else Modifier))
             Text(trailing, fontSize = if (header) 14.sp else 11.sp, color = if (f) fg else LocalTheme.current.colors.muted)
         }
     }

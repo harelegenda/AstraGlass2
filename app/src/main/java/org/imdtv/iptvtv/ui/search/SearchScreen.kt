@@ -3,7 +3,7 @@ package org.imdtv.iptvtv.ui.search
 import org.imdtv.iptvtv.ui.OpenOnTap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
+import org.imdtv.iptvtv.ui.safeMarquee
 import org.imdtv.iptvtv.data.metadata.displayTitle
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
@@ -295,6 +295,6 @@ private fun ListBar(title: String, modifier: Modifier, vod: Boolean, onClick: ()
         Text(title, fontSize = 14.sp * (if (vod) org.imdtv.iptvtv.ui.LocalVodTitleScale.current else org.imdtv.iptvtv.ui.LocalTitleScale.current), fontWeight = FontWeight.Bold, color = if (f) colors.onFocus else Color.White, maxLines = 1,
             overflow = TextOverflow.Ellipsis, softWrap = false,
             modifier = Modifier.fillMaxWidth().background(if (f) colors.focus else colors.cell, RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
-                .then(if (f) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
+                .then(if (f) Modifier.safeMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
     }
 }

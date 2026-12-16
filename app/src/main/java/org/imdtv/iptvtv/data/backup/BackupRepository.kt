@@ -161,11 +161,15 @@ class BackupRepository(
     }
 
     /**
-     * Finds the playlist by (type, url) or adds it, sets the login and name strip, replaces its own EPG sources,
+     * Finds the playlist by type, url and login (or name without a login) or adds it, sets the login and name strip, replaces its own EPG sources,
      * syncs, then applies categories, groups and favourites by remoteId. Throws what the sync throws.
      */
-    suspend fun restorePlaylist(b: BPlaylist, username: String?, password: String?, onProgress: (String) -> Unit): RestoreResult =
-        put(b, username, password, mirror = false, onProgress).second
+    suspend fun restorePlaylist(b: BPlaylist, username: String?, password: String?,
+                                after: suspend (Long) -> Unit = {}, onProgress: (String) -> Unit): RestoreResult {
+        val (id, result) = put(b, username, password, mirror = false, onProgress)
+        after(id)
+        return result
+    }
 
     /** The backup plus each playlist's login (M3U: the one in its address), for a sync follower. */
     suspend fun syncSnapshot(): org.imdtv.iptvtv.data.sync.SyncSnapshot {
@@ -213,7 +217,11 @@ class BackupRepository(
     private suspend fun put(b: BPlaylist, username: String?, password: String?, mirror: Boolean, onProgress: (String) -> Unit): Pair<Long, RestoreResult> {
         val type = ProviderType.entries.find { it.name == b.type } ?: throw BackupException("Unknown playlist type ${b.type}")
         val format = StreamFormat.entries.find { it.name == b.streamFormat } ?: StreamFormat.TS
-        val existing = db.providerDao().all().find { it.type == type && (it.url == b.url || m3uBackupUrl(it.url) == b.url) }
+        val same = db.providerDao().all().filter { it.type == type && (it.url == b.url || m3uBackupUrl(it.url) == b.url) }
+        // One server can hold several logins: only the supplied login identifies the same playlist.
+        val loginOf = { p: ProviderEntity -> if (type == ProviderType.M3U) m3uLogin(p.url)?.username else p.username }
+        val existing = if (username != null) same.find { loginOf(it) == username }
+            else same.find { it.name == b.name } ?: same.firstOrNull()
         // M3U: the login goes back into the address (it never had separate fields); Xtream keeps it in its fields.
         val m3uLogin = if (type == ProviderType.M3U && username != null && password != null) Login(username, password) else null
         val url = m3uLogin?.let { withLogin(b.url, it) } ?: existing?.url ?: b.url

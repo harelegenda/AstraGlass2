@@ -551,8 +551,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 if (needsLogin(pl) && login == null && !hasSavedLogin(pl)) return@forEachIndexed
                 backupStatus.value = str(R.string.set_b_restoring, pl.name)
                 try {
-                    val r = c.backup.restorePlaylist(pl, login?.first, login?.second) { backupStatus.value = str(R.string.set_b_playlist_progress, pl.name, it) }
-                    c.db.providerDao().all().find { it.url == pl.url && it.type.name == pl.type }?.let { c.epgMatcher.rematch(it.id) }
+                    val r = c.backup.restorePlaylist(pl, login?.first, login?.second, after = { c.epgMatcher.rematch(it) }) { backupStatus.value = str(R.string.set_b_playlist_progress, pl.name, it) }
                     applied += r.applied; skipped += r.skipped
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e

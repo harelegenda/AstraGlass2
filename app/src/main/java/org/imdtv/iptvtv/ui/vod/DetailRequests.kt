@@ -28,7 +28,7 @@ internal class ProviderDetailRequests(private val scope: CoroutineScope) {
 
 /** Main-thread confined. Invalidating also prevents late, non-cancellable IO from publishing. */
 internal class DetailRequests(private val scope: CoroutineScope) {
-    private val jobs = mutableMapOf<Long, Job>()
+    private val jobs = mutableMapOf<Any, Job>()
     private var generation = 0L
 
     fun invalidate() {
@@ -37,7 +37,7 @@ internal class DetailRequests(private val scope: CoroutineScope) {
         jobs.clear()
     }
 
-    fun load(id: Long, block: suspend (isCurrent: () -> Boolean) -> Unit) {
+    fun load(id: Any, block: suspend (isCurrent: () -> Boolean) -> Unit) {
         if (jobs[id]?.isActive == true) return
         val version = generation
         val job = scope.launch(start = CoroutineStart.LAZY) {
