@@ -186,6 +186,7 @@ interface AddressFirst {
 
 /** Address → Quick Connect code (or username + password when it's off) → libraries. [emby]: Emby's variant, password only (#25). */
 class JellyfinAddFlow(c: AppContainer, scope: CoroutineScope, private val emby: Boolean = false) : ServerAddFlow(c, scope, if (emby) "Emby" else "Jellyfin"), PasswordSignIn, AddressFirst {
+    val phoneQrPath = if (emby) "embyurl" else "jellyfinurl"
     override val usePasswordRes = R.string.set_b_jf_use_password
     override val userRes = R.string.set_b_username
     override val signInExplRes = if (emby) R.string.set_b_emby_sign_in_expl else R.string.set_b_jf_sign_in_expl
@@ -422,11 +423,17 @@ private fun ServerFlowRows(flow: ServerAddFlow, top: FocusRequester, addTitle: S
     when (s) {
         is ServerStep.Servers -> s.list.forEach { srv -> SettingRow(srv.name, "", null) { stay { (flow as PlexAddFlow).pick(srv) } } }
         // Save closes the box (focus back on its row) first; a frame later focus goes to the top row before the box's row goes.
-        ServerStep.Address -> EditRow(stringResource(if (flow is StremioAddFlow) flow.addressRes else R.string.set_b_jf_address_row), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
+        ServerStep.Address -> EditRow(stringResource(if (flow is StremioAddFlow) flow.addressRes else R.string.set_b_jf_address_row), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect),
+            phoneQrPath = when (flow) {
+                is JellyfinAddFlow -> flow.phoneQrPath
+                is StremioAddFlow -> "stremioaddon"
+                else -> null
+            }, phoneFieldKey = "url", phoneFieldSecret = false) { typed ->
             scope.launch { withFrameNanos { }; stay { (flow as AddressFirst).connect(typed) } }
         }
         is ServerStep.Addons -> {
-            EditRow(stringResource(R.string.set_b_stremio_addon_another), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect)) { typed ->
+            EditRow(stringResource(R.string.set_b_stremio_addon_another), "", null, (flow as AddressFirst).addressStart, saveLabel = stringResource(R.string.set_b_jf_connect),
+                phoneQrPath = "stremioaddon", phoneFieldKey = "url", phoneFieldSecret = false) { typed ->
                 scope.launch { withFrameNanos { }; stay { flow.connect(typed) } }
             }
             if (s.names.isNotEmpty()) SettingRow(stringResource(R.string.set_b_stremio_addons_done), "", null) { stay { (flow as StremioAddFlow).addonsDone() } }

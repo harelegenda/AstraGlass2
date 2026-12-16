@@ -42,7 +42,8 @@ import org.imdtv.iptvtv.data.support.PhoneField
 @Composable
 fun EditRow(
     title: String, explanation: String, value: String?, initial: String, modifier: Modifier = Modifier,
-    keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false, onDraft: ((String?) -> Unit)? = null, saveLabel: String = stringResource(R.string.set_a_save), phoneQrPath: String? = null, onSave: (String) -> Unit,
+    keyboard: KeyboardType = KeyboardType.Text, secret: Boolean = false, onDraft: ((String?) -> Unit)? = null, saveLabel: String = stringResource(R.string.set_a_save), phoneQrPath: String? = null,
+    phoneFieldKey: String = "key", phoneFieldSecret: Boolean = secret, onSave: (String) -> Unit,
 ) {
     var editing by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf(initial) }
@@ -97,10 +98,10 @@ fun EditRow(
         SubtitlePanel(title, ::closePhone) { first ->
             PhoneFormQr(
                 path = phoneQrPath, title = title, types = emptyList(), type = "",
-                fields = listOf(PhoneField("key", title, "", secret = true)),
+                fields = listOf(PhoneField(phoneFieldKey, title, "", secret = phoneFieldSecret)),
                 onSubmit = { values ->
                     if (editing && phoneSession === session) {
-                        val received = values["key"]
+                        val received = values[phoneFieldKey]
                         phoneSession = null
                         returnFocus = saveFocus
                         if (received != null) { text = received; onDraft?.invoke(received) }
