@@ -336,7 +336,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val p = player.player
             saveRecordingProgress(top.recordingId, p.currentPosition, p.duration)
         }
-        if (top is Screen.Player && !top.live) player.stop()
+        if (top is Screen.Player && !top.live &&
+            player.frameRateSession.value?.kind != org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP) player.stop()
         setStack(stack.value.dropLast(1))
         if (top == Screen.MultiWatch) player.toForeground()
         // A channel played from search: there is no preview to return to.

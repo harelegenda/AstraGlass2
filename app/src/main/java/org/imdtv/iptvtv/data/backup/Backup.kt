@@ -77,6 +77,7 @@ data class BPlaylist(
     val merges: List<BMerge> = emptyList(),
     /** Merge channels for this playlist (older backups: on). */
     val mergeOn: Boolean = true,
+    val catchUpOffsetMinutes: Int = 0,
 )
 
 @Serializable

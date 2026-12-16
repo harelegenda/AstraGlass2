@@ -264,11 +264,12 @@ class AppContainer(context: Context) {
      *  on that guide; otherwise catch-up played the hour before. */
     suspend fun catchUpLinks(prov: ProviderEntity, ch: org.imdtv.iptvtv.data.db.ChannelEntity, start: Long, stop: Long): List<String> {
         if (prov.type == org.imdtv.iptvtv.data.db.ProviderType.M3U) {
-            org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, start, stop, System.currentTimeMillis())?.let { return listOf(it) }
+            org.imdtv.iptvtv.data.source.m3uCatchUpUrl(ch.streamUrl, ch.catchupSource, start + prov.catchUpOffsetMinutes * 60_000L, stop + prov.catchUpOffsetMinutes * 60_000L, System.currentTimeMillis())?.let { return listOf(it) }
             if (ch.catchupSource?.substringBefore('|') != "xc") return emptyList()
         }
         val zone = (sourceFor(prov) as? XtreamSource)?.serverTimeZone() ?: java.util.TimeZone.getDefault()
-        val shift = -(db.epgDao().sources(prov.id).firstOrNull { it.origin == org.imdtv.iptvtv.data.db.ORIGIN_PLAYLIST }?.offsetMinutes ?: 0) * 60_000L
+        val playlistEpgOffsetMinutes = db.epgDao().sources(prov.id).firstOrNull { it.origin == org.imdtv.iptvtv.data.db.ORIGIN_PLAYLIST }?.offsetMinutes ?: 0
+        val shift = (prov.catchUpOffsetMinutes - playlistEpgOffsetMinutes) * 60_000L
         if (shift != 0L) android.util.Log.i("CatchUp", "on the panel's clock: ${shift / 60_000} min")
         return org.imdtv.iptvtv.data.source.catchUpUrls(ch.streamUrl, start + shift, stop + shift, zone)
     }

@@ -144,7 +144,7 @@ class BackupRepository(
         return BPlaylist(
             // Never a login in a backup: an M3U address carrying one keeps placeholders, filled in on restore.
             name = p.name, type = p.type.name, url = if (p.type == ProviderType.M3U) m3uBackupUrl(p.url) else p.url, userAgent = p.userAgent, streamFormat = p.streamFormat.name,
-            nameStrip = p.nameStrip, epgSources = sources,
+            nameStrip = p.nameStrip, epgSources = sources, catchUpOffsetMinutes = p.catchUpOffsetMinutes,
             categories = db.categoryDao().allKinds(p.id).map { BCategory(it.kind.name, it.remoteId, it.hidden, it.sortOrder, it.pinned, it.sortBy.name, it.parentalLock) },
             groups = db.customGroupDao().observe(p.id).first().map { BGroup(it.name, it.sortOrder, db.customGroupDao().memberRemoteIds(it.id), it.placement.name, it.sortBy.name) },
             favourites = favourites, categoryStrip = p.categoryStrip, channelOrder = channelOrder, contentOff = p.contentOff, enabled = p.enabled, channelNumbers = channelNumbers, lockedChannels = chans.filter { it.parentalLock }.map { it.remoteId },
@@ -266,6 +266,7 @@ class BackupRepository(
     }
 
     private suspend fun applyUserData(id: Long, b: BPlaylist): RestoreResult {
+        db.providerDao().setCatchUpOffset(id, b.catchUpOffsetMinutes)
         var applied = 0
         var skipped = 0
         val cats = db.categoryDao().allKinds(id).associateBy { it.kind.name to it.remoteId }

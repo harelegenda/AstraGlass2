@@ -141,6 +141,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     val activeSources: StateFlow<List<EpgSourceEntity>> by lazy { perProvider(emptyList()) { sources(it) } } // providerId is declared below
 
     fun renameSource(id: Long, name: String) { viewModelScope.launch { c.db.epgDao().renameSource(id, name.trim().ifEmpty { null }) } }
+    fun setCatchUpOffset(id: Long, minutes: Int) { viewModelScope.launch { c.db.providerDao().setCatchUpOffset(id, minutes) } }
     fun setOffset(id: Long, minutes: Int) { viewModelScope.launch { c.db.epgDao().setOffset(id, minutes) } }
     fun addSource(providerId: Long, url: String) {
         viewModelScope.launch { c.providerRepository.addEpgSource(providerId, url.trim(), null); EpgRefreshWorker.runNow(getApplication()) }

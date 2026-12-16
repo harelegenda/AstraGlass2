@@ -128,6 +128,8 @@ fun PlaylistPage(
             if (on || activeId != id) vm.setEnabled(id, on)
             else providers.filter { it.id != id && it.enabled }.minByOrNull { it.type.mediaServer }?.let { vm.setEnabled(id, false); onUse(it.id) }
         }
+        if (!plex) StepperRow(stringResource(R.string.set_a_catchup_offset), stringResource(R.string.set_a_catchup_offset_expl),
+            org.imdtv.iptvtv.data.epg.OFFSET_STEPS, p.catchUpOffsetMinutes, { org.imdtv.iptvtv.data.epg.formatOffset(it) }) { vm.setCatchUpOffset(id, it) }
         SettingRow(stringResource(R.string.set_a_update_playlist), update[id] ?: updatedLabel(p.lastSync), null) { vm.updatePlaylist(id) }
         if (p.type == ProviderType.XTREAM) {
             XtreamAccountInfoSection(xtreamAccounts[id] ?: XtreamAccountState(loading = true))

@@ -39,6 +39,7 @@ data class ProviderEntity(
     /** Empty = use the source's own EPG URLs. */
     val epgOverrideUrls: List<String>,
     val lastSync: Long?,
+    @ColumnInfo(defaultValue = "0") val catchUpOffsetMinutes: Int = 0,
     @ColumnInfo(defaultValue = "") val nameStrip: String = "",
     /** Category name clean-up list, same format as [nameStrip]. */
     @ColumnInfo(defaultValue = "") val categoryStrip: String = "",

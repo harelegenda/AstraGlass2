@@ -340,4 +340,6 @@
     <string name="set_a_reminder_lead_2">2 min antes</string>
     <string name="set_a_reminder_lead_5">5 min antes</string>
     <string name="set_a_reminder_lead_10">10 min antes</string>
+    <string name="set_a_catchup_offset">Desfasamento horário do catch-up</string>
+    <string name="set_a_catchup_offset_expl">Ajuste a hora de início da reprodução catch-up para esta lista.</string>
 </resources>

@@ -340,4 +340,6 @@
     <string name="set_a_reminder_lead_2">2 min. före</string>
     <string name="set_a_reminder_lead_5">5 min. före</string>
     <string name="set_a_reminder_lead_10">10 min. före</string>
+    <string name="set_a_catchup_offset">Tidsförskjutning för catch-up</string>
+    <string name="set_a_catchup_offset_expl">Justera starttiden för catch-up-uppspelning för denna spellista.</string>
 </resources>
