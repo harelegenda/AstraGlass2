@@ -395,14 +395,17 @@ class MainActivity : ComponentActivity() {
                     androidx.compose.runtime.LaunchedEffect(live) { live.openCatchUp.collect { if (!live.sleepTimerStopped.value) app.playFullScreen(it, live = false) } }
                     androidx.compose.runtime.LaunchedEffect(live) { live.multiWatch.collect(app::addToMulti) }
                     app.resumeLive = { live.focused.value?.let(live::preview) }
+                    val liveNavigationScope = androidx.compose.runtime.rememberCoroutineScope()
                     val full: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
                         if (!app.takeMultiPick(ch)) {
                             if (live.activeCatchUpChannel?.id == ch.id) {
                                 app.playFullScreen(live.catchUpTitle, live = false)
                             } else {
-                                live.preview(ch, userInitiated = true)
-                                live.watched(ch)
-                                app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                                liveNavigationScope.launch {
+                                    if (!live.isActivelyPlayingChannel(ch)) live.preview(ch, userInitiated = true)
+                                    live.watched(ch)
+                                    app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                                }
                             }
                         }
                     }

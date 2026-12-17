@@ -101,7 +101,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
         if (!autoplay || !previews || sleepTimerStopped) return@LaunchedEffect
         val ch = focused ?: return@LaunchedEffect
         delay(700)
-        if (vm.activeCatchUpChannel?.id != ch.id) vm.preview(ch, ask = false)
+        if (vm.activeCatchUpChannel?.id != ch.id && !vm.isActivelyPlayingChannel(ch)) vm.preview(ch, ask = false)
         state.previewing = !vm.sleepTimerStopped.value
     }
     // A number typed on the remote: focus that channel's row (once its category's list is showing); the autoplay effect above previews it.

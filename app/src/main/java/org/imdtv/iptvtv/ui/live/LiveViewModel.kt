@@ -656,6 +656,20 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         lockedChannel.value = null
     }
 
+    /** Only reuse the resolved stream of this channel after a non-interactive parental check. */
+    suspend fun isActivelyPlayingChannel(ch: ChannelEntity): Boolean {
+        fun matches(): Boolean = !sleepTimerStopped.value && activeCatchUpChannel == null &&
+            previewJob?.isActive != true && lockedChannel.value == null &&
+            c.parental.request.value == null && previewed.value == ch &&
+            previewedUrl.value != null && previewedUrl.value == player.playingUrl.value &&
+            player.isLiveStreamHealthy()
+        if (!matches()) return false
+        val on = if (c.settings.settings.first().parentalOn) onNow(ch) else null
+        val permitted = c.parental.allow(lockedNow(ch, on), "c${ch.id}",
+            on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = false)
+        return permitted && matches()
+    }
+
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
     fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false) {
         if (userInitiated) resumeAfterUserAction()

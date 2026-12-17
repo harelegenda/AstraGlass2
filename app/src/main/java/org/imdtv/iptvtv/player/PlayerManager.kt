@@ -407,6 +407,7 @@ class PlayerManager(private val context: Context) {
     private var timeshiftTransition: kotlinx.coroutines.Job? = null
     private var delayedTimeshift: kotlinx.coroutines.Job? = null
     private var timeshiftFirstFrame: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+    private var timeshiftStabilityRevision = 0L
     private var timeshiftCleanup: kotlinx.coroutines.Job? = null
     private var timeshiftRecovery: kotlinx.coroutines.Job? = null
     private var timeshiftRecoveryAttempts = 0
@@ -741,6 +742,7 @@ class PlayerManager(private val context: Context) {
 
     private val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
+                if (state != Player.STATE_READY) timeshiftStabilityRevision++
                 if (state != Player.STATE_READY) resetFreezeWindow()
                 Log.i(TAG, "state ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[state]} ${tail(url)}")
                 if (state == Player.STATE_READY) {
@@ -812,6 +814,10 @@ class PlayerManager(private val context: Context) {
             }
 
             override fun onPlayerError(error: PlaybackException) = streamError(error)
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady) timeshiftStabilityRevision++
+            }
 
             override fun onRenderedFirstFrame() {
                 updateFrameRate(videoFps(), firstFrame = true)
@@ -1117,8 +1123,15 @@ class PlayerManager(private val context: Context) {
         if (purpose == PlaybackPurpose.NORMAL) previewSession?.let(::stopVodPreview)
         if (purpose == PlaybackPurpose.NORMAL) player.setSeekParameters(SeekParameters.DEFAULT)
         if (!forceRestart && url == this.url && vod == this.vod && contentKind == _frameRateSession.value?.kind &&
+            userAgent == this.userAgent && login == this.login && drm == this.drm &&
+            providerId == _playbackOwner.value?.providerId &&
             purpose == this.purpose && player.playbackState != Player.STATE_IDLE &&
             player.playbackState != Player.STATE_ENDED && player.playerError == null) {
+            if (purpose == PlaybackPurpose.NORMAL && contentKind == PlaybackContentKind.LIVE && !vod && startMs <= 0L) {
+                player.playWhenReady = true
+                onStarted?.invoke()
+                return
+            }
             if (startMs >= 0L && player.isCurrentMediaItemSeekable) {
                 startAt = startMs
                 player.seekTo(startMs)
@@ -1305,7 +1318,8 @@ class PlayerManager(private val context: Context) {
         val dual = (dualTimeshift || backgroundRecovery) && !sharedDirect
         _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState(
             isPreparing = true, storageTarget = settings.timeshiftTarget)
-        val firstFrame = if (sharedDirect && !backgroundRecovery) kotlinx.coroutines.CompletableDeferred<Unit>().also {
+        val delayBackgroundStart = !backgroundRecovery && (sharedDirect || dual)
+        val firstFrame = if (delayBackgroundStart) kotlinx.coroutines.CompletableDeferred<Unit>().also {
             timeshiftFirstFrame = it
         } else null
         if (backgroundRecovery) {
@@ -1316,6 +1330,32 @@ class PlayerManager(private val context: Context) {
             pendingLocalPause = false; pendingLocalDelta = 0
             _buffering.value = true
         }
+        fun validBackgroundStart() = generation == timeshiftGeneration && playback == playbackGeneration &&
+            currentContentKind == PlaybackContentKind.LIVE && purpose == PlaybackPurpose.NORMAL &&
+            timeshiftEnabled && !vod && drm == null && url != null && resolvedAddress == address &&
+            agentRequest == req && (!sharedDirect ||
+                (activeSharedTsRequest == req && sharedTsIngest === sharedIngest))
+        var stableSince: Long? = null
+        var stableRevision = timeshiftStabilityRevision
+        suspend fun awaitStablePlayback(): Boolean {
+            while (validBackgroundStart()) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (stableRevision != timeshiftStabilityRevision) {
+                    stableSince = null
+                    stableRevision = timeshiftStabilityRevision
+                }
+                val started = firstFrame?.isCompleted == true ||
+                    (!player.currentTracks.isEmpty && player.currentTracks.groups.none { it.type == C.TRACK_TYPE_VIDEO } &&
+                        player.currentTracks.isTypeSelected(C.TRACK_TYPE_AUDIO))
+                if (started && player.playbackState == Player.STATE_READY &&
+                    player.playWhenReady && player.playerError == null) {
+                    val since = stableSince ?: now.also { stableSince = it }
+                    if (now - since >= 7_500L) return true
+                } else stableSince = null
+                kotlinx.coroutines.delay(100L)
+            }
+            return false
+        }
         val beginTimeshift: () -> Unit = {
             timeshiftTransition = scope.launch {
                 // A single connection must release the old provider request before opening its replacement.
@@ -1323,6 +1363,7 @@ class PlayerManager(private val context: Context) {
                 if (!dual) cleanup?.join()
                 timeshiftStartupCleanup?.join()
                 if (generation != timeshiftGeneration || playback != playbackGeneration || url == null) return@launch
+                if (delayBackgroundStart && !awaitStablePlayback()) return@launch
                 val engine = try {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         try { createTimeshiftEngine(context, settings, req) }
@@ -1342,14 +1383,17 @@ class PlayerManager(private val context: Context) {
                     }
                     return@launch
                 }
-                if (generation != timeshiftGeneration) { engine.close(); return@launch }
+                if (generation != timeshiftGeneration ||
+                    (delayBackgroundStart && !validBackgroundStart())) { engine.close(); return@launch }
+                if (delayBackgroundStart && !awaitStablePlayback()) { engine.close(); return@launch }
+                if (delayBackgroundStart) timeshiftFirstFrame = null
                 val engineIngest = if (url?.let(::isStalkerLink) == true) null else sharedTsIngest
                 engine.shareDirectTs(engineIngest, provider)
                 activeTimeshiftTsRequest = req.takeIf {
                     engineIngest != null && isHttpDirectTs(it.url)
                 }
                 timeshift = engine
-                if (sharedDirect) delayedTimeshift = null
+                if (delayBackgroundStart) delayedTimeshift = null
                 view?.keepScreenOn = true
                 engine.start(ready = {
                     if (timeshift === engine && playback == playbackGeneration) {
@@ -1384,14 +1428,9 @@ class PlayerManager(private val context: Context) {
                 })
             }
         }
-        if (firstFrame == null) beginTimeshift() else {
+        if (!delayBackgroundStart) beginTimeshift() else {
             delayedTimeshift = scope.launch {
-                firstFrame.await()
-                kotlinx.coroutines.delay(7_500L)
-                if (generation != timeshiftGeneration || playback != playbackGeneration ||
-                    activeSharedTsRequest != req || resolvedAddress != address || url == null ||
-                    sharedTsIngest !== sharedIngest || player.playerError != null) return@launch
-                timeshiftFirstFrame = null
+                if (!awaitStablePlayback()) return@launch
                 beginTimeshift()
             }
         }
@@ -1697,6 +1736,12 @@ class PlayerManager(private val context: Context) {
 
     /** The stream playing now, or the one [toForeground] will resume. */
     val currentUrl: String? get() = url ?: resume?.url
+
+    /** An existing live session, including initial buffering; not a guarantee of network progress. */
+    fun isLiveStreamHealthy(): Boolean = purpose == PlaybackPurpose.NORMAL && !vod &&
+        currentContentKind == PlaybackContentKind.LIVE && playingUrl.value != null &&
+        player.playerError == null &&
+        (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
 
     fun currentStreamRequest(): org.imdtv.iptvtv.data.source.StreamRequest? =
         agentRequest ?: currentUrl?.let { org.imdtv.iptvtv.data.source.streamRequest(it, userAgent, login) }
