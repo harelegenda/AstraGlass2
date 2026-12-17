@@ -236,4 +236,7 @@
     <string name="vod_settings_no_external_player">Nessun lettore esterno adatto disponibile</string>
     <string name="vod_cat_favorite_add">Aggiungi ai preferiti</string>
     <string name="vod_cat_favorite_remove">Rimuovi dai preferiti</string>
+    <string name="vod_switch_source">Cambia sorgente</string>
+    <string name="vod_sources_loading">Caricamento delle sorgenti…</string>
+    <string name="vod_no_other_sources">Nessun’altra sorgente disponibile</string>
 </resources>

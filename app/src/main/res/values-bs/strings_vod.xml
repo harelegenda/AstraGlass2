@@ -287,4 +287,7 @@
     <string name="vod_rec_reason_cant_resume">Zaustavljeno — pružatelj usluge ne podržava nastavak ovog preuzimanja</string>
     <string name="vod_cat_favorite_add">Dodaj u favorite</string>
     <string name="vod_cat_favorite_remove">Ukloni iz favorita</string>
+    <string name="vod_switch_source">Promijeni izvor</string>
+    <string name="vod_sources_loading">Učitavanje izvora…</string>
+    <string name="vod_no_other_sources">Nema drugih dostupnih izvora</string>
 </resources>

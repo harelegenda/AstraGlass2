@@ -226,4 +226,7 @@
     <string name="vod_settings_no_external_player">Geen geschikte externe speler beschikbaar</string>
     <string name="vod_cat_favorite_add">Toevoegen aan favorieten</string>
     <string name="vod_cat_favorite_remove">Verwijderen uit favorieten</string>
+    <string name="vod_switch_source">Bron wijzigen</string>
+    <string name="vod_sources_loading">Bronnen laden…</string>
+    <string name="vod_no_other_sources">Geen andere bronnen beschikbaar</string>
 </resources>

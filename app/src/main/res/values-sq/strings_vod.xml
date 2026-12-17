@@ -247,4 +247,7 @@
     <string name="vod_settings_no_external_player">Nuk ka luajtës të jashtëm të përshtatshëm</string>
     <string name="vod_cat_favorite_add">Shto te të preferuarat</string>
     <string name="vod_cat_favorite_remove">Hiq nga të preferuarat</string>
+    <string name="vod_switch_source">Ndrysho burimin</string>
+    <string name="vod_sources_loading">Duke ngarkuar burimet…</string>
+    <string name="vod_no_other_sources">Nuk ka burime të tjera të disponueshme</string>
 </resources>

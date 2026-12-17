@@ -115,12 +115,59 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private var playRequestGeneration = 0L
     private var playJob: kotlinx.coroutines.Job? = null
 
+    data class StremioPlaybackContext(
+        val item: VodItem, val episode: String, val playUrl: String, val streamUrl: String,
+        val generation: Long, val sources: List<Pair<String, String>>? = null,
+    )
+    private val _stremioPlayback = MutableStateFlow<StremioPlaybackContext?>(null)
+    val stremioPlayback: StateFlow<StremioPlaybackContext?> = _stremioPlayback
+
+    private fun isActive(context: StremioPlaybackContext) =
+        _stremioPlayback.value?.generation == context.generation && player.currentUrl == context.streamUrl &&
+            player.playbackOwner.value?.providerId == context.item.providerId &&
+            player.playbackOwner.value?.purpose == org.imdtv.iptvtv.player.PlaybackPurpose.NORMAL
+
+    suspend fun activeSourceChoices(generation: Long): List<Pair<String, String>> {
+        val context = _stremioPlayback.value?.takeIf { it.generation == generation && isActive(it) }
+            ?: return emptyList()
+        val request = playRequestGeneration
+        val choices = context.sources ?: sourceChoices(context.playUrl, context.item)
+        if (!isActive(context) || request != playRequestGeneration) return emptyList()
+        if (choices.isNotEmpty()) _stremioPlayback.value = context.copy(sources = choices)
+        return choices
+    }
+
+    fun switchSource(url: String, generation: Long) {
+        val context = _stremioPlayback.value?.takeIf { it.generation == generation && isActive(it) } ?: return
+        if (url == context.streamUrl || context.sources?.none { it.second == url } != false) return
+        val request = ++playRequestGeneration
+        playJob?.cancel()
+        playJob = viewModelScope.launch {
+            try {
+                val p = providerOf(context.item) ?: return@launch
+                fun current() = request == playRequestGeneration && isActive(context)
+                if (!current()) return@launch
+                c.watchProgress.save()
+                val position = player.player.currentPosition.coerceAtLeast(0L)
+                player.play(url, p.userAgent, p.login(), vod = true, startMs = position,
+                    subtitleContext = player.subtitleSearchContext.value, providerId = p.id,
+                    forceRestart = true, canStart = ::current, onStarted = {
+                        seriesPlayback.updateSource(context.streamUrl, url)
+                        c.watchProgress.start(p.id, context.item.kind, context.item.id, context.episode, url)
+                        _stremioPlayback.value = context.copy(streamUrl = url, generation = request)
+                    })
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { Log.w("IptvVod", "Source change failed") }
+        }
+    }
+
     fun setSeriesPlayerVisible(visible: Boolean) = seriesPlayback.setFullScreen(visible)
     fun setDialogOpen(open: Boolean) = seriesPlayback.setDialogOpen(open)
     fun clearSeriesPlayback() {
         playRequestGeneration++
         playJob?.cancel()
         cancelPreview()
+        _stremioPlayback.value = null
         seriesPlayback.setFullScreen(false)
         seriesPlayback.clear()
     }
@@ -1034,7 +1081,11 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     if (!c.watchProgress.completeCurrentAndReset()) return@launch
                 } else c.watchProgress.save()
                 if (!current()) return@launch
-                startPlay(p, real, item, episode, startMs, subs, episodes, transition != null, ::current)
+                val original = url.takeIf { it.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) }
+                    ?: (if (episode.isNotEmpty()) episodes.find { it.remoteId == episode }?.streamUrl else item?.streamUrl)
+                        ?.takeIf { it.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY) }
+                startPlay(p, real, item, episode, startMs, subs, episodes, transition != null, ::current,
+                    original?.let { origin -> item?.let { StremioPlaybackContext(it, episode, origin, real, request) } })
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { Log.w("IptvVod", "Playback start failed") }
             finally { transition?.let(seriesPlayback::finishNext) }
@@ -1044,8 +1095,12 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     /** #41: (label, direct link) for each source the Stremio add-ons have for [url]; empty for other playlists or none. */
     suspend fun sourceChoices(url: String, item: VodItem): List<Pair<String, String>> {
         if (!url.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY)) return emptyList()
-        val p = providerOf(item) ?: provider.value ?: return emptyList()
-        return runCatching { (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.streams(url) }.getOrNull().orEmpty()
+        return try {
+            val p = providerOf(item) ?: provider.value ?: return emptyList()
+            (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.streams(url).orEmpty()
+        }
+        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (e: Exception) { emptyList() }
     }
 
     data class CategoryMove(val category: CategoryEntity, val from: Int, val activeProviderId: Long?, val tab: Kind, val isFavoriteRow: Boolean = false)
@@ -1138,7 +1193,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun startPlay(p: ProviderEntity?, url: String, item: VodItem?, episode: String, startMs: Long,
                           subs: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(),
                           episodes: List<Episode> = emptyList(), forceRestart: Boolean = false,
-                          canStart: () -> Boolean = { true }) {
+                          canStart: () -> Boolean = { true }, stremioContext: StremioPlaybackContext? = null) {
         val ep = episodes.find { it.remoteId == episode }
         val meta = subtitleMetadata[item?.detailKey]
         val searchContext = item?.let {
@@ -1150,6 +1205,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         player.play(url, p?.userAgent, p?.login(), vod = true, startMs = startMs, subtitles = subs, subtitleContext = searchContext, providerId = p?.id,
             parallel = p?.type == org.imdtv.iptvtv.data.db.ProviderType.PLEX || p?.type == org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN || p?.type == org.imdtv.iptvtv.data.db.ProviderType.EMBY,
             forceRestart = forceRestart, canStart = canStart, onStarted = {
+                _stremioPlayback.value = stremioContext
                 if (item?.kind == Kind.SERIES && ep != null && p != null) {
                     seriesPlayback.start(p.id, item, ep, episodes, url)
                     if (forceRestart) onPlayerTitleChanged(app.getString(R.string.vod_episode_title, vodDisplayTitle(item.name), ep.season, ep.number))

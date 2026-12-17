@@ -1122,6 +1122,11 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                         Btn(stringResource(R.string.vod_btn_resume_episode, ne.season, ne.number), Modifier.focusRequester(play)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, next.startMs) }
                         Btn(stringResource(R.string.vod_btn_from_start)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
                     } else Btn(stringResource(R.string.vod_btn_play_episode, ne.season, ne.number), Modifier.focusRequester(play)) { startPlayback(ne.streamUrl, ntitle!!, ne.remoteId, 0) }
+                    if (ne != null && (stremio || ne.streamUrl.startsWith(org.imdtv.iptvtv.data.source.STREMIO_PLAY))) {
+                        Btn(stringResource(R.string.vod_btn_choose_source)) {
+                            chooseSource(ne.streamUrl, ntitle!!, ne.remoteId, resumeAt(seriesRows.find { it.episode == ne.remoteId }))
+                        }
+                    }
                     Btn(stringResource(if (fav) R.string.vod_btn_favourited else R.string.vod_btn_favourite)) { vm.toggleFavourite(item) }
                     Btn(stringResource(if (listed) R.string.vod_in_watchlist else R.string.vod_add_watchlist)) { vm.setWatchlisted(item, !listed) }
                     if (ne != null) Btn(stringResource(R.string.vod_btn_mark_episode_watched, ne.number)) { vm.setWatched(item, true, ne.remoteId) }

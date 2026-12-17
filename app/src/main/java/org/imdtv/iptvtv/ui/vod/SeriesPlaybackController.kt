@@ -82,6 +82,16 @@ class SeriesPlaybackController(
         resetCountdown()
     }
 
+    /** A source change keeps episode ordering and all per-episode prompt state. */
+    fun updateSource(previousUrl: String, url: String) {
+        val current = session ?: return
+        if (current.url != previousUrl) return
+        playbackGeneration++
+        session = current.copy(url = url, playbackGeneration = playbackGeneration)
+        advancing = false
+        resetCountdown()
+    }
+
     fun setSettings(value: AppSettings) {
         if (settings.seriesAutoNextMode != value.seriesAutoNextMode) resetCountdown()
         settings = value

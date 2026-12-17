@@ -163,7 +163,33 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var vodAudioDelayOpen by remember { mutableStateOf(false) }
     var vodAudioTrackOpen by remember { mutableStateOf(false) }
     var returnSettingsFocus by remember { mutableStateOf(false) }
-    val vodMenuOpen = vodSettingsOpen || vodAudioDelayOpen || vodAudioTrackOpen
+    val stremioPlayback = vod?.stremioPlayback?.collectAsState()?.value
+    val sourcePlayingUrl by player.playingUrl.collectAsState()
+    val sourceOwner by player.playbackOwner.collectAsState()
+    val hasStremioPlayback = stremioPlayback != null && sourcePlayingUrl == stremioPlayback.streamUrl &&
+        sourceOwner?.providerId == stremioPlayback.item.providerId &&
+        sourceOwner?.purpose == org.imdtv.iptvtv.player.PlaybackPurpose.NORMAL
+    var sourceButton by remember { mutableStateOf<android.widget.ImageButton?>(null) }
+    var vodSourceOpen by remember { mutableStateOf(false) }
+    var sourceLoading by remember { mutableStateOf(false) }
+    var sourceLinks by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var returnSourceFocus by remember { mutableStateOf(false) }
+    val sourceTitle = stringResource(R.string.vod_switch_source)
+    fun closeSources() { returnSourceFocus = true; vodSourceOpen = false }
+    LaunchedEffect(vodSourceOpen, stremioPlayback?.generation, hasStremioPlayback) {
+        if (!vodSourceOpen) return@LaunchedEffect
+        val generation = stremioPlayback?.generation
+        if (!hasStremioPlayback || generation == null) { closeSources(); return@LaunchedEffect }
+        sourceLoading = true
+        sourceLinks = emptyList()
+        val links = vod?.activeSourceChoices(generation).orEmpty()
+        sourceLoading = false
+        if (links.none { it.second != stremioPlayback.streamUrl }) {
+            android.widget.Toast.makeText(context, R.string.vod_no_other_sources, android.widget.Toast.LENGTH_SHORT).show()
+            closeSources()
+        } else sourceLinks = links
+    }
+    val vodMenuOpen = vodSettingsOpen || vodAudioDelayOpen || vodAudioTrackOpen || vodSourceOpen
     val radioInputBlocked = externalOverlayOpen || onlineOpen || sleepOpen || vodMenuOpen ||
         PromptVisibility.reminderVisible || PromptVisibility.modalCount > 0
     LaunchedEffect(radioMode, radioListOpen, radioInputBlocked) {
@@ -285,7 +311,10 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         val timeout = view?.controllerShowTimeoutMs ?: 5000
         if (onlineOpen || sleepOpen || vodMenuOpen) {
             view?.controllerAutoShow = false
-            view?.hideController()
+            if (vodSourceOpen) {
+                view?.controllerShowTimeoutMs = 0
+                view?.showController()
+            } else view?.hideController()
         }
         onDispose {
             view?.controllerShowTimeoutMs = timeout
@@ -314,6 +343,18 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
     fun closeSleep() { returnSleepFocus = true; sleepOpen = false }
     fun closeOnline() { returnOnlineFocus = true; onlineOpen = false }
+    LaunchedEffect(vodSourceOpen, returnSourceFocus) {
+        if (!vodSourceOpen && returnSourceFocus) {
+            withFrameNanos { }
+            returnSourceFocus = false
+            if (!PromptVisibility.reminderVisible) {
+                controller?.controllerAutoShow = true
+                controller?.showController()
+                if (sourceButton?.visibility == android.view.View.VISIBLE) sourceButton?.requestFocus()
+                else controller?.requestFocus()
+            }
+        }
+    }
     fun closeVodSettings() {
         returnSettingsFocus = true
         vodSettingsOpen = false
@@ -626,6 +667,21 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     val density = ctx.resources.displayMetrics.density
                     val size48 = (48 * density + 0.5f).toInt()
                     val margin2 = (2 * density + 0.5f).toInt()
+                    sourceButton = android.widget.ImageButton(ctx).apply {
+                        setImageResource(R.drawable.ic_cat_folder)
+                        contentDescription = sourceTitle; isFocusable = true
+                        setOnFocusChangeListener { _, focused ->
+                            styleVodIconButton(this, currentTheme, currentIsLiquidGlass, focused, vodSourceOpen)
+                        }
+                        setOnClickListener {
+                            player.seriesPromptsBlocked = true
+                            vod?.setDialogOpen(true)
+                            sourceLoading = true
+                            vodSourceOpen = true
+                        }
+                    }.also { button -> bar?.addView(button, 0, android.widget.LinearLayout.LayoutParams(size48, size48).apply {
+                        marginStart = margin2; marginEnd = margin2
+                    }) }
                     sleepButton = android.widget.ImageButton(ctx).apply {
                         setImageResource(R.drawable.ic_sleep_timer)
                         contentDescription = sleepLabel; isFocusable = true
@@ -659,6 +715,11 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 } else it.requestFocus()
             } },
             update = {
+                sourceButton?.apply {
+                    contentDescription = sourceTitle
+                    visibility = if (hasStremioPlayback) android.view.View.VISIBLE else android.view.View.GONE
+                    styleVodIconButton(this, theme, isLiquidGlass, focused = isFocused, active = vodSourceOpen)
+                }
                 subtitleButton?.apply {
                     styleVodIconButton(this, theme, isLiquidGlass, focused = isFocused, active = currentHasSelectedSubtitle)
                 }
@@ -786,6 +847,22 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 "+50 ms" to { changeDelay(50) },
                 stringResource(R.string.vod_settings_audio_sync_reset) to { changeDelay(null) },
             ), bottomEndOffset = vodMenuOffset, onDismiss = { vodAudioDelayOpen = false })
+        }
+        if (!live && vodSourceOpen) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalMenuAnchor provides null) {
+                androidx.compose.runtime.key(sourceLoading) {
+                    ContextMenu(sourceTitle, if (sourceLoading) listOf(
+                        stringResource(R.string.vod_sources_loading) to { }
+                    ) else sourceLinks.map { (label, url) ->
+                        "${if (url == stremioPlayback?.streamUrl) "✓ " else ""}$label" to {
+                            stremioPlayback?.let { vod?.switchSource(url, it.generation) }
+                            closeSources()
+                        }
+                    }, focusIndex = if (sourceLoading) 0 else sourceLinks.indexOfFirst {
+                        it.second == stremioPlayback?.streamUrl
+                    }.coerceAtLeast(0), onDismiss = ::closeSources)
+                }
+            }
         }
         if (!live && vodAudioTrackOpen) {
             ContextMenu(stringResource(R.string.vod_settings_audio_track), audioTracks.map { option ->

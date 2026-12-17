@@ -286,4 +286,7 @@
     <string name="vod_settings_no_external_player">No suitable external player available</string>
     <string name="vod_cat_favorite_add">Add to favourites</string>
     <string name="vod_cat_favorite_remove">Remove from favourites</string>
+    <string name="vod_switch_source">Switch source</string>
+    <string name="vod_sources_loading">Loading sources…</string>
+    <string name="vod_no_other_sources">No other sources available</string>
 </resources>

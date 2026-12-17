@@ -226,4 +226,7 @@
     <string name="vod_settings_no_external_player">Δεν υπάρχει κατάλληλο εξωτερικό πρόγραμμα αναπαραγωγής</string>
     <string name="vod_cat_favorite_add">Προσθήκη στα αγαπημένα</string>
     <string name="vod_cat_favorite_remove">Αφαίρεση από τα αγαπημένα</string>
+    <string name="vod_switch_source">Αλλαγή πηγής</string>
+    <string name="vod_sources_loading">Φόρτωση πηγών…</string>
+    <string name="vod_no_other_sources">Δεν υπάρχουν άλλες διαθέσιμες πηγές</string>
 </resources>
