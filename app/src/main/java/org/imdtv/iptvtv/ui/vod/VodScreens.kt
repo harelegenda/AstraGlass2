@@ -303,7 +303,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             Text(stringResource(R.string.vod_category), fontSize = 11.sp, color = LocalTheme.current.colors.muted)
             Text(stringResource(R.string.vod_category_pill, gridCat?.name ?: stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series)), fontSize = 11.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
                 fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 4.dp).onTouchTap { railOpen = true }.clip(RoundedCornerShape(10.dp))
-                    .background(Color(0x1AFFFFFF)).padding(horizontal = 8.dp, vertical = 3.dp))
+                    .background(LocalTheme.current.colors.cell).padding(horizontal = 8.dp, vertical = 3.dp))
         }
         // In-category search sits just above the title (search spec); it searches what the rows/grid show.
         LaunchedEffect(kind) { vm.warmSearch(); vm.refreshResume() }
@@ -826,7 +826,7 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
         }
     }
     Column(
-        Modifier.fillMaxHeight().width(260.dp).railFocusTrap().shadow(30.dp).background(Color(0xF515171D)).padding(horizontal = 20.dp, vertical = 35.dp)
+        Modifier.fillMaxHeight().width(260.dp).railFocusTrap().shadow(30.dp).background(LocalTheme.current.colors.panel).padding(horizontal = 20.dp, vertical = 35.dp)
             .onPreviewKeyEvent { e ->
                 if (move != null) {
                     val down = e.type == KeyEventType.KeyDown
@@ -851,9 +851,10 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
                 .then(if (key(rc) == movingKey) Modifier.focusRequester(moveFocus) else Modifier)
                 .then(rc?.category?.takeIf { it.id > 0 }?.let { c -> Modifier.onLongOk { onLongPress(c) } } ?: Modifier)
                 .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) { onPick(rc?.category); true } else false }) { f ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (key(rc) == movingKey) Color(0xFFE5A00D) else if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.cell else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent)
+                val colors = LocalTheme.current.colors
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (key(rc) == movingKey) Color(0xFFE5A00D) else if (f) colors.focus else if (colors.contrastAware) colors.cell else Color.Transparent)
                     .padding(start = if (nested) 25.dp else 11.dp, end = 11.dp, top = 8.dp, bottom = 8.dp)) {
-                    val fg = if (LocalTheme.current.colors.contrastAware) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White
+                    val fg = if (f) colors.onFocus else colors.text
                     Text(rc?.category?.name?.ifEmpty { stringResource(R.string.vod_uncategorised) } ?: stringResource(R.string.vod_all), fontSize = 14.sp, color = fg, maxLines = 1,
                         overflow = if (f && marqueeSupported) TextOverflow.Clip else TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).then(if (f) Modifier.safeMarquee(3) else Modifier)) // bounded, as the Live rail (#36)
@@ -871,25 +872,25 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
                 val title = (if (favoriteKey == movingKey) "↕ " else "") + "★ " + (source?.takeIf { sourceProvider?.type != ProviderType.STREMIO }?.let { "$it › " } ?: "") +
                     cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }
                 SectionRowBox(title, rc.count.toString(), false, false,
-                    { if (move != null) onMoveEnd(false) else if (source != null) onPickOther(cat) else onPick(cat) }, Color.White, Color.Black,
+                    { if (move != null) onMoveEnd(false) else if (source != null) onPickOther(cat) else onPick(cat) }, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus,
                     railKeys.track(favoriteKey)
                         .then(if (favoriteKey == selectedKey) Modifier.focusRequester(focus) else Modifier)
                         .then(if (favoriteKey == movingKey) Modifier.focusRequester(moveFocus) else Modifier)
                         .onLongOk { onFavoriteLongPress(cat) })
             }
             if (activeTitle != null) item(key = "pa") {
-                Box(railKeys.track("pa")) { SectionRowBox(activeTitle, if (open) "⌃" else "⌄", true, false, { open = !open }, Color.White, Color.Black) }
+                Box(railKeys.track("pa")) { SectionRowBox(activeTitle, if (open) "⌃" else "⌄", true, false, { open = !open }, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus) }
             }
             items(shownOwn, key = ::key) { CatRow(it, nested = activeTitle != null) }
             others.forEach { o ->
                 item(key = "p${o.provider.id}") {
                     SectionRowBox(o.provider.railTitle(), if (o.provider.id in expanded) "⌃" else "⌄", true, false,
-                        { onToggle(o.provider.id) }, Color.White, Color.Black, railKeys.track("p${o.provider.id}"))
+                        { onToggle(o.provider.id) }, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus, railKeys.track("p${o.provider.id}"))
                 }
                 if (o.provider.id in expanded) items(o.categories, key = { "o${it.first.id}" }) { (cat, n) ->
                     val moving = movingKey == "o${cat.id}"
                     SectionRowBox((if (moving) "↕ " else "") + cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, n.toString(), false, true,
-                        { if (move != null) onMoveEnd(false) else onPickOther(cat) }, Color.White, Color.Black,
+                        { if (move != null) onMoveEnd(false) else onPickOther(cat) }, LocalTheme.current.colors.focus, LocalTheme.current.colors.onFocus,
                         railKeys.track("o${cat.id}")
                             .then(if (selectedKey == "o${cat.id}") Modifier.focusRequester(focus) else Modifier)
                             .then(if (moving) Modifier.focusRequester(moveFocus) else Modifier).onLongOk { onLongPress(cat) })
@@ -911,22 +912,21 @@ private fun Btn(text: String, modifier: Modifier = Modifier, compact: Boolean = 
         Box(modifier.focusRequester(requester).onFocusChanged {
             if (focused != it.isFocused) { focused = it.isFocused; if (focused) onFocused() }
         }.clip(RoundedCornerShape(6.dp))
-            .background(if (t.contrastAware) { if (focused) t.focus else t.cell }
-                else if (focused) Color.White else Color(0x1FFFFFFF))
+            .background(if (focused) t.focus else t.cell)
             .clickable(remember { MutableInteractionSource() }, indication = null) {
                 onClick()
             }, contentAlignment = Alignment.Center) {
             Text(text, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                color = if (t.contrastAware) { if (focused) t.onFocus else t.text } else if (focused) Color.Black else Color.White,
+                color = if (focused) t.onFocus else t.text,
                 modifier = Modifier.padding(horizontal = 8.dp))
         }
         return
     }
     FocusBox(onClick = onClick, modifier = modifier) { f ->
         Text(
-            text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White,
+            text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text,
             modifier = Modifier.graphicsLayer { val s = if (f) 1.05f else 1f; scaleX = s; scaleY = s }
-                .clip(RoundedCornerShape(6.dp)).background(if (LocalTheme.current.colors.contrastAware) { if (f) LocalTheme.current.colors.focus else LocalTheme.current.colors.cell } else if (f) Color.White else Color(0x1FFFFFFF))
+                .clip(RoundedCornerShape(6.dp)).background(if (f) LocalTheme.current.colors.focus else LocalTheme.current.colors.cell)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }

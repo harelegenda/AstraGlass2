@@ -143,11 +143,11 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             })
             add(stringResource(R.string.live_menu_rename) to { state.menu = GuideMenu.Rename(m.ch) })
             add(stringResource(R.string.live_menu_hide) to { state.refocusOnChange = true; vm.hide(m.ch); state.menu = null })
-            }, 0, more) { state.menu = null }
+            }, 0, more, bgAlpha = 0.84f) { state.menu = null }
         }
         is GuideMenu.MergeOptions -> {
             val merged by androidx.compose.runtime.produceState(0, m.ch.id, m.ch.mergeHead) { value = if (m.ch.mergeHead) vm.mergedMembers(m.ch).size else 0 }
-            org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.live_menu_merge_options_title, m.ch.displayName(strip)), { state.menu = GuideMenu.Channel(m.ch) }) { first ->
+            org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.live_menu_merge_options_title, m.ch.displayName(strip)), { state.menu = GuideMenu.Channel(m.ch) }, bgAlpha = 0.84f) { first ->
                 // Lights the channel gold: arrows pick the channel to merge it into, OK merges, Back cancels.
                 // Greyed on a channel that others are merged into: merging it would nest merges.
                 if (state.hasGrid) org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.live_menu_merge), Modifier.focusRequester(first), enabled = !m.ch.mergeHead) { state.rowMerge = RowMerge(m.ch); state.menu = null }
@@ -155,7 +155,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 if (m.ch.mergeHead) org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.live_menu_unmerge), if (state.hasGrid) Modifier else Modifier.focusRequester(first)) { vm.unmerge(m.ch); state.menu = null }
             }
         }
-        is GuideMenu.Merged -> MergedChannelsMenu(m.ch, strip, { vm.mergedMembers(m.ch) }, { c, on -> vm.setMerged(c, m.ch, on) }) { state.menu = GuideMenu.MergeOptions(m.ch) }
+        is GuideMenu.Merged -> MergedChannelsMenu(m.ch, strip, { vm.mergedMembers(m.ch) }, { c, on -> vm.setMerged(c, m.ch, on) }, bgAlpha = 0.84f) { state.menu = GuideMenu.MergeOptions(m.ch) }
         is GuideMenu.Player -> {
             val subtitles = vm.settings.collectAsState().value.liveSubtitlesOn
             ContextMenu(m.ch.displayName(strip), buildList {
@@ -175,7 +175,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 val fav = m.ch.id in favourites
                 add((if (fav) stringResource(R.string.live_menu_fav_remove) else stringResource(R.string.live_menu_fav_add)) to { vm.toggleFavourite(m.ch); state.menu = null })
                 add(stringResource(R.string.live_menu_add_to_category) to { state.menu = GuideMenu.AddTo(m.ch) })
-            }) { state.menu = null }
+            }, bgAlpha = 0.84f) { state.menu = null }
         }
         // Back from a sub-menu returns to the channel's menu.
         is GuideMenu.Recording -> ContextMenu(stringResource(R.string.live_menu_recording_title, m.ch.displayName(strip)), buildList {
@@ -183,14 +183,14 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             if (rec != null) add(stringResource(R.string.live_menu_stop_recording) to { vm.stopRecording(rec); state.menu = null })
             else add(stringResource(R.string.live_menu_record_now) to { vm.recordNow(m.ch); state.menu = null })
             add(stringResource(R.string.live_menu_record_later) to { state.menu = GuideMenu.RecordLater(m.ch) })
-        }) { state.menu = GuideMenu.Channel(m.ch) }
+        }, bgAlpha = 0.84f) { state.menu = GuideMenu.Channel(m.ch) }
         is GuideMenu.GuideOptions -> ContextMenu(stringResource(R.string.live_menu_guide_options_title, m.ch.displayName(strip)), listOf(
             stringResource(R.string.live_menu_use_guide_from) to { state.menu = GuideMenu.UseGuideFrom(m.ch) },
             stringResource(R.string.live_menu_epg_offset, m.ch.epgOffsetMinutes?.let(::formatOffset) ?: stringResource(R.string.live_from_the_guide)) to { state.menu = GuideMenu.EpgOffset(m.ch) },
-        )) { state.menu = GuideMenu.Channel(m.ch) }
+        ), bgAlpha = 0.84f) { state.menu = GuideMenu.Channel(m.ch) }
         is GuideMenu.AddTo -> ContextMenu(stringResource(R.string.live_menu_add_to_title, m.ch.displayName(strip)),
             groups.map { g -> g.name to { vm.addToGroup(m.ch, g.id); state.menu = null } } +
-                (stringResource(R.string.live_menu_new_category_item) to { state.menu = GuideMenu.NewGroup(m.ch) })) { state.menu = null }
+                (stringResource(R.string.live_menu_new_category_item) to { state.menu = GuideMenu.NewGroup(m.ch) }), bgAlpha = 0.84f) { state.menu = null }
         is GuideMenu.NewGroup -> TextPrompt(stringResource(R.string.live_menu_new_category), "", stringResource(R.string.live_menu_category_name),
             onSave = { if (it.isNotEmpty()) vm.addToNewGroup(m.ch, it); state.menu = null }) { state.menu = null }
         is GuideMenu.Rename -> TextPrompt(stringResource(R.string.live_menu_rename_channel), m.ch.customName ?: m.ch.displayName(strip), stringResource(R.string.live_menu_rename_hint),
@@ -200,7 +200,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             keyboard = androidx.compose.ui.text.input.KeyboardType.Number) { state.menu = null }
         is GuideMenu.NumberTaken -> ContextMenu(stringResource(R.string.live_number_taken, m.n, m.holder.displayName(strip), m.to), listOf(
             stringResource(R.string.set_b_confirm) to { vm.changeNumber(m.ch, m.n, confirmed = true); state.menu = null },
-            stringResource(R.string.live_cancel) to { state.menu = null })) { state.menu = null }
+            stringResource(R.string.live_cancel) to { state.menu = null }), bgAlpha = 0.84f) { state.menu = null }
         is GuideMenu.ChangeLogo -> LogoPicker(vm, m.ch, m.ch.displayName(strip)) { state.menu = null }
         is GuideMenu.UseGuideFrom -> GuidePicker(vm, m.ch, strip) { state.menu = null }
         is GuideMenu.PickDay -> {
@@ -211,7 +211,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             val today = startOfDay(System.currentTimeMillis())
             ContextMenu(stringResource(R.string.live_menu_pick_day, m.ch.displayName(strip)), listOf(stringResource(R.string.live_menu_channel_options) to { state.menu = GuideMenu.Channel(m.ch) }) +
                 days.map { t -> (if (t == today) stringResource(R.string.live_today) else org.imdtv.iptvtv.ui.dayDate(t)) to {
-                    vm.jumpToDay(m.ch, t, m.windowMin); state.menu = null } }) { state.menu = null }
+                    vm.jumpToDay(m.ch, t, m.windowMin); state.menu = null } }, bgAlpha = 0.84f) { state.menu = null }
         }
         is GuideMenu.EpgOffset -> {
             // −12 h … +12 h in 30-minute steps; overrides the EPG source's offset for this channel only.
@@ -219,7 +219,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             val items = listOf(stringResource(R.string.live_menu_use_guide_offset) to { vm.setEpgOffset(m.ch, null); state.menu = null }) +
                 steps.map { s -> formatOffset(s) to { vm.setEpgOffset(m.ch, s); state.menu = null } }
             ContextMenu(stringResource(R.string.live_menu_epg_offset_title, m.ch.displayName(strip)), items,
-                (steps.indexOf(m.ch.epgOffsetMinutes ?: 0) + 1).takeIf { it > 0 } ?: 0) { state.menu = null } // on the current value, else 0:00
+                (steps.indexOf(m.ch.epgOffsetMinutes ?: 0) + 1).takeIf { it > 0 } ?: 0, bgAlpha = 0.84f) { state.menu = null } // on the current value, else 0:00
         }
         is GuideMenu.AudioSync -> {
             val own = vm.channelAudioDelay(m.ch)
@@ -228,7 +228,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
             fun mark(on: Boolean) = if (on) "✓  " else "     "
             ContextMenu(stringResource(R.string.set_b_audio_sync), listOf(mark(own == null) + stringResource(R.string.live_menu_audio_sync_settings, syncLabel(global)) to { vm.setChannelAudioDelay(m.ch, null); state.menu = null }) +
                 values.map { v -> mark(own == v) + syncLabel(v) to { vm.setChannelAudioDelay(m.ch, v); state.menu = null } },
-                own?.let { values.indexOf(it) + 1 } ?: 0) { state.menu = null }
+                own?.let { values.indexOf(it) + 1 } ?: 0, bgAlpha = 0.84f) { state.menu = null }
         }
                 is GuideMenu.CatchUp -> {
             val list by androidx.compose.runtime.produceState<List<org.imdtv.iptvtv.data.repo.GuideProgramme>?>(null, m.ch) { value = vm.catchUpProgrammes(m.ch) }
@@ -241,12 +241,12 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                                 if (recordingOn && p.stop <= System.currentTimeMillis()) state.menu = GuideMenu.Aired(m.ch, p)
                                 else { vm.playCatchUp(m.ch, p); state.menu = null }
                             }
-                }) { state.menu = null }
+                }, bgAlpha = 0.84f) { state.menu = null }
         }
         is GuideMenu.Aired -> ContextMenu("${org.imdtv.iptvtv.ui.dayDate(m.p.start)} ${org.imdtv.iptvtv.ui.clockTime(m.p.start)}  ${m.p.title}", listOf(
             stringResource(R.string.vod_rec_play) to { vm.playCatchUp(m.ch, m.p); state.menu = null },
             stringResource(R.string.live_menu_record) to { vm.recordCatchUp(m.ch, m.p); state.menu = null },
-        )) { state.menu = null }
+        ), bgAlpha = 0.84f) { state.menu = null }
         is GuideMenu.RecordLater -> {
             val list by androidx.compose.runtime.produceState<List<org.imdtv.iptvtv.data.repo.GuideProgramme>?>(null, m.ch) { value = vm.upcoming(m.ch) }
             val progs = list ?: return
@@ -258,7 +258,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                     "${if (marked) "● " else ""}$day${org.imdtv.iptvtv.ui.clockTime(p.start)}  ${p.title}" to {
                         state.menu = GuideMenu.Programme(m.ch, p)
                     }
-                }) { state.menu = null }
+                }, bgAlpha = 0.84f) { state.menu = null }
         }
         is GuideMenu.ManageSeries -> org.imdtv.iptvtv.recording.SeriesRuleMenu(m.rule) { state.menu = null }
         is GuideMenu.Programme -> {
@@ -277,12 +277,12 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 if (m.p.start <= now) null
                 else if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p) { reminderToast(R.string.live_reminder_removed) }; state.menu = null }
                 else stringResource(R.string.live_menu_remind) to { vm.remind(m.ch, m.p) { reminderToast(R.string.live_reminder_set) }; state.menu = null },
-            )) { state.menu = null }
+            ), bgAlpha = 0.84f) { state.menu = null }
         }
         is GuideMenu.CancelRecording -> ContextMenu(m.p.title, listOf(
             (if (m.p.start <= System.currentTimeMillis()) stringResource(R.string.live_menu_stop_recording) else stringResource(R.string.live_menu_cancel_recording)) to { vm.cancelRecording(m.ch, m.p); state.menu = null },
             stringResource(R.string.live_menu_keep_it) to { state.menu = null },
-        )) { state.menu = null }
+        ), bgAlpha = 0.84f) { state.menu = null }
         is GuideMenu.Category -> {
             // Move picks the category up in place (arrows carry it, OK drops, Back cancels), as in Settings; no stepping in a box.
             val e = RailEntry.Provider(m.cat)
@@ -295,28 +295,28 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 stringResource(R.string.live_menu_sort_by) to { state.menu = GuideMenu.Sort(e) },
             ) + listOfNotNull(if (!vm.settings.value.parentalOn) null else
                 stringResource(if (m.cat.parentalLock) R.string.live_menu_parental_off else R.string.live_menu_parental_on) to {
-                    vm.setParentalLock(m.cat, !m.cat.parentalLock); state.menu = null; state.railFocusKey = key })) { state.menu = null; state.railFocusKey = key }
+                    vm.setParentalLock(m.cat, !m.cat.parentalLock); state.menu = null; state.railFocusKey = key }), bgAlpha = 0.84f) { state.menu = null; state.railFocusKey = key }
         }
         is GuideMenu.Group -> {
             val e = RailEntry.Custom(m.g)
             ContextMenu(m.g.name, listOf(
                 stringResource(R.string.live_menu_move) to { state.railMove = RailMove(e, rail.orEmpty().sameKindKeys(e).indexOf(e.key)); state.menu = null },
                 stringResource(R.string.live_menu_sort_by) to { state.menu = GuideMenu.Sort(e) },
-            )) { state.menu = null; state.railFocusKey = e.key }
+            ), bgAlpha = 0.84f) { state.menu = null; state.railFocusKey = e.key }
         }
         is GuideMenu.Sort -> {
             val by by androidx.compose.runtime.remember(m.entry.key) { vm.sortOf(m.entry) }.collectAsState(null)
-            SortMenu(by, { vm.setSort(m.entry, it) }, { vm.sortAZ(m.entry) }) { state.menu = null; state.railFocusKey = m.entry.key }
+            SortMenu(by, { vm.setSort(m.entry, it) }, { vm.sortAZ(m.entry) }, bgAlpha = 0.84f) { state.menu = null; state.railFocusKey = m.entry.key }
         }
         is GuideMenu.ToManual -> ToManualConfirm({
             vm.setSort(m.entry, SortBy.MANUAL) // keeps the order shown, so the move starts from what's on screen
             state.rowMove = RowMove(m.ch, vm.channels.value); state.menu = null
-        }) { state.menu = null }
+        }, bgAlpha = 0.84f) { state.menu = null }
         GuideMenu.Favourites -> {
             val e = RailEntry.Favourites
             ContextMenu(stringResource(e.titleRes), listOf(
                 stringResource(R.string.live_menu_sort_by) to { state.menu = GuideMenu.Sort(e) },
-            )) { state.menu = null; state.railFocusKey = e.key }
+            ), bgAlpha = 0.84f) { state.menu = null; state.railFocusKey = e.key }
         }
     }
 }
@@ -330,15 +330,15 @@ private fun startOfDay(t: Long): Long = java.util.Calendar.getInstance().apply {
  * switch, or sorting once) replaces the order made by hand, so that asks first. Shared by the guide and Settings.
  */
 @Composable
-fun SortMenu(current: SortBy?, onPick: (SortBy) -> Unit, onSortOnce: () -> Unit, onDismiss: () -> Unit) {
+fun SortMenu(current: SortBy?, onPick: (SortBy) -> Unit, onSortOnce: () -> Unit, bgAlpha: Float = 0.96f, onDismiss: () -> Unit) {
     current ?: return
     var confirm by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<(() -> Unit)?>(null) }
     fun replacing(action: () -> Unit) { if (current == SortBy.MANUAL) confirm = action else action() }
     confirm?.let { action ->
-        ConfirmBox(stringResource(R.string.live_sort_confirm_title), stringResource(R.string.live_sort_confirm_body), { confirm = null; action() }) { confirm = null }
+        ConfirmBox(stringResource(R.string.live_sort_confirm_title), stringResource(R.string.live_sort_confirm_body), { confirm = null; action() }, bgAlpha = bgAlpha) { confirm = null }
         return
     }
-    org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.live_menu_sort_by), onDismiss) { first ->
+    org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.live_menu_sort_by), onDismiss, bgAlpha = bgAlpha) { first ->
         SortBy.entries.forEachIndexed { i, mode ->
             val on = current == mode
             org.imdtv.iptvtv.ui.FocusBox(onClick = { if (!on) { if (mode == SortBy.MANUAL) onPick(mode) else replacing { onPick(mode) } } },
@@ -364,12 +364,12 @@ fun sortLabel(by: SortBy) = stringResource(when (by) {
 
 /** Before the first move in a list that isn't Manual: moving sets it to Manual (keeping the order shown). */
 @Composable
-fun ToManualConfirm(onConfirm: () -> Unit, onDismiss: () -> Unit) =
-    ConfirmBox(stringResource(R.string.live_manual_confirm_title), stringResource(R.string.live_manual_confirm_body), onConfirm, onDismiss)
+fun ToManualConfirm(onConfirm: () -> Unit, bgAlpha: Float = 0.96f, onDismiss: () -> Unit) =
+    ConfirmBox(stringResource(R.string.live_manual_confirm_title), stringResource(R.string.live_manual_confirm_body), onConfirm, onDismiss = onDismiss, bgAlpha = bgAlpha)
 
 @Composable
-private fun ConfirmBox(title: String, body: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    org.imdtv.iptvtv.ui.MenuFrame(title, onDismiss) { first ->
+private fun ConfirmBox(title: String, body: String, onConfirm: () -> Unit, bgAlpha: Float = 0.96f, onDismiss: () -> Unit) {
+    org.imdtv.iptvtv.ui.MenuFrame(title, onDismiss, bgAlpha = bgAlpha) { first ->
         androidx.tv.material3.Text(body, fontSize = 14.sp, color = Color.White, modifier = androidx.compose.ui.Modifier.padding(bottom = 10.dp))
         org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.set_b_confirm), androidx.compose.ui.Modifier.focusRequester(first), onClick = onConfirm)
         org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.vod_cancel), androidx.compose.ui.Modifier, onClick = onDismiss)
@@ -382,12 +382,12 @@ private fun ConfirmBox(title: String, body: String, onConfirm: () -> Unit, onDis
  */
 @Composable
 fun MergedChannelsMenu(head: ChannelEntity, strip: List<String>, load: suspend () -> List<ChannelEntity>,
-                       setMerged: suspend (ChannelEntity, Boolean) -> Unit, onDismiss: () -> Unit) {
+                       setMerged: suspend (ChannelEntity, Boolean) -> Unit, bgAlpha: Float = 0.96f, onDismiss: () -> Unit) {
     val members by androidx.compose.runtime.produceState<List<ChannelEntity>?>(null, head.id) { value = load() }
     val unmerged = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf<Long>() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val list = members ?: return
-    org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.live_menu_merged_title, head.displayName(strip)), onDismiss) { first ->
+    org.imdtv.iptvtv.ui.MenuFrame(stringResource(R.string.live_menu_merged_title, head.displayName(strip)), onDismiss, bgAlpha = bgAlpha) { first ->
         list.forEachIndexed { i, c ->
             val on = c.id !in unmerged
             org.imdtv.iptvtv.ui.FocusBox(onClick = {

@@ -123,7 +123,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                  onSleepTimerMinutes: (Int) -> Unit = {},
                  onSleepTimerEndOfProgram: (org.imdtv.iptvtv.data.repo.GuideProgramme) -> Unit = {},
                  currentSettings: AppSettings, updateSettings: ((AppSettings) -> AppSettings) -> Unit,
-                 onOpenApps: () -> Unit = {}, externalOverlayOpen: Boolean = false) {
+                 onOpenApps: () -> Unit = {}, externalOverlayOpen: Boolean = false, sharedVideo: Boolean = false) {
     val live = liveVm != null
     val radioMode = !live && webRadioStation != null
     val radioQueue = remember(webRadioQueue) { webRadioQueue.distinctBy { it.id } }
@@ -451,7 +451,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
+        Modifier.fillMaxSize().then(if (sharedVideo) Modifier else Modifier.background(Color.Black))
             .onPreviewKeyEvent { event ->
                 if (radioMode) {
                     if (radioInputBlocked) return@onPreviewKeyEvent false
@@ -594,8 +594,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     return@onPreviewKeyEvent true
                 }
                 if (live && playbackSession?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.LIVE &&
-                    (timeshift.isActive || timeshift.isPreparing ||
-                        (code == android.view.KeyEvent.KEYCODE_MEDIA_REWIND && liveVm?.previewing?.hasCatchUp == true)) && code in setOf(
+                    (timeshift.isActive || timeshift.isPreparing) && code in setOf(
                     android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_PLAY,
                     android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, android.view.KeyEvent.KEYCODE_MEDIA_REWIND,
                     android.view.KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)) {
@@ -631,13 +630,16 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
         // 16:9 / 4:3: the view is boxed to that shape and the picture stretched to fill it; Fill zooms and crops.
         val box = when (aspect) { VideoAspect.WIDE -> 16f / 9; VideoAspect.STANDARD -> 4f / 3; else -> null }
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).also {
+            factory = { ctx -> (if (sharedVideo) android.view.LayoutInflater.from(ctx)
+                .inflate(R.layout.player_controls_only, null, false) as PlayerView else PlayerView(ctx)).also {
                 it.setKeepContentOnPlayerReset(true)
                 it.useController = !live && !radioMode
                 if (!live && !radioMode) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { currentPreserveFocus() }, onVisibilityChanged = { visible ->
                     controlsVisible = visible
                 }) } // shown beside the cog only when the file has subtitles
                 controller = it
+                // The common video host already renders subtitles; this view owns controls only.
+                if (sharedVideo) it.subtitleView?.visibility = android.view.View.GONE
                 if (!live && !radioMode) {
                     val subtitleBtn = it.findViewById<android.widget.ImageButton>(androidx.media3.ui.R.id.exo_subtitle)
                     subtitleButton = subtitleBtn
@@ -707,7 +709,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         marginStart = margin2; marginEnd = margin2
                     }) }
                 }
-                player.attach(it, fullScreen = true)
+                if (sharedVideo) it.player = exoPlayer else player.attach(it, fullScreen = true)
                 if (live || radioMode) {
                     it.isFocusable = false
                     it.isFocusableInTouchMode = false
@@ -741,7 +743,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 VideoAspect.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                 else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
             } },
-            onRelease = { player.detach(it) },
+            onRelease = { if (sharedVideo) it.player = null else player.detach(it) },
             modifier = if (box == null) Modifier.fillMaxSize() else Modifier.align(Alignment.Center).fillMaxHeight().aspectRatio(box, matchHeightConstraintsFirst = true),
         )
         if (webRadioStation != null || (live && playingUrl != null && lockedChannel == null && (currentChannelIsRadio || audioOnly))) {
@@ -923,7 +925,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     val swipe = 48.dp.toPx()
                     when {
                         overlayMode == LiveOverlayMode.CHANNEL_LIST -> closeChannelList()
-                        long -> if (focused?.hasCatchUp == true) liveVm.jumpBack(focused)
+                        long && focused?.hasCatchUp == true -> liveVm.jumpBack(focused)
                         overlayMode != LiveOverlayMode.HIDDEN -> overlayMode = LiveOverlayMode.HIDDEN
                         kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > kotlin.math.abs(d.x) ->
                             arrow(if (d.y < 0) org.imdtv.iptvtv.data.settings.Dpad.UP else org.imdtv.iptvtv.data.settings.Dpad.DOWN, first = true)

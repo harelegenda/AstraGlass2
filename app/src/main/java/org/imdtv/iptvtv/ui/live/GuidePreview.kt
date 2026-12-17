@@ -86,13 +86,20 @@ enum class PreviewEdge { FADE, NONE, RIM }
 
 @Composable
 fun Preview(vm: LiveViewModel, visible: Boolean, screen: Size, modifier: Modifier, edge: PreviewEdge = PreviewEdge.FADE) {
+    val sharedVideo = LocalSharedVideoLayout.current
     val sleepTimerStopped by vm.sleepTimerStopped.collectAsState()
     var origin by remember { mutableStateOf(Offset.Zero) }
     val colors = LocalTheme.current.colors
     Box(modifier.then(if (edge == PreviewEdge.FADE) Modifier.size(640.dp, 360.dp) else Modifier.size(530.dp, 300.dp))
-        .onGloballyPositioned { origin = it.positionInRoot() }) {
+        .onGloballyPositioned {
+            origin = it.positionInRoot()
+            sharedVideo?.previewBounds = Rect(origin, Size(it.size.width.toFloat(), it.size.height.toFloat()))
+        }.then(if (sharedVideo != null && visible && !sleepTimerStopped) Modifier.drawWithCache {
+            // Reveal the common SurfaceView through the guide's offscreen UI layer.
+            onDrawBehind { drawRect(Color.Transparent, blendMode = BlendMode.Clear) }
+        } else Modifier)) {
         // SurfaceView (PlayerView default): video goes to a hardware overlay, so playing it doesn't redraw the UI.
-        if (visible && !sleepTimerStopped) {
+        if (sharedVideo == null && visible && !sleepTimerStopped) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply {
                     useController = false

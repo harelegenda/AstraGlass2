@@ -48,7 +48,7 @@ import androidx.tv.material3.Text
 
 /** A small D-pad menu in a dialog; Back dismisses it. Picking an item does not dismiss by itself. */
 @Composable
-fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, bottomEndOffset: IntOffset? = null, onDismiss: () -> Unit) = ContextMenu(title, items, 0, bottomEndOffset, onDismiss)
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, bottomEndOffset: IntOffset? = null, bgAlpha: Float = 0.96f, onDismiss: () -> Unit) = ContextMenu(title, items, 0, bottomEndOffset, bgAlpha, onDismiss)
 
 // Preserve positional dismiss callbacks as well as trailing-lambda calls.
 @Composable
@@ -56,15 +56,15 @@ fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, dismiss: (
 
 /** As above, with focus starting on item [focusIndex]. */
 @Composable
-fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, bottomEndOffset: IntOffset? = null, onDismiss: () -> Unit) = ContextMenu(title, items, focusIndex, emptySet(), bottomEndOffset, onDismiss)
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, bottomEndOffset: IntOffset? = null, bgAlpha: Float = 0.96f, onDismiss: () -> Unit) = ContextMenu(title, items, focusIndex, emptySet(), bottomEndOffset, bgAlpha, onDismiss)
 
 @Composable
 fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, dismiss: () -> Unit) = ContextMenu(title, items, focusIndex, bottomEndOffset = null, onDismiss = dismiss)
 
 /** [more]: labels of items that open another menu (drawn with a ›). */
 @Composable
-fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, more: Set<String>, bottomEndOffset: IntOffset? = null, onDismiss: () -> Unit) {
-    MenuFrame(title, onDismiss, bottomEndOffset = bottomEndOffset) { first ->
+fun ContextMenu(title: String, items: List<Pair<String, () -> Unit>>, focusIndex: Int, more: Set<String>, bottomEndOffset: IntOffset? = null, bgAlpha: Float = 0.96f, onDismiss: () -> Unit) {
+    MenuFrame(title, onDismiss, bottomEndOffset = bottomEndOffset, bgAlpha = bgAlpha) { first ->
         items.forEachIndexed { i, (label, action) ->
             MenuItem(label, if (i == focusIndex) Modifier.focusRequester(first) else Modifier, more = label in more, onClick = action)
         }
@@ -96,6 +96,7 @@ internal fun MenuFrame(
     onDismiss: () -> Unit,
     dismissOnClickOutside: Boolean = true,
     bottomEndOffset: IntOffset? = null,
+    bgAlpha: Float = 0.96f,
     content: @Composable (FocusRequester) -> Unit,
 ) {
     TrackModalPrompt()
@@ -114,7 +115,7 @@ internal fun MenuFrame(
             }.width(420.dp)
                 // A popup isn't kept on screen as a dialog is: a long list (catch-up) scrolls below the screen's top.
                 .then(if (anchor != null) Modifier.heightIn(max = 540.dp - with(androidx.compose.ui.platform.LocalDensity.current) { (-anchor.y).toDp() } - 24.dp) else Modifier)
-                .clip(RoundedCornerShape(12.dp)).background(colors.vodCard.copy(alpha = .96f))
+                .clip(RoundedCornerShape(12.dp)).background(colors.vodCard.copy(alpha = bgAlpha))
                 .border(1.dp, colors.outline, RoundedCornerShape(12.dp)).padding(20.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(2.dp), // compact: the channel menu's 13 items fit a 1080p screen unscrolled

@@ -45,7 +45,8 @@ sealed interface Screen {
                       val webRadioStation: WebRadioStation? = null,
                       val webRadioQueue: List<WebRadioStation> = emptyList(),
                       val webRadioCurrentList: List<WebRadioStation> = emptyList(),
-                      val webRadioQueueSource: RadioQueueSource = RadioQueueSource.CURRENT) : Screen
+                      val webRadioQueueSource: RadioQueueSource = RadioQueueSource.CURRENT,
+                      val catchUp: Boolean = false) : Screen
     data object Recordings : Screen
     data object Sports : Screen
     data class SportsMatch(val game: org.imdtv.iptvtv.data.sports.Game) : Screen
@@ -239,7 +240,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Gamestation: an XMB Settings item opens Settings on that group. */
     fun openSettings(group: org.imdtv.iptvtv.ui.settings.SettingsGroup) = push(Screen.Settings(group))
 
-    fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live))
+    fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live,
+        catchUp = !live && player.frameRateSession.value?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP))
     fun playWebRadio(station: WebRadioStation, queue: List<WebRadioStation>, currentList: List<WebRadioStation>, source: RadioQueueSource) =
         push(Screen.Player(station.name, live = false, webRadioStation = station,
             webRadioQueue = queue, webRadioCurrentList = currentList, webRadioQueueSource = source))
@@ -338,12 +340,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (top is Screen.Player && !top.live &&
             player.frameRateSession.value?.kind != org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP) player.stop()
-        setStack(stack.value.dropLast(1))
+        val returningCatchUp = top is Screen.Player && top.recordingId == null && top.webRadioStation == null &&
+            player.frameRateSession.value?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP
+        // Restart/rewind can stack catch-up over live full screen. Return to the guide
+        // directly, retaining the archive player and its current position.
+        setStack(if (returningCatchUp) stack.value.dropLastWhile { it is Screen.Player } else stack.value.dropLast(1))
         if (top == Screen.MultiWatch) player.toForeground()
         // A channel played from search: there is no preview to return to.
         if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()
-        // Catch-up opened from live full screen: back to the live stream.
-        if (top is Screen.Player && !top.live && top.webRadioStation == null && (stack.value.last() as? Screen.Player)?.live == true) resumeLive()
+        // Other non-live players may return to an underlying live player.
+        if (!returningCatchUp && top is Screen.Player && !top.live && top.webRadioStation == null && (stack.value.last() as? Screen.Player)?.live == true) resumeLive()
         // Back from Settings on the first-run form: a restore there has added playlists, so go on to the guide (#37).
         if (top is Screen.Settings && stack.value == listOf(Screen.Setup())) viewModelScope.launch {
             if (c.providerRepository.activeProviderId.first() != null && stack.value == listOf(Screen.Setup())) done()

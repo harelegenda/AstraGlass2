@@ -509,73 +509,51 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [startMs] = position in the programme. A programme still on air keeps its full length: the stream ends at now. */
     fun playCatchUp(ch: ChannelEntity, p: org.imdtv.iptvtv.data.repo.GuideProgramme, startMs: Long = 0) {
-        startCatchUp(ch, p, startMs, fromRewind = false)
+        startCatchUp(ch, p, startMs)
     }
 
-    private fun startCatchUp(ch: ChannelEntity, p: GuideProgramme, startMs: Long, fromRewind: Boolean) {
+    private fun startCatchUp(ch: ChannelEntity, p: GuideProgramme, startMs: Long) {
         resumeAfterUserAction()
-        if (!fromRewind) cancelRewindCatchUp()
+        jumpBackJob?.cancel()
         val generation = ++playbackGeneration
         val stopGeneration = catchUpStopGeneration
         catchUpJob?.cancel()
         catchUpJob = viewModelScope.launch {
-            var handedToPlayer = false
             var screenOpened = false
-            try {
-                if (!c.parental.allow(lockedNow(ch, p), "c${ch.id}@${p.start}", p.stop, ask = true)) return@launch
-                if (sleepTimerStopped.value || generation != playbackGeneration || stopGeneration != catchUpStopGeneration) return@launch
-                val prov = c.db.providerDao().get(ch.providerId) ?: return@launch
-                val urls = c.catchUpLinks(prov, ch, p.start, p.stop)
-                if (urls.isEmpty() || sleepTimerStopped.value || generation != playbackGeneration || stopGeneration != catchUpStopGeneration) return@launch
-                previewed.value = null
-                // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
-                player.play(urls[0], prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, fallbackUrl = urls.getOrNull(1), lengthMs = p.stop - p.start,
-                    channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId,
-                    canStart = { !sleepTimerStopped.value && generation == playbackGeneration && stopGeneration == catchUpStopGeneration },
-                    onStarted = {
-                        if (!screenOpened && generation == playbackGeneration && stopGeneration == catchUpStopGeneration) {
-                            screenOpened = true
-                            rewindCatchUpPending = false
-                            openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
-                        }
-                    })
-                // A connection guard can defer the start. Keep single-flight until onStarted or invalidation.
-                handedToPlayer = true
-            } finally {
-                if (!handedToPlayer && generation == playbackGeneration) rewindCatchUpPending = false
-            }
+            if (!c.parental.allow(lockedNow(ch, p), "c${ch.id}@${p.start}", p.stop, ask = true)) return@launch
+            if (sleepTimerStopped.value || generation != playbackGeneration || stopGeneration != catchUpStopGeneration) return@launch
+            val prov = c.db.providerDao().get(ch.providerId) ?: return@launch
+            val urls = c.catchUpLinks(prov, ch, p.start, p.stop)
+            if (urls.isEmpty() || sleepTimerStopped.value || generation != playbackGeneration || stopGeneration != catchUpStopGeneration) return@launch
+            previewJob?.cancel()
+            focused.value = ch
+            catchUpChannel = ch
+            catchUpTitle = "${ch.displayName(strip.value)} · ${p.title}"
+            previewed.value = null
+            // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
+            player.play(urls[0], prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, fallbackUrl = urls.getOrNull(1), lengthMs = p.stop - p.start,
+                channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId, forceRestart = startMs == 0L,
+                canStart = { !sleepTimerStopped.value && generation == playbackGeneration && stopGeneration == catchUpStopGeneration },
+                onStarted = {
+                    if (!screenOpened && generation == playbackGeneration && stopGeneration == catchUpStopGeneration) {
+                        screenOpened = true
+                        openCatchUp.tryEmit("${ch.displayName(strip.value)} · ${p.title}")
+                    }
+                })
         }
     }
 
-    /** Full screen, Left held on a catch-up channel: the programme covering 30 s behind live. */
+    /** Full screen, Left held on a catch-up channel: catch-up of the programme on now, 30 s behind live. */
     fun jumpBack(ch: ChannelEntity) {
-        seekToCatchUp(ch, System.currentTimeMillis() - 30_000)
-    }
-
-    private fun seekToCatchUp(ch: ChannelEntity, targetWallClockMs: Long): Boolean {
-        if (sleepTimerStopped.value || !ch.hasCatchUp || previewed.value?.id != ch.id ||
-            previewJob?.isActive == true || previewedUrl.value != player.playingUrl.value ||
-            player.frameRateSession.value?.kind != PlaybackContentKind.LIVE || player.playingUrl.value == null) return false
-        if (rewindCatchUpPending) return true
-        rewindCatchUpPending = true
-        val generation = playbackGeneration
-        val playerGeneration = player.playbackGeneration
+        jumpBackJob?.cancel()
         jumpBackJob = viewModelScope.launch {
-            var handedToCatchUp = false
-            try {
-                val settings = c.settings.settings.first()
-                val p = guide.programmes(ch.providerId, listOf(ch), targetWallClockMs, targetWallClockMs + 1,
-                    settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds)[ch.id].orEmpty()
-                    .firstOrNull { it.start <= targetWallClockMs && targetWallClockMs < it.stop } ?: return@launch
-                if (sleepTimerStopped.value || generation != playbackGeneration || playerGeneration != player.playbackGeneration ||
-                    previewed.value?.id != ch.id) return@launch
-                startCatchUp(ch, p, targetWallClockMs - p.start, fromRewind = true)
-                handedToCatchUp = true
-            } finally {
-                if (!handedToCatchUp && generation == playbackGeneration) rewindCatchUpPending = false
-            }
+            val now = System.currentTimeMillis()
+            val settings = c.settings.settings.first()
+            val p = guide.programmes(ch.providerId, listOf(ch), now, now + 1,
+                settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds)[ch.id].orEmpty()
+                .firstOrNull { it.start <= now && now < it.stop } ?: return@launch
+            playCatchUp(ch, p, (now - 30_000 - p.start).coerceAtLeast(0))
         }
-        return true
     }
 
     /** Channels watched full screen, for the "View Previous Channel With" keys. */
@@ -624,34 +602,33 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private var startupJob: kotlinx.coroutines.Job? = null
     private var catchUpJob: kotlinx.coroutines.Job? = null
     private var jumpBackJob: kotlinx.coroutines.Job? = null
-    private var rewindCatchUpPending = false
     private var catchUpStopGeneration = 0L
 
-    private fun cancelRewindCatchUp() {
-        jumpBackJob?.cancel()
-        rewindCatchUpPending = false
-    }
-
-    private val seekPastBufferToCatchUp: (Long) -> Boolean = { target ->
-        previewed.value?.let { seekToCatchUp(it, target) } ?: false
-    }
     private val playbackStopped: () -> Unit = {
         catchUpStopGeneration++
-        cancelRewindCatchUp()
+        jumpBackJob?.cancel()
         catchUpJob?.cancel()
     }
 
     init {
-        player.onSeekPastBufferToCatchUp = seekPastBufferToCatchUp
         player.onPlaybackStopped = playbackStopped
     }
 
     override fun onCleared() {
         playbackGeneration++ // Also retire retries retained by the player's connection guard.
-        if (player.onSeekPastBufferToCatchUp === seekPastBufferToCatchUp) player.onSeekPastBufferToCatchUp = null
         if (player.onPlaybackStopped === playbackStopped) player.onPlaybackStopped = null
         super.onCleared()
     }
+
+    private var catchUpChannel: ChannelEntity? = null
+    var catchUpTitle: String = ""
+        private set
+    val activeCatchUpChannel: ChannelEntity?
+        get() = catchUpChannel?.takeIf {
+            player.frameRateSession.value?.let { session ->
+                session.kind == PlaybackContentKind.CATCH_UP && !session.ended
+            } == true && player.playingUrl.value != null
+        }
 
     fun resumeAfterUserAction() { _sleepTimerStopped.value = false }
 
@@ -663,7 +640,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         previewJob?.cancel()
         startupJob?.cancel()
         catchUpJob?.cancel()
-        cancelRewindCatchUp()
+        jumpBackJob?.cancel()
         cancelNumber()
         previewed.value = null
         lockedChannel.value = null
@@ -673,11 +650,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false) {
         if (userInitiated) resumeAfterUserAction()
         if (sleepTimerStopped.value || (!ask && !restoreComplete.value)) return
+        // Guide recreation schedules autoplay again; retain the archive session on its row.
+        if (!userInitiated && activeCatchUpChannel?.id == ch.id) return
         _explicitSportsGame.value?.let { (channelId, _) ->
             if (channelId != ch.id && channelId != ch.mergedInto) _explicitSportsGame.value = null
         }
         val generation = ++playbackGeneration
-        cancelRewindCatchUp()
+        jumpBackJob?.cancel()
         catchUpJob?.cancel()
         previewed.value = ch
         previewJob?.cancel() // a latency check for the channel scrolled past stops here

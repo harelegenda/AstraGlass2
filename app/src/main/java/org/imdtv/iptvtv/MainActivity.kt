@@ -50,6 +50,11 @@ import org.imdtv.iptvtv.ui.theme.LocalGlassBackdrop
 import org.imdtv.iptvtv.ui.theme.glassBackdrop
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import org.imdtv.iptvtv.ui.live.LocalSharedVideoLayout
+import org.imdtv.iptvtv.ui.live.SharedVideoHost
+import org.imdtv.iptvtv.ui.live.SharedVideoLayout
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -197,6 +202,12 @@ class MainActivity : ComponentActivity() {
                 val grid by vod.gridCategory.collectAsState()
                 val top = stack.last()
                 val settings by app.settings.collectAsState()
+                val frameSession by app.player.frameRateSession.collectAsState()
+                val catchUpPlaying = frameSession?.let { it.kind == PlaybackContentKind.CATCH_UP && !it.ended } == true
+                val sharedFullScreen = top is Screen.Player && (top.live || top.catchUp) &&
+                    top.recordingId == null && top.webRadioStation == null
+                val sharedVideo = top == Screen.Live || sharedFullScreen
+                val videoLayout = remember { SharedVideoLayout() }
                 // Pings run only while shown and the app is in the foreground (collection stops below STARTED).
                 val lastPing by remember(settings.showPing) { if (settings.showPing) org.imdtv.iptvtv.data.net.pings() else kotlinx.coroutines.flow.emptyFlow() }
                     .collectAsStateWithLifecycle(null)
@@ -276,11 +287,12 @@ class MainActivity : ComponentActivity() {
                 }
                 // The live guide with a channel playing (Retro: only inside its guide): where Back, hold Back and the timeout apply.
                 val previewingId by live.previewingId.collectAsState()
-                val inGuide = top == Screen.Live && tab == Tab.LIVE && previewingId != null &&
+                val inGuide = top == Screen.Live && tab == Tab.LIVE && (previewingId != null || catchUpPlaying) &&
                     (settings.theme != ThemeId.CELESTIAL_RETRO || live.retroGuideOpen)
                 val guidePickerOpen by live.guidePickerOpen.collectAsState()
                 val guideToFull = {
-                    live.previewing?.let { playing ->
+                    if (live.activeCatchUpChannel != null) app.playFullScreen(live.catchUpTitle, live = false)
+                    else live.previewing?.let { playing ->
                         live.focused.value = playing; live.watched(playing)
                         app.playFullScreen(playing.displayName(live.strip.value), live = true)
                     }
@@ -385,9 +397,13 @@ class MainActivity : ComponentActivity() {
                     app.resumeLive = { live.focused.value?.let(live::preview) }
                     val full: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
                         if (!app.takeMultiPick(ch)) {
-                            live.preview(ch, userInitiated = true)
-                            live.watched(ch)
-                            app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                            if (live.activeCatchUpChannel?.id == ch.id) {
+                                app.playFullScreen(live.catchUpTitle, live = false)
+                            } else {
+                                live.preview(ch, userInitiated = true)
+                                live.watched(ch)
+                                app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                            }
                         }
                     }
                     val multiWatchHost = @androidx.compose.runtime.Composable {
@@ -452,7 +468,7 @@ class MainActivity : ComponentActivity() {
                             webRadioQueueSource = top.webRadioQueueSource, onWebRadioSelect = ::selectWebRadioStation,
                             currentSettings = settings, updateSettings = settingsVm::update,
                             onOpenApps = { appsFromPlayer = true; appsLauncherOpen = true },
-                            externalOverlayOpen = appsLauncherOpen || webRadioOpen,
+                            externalOverlayOpen = appsLauncherOpen || webRadioOpen, sharedVideo = sharedFullScreen,
                             sleepTimer = app.sleepTimer.collectAsState().value,
                             onSleepTimerCancel = app::cancelSleepTimer, onSleepTimerMinutes = app::setSleepTimerMinutes,
                             onSleepTimerEndOfProgram = app::setSleepTimerEndOfProgram,
@@ -462,11 +478,17 @@ class MainActivity : ComponentActivity() {
                     }
                     }
                     // Xcube 180: Live, Movies, Series and Settings are blades inside one frame (spec §6A.7).
-                    Box(Modifier.fillMaxSize().focusRequester(screenFocus).focusGroup()) {
+                    if (sharedVideo) SharedVideoHost(app.player, videoLayout, sharedFullScreen, settings.videoAspect)
+                    CompositionLocalProvider(LocalSharedVideoLayout provides videoLayout.takeIf { sharedVideo }) {
+                    Box(Modifier.fillMaxSize().focusRequester(screenFocus).focusGroup().graphicsLayer {
+                        // Preview clears its rectangle in this UI layer; masks, text and menus stay above video.
+                        compositingStrategy = if (top == Screen.Live) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                    }) {
                     if (themeId == ThemeId.XCUBE_180 && (top == Screen.Live || top == Screen.Vod || top == Screen.Search || top == Screen.Recordings || top is Screen.Settings)) {
                         XcubeFrame(if (top is Screen.Settings) Tab.SETTINGS else tab, onBlade = selectTab, cardFocus = menuFocus,
                             onCardFocused = { menuFocused = it }, tabs = org.imdtv.iptvtv.ui.visibleTabs(settings.recordingOn)) { card -> screens(card) }
                     } else screens(null)
+                    }
                     }
                     // Connection questions and recording notices, over every screen.
                     org.imdtv.iptvtv.recording.PromptHost((application as IptvApp).container.recordings) {
@@ -575,21 +597,24 @@ class MainActivity : ComponentActivity() {
         frameRateJob?.cancel()
         val player = app.player
         frameRateJob = lifecycleScope.launch {
-            combine(app.stack, app.settings, player.playbackOwner, player.fullScreenBound, player.frameRateSession) {
-                    stack, settings, owner, fullScreen, session ->
+            combine(app.stack, app.settings, player.playbackOwner, player.frameRateSession) {
+                    stack, settings, owner, session ->
                 session?.takeIf {
-                    stack.lastOrNull() is Screen.Player && fullScreen && owner?.purpose == PlaybackPurpose.NORMAL &&
+                    (stack.lastOrNull() is Screen.Player || stack.lastOrNull() == Screen.Live &&
+                        it.kind != PlaybackContentKind.VOD) && owner?.purpose == PlaybackPurpose.NORMAL &&
                         !it.ended && when (settings.autoFrameRateMode) {
                             AutoFrameRateMode.OFF -> false
                             AutoFrameRateMode.VOD_ONLY -> it.kind == PlaybackContentKind.VOD
                             AutoFrameRateMode.ALL -> true
                         }
-                }
-            }.distinctUntilChanged().collectLatest { session ->
+                } to (stack.lastOrNull() is Screen.Player)
+            }.distinctUntilChanged().collectLatest { (session, fullScreen) ->
                 if (session == null) {
                     requestDisplayMode(0)
                     return@collectLatest
                 }
+                // Guide return retains the running session's HDMI mode; it must not reset or initiate a switch.
+                if (!fullScreen) return@collectLatest
                 // Keep the previous request while a replacement stream produces its first stable format.
                 val fps = session.fps ?: return@collectLatest
                 if (!session.rendered) return@collectLatest

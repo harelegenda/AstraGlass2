@@ -57,6 +57,7 @@ class GuideState internal constructor(
     }
 
     fun onOk(ch: ChannelEntity, onFullScreen: (ChannelEntity) -> Unit) {
+        if (vm.activeCatchUpChannel?.id == ch.id) { onFullScreen(ch); return }
         if (!previews) { onFullScreen(ch); return }
         when (okAction(vm.settings.value.autoplayOnScroll, vm.previewingId.value, ch.id)) {
             OkAction.PREVIEW -> { vm.preview(ch, userInitiated = true); previewing = !vm.sleepTimerStopped.value }
@@ -100,7 +101,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
         if (!autoplay || !previews || sleepTimerStopped) return@LaunchedEffect
         val ch = focused ?: return@LaunchedEffect
         delay(700)
-        vm.preview(ch, ask = false)
+        if (vm.activeCatchUpChannel?.id != ch.id) vm.preview(ch, ask = false)
         state.previewing = !vm.sleepTimerStopped.value
     }
     // A number typed on the remote: focus that channel's row (once its category's list is showing); the autoplay effect above previews it.

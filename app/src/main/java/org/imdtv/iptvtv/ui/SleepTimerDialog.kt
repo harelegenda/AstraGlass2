@@ -18,6 +18,7 @@ fun SleepTimerDialog(
     onDismiss: () -> Unit,
     programme: GuideProgramme? = null,
     onEndOfProgram: (GuideProgramme) -> Unit = {},
+    bgAlpha: Float = 0.96f,
 ) {
     val options = mutableListOf<Pair<String, () -> Unit>>()
     options += stringResource(R.string.sleep_timer_off) to { onCancel(); onDismiss() }
@@ -34,5 +35,5 @@ fun SleepTimerDialog(
         SleepTimerMode.MINUTES -> (minutes.indexOf(state.selectedMinutes) + 1).coerceAtLeast(0)
         SleepTimerMode.END_OF_PROGRAM -> if (running != null) options.lastIndex else 0
     }
-    ContextMenu(stringResource(R.string.sleep_timer_title), options, selected, onDismiss)
+    ContextMenu(stringResource(R.string.sleep_timer_title), options, selected, bgAlpha = bgAlpha, onDismiss = onDismiss)
 }

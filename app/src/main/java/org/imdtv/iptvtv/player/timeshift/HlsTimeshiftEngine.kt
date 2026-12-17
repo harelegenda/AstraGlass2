@@ -87,11 +87,12 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
         sharedTsIngest = ingest
         sharedTsProviderId = providerId
     }
+    @OptIn(InternalCoroutinesApi::class)
     private suspend fun <T> fetch(url: HttpUrl, use: suspend (Response) -> T): T {
         val requestPhase = phase
         val call = http.newCall(Request.Builder().url(url).apply { req.headers.forEach { (k, v) -> header(k, v) } }.build())
-        val watcher = scope.launch { try { awaitCancellation() } finally { call.cancel() } }
-        try { return call.execute().use { if (!it.isSuccessful) throw TimeshiftHttpException(it.code, requestPhase); use(it) } } finally { watcher.cancel() }
+        val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) { call.cancel() }
+        try { return call.execute().use { if (!it.isSuccessful) throw TimeshiftHttpException(it.code, requestPhase); use(it) } } finally { cancellation?.dispose(); call.cancel() }
     }
     fun start(ready: () -> Unit, failed: (TimeshiftFailure) -> Unit) {
         job = scope.launch {
@@ -222,6 +223,8 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
                         val input = stage.newInput()
                         val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) {
                             subscription.close()
+                            // TsSegmenter reads synchronously. Wake its channel-backed input before joining it.
+                            input.finish(IOException("Timeshift capture cancelled"))
                         }
                         val producer = launch(Dispatchers.IO) {
                             var producerFailure: IOException? = null
@@ -281,7 +284,7 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
             }
         } finally { queue.close(); writer.cancelAndJoin() }
     }
-    fun cancelNow() { scope.cancel() }
+    fun cancelNow() { scope.cancel(); http.dispatcher.cancelAll() }
     suspend fun close() {
         cancelNow()
         withContext(NonCancellable + Dispatchers.IO) {

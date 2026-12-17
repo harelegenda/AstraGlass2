@@ -145,7 +145,7 @@ fun LiveChannelListOverlay(vm: LiveViewModel, onPick: (ChannelEntity, Int?) -> U
     }.focusable()) {
         val shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp)
         Column(Modifier.fillMaxHeight().fillMaxWidth(.52f)
-            .background(colors.panel, shape)
+            .background(colors.panel.copy(alpha = minOf(colors.panel.alpha, 0.85f)), shape)
             .border(1.dp, colors.outline, shape)
             .padding(start = 24.dp, end = 12.dp, top = 24.dp, bottom = 24.dp)) {
             Text(stringResource(R.string.live_channel_list), color = colors.text,

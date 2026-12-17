@@ -47,6 +47,8 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +102,8 @@ fun FocusBox(
 fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier, selectedFocus: FocusRequester? = null, showClock: Boolean = true,
            showDate: Boolean = false, pingMs: Int? = null, tabs: List<Tab> = visibleTabs(false), onOpenApps: (() -> Unit)? = null,
            appsFocus: FocusRequester? = null) {
+    val colors = LocalTheme.current.colors
+    val textShadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 1.5f), blurRadius = 4f)
     // Entering the menu from below lands on the current tab, not the nearest one.
     Row(
         modifier.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup()
@@ -111,7 +115,7 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
         tabs.forEach { t ->
             FocusBox(onClick = { onSelect(t) }, modifier = if (t == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier) { f ->
                 val active = (LocalTheme.current.colors.opaque || LocalTheme.current.colors.contrastAware) && t == selected
-                val fg = when { LocalTheme.current.colors.contrastAware && (f || active) -> LocalTheme.current.colors.onFocus; LocalTheme.current.colors.contrastAware && t == selected -> LocalTheme.current.colors.text; f || active -> Color.Black; t == selected -> Color.White; else -> LocalTheme.current.colors.muted }
+                val fg = when { LocalTheme.current.colors.contrastAware && (f || active) -> LocalTheme.current.colors.onFocus; LocalTheme.current.colors.contrastAware && t == selected -> LocalTheme.current.colors.text; f || active -> Color.Black; t == selected -> Color.White; !colors.contrastAware -> Color.White.copy(alpha = 0.92f); else -> colors.muted }
                 Row(
                     Modifier.clip(RoundedCornerShape(15.dp))
                         .background(when { LocalTheme.current.colors.contrastAware && (f || active) -> LocalTheme.current.colors.focus; f || active -> Color.White; t == selected -> Color(0x1FFFFFFF); else -> Color.Transparent })
@@ -119,7 +123,8 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(painterResource(t.icon), contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
-                    Text("  " + stringResource(t.labelRes), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg)
+                    Text("  " + stringResource(t.labelRes), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg,
+                        style = TextStyle(shadow = if (!colors.contrastAware && !f && !active) textShadow else null))
                 }
             }
             if (t == Tab.SEARCH && onOpenApps != null) {
@@ -147,7 +152,9 @@ private fun NavClock(showClock: Boolean, showDate: Boolean) {
         while (true) { delay(60_000 - System.currentTimeMillis() % 60_000); value = System.currentTimeMillis() }
     }
     Text(listOfNotNull(clockTime(now).takeIf { showClock }, dayDate(now).takeIf { showDate }).joinToString(" "), fontSize = 12.sp, fontWeight = FontWeight.Medium,
-        color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(start = 14.dp))
+        color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
+        style = TextStyle(shadow = if (!LocalTheme.current.colors.contrastAware) Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 1.5f), blurRadius = 4f) else null),
+        modifier = Modifier.padding(start = 14.dp))
 }
 
 // shortcut: global, not state; screens pick it up on their next recomposition (clock ticks each minute)

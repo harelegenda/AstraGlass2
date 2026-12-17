@@ -245,6 +245,7 @@ fun LiveOverlay(
     androidx.compose.runtime.CompositionLocalProvider(org.imdtv.iptvtv.ui.LocalMenuAnchor provides anchor) { GuideMenus(vm, menus) }
     // Keys in a menu (a dialog) don't reach the full-screen timer: hold the overlay open while one shows.
     val menuOpen = menus.menu != null
+    val actionOverlayOpen = menuOpen || sleepOpen || quickSwitcherOpen || matchPanelOpen
     val reminderVisible = org.imdtv.iptvtv.ui.PromptVisibility.reminderVisible
     LaunchedEffect(menuOpen, recentRowVisible, sleepOpen, reminderVisible, matchPanelOpen, quickSwitcherOpen) {
         onAutoHidePaused(menuOpen || recentRowVisible || sleepOpen || reminderVisible || matchPanelOpen || quickSwitcherOpen)
@@ -265,7 +266,7 @@ fun LiveOverlay(
 
     if (sleepOpen) org.imdtv.iptvtv.ui.SleepTimerDialog(
         sleepTimer, onSleepTimerCancel, onSleepTimerMinutes, ::closeSleep,
-        programme = cur, onEndOfProgram = onSleepTimerEndOfProgram,
+        programme = cur, onEndOfProgram = onSleepTimerEndOfProgram, bgAlpha = 0.84f,
     )
     Box(Modifier.fillMaxSize().onGloballyPositioned { overlayHeightPx = it.size.height }) {
         if (!infoReadMode) {
@@ -277,7 +278,7 @@ fun LiveOverlay(
         Text(clockTime(now), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 48.dp, top = 26.dp))
 
-        Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = 64.dp)) {
+        if (!actionOverlayOpen) Column(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(top = 64.dp)) {
             val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
             val cardShape = RoundedCornerShape(14.dp)
             val themeCardColor = lerp(colors.bg.first(), colors.cell, .18f).copy(alpha = 1f)
@@ -472,6 +473,7 @@ fun LiveOverlay(
 
 @Composable
 private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boolean, onClose: () -> Unit) {
+    val colors = LocalTheme.current.colors
     var loaded by remember(game.id, game.league.id) { mutableStateOf<Fetched<Match>?>(null) }
     var loading by remember(game.id, game.league.id) { mutableStateOf(true) }
     LaunchedEffect(vm, game.id, game.league.id) {
@@ -500,18 +502,18 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
             listFocus.requestFocus()
         }
         Column(
-            Modifier.width(440.dp).fillMaxHeight().background(Color(0xE610141D)).padding(20.dp),
+            Modifier.width(440.dp).fillMaxHeight().background(colors.vodCard.copy(alpha = 0.85f)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(stringResource(R.string.sports_live_match_info), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.sports_live_match_info), color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(shownGame.home.name, modifier = Modifier.weight(1f), color = Color.White, fontSize = 17.sp)
+                Text(shownGame.home.name, modifier = Modifier.weight(1f), color = colors.text, fontSize = 17.sp)
                 val score = if (!spoilerFree && !shownGame.home.score.isNullOrBlank() && !shownGame.away.score.isNullOrBlank())
                     "${shownGame.home.score} : ${shownGame.away.score}" else "VS"
-                Text(score, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(shownGame.away.name, modifier = Modifier.weight(1f), color = Color.White, fontSize = 17.sp, textAlign = TextAlign.End)
+                Text(score, color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(shownGame.away.name, modifier = Modifier.weight(1f), color = colors.text, fontSize = 17.sp, textAlign = TextAlign.End)
             }
-            Text(shownGame.detail, color = Color.White.copy(alpha = .75f), fontSize = 14.sp)
+            Text(shownGame.detail, color = colors.text.copy(alpha = .75f), fontSize = 14.sp)
             LazyColumn(
                 state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth().focusRequester(listFocus)
@@ -529,16 +531,16 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 if (spoilerFree) item {
-                    Text(stringResource(R.string.sports_live_spoiler_hidden), color = Color.White.copy(alpha = .75f), fontSize = 13.sp)
+                    Text(stringResource(R.string.sports_live_spoiler_hidden), color = colors.text.copy(alpha = .75f), fontSize = 13.sp)
                 }
                 shownMatch?.venue?.takeIf { it.isNotBlank() }?.let { venue ->
-                    item { Text(venue, color = Color.White.copy(alpha = .75f), fontSize = 13.sp) }
+                    item { Text(venue, color = colors.text.copy(alpha = .75f), fontSize = 13.sp) }
                 }
                 val events = shownMatch?.events.orEmpty()
                 if (events.isNotEmpty()) {
                     item { MatchPanelHeading(stringResource(R.string.sports_live_events)) }
                     itemsIndexed(events) { _, ev ->
-                        Text("${ev.minute}  ${ev.kind}  ${ev.who.joinToString(", ")}", color = Color.White, fontSize = 14.sp)
+                        Text("${ev.minute}  ${ev.kind}  ${ev.who.joinToString(", ")}", color = colors.text, fontSize = 14.sp)
                     }
                 }
                 val stats = shownMatch?.stats.orEmpty()
@@ -546,9 +548,9 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
                     item { MatchPanelHeading(stringResource(R.string.sports_live_stats)) }
                     itemsIndexed(stats) { _, stat ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stat.away, color = Color.White, fontSize = 14.sp)
-                            Text(stat.label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = Color.White, fontSize = 14.sp)
-                            Text(stat.home, color = Color.White, fontSize = 14.sp)
+                            Text(stat.away, color = colors.text, fontSize = 14.sp)
+                            Text(stat.label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = colors.text, fontSize = 14.sp)
+                            Text(stat.home, color = colors.text, fontSize = 14.sp)
                         }
                     }
                 }
@@ -556,15 +558,15 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
                 if (teams.isNotEmpty()) {
                     item { MatchPanelHeading(stringResource(R.string.sports_live_lineups)) }
                     teams.forEach { team ->
-                        item { Text(team.side.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        item { Text(team.side.name, color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
                         itemsIndexed(team.starters + team.subs) { _, player ->
-                            Text(listOf(player.jersey, player.name, player.position).filter { it.isNotBlank() }.joinToString("  "), color = Color.White, fontSize = 14.sp)
+                            Text(listOf(player.jersey, player.name, player.position).filter { it.isNotBlank() }.joinToString("  "), color = colors.text, fontSize = 14.sp)
                         }
                     }
                 }
                 if (events.isEmpty() && stats.isEmpty() && teams.isEmpty()) item {
-                    if (loading) Text("…", color = Color.White, fontSize = 20.sp)
-                    else Text(stringResource(R.string.sports_live_no_details), color = Color.White.copy(alpha = .75f), fontSize = 14.sp)
+                    if (loading) Text("…", color = colors.text, fontSize = 20.sp)
+                    else Text(stringResource(R.string.sports_live_no_details), color = colors.text.copy(alpha = .75f), fontSize = 14.sp)
                 }
             }
         }
@@ -573,7 +575,7 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
 
 @Composable
 private fun MatchPanelHeading(text: String) {
-    Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, color = LocalTheme.current.colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -590,13 +592,13 @@ private fun LiveSportsQuickSwitcher(
         }
     }
     Box(
-        Modifier.fillMaxSize().background(Color.Black.copy(alpha = .78f))
+        Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
             .focusGroup(),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             Modifier.fillMaxWidth(.78f).fillMaxHeight(.82f)
-                .clip(RoundedCornerShape(14.dp)).background(colors.panel)
+                .clip(RoundedCornerShape(14.dp)).background(colors.panel.copy(alpha = minOf(colors.panel.alpha, 0.85f)))
                 .border(1.dp, colors.accent.copy(alpha = .65f), RoundedCornerShape(14.dp))
                 .padding(18.dp),
         ) {
