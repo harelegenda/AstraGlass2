@@ -2,14 +2,14 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v1.0.0</h1>
+<h1 align="center">AstraFlow v1.0.1</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Full v1.0.0 feature set](#full-v100-feature-set) · [New in v1.0.0](#new-in-v100-since-v0910) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Full v1.0.1 feature set](#full-v101-feature-set) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,7 +17,7 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-## New in v1.0.0 (since v0.9.10)
+## New in v1.0.1 (since v0.9.10)
 
 - **Web radio browser & player:** Browse stations with country priority based on the device language and region. The player adds Ambient Glow, an **ON AIR** indicator, a 16-bar visualizer and station metadata, with direct station zapping and quick selection from **Favorites** or the **Current list**. Under **Settings → Categories → Radio**, show or hide all countries together or choose them individually. Xtream and M3U radio detection and Xtream response handling have also been improved.
 - **TV app launcher:** Open installed TV apps directly, pin favorites and launch the app browser through a freely assignable D-pad action.
@@ -27,9 +27,9 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 - **Localization (14 languages):** The app launcher, web radio and VOD settings are fully translated into all 14 UI languages, including Bosnian.
 - **SMB/NAS & PVR:** SMB2/3 connections to private home-network addresses, such as a FRITZ!Box or NAS, are now explicitly bound to the local LAN/Wi-Fi network. Live TV, timeshift and PVR use the shared stream connection described in the full feature set below.
 
-## Full v1.0.0 feature set
+## Full v1.0.1 feature set
 
-The following sections cover the complete feature set, including features introduced before v1.0.0.
+The following sections cover the complete feature set, including features introduced before v1.0.1.
 
 ### Web radio and TV app launcher
 
@@ -165,7 +165,7 @@ UI language selection does not guarantee translated provider content or metadata
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v1.0.0.
+Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v1.0.1.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -222,7 +222,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.0.0 uses versionCode 27.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.0.1 uses versionCode 28.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 

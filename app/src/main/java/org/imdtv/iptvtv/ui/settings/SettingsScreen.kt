@@ -95,6 +95,9 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     var reopenBackup by remember { mutableStateOf(false) }
     var focusMediaServersAfterBackup by remember { mutableStateOf(false) }
     val backupOpener = remember { FocusRequester() }
+    var guideOpen by remember { mutableStateOf(false) }
+    var reopenGuide by remember { mutableStateOf(false) }
+    val guideOpener = remember { FocusRequester() }
     var reopenSources by remember { mutableStateOf(false) }
     val sourcesOpener = remember { FocusRequester() }
     var reopenPlaylist by remember { mutableStateOf<Long?>(null) }
@@ -147,6 +150,14 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         enterTarget.value = null
         reopenBackup = false
     }
+    LaunchedEffect(guideOpen) {
+        if (guideOpen || !reopenGuide) return@LaunchedEffect
+        enterTarget.value = guideOpener
+        withFrameNanos { }
+        runCatching { guideOpener.requestFocus() }
+        enterTarget.value = null
+        reopenGuide = false
+    }
     LaunchedEffect(group, focusMediaServersAfterBackup) {
         if (group != SettingsGroup.MEDIA_SERVERS || !focusMediaServersAfterBackup) return@LaunchedEffect
         withFrameNanos { }
@@ -178,7 +189,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     // How far the open page has scrolled (px, <= 0): the logo shows only at the top, so rows never pass under it.
     // Every page's list reports through nested scroll; a new page starts at the top.
     val scrolled = remember { mutableStateOf(0f) }
-    LaunchedEffect(group, page, playlist, sourcesOpen, recordingOpen, syncOpen, backupOpen, server) { scrolled.value = 0f }
+    LaunchedEffect(group, page, playlist, sourcesOpen, recordingOpen, syncOpen, backupOpen, guideOpen, server) { scrolled.value = 0f }
     val scrollWatch = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
@@ -198,7 +209,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     FocusBox(
                         onClick = { runCatching { rowsFocus.requestFocus() } },
                         modifier = if (g == group) Modifier.focusRequester(groupFocus) else Modifier,
-                        onFocused = { if (g != group) { page = null; playlist = null; sourcesOpen = false; recordingOpen = false; syncOpen = false; backupOpen = false; server = null }; group = g },
+                        onFocused = { if (g != group) { page = null; playlist = null; sourcesOpen = false; recordingOpen = false; syncOpen = false; backupOpen = false; guideOpen = false; server = null }; group = g },
                     ) { f ->
                         Text(
                             stringResource(g.labelRes), fontSize = 15.sp, color = if (f && !parked) Color.Black else if (g == group && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else if (g == group) Color.White else LocalTheme.current.colors.muted,
@@ -244,7 +255,8 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
             if (syncOpen) SyncPage(vm, pane, rowsFocus) { park(); reopenSync = true; syncOpen = false }
             if (backupOpen) BackupPage(vm, pane, rowsFocus, onClose = { park(); reopenBackup = true; backupOpen = false },
                 onOpenMediaServers = { backupOpen = false; group = SettingsGroup.MEDIA_SERVERS; focusMediaServersAfterBackup = true })
-            if (page == null && playlist == null && server == null && !sourcesOpen && !recordingOpen && !syncOpen && !backupOpen) Column(pane.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (guideOpen) FeatureGuidePage(pane, rowsFocus) { park(); reopenGuide = true; guideOpen = false }
+            if (page == null && playlist == null && server == null && !sourcesOpen && !recordingOpen && !syncOpen && !backupOpen && !guideOpen) Column(pane.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val syncNow by vm.sync.state.collectAsState()
                 syncNow.master?.takeIf { syncNow.role == org.imdtv.iptvtv.data.sync.SyncRole.FOLLOWER }?.let {
                     Text(stringResource(R.string.set_b_following, it.name), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
@@ -363,7 +375,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                             syncRoleLabel(syncNow.role) + " ›", Modifier.focusRequester(syncOpener)) { park(); syncOpen = true }
                     }
                     SettingsGroup.SPORTS -> org.imdtv.iptvtv.ui.sports.SportsSettingsRows(s, vm::update, first)
-                    SettingsGroup.ABOUT -> AboutRows(first)
+                    SettingsGroup.ABOUT -> AboutRows(first.focusRequester(guideOpener)) { park(); guideOpen = true }
                 }
             }
         }

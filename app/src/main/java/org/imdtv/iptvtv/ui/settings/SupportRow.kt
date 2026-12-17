@@ -63,8 +63,9 @@ private const val KOFI_LABEL = "ko-fi.com/harelegenda"
 
 /** Settings › About: version, website, licence, contact, and local log download. */
 @Composable
-fun AboutRows(first: Modifier) {
-    VersionRow(first)
+fun AboutRows(first: Modifier, onOpenGuide: () -> Unit) {
+    SettingRow(stringResource(R.string.guide_menu_title), stringResource(R.string.guide_menu_expl), "›", first, onClick = onOpenGuide)
+    VersionRow(Modifier)
     QrRow(stringResource(R.string.set_b_website), stringResource(R.string.set_b_website_expl), WEBSITE_LABEL, WEBSITE_URL, WEBSITE_LABEL)
     QrRow(stringResource(R.string.set_b_kofi_title), stringResource(R.string.set_b_kofi_expl), "ko-fi.com", KOFI_URL, KOFI_LABEL,
         popupMessage = stringResource(R.string.set_b_kofi_popup))

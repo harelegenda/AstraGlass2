@@ -19,8 +19,8 @@ android {
         // 25: Fire Stick 4K 1st gen (Fire OS 6 = Android 7.1) said "problem parsing the package" at 26 (#30).
         minSdk = 25
         targetSdk = 35
-        versionCode = 27
-        versionName = "1.0.0"
+        versionCode = 28
+        versionName = "1.0.1"
         val localProps = Properties().apply {
             val localFile = rootProject.file("local.properties")
             if (localFile.isFile) localFile.inputStream().use(::load)
