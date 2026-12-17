@@ -42,7 +42,7 @@ fun org.imdtv.iptvtv.data.db.ProviderEntity.railTitle() = when (type) {
     org.imdtv.iptvtv.data.db.ProviderType.PLEX -> "Plex ($name)"
     org.imdtv.iptvtv.data.db.ProviderType.JELLYFIN -> "Jellyfin ($name)"
     org.imdtv.iptvtv.data.db.ProviderType.EMBY -> "Emby ($name)"
-    org.imdtv.iptvtv.data.db.ProviderType.STREMIO -> "Stremio ($name)"
+    org.imdtv.iptvtv.data.db.ProviderType.STREMIO -> if (name.startsWith("Stremio", ignoreCase = true)) name else "Stremio ($name)"
     else -> name
 }
 

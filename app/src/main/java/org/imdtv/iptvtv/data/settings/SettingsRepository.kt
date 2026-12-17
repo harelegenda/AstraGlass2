@@ -76,6 +76,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val metadataLanguage = stringPreferencesKey("metadata_language")
     private val metadataCroatian = booleanPreferencesKey("metadata_croatian")
     private val tvmazeImages = booleanPreferencesKey("tvmaze_images")
+    private val marqueeEnabled = booleanPreferencesKey("marquee_enabled")
     private val titleSize = stringPreferencesKey("title_size")
     private val vodTitleSize = stringPreferencesKey("vod_title_size")
     private val epgTextSize = stringPreferencesKey("epg_text_size")
@@ -247,6 +248,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             tmdbCredential = org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbCredential]).orEmpty(),
             metadataLanguage = this[metadataLanguage] ?: "auto",
             metadataCroatian = this[metadataCroatian] ?: true,
+            marqueeEnabled = this[marqueeEnabled] ?: d.marqueeEnabled,
             titleSize = TitleSize.entries.find { it.name == this[titleSize] } ?: d.titleSize,
             vodTitleSize = TitleSize.entries.find { it.name == this[vodTitleSize] } ?: d.vodTitleSize,
             epgTextSize = EpgTextSize.entries.find { it.name == this[epgTextSize] } ?: d.epgTextSize,
@@ -361,6 +363,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[metadataCroatian] = s.metadataCroatian
         if (org.imdtv.iptvtv.data.security.Secrets.decrypt(this[tmdbCredential]).orEmpty() != s.tmdbCredential)
             this[tmdbCredential] = org.imdtv.iptvtv.data.security.Secrets.encrypt(s.tmdbCredential).orEmpty()
+        this[marqueeEnabled] = s.marqueeEnabled
         this[titleSize] = s.titleSize.name
         this[vodTitleSize] = s.vodTitleSize.name
         this[epgTextSize] = s.epgTextSize.name

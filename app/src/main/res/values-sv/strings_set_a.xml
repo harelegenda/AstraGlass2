@@ -344,4 +344,6 @@
     <string name="set_a_catchup_offset_expl">Justera starttiden för catch-up-uppspelning för denna spellista.</string>
     <string name="set_g_epg_offset_seconds">Finjustering av EPG (sekunder)</string>
     <string name="set_g_epg_offset_seconds_expl">Läggs till den globala minutjusteringen i alla guider för att finjustera strömmens fördröjning.</string>
+    <string name="set_a_marquee">Rullande text</string>
+    <string name="set_a_marquee_expl">Aktivera rullande text för långa titlar; stäng av på äldre eller mindre kraftfulla enheter.</string>
 </resources>

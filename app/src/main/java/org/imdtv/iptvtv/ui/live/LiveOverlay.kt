@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.safeMarquee
 import androidx.activity.compose.BackHandler
 import org.imdtv.iptvtv.ui.hasCatchUp
 import androidx.compose.ui.res.stringResource
@@ -225,6 +226,7 @@ fun LiveOverlay(
         } else if (recentOrigin != null) collapseRecents()
     }
     val infoCardFocus = remember { FocusRequester() }
+    var infoCardHasFocus by remember { mutableStateOf(false) }
     val descriptionScroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     var initialFocusSet by remember { mutableStateOf(false) }
@@ -291,6 +293,7 @@ fun LiveOverlay(
                 .padding(12.dp)
                 .then(if (infoReadMode) Modifier
                     .focusRequester(infoCardFocus)
+                    .onFocusChanged { infoCardHasFocus = it.hasFocus }
                     .focusable()
                     .onPreviewKeyEvent { event ->
                         if (event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
@@ -312,7 +315,7 @@ fun LiveOverlay(
                 Spacer(Modifier.width(18.dp))
                 Column(Modifier.weight(1f)) {
                     Text(cur?.title ?: stringResource(R.string.live_no_guide_info), fontSize = 24.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = FontWeight.SemiBold, color = Color.White,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.safeMarquee(enabled = infoReadMode && infoCardHasFocus))
                     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (cur != null && progress != null) {
                             Text("${clockTime(cur.start)} – ${clockTime(cur.stop)}", fontSize = 13.sp, color = Color.White)
@@ -324,7 +327,8 @@ fun LiveOverlay(
                     }
                     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val number = (ch.customNumber ?: ch.number)?.takeIf { org.imdtv.iptvtv.ui.LocalShowNumbers.current }?.let { "$it  " }.orEmpty()
-                        Text(number + ch.displayName(strip), fontSize = 14.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1)
+                        Text(number + ch.displayName(strip), fontSize = 14.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).safeMarquee(enabled = infoReadMode && infoCardHasFocus))
                         if (ch.hasCatchUp) CatchUpClock(LocalTheme.current.colors.accent)
                         badges(formats).forEach { b ->
                             Text(b, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White,
@@ -622,13 +626,13 @@ private fun LiveSportsQuickSwitcher(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(teams + (score?.let { "  $it" } ?: ""), fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                        color = if (focused) colors.onFocus else colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        color = if (focused) colors.onFocus else colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.safeMarquee(enabled = focused))
                                     Text(status, fontSize = 13.sp,
                                         color = if (focused) colors.onFocus.copy(alpha = .8f) else colors.muted, maxLines = 1)
                                 }
                                 Spacer(Modifier.width(14.dp))
                                 Text(stringResource(R.string.sports_on_channel, match.onTv.ch.name), fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                                    color = if (focused) colors.onFocus else colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    color = if (focused) colors.onFocus else colors.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.safeMarquee(enabled = focused))
                             }
                         }
                     }
@@ -718,8 +722,8 @@ private fun RecentCard(ch: ChannelEntity, name: String, cur: GuideProgramme?, fo
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
             Text(((ch.customNumber ?: ch.number)?.takeIf { org.imdtv.iptvtv.ui.LocalShowNumbers.current }?.let { "$it  " }.orEmpty()) + name, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = FontWeight.SemiBold,
-                color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(cur?.title ?: stringResource(R.string.live_no_guide_info), fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, color = fg.copy(alpha = .75f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.safeMarquee(enabled = focused))
+            Text(cur?.title ?: stringResource(R.string.live_no_guide_info), fontSize = 11.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, color = fg.copy(alpha = .75f), maxLines = if (focused) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.safeMarquee(enabled = focused))
         }
     }
 }

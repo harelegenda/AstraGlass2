@@ -32,6 +32,7 @@ import org.imdtv.iptvtv.data.model.Movie
 import org.imdtv.iptvtv.data.model.MovieDetail
 import org.imdtv.iptvtv.data.model.Series
 import org.imdtv.iptvtv.data.model.SeriesDetail
+import java.util.Locale
 
 /** [code] is the API's error code (3 = wrong password); [text] its message. */
 class StremioException(val code: Int, val text: String) : java.io.IOException("Stremio: $code $text"), UiMessage {
@@ -44,6 +45,43 @@ const val STREMIO_PLAY = "stremio:"
 
 private fun JsonElement?.str(key: String) = (this as? JsonObject)?.get(key)?.let { it as? JsonPrimitive }?.contentOrNull
 private fun JsonElement?.arr(key: String) = ((this as? JsonObject)?.get(key) as? JsonArray).orEmpty()
+
+/** Language markers in raw add-on metadata; punctuation (including underscores) separates words. */
+private object StremioLanguageMatcher {
+    private fun markers(words: String, vararg flags: String): Regex {
+        val aliases = words.split(' ').joinToString("|") { Regex.escape(it) }
+        val flagPattern = flags.joinToString("|") { Regex.escape(it) }
+        return Regex("(?<![\\p{L}\\p{M}\\p{N}])(?:$aliases)(?![\\p{L}\\p{M}\\p{N}])|$flagPattern", RegexOption.IGNORE_CASE)
+    }
+
+    private val languages = mapOf(
+        "en" to markers("en eng english", "🇬🇧", "🇺🇸"),
+        "bs" to markers("bs bos bosnian bosanski hr hrv croatian hrvatski sr srp serbian srpski balkan ex-yu exyu", "🇧🇦", "🇭🇷", "🇷🇸"),
+        "de" to markers("de deu ger german deutsch", "🇩🇪", "🇦🇹", "🇨🇭"),
+        "el" to markers("el ell gre greek ελληνικά ελληνικα", "🇬🇷", "🇨🇾"),
+        "es" to markers("es spa spanish español espanol castellano latino", "🇪🇸", "🇲🇽"),
+        "fr" to markers("fr fra fre french français francais", "🇫🇷"),
+        "it" to markers("it ita italian italiano", "🇮🇹"),
+        "nl" to markers("nl nld dut dutch nederlands flemish vlaams", "🇳🇱", "🇧🇪"),
+        "pl" to markers("pl pol polish polski", "🇵🇱"),
+        "pt" to markers("pt por portuguese português portugues brazilian brasileiro", "🇵🇹", "🇧🇷"),
+        "ro" to markers("ro ron rum romanian română romana", "🇷🇴", "🇲🇩"),
+        "sq" to markers("sq sqi alb albanian shqip", "🇦🇱", "🇽🇰"),
+        "sv" to markers("sv swe swedish svenska", "🇸🇪"),
+        "tr" to markers("tr tur turkish türkçe turkce", "🇹🇷"),
+    )
+
+    fun priority(language: String, fields: List<String>): Int {
+        fun matches(code: String) = languages[code]?.let { pattern -> fields.any { pattern.containsMatchIn(it) } } == true
+        return when {
+            matches(language.lowercase(Locale.ROOT)) -> 0
+            matches("en") -> 1
+            else -> 2
+        }
+    }
+}
+
+private data class PrioritizedStremioStream(val label: String, val url: String, val priority: Int)
 
 private suspend fun OkHttpClient.json(json: Json, r: Request): JsonElement = withContext(Dispatchers.IO) {
     try {
@@ -228,7 +266,8 @@ data class StremioAddon(val base: String, val id: String, val name: String, val 
  * link (torrent-only answers can't play: no torrent engine, a known limitation).
  */
 class StremioSource(private val authKey: String, private val skip: Set<String>, private val auth: StremioAuth,
-                    private val http: OkHttpClient, private val json: Json) : PlaylistSource {
+                    private val http: OkHttpClient, private val json: Json,
+                    private val languageProvider: () -> String = { Locale.getDefault().language }) : PlaylistSource {
     private var addonCache: List<StremioAddon>? = null
     private suspend fun addons() = addonCache ?: auth.addons(authKey).let { loaded ->
         if (addonUrls(authKey) == null && loaded.isNotEmpty() && loaded.all { it.catalogs.isEmpty() })
@@ -302,30 +341,26 @@ class StremioSource(private val authKey: String, private val skip: Set<String>, 
         return SeriesDetail(series(m, null), m.str("background"), m.str("description"), m.arr("genres").names(), eps)
     }
 
-    /** The first direct link the account's stream add-ons give for [play] (a [STREMIO_PLAY] link), in add-on order; null if none. */
-    suspend fun stream(play: String): String? {
-        val (type, id) = play.removePrefix(STREMIO_PLAY).split('/', limit = 2).takeIf { it.size == 2 } ?: return null
-        for (a in addons().filter { it.serves("stream", type, id) }) {
-            val streams = runCatching { get(a.resourceUrl("/stream/$type/$id.json")).arr("streams") }
-                .onFailure { android.util.Log.w("Stremio", "Add-on request failed") }.getOrNull() ?: continue
-            // A torrent (infoHash), YouTube id or outside link can't play here; a direct http(s) link can.
-            streams.firstNotNullOfOrNull { s -> s.str("url")?.takeIf { it.startsWith("http") } }?.let { return it }
-        }
-        return null
-    }
+    /** The first language-prioritized direct link for [play]; null if none. */
+    suspend fun stream(play: String): String? = streams(play).firstOrNull()?.second
 
-    /** #41: every direct link for [play] across the stream add-ons, as (label, url) in add-on order; the label is the add-on's own name and title lines. */
+    /** Direct links as (label, url): app language, English, then others; original order within each tier. */
     suspend fun streams(play: String): List<Pair<String, String>> {
         val (type, id) = play.removePrefix(STREMIO_PLAY).split('/', limit = 2).takeIf { it.size == 2 } ?: return emptyList()
+        val language = languageProvider()
         return addons().filter { it.serves("stream", type, id) }.flatMap { a ->
             val streams = runCatching { get(a.resourceUrl("/stream/$type/$id.json")).arr("streams") }
                 .onFailure { android.util.Log.w("Stremio", "Add-on request failed") }.getOrNull().orEmpty()
             streams.mapNotNull { s ->
-                val url = s.str("url")?.takeIf { it.startsWith("http") } ?: return@mapNotNull null
+                val url = s.str("url")?.takeIf { it.toHttpUrlOrNull() != null } ?: return@mapNotNull null
+                val filename = ((s as? JsonObject)?.get("behaviorHints") as? JsonObject)?.get("filename")
+                    ?.let { it as? JsonPrimitive }?.takeIf { it.isString }?.content
+                val priority = StremioLanguageMatcher.priority(language,
+                    listOfNotNull(s.str("name"), s.str("title"), s.str("description"), filename, a.name))
                 val label = listOfNotNull(s.str("name"), s.str("title") ?: s.str("description")).joinToString(" · ").replace(Regex("""\s*\n\s*"""), " ").trim()
-                label.ifEmpty { a.name }.take(140) to url
+                PrioritizedStremioStream(label.ifEmpty { a.name }.take(140), url, priority)
             }
-        }
+        }.sortedBy { it.priority }.map { it.label to it.url }
     }
 
     // shortcut: only titles in the chosen catalogs can show (the rest have no row here); add them to a category if people ask.

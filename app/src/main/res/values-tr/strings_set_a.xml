@@ -344,4 +344,6 @@
     <string name="set_a_catchup_offset_expl">Bu liste için geri izleme başlangıç saatini ayarlayın.</string>
     <string name="set_g_epg_offset_seconds">EPG ince ayarı (saniye)</string>
     <string name="set_g_epg_offset_seconds_expl">Yayın gecikmesini hassas ayarlamak için tüm rehberlerde genel dakika farkına eklenir.</string>
+    <string name="set_a_marquee">Kayan yazı</string>
+    <string name="set_a_marquee_expl">Uzun başlıklar için kayan yazıyı etkinleştirin; eski veya daha düşük performanslı cihazlarda kapatın.</string>
 </resources>

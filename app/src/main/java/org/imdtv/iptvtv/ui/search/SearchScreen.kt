@@ -236,7 +236,7 @@ private fun ChannelTile(ch: ChannelEntity, name: String, logos: List<org.imdtv.i
                 ChannelLogo(ch, logos, Modifier.fillMaxSize())
             }
             Text(name, fontSize = 13.sp * org.imdtv.iptvtv.ui.LocalTitleScale.current, fontWeight = FontWeight.Medium, color = if (f) Color.Black else Color.White, maxLines = 1,
-                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp).safeMarquee(enabled = f))
             Text((ch.customNumber ?: ch.number)?.toString()?.takeIf { org.imdtv.iptvtv.ui.LocalShowNumbers.current } ?: " ", fontSize = 11.sp, color = if (f) Color(0xFF555555) else LocalTheme.current.colors.muted)
         }
     }
@@ -295,6 +295,6 @@ private fun ListBar(title: String, modifier: Modifier, vod: Boolean, onClick: ()
         Text(title, fontSize = 14.sp * (if (vod) org.imdtv.iptvtv.ui.LocalVodTitleScale.current else org.imdtv.iptvtv.ui.LocalTitleScale.current), fontWeight = FontWeight.Bold, color = if (f) colors.onFocus else Color.White, maxLines = 1,
             overflow = TextOverflow.Ellipsis, softWrap = false,
             modifier = Modifier.fillMaxWidth().background(if (f) colors.focus else colors.cell, RoundedCornerShape(3.dp)).padding(horizontal = 10.dp, vertical = 6.dp)
-                .then(if (f) Modifier.safeMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
+                .then(if (f) Modifier.safeMarquee(iterations = 3, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
     }
 }

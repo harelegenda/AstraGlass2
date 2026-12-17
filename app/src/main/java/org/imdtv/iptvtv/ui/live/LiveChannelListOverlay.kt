@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.safeMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -163,7 +164,7 @@ fun LiveChannelListOverlay(vm: LiveViewModel, onPick: (ChannelEntity, Int?) -> U
                             .clickable { categoryIndex = index; inChannels = false; vm.select(item.entry) }
                             .padding(horizontal = 9.dp, vertical = 11.dp)) {
                             Text(item.entry.titleText(), color = if (focused) colors.onFocus else colors.text,
-                                fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                fontSize = 12.sp, maxLines = if (focused) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.safeMarquee(enabled = focused))
                             Text(item.count.toString(), color = if (focused) colors.onFocus else colors.muted, fontSize = 10.sp)
                         }
                     }
@@ -193,7 +194,7 @@ fun LiveChannelListOverlay(vm: LiveViewModel, onPick: (ChannelEntity, Int?) -> U
                                 Column(Modifier.weight(1f)) {
                                     Text(listOfNotNull((channel.customNumber ?: channel.number)?.toString(), channel.displayName(strip)).joinToString("  "),
                                         color = foreground, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.safeMarquee(enabled = focused))
                                     Text(current?.title ?: "—", color = if (focused) foreground else colors.muted,
                                         fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }

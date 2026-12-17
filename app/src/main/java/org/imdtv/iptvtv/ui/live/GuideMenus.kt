@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.safeMarquee
 import org.imdtv.iptvtv.ui.hasCatchUp
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
@@ -397,7 +398,7 @@ fun MergedChannelsMenu(head: ChannelEntity, strip: List<String>, load: suspend (
                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(if (f) Color.White else Color.Transparent)
                     .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     androidx.tv.material3.Text(c.displayName(strip), fontSize = 16.sp, color = if (f) Color.Black else Color.White, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = androidx.compose.ui.Modifier.weight(1f))
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = androidx.compose.ui.Modifier.weight(1f).safeMarquee(enabled = f))
                     org.imdtv.iptvtv.ui.settings.Toggle(on, f)
                 }
             }

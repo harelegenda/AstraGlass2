@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.safeMarquee
 import org.imdtv.iptvtv.ui.onSwipe
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -120,7 +121,7 @@ internal fun CategoryTabs(
                 ) {
                     Text((if (isMoving) "↔ " else "") + title, style = LABEL, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         color = if (f || isMoving) colors.onFocus else if (isSelected) Color.White else Color.White.copy(alpha = .85f),
-                        modifier = Modifier.padding(horizontal = 14.dp))
+                        modifier = Modifier.padding(horizontal = 14.dp).safeMarquee(enabled = f))
                 }
             }
         }

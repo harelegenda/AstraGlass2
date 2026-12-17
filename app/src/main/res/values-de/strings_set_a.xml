@@ -347,4 +347,6 @@
     <string name="set_a_catchup_offset_expl">Startzeit der Catch-up-Wiedergabe für diese Playlist anpassen.</string>
     <string name="set_g_epg_offset_seconds">EPG-Feinjustierung (Sekunden)</string>
     <string name="set_g_epg_offset_seconds_expl">Wird bei allen Guides zum globalen Minutenversatz addiert, um Stream-Verzögerungen fein abzustimmen.</string>
+    <string name="set_a_marquee">Lauftext</string>
+    <string name="set_a_marquee_expl">Lauftext für lange Titel aktivieren; bei älteren oder schwächeren Geräten ausschalten.</string>
 </resources>

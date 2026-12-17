@@ -355,4 +355,6 @@
     <string name="set_a_catchup_offset_expl">Ajustați ora de început a redării catch-up pentru această listă.</string>
     <string name="set_g_epg_offset_seconds">Reglaj fin EPG (secunde)</string>
     <string name="set_g_epg_offset_seconds_expl">Se adaugă la decalajul global în minute pentru toate ghidurile, pentru ajustarea precisă a întârzierii fluxului.</string>
+    <string name="set_a_marquee">Text derulant</string>
+    <string name="set_a_marquee_expl">Activați derularea textului pentru titlurile lungi; dezactivați pe dispozitive mai vechi sau mai puțin performante.</string>
 </resources>

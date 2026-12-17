@@ -299,6 +299,7 @@ data class AppSettings(
     /** Legacy persisted fields retained for backup compatibility; prefixes/category/app now determine language. */
     val metadataLanguage: String = "auto",
     val metadataCroatian: Boolean = true,
+    val marqueeEnabled: Boolean = true,
     val titleSize: TitleSize = TitleSize.LARGE,
     val vodTitleSize: TitleSize = TitleSize.LARGE,
     val epgTextSize: EpgTextSize = EpgTextSize.MEDIUM,
@@ -379,7 +380,7 @@ data class AppSettings(
 
     /** Appearance › Reset: every Appearance setting (all themes' looks too) back to its default. */
     fun resetAppearance() = AppSettings().let { d ->
-        copy(theme = d.theme, themeColour = d.themeColour, themeDark = d.themeDark, guideRows = d.guideRows, headerSize = d.headerSize,
+        copy(marqueeEnabled = d.marqueeEnabled, theme = d.theme, themeColour = d.themeColour, themeDark = d.themeDark, guideRows = d.guideRows, headerSize = d.headerSize,
             previewFade = d.previewFade, themeLooks = emptyMap(), multiLineGuide = d.multiLineGuide, wideGuideNames = d.wideGuideNames, showDateTime = d.showDateTime,
             showDate = d.showDate, clock24h = d.clock24h, playerClock = d.playerClock, epgTextSize = d.epgTextSize)
     }

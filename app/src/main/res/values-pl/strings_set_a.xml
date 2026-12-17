@@ -366,4 +366,6 @@
     <string name="set_a_catchup_offset_expl">Dostosuj czas rozpoczęcia odtwarzania catch-up dla tej listy.</string>
     <string name="set_g_epg_offset_seconds">Dokładna regulacja EPG (sekundy)</string>
     <string name="set_g_epg_offset_seconds_expl">Dodawana do globalnego przesunięcia w minutach we wszystkich przewodnikach, aby precyzyjnie dostosować opóźnienie strumienia.</string>
+    <string name="set_a_marquee">Przewijany tekst</string>
+    <string name="set_a_marquee_expl">Włącz przewijanie długich tytułów; wyłącz na starszych lub mniej wydajnych urządzeniach.</string>
 </resources>

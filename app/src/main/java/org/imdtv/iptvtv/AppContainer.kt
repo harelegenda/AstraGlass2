@@ -106,7 +106,11 @@ class AppContainer(context: Context) {
             org.imdtv.iptvtv.data.source.SmbSource(org.imdtv.iptvtv.recording.SmbSettings(a?.first.orEmpty(), a?.second.orEmpty(), a?.third.orEmpty(), p.username.orEmpty(), p.password.orEmpty()),
                 p.name, p.skipLibraries.split(',').filter { it.isNotEmpty() }.toSet())
         }
-        ProviderType.STREMIO -> org.imdtv.iptvtv.data.source.StremioSource(p.password.orEmpty(), p.skipLibraries.split(',').filter { it.isNotEmpty() }.toSet(), stremioAuth, http, json)
+        ProviderType.STREMIO -> org.imdtv.iptvtv.data.source.StremioSource(p.password.orEmpty(), p.skipLibraries.split(',').filter { it.isNotEmpty() }.toSet(), stremioAuth, http, json,
+            languageProvider = {
+                org.imdtv.iptvtv.ui.AppLanguage.wrap(appContext).resources.configuration.locales[0]?.language
+                    ?.takeIf { it.isNotBlank() } ?: java.util.Locale.getDefault().language
+            })
     }
 
     /** Plex's X-Plex-Client-Identifier: this install's Android id (stable, needs no storage). */

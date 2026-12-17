@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import org.imdtv.iptvtv.data.db.ProviderType
 import org.imdtv.iptvtv.data.db.CategoryEntity
 import org.imdtv.iptvtv.data.model.Episode
 import org.imdtv.iptvtv.data.model.Kind
@@ -311,11 +312,12 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             Modifier.padding(start = 50.dp, top = 62.dp).width(410.dp).onFocusChanged { if (it.hasFocus) vm.cancelPreview() },
             // Right opens the category rail (#44): nothing to the bar's right takes focus, so Right went nowhere.
             onSide = { if (it > 0) railOpen = true else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left) })
-        focused?.let { Hero(it, details[it.detailKey], Modifier.padding(start = 50.dp, top = 100.dp).width(410.dp), titleLines = 1) }
+        var contentHasFocus by remember { mutableStateOf(false) }
+        focused?.let { Hero(it, details[it.detailKey], Modifier.padding(start = 50.dp, top = 100.dp).width(410.dp), titleLines = 1, marqueeFocused = contentHasFocus) }
 
         val openRail = { vm.cancelPreview(); railOpen = true }
         val rowToTop = with(androidx.compose.ui.platform.LocalDensity.current) { remember { rowToTop(6.dp.toPx()) } }
-        Box(Modifier.padding(start = 50.dp, top = 260.dp).fillMaxSize()) {
+        Box(Modifier.padding(start = 50.dp, top = 260.dp).fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }.focusGroup()) {
             val found = matches
             if (found != null) {
                 if (found.isEmpty()) Text(stringResource(R.string.vod_no_matches), fontSize = 15.sp, color = LocalTheme.current.colors.muted)
@@ -362,7 +364,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                         val key = homeRowKey(rc, favorite)
                         val other = others.firstOrNull { it.provider.id == rc.category.providerId }
                         val title = (if (favorite) "★ " else "") +
-                            (if (favorite && other != null) "${other.provider.railTitle()} › " else "") +
+                            (if (favorite && other != null && other.provider.type != ProviderType.STREMIO) "${other.provider.railTitle()} › " else "") +
                             rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }
                         val cont = rc.category.id == VodViewModel.CONTINUE_ID
                         val items by if (cont) vm.continueWatching.collectAsState()
@@ -382,7 +384,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                     others.forEach { o ->
                         items(o.categories, key = { VodViewModel.rowId(it.first) }) { (cat, _) ->
                             val items by produceState<List<VodItem>?>(null, cat.id) { value = vm.inCategory(cat.id) }
-                            PosterRow("${o.provider.railTitle()} › ${cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }}", items, firstItem.takeIf { back == null && VodViewModel.rowId(cat) == visibleKeys.firstOrNull() },
+                            PosterRow((if (o.provider.type == ProviderType.STREMIO) "" else "${o.provider.railTitle()} › ") + cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && VodViewModel.rowId(cat) == visibleKeys.firstOrNull() },
                                 vm, onOpen, openRail, claim, poster = poster, gap = gap, sideways = sideways, coordinator = coordinator, restoreLocally = false,
                                 rowKey = VodViewModel.rowId(cat),
                                 onCategoryLongPress = { categoryActions.open(cat) },
@@ -486,15 +488,16 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
             else FocusRequester.Default
         }
     }.focusGroup()
-    Column(Modifier.padding(bottom = gap).then(rowFocus).testTag("vod-row-$rowKey")) {
+    var rowHasFocus by remember { mutableStateOf(false) }
+    Column(Modifier.padding(bottom = gap).onFocusChanged { rowHasFocus = it.hasFocus }.then(rowFocus).testTag("vod-row-$rowKey")) {
         // Fixed line height: the column's scroll-to-top offset counts on it ([ROW_TITLE]).
         if (category == null) {
-        Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.height(ROW_TITLE))
+        Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.height(ROW_TITLE).safeMarquee(enabled = rowHasFocus))
         } else Row(Modifier.fillMaxWidth().padding(end = 50.dp).height(ROW_TITLE), verticalAlignment = Alignment.CenterVertically) {
             Text(title, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 1,
                 fontWeight = FontWeight.SemiBold, overflow = TextOverflow.Ellipsis,
                 color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
-                modifier = Modifier.weight(1f).height(ROW_TITLE))
+                modifier = Modifier.weight(1f).height(ROW_TITLE).safeMarquee(enabled = rowHasFocus))
             Spacer(Modifier.width(12.dp))
             Btn(stringResource(R.string.vod_show_all) + " ›",
                 Modifier.width(124.dp).height(ROW_TITLE).then(activeTarget(coordinator, rowKey, -1, allFocus, rowActive))
@@ -603,7 +606,7 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
         }
         if (caption && item != null) Text(item.displayTitle(), fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 15.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = if (f) 1 else 2, softWrap = !f, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 3.dp, top = 6.dp)
-                .then(if (f) Modifier.safeMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
+                .then(if (f) Modifier.safeMarquee(iterations = 3, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
     } }
 }
 
@@ -706,11 +709,11 @@ private fun Meta(item: VodItem, d: VodDetail?, extra: String? = null, resolution
 }
 
 @Composable
-private fun Hero(item: VodItem, d: VodDetail?, modifier: Modifier, extra: String? = null, titleLines: Int = 2, resolution: String? = null) {
+private fun Hero(item: VodItem, d: VodDetail?, modifier: Modifier, extra: String? = null, titleLines: Int = 2, resolution: String? = null, marqueeFocused: Boolean = false) {
     val displayTitle = item.displayTitle()
     Column(modifier) {
         Text(displayTitle, fontSize = 40.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 42.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.ExtraBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = titleLines, softWrap = titleLines != 1, overflow = TextOverflow.Ellipsis,
-            modifier = if (titleLines == 1) Modifier.safeMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 28.dp) else Modifier)
+            modifier = if (titleLines == 1) Modifier.safeMarquee(iterations = 3, initialDelayMillis = 1500, velocity = 28.dp, enabled = marqueeFocused) else Modifier)
         Meta(item, d, extra, resolution)
         d?.plot?.let {
             Text(it, fontSize = 12.5.sp, lineHeight = 18.sp, color = Color(0xFFD6D6D6), maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -863,8 +866,9 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
             items(favoriteCats, key = { VodViewModel.favoriteRowId(it.category) }) { rc ->
                 val cat = rc.category
                 val favoriteKey = VodViewModel.favoriteRowId(cat)
-                val source = others.firstOrNull { it.provider.id == cat.providerId }?.provider?.railTitle()
-                val title = (if (favoriteKey == movingKey) "↕ " else "") + "★ " + (source?.let { "$it › " } ?: "") +
+                val sourceProvider = others.firstOrNull { it.provider.id == cat.providerId }?.provider
+                val source = sourceProvider?.railTitle()
+                val title = (if (favoriteKey == movingKey) "↕ " else "") + "★ " + (source?.takeIf { sourceProvider?.type != ProviderType.STREMIO }?.let { "$it › " } ?: "") +
                     cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }
                 SectionRowBox(title, rc.count.toString(), false, false,
                     { if (move != null) onMoveEnd(false) else if (source != null) onPickOther(cat) else onPick(cat) }, Color.White, Color.Black,
@@ -1213,7 +1217,7 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                                     if (r?.completed == true) Chip("✓", Modifier.align(Alignment.TopEnd))
                                 }
                                 Text(ep.title, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, bottom = 3.dp))
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, bottom = 3.dp).safeMarquee(enabled = f))
                                 ep.plot?.let { Text(it, fontSize = 9.5.sp, lineHeight = 13.sp, color = LocalTheme.current.colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                             }
                         }
@@ -1251,7 +1255,7 @@ private fun CollectionPoster(card: CollectionCard, modifier: Modifier = Modifier
                 if (card.item == null && !card.checkingAvailability) Chip(stringResource(R.string.vod_collection_unavailable), Modifier.align(Alignment.BottomCenter))
             }
             Text(card.part.title, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.text,
-                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                maxLines = if (focused) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp).safeMarquee(enabled = focused))
             card.part.year?.let { Text(it.toString(), fontSize = 10.sp, color = colors.muted) }
         }
     }

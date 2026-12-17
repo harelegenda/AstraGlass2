@@ -345,4 +345,6 @@
     <string name="set_a_catchup_offset_expl">Rregulloni orën e fillimit të rishikimit për këtë listë.</string>
     <string name="set_g_epg_offset_seconds">Rregullimi i imët i EPG-së (sekonda)</string>
     <string name="set_g_epg_offset_seconds_expl">I shtohet zhvendosjes globale në minuta në të gjithë udhëzuesit për të rregulluar me saktësi vonesën e transmetimit.</string>
+    <string name="set_a_marquee">Tekst lëvizës</string>
+    <string name="set_a_marquee_expl">Aktivizoni lëvizjen e tekstit për titujt e gjatë; çaktivizojeni në pajisje më të vjetra ose më pak të fuqishme.</string>
 </resources>

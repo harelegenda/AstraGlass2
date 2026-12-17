@@ -359,4 +359,6 @@
     <string name="set_a_catchup_offset_expl">Podesite vrijeme početka naknadnog gledanja za ovu listu.</string>
     <string name="set_g_epg_offset_seconds">Fino podešavanje EPG-a (sekunde)</string>
     <string name="set_g_epg_offset_seconds_expl">Dodaje se globalnom pomaku u minutama za sve vodiče radi finog podešavanja kašnjenja streama.</string>
+    <string name="set_a_marquee">Pomični tekst</string>
+    <string name="set_a_marquee_expl">Omogućite pomicanje teksta za duge naslove; isključite na starijim ili slabijim uređajima.</string>
 </resources>

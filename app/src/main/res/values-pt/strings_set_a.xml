@@ -344,4 +344,6 @@
     <string name="set_a_catchup_offset_expl">Ajuste a hora de início da reprodução catch-up para esta lista.</string>
     <string name="set_g_epg_offset_seconds">Ajuste fino do EPG (segundos)</string>
     <string name="set_g_epg_offset_seconds_expl">Adicionado ao desvio global em minutos em todos os guias para ajustar com precisão o atraso da transmissão.</string>
+    <string name="set_a_marquee">Texto deslizante</string>
+    <string name="set_a_marquee_expl">Ativar o texto deslizante para títulos longos; desativar em dispositivos antigos ou menos potentes.</string>
 </resources>

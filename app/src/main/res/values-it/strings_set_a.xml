@@ -344,4 +344,6 @@
     <string name="set_a_catchup_offset_expl">Regola l’orario di inizio della riproduzione catch-up per questa playlist.</string>
     <string name="set_g_epg_offset_seconds">Regolazione fine EPG (secondi)</string>
     <string name="set_g_epg_offset_seconds_expl">Si aggiunge allo scostamento globale in minuti in tutte le guide per regolare con precisione il ritardo del flusso.</string>
+    <string name="set_a_marquee">Testo scorrevole</string>
+    <string name="set_a_marquee_expl">Attiva lo scorrimento dei titoli lunghi; disattiva sui dispositivi più vecchi o meno potenti.</string>
 </resources>

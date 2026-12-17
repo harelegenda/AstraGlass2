@@ -46,6 +46,7 @@ fun AppearanceAppRows(vm: SettingsViewModel, first: FocusRequester, openers: Map
         { if (it.isEmpty()) stringResource(R.string.set_b_system_default) else org.imdtv.iptvtv.ui.AppLanguage.nativeName(it) }, default = "") { tag ->
         org.imdtv.iptvtv.ui.AppLanguage.set(activity, tag)
     }
+    SwitchRow(stringResource(R.string.set_a_marquee), stringResource(R.string.set_a_marquee_expl), s.marqueeEnabled) { on -> vm.update { it.copy(marqueeEnabled = on) } }
     val dt = ChannelPage.DATE_TIME
     SettingRow(stringResource(dt.titleRes), stringResource(dt.explanationRes), "›", Modifier.focusRequester(openers.getValue(dt))) { onOpen(dt) }
     var confirmReset by remember { mutableStateOf(false) }
