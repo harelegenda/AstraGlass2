@@ -25,7 +25,7 @@
     <string name="guide_f4_how">Unter Einstellungen → Wiedergabe Puffergröße und Speicher wählen; Aus deaktiviert den Puffer. Im Player OK → Timeshift wählen oder die Zurückspul- und Wiedergabe-/Pausentasten verwenden.</string>
     <string name="guide_f5_title">Catch-up &amp; nahtloses Rückspulen</string>
     <string name="guide_f5_what">Vergangene Sendungen starten oder über den Live-Puffer hinaus ins Anbieterarchiv zurückspulen, sofern unterstützt.</string>
-    <string name="guide_f5_how">Vergangene Sendung im Guide wählen oder im Live-TV zurückspulen. Mit Zurück zu Live das Archiv verlassen. Den eigenen Catch-up-Zeitversatz unter Einstellungen → Playlists → deine Playlist einstellen. Catch-up unter Einstellungen → Wiedergabe ein- oder ausschalten.</string>
+    <string name="guide_f5_how">Vergangene Sendung im Guide wählen oder im Live-TV zurückspulen. Mit Zurück zu Live das Archiv verlassen. Den eigenen Catch-up-Zeitversatz unter Einstellungen → Playlists → deine Playlist einstellen. Catch-up unter Einstellungen → Wiedergabe ein- oder ausschalten. Mit dem Button Zurück zu Live im Catch-up-Player direkt zum Live-TV zurückkehren.</string>
     <string name="guide_f6_title">Catch-up aufnehmen &amp; Download fortsetzen</string>
     <string name="guide_f6_what">Vergangene Sendungen herunterladen und unterbrochene Downloads fortsetzen, sofern der Anbieter dies unterstützt.</string>
     <string name="guide_f6_how">Vergangene Sendung im Guide öffnen und die Aufnahme-/Download-Aktion wählen. Unter Aufnahmen einen unterbrochenen Download auswählen und Download fortsetzen wählen; dort bei Bedarf auch abbrechen.</string>
@@ -49,7 +49,7 @@
     <string name="guide_f12_how">Unter Filme oder Serien OK auf einer beliebigen Kategorie lange drücken → Zu Favoriten hinzufügen. Über das Kategorie-Menü verschieben oder aus Favoriten entfernen.</string>
     <string name="guide_f13_title">Medienserver &amp; Stremio-Add-ons</string>
     <string name="guide_f13_what">Plex, Jellyfin, Emby, ein Stremio-Konto oder eine Add-on-URL sowie SMB-Ordner durchsuchen.</string>
-    <string name="guide_f13_how">Unter Einstellungen → Medienserver den Dienst wählen und Konto verbinden oder Adresse eingeben. Dort Stremio-Add-on-URLs oder SMB-Ordner hinzufügen; zum Trennen die Quelle dort entfernen.</string>
+    <string name="guide_f13_how">Unter Einstellungen → Medienserver den Dienst wählen und Konto verbinden oder Adresse eingeben. Dort Stremio-Add-on-URLs oder SMB-Ordner hinzufügen; zum Trennen die Quelle dort entfernen. Bei Stremio-Serien eine Wiedergabequelle auswählen und Quellen direkt im Player wechseln. Quellen werden automatisch nach Sprache sortiert: zuerst die App-Sprache, dann Englisch, danach weitere Sprachen.</string>
     <string name="guide_f14_title">Bequeme QR-Code-Eingabe vom Smartphone</string>
     <string name="guide_f14_what">Playlist-, EPG-, Jellyfin-, Emby- und Stremio-URLs direkt vom Handy senden, ohne am TV zu tippen.</string>
     <string name="guide_f14_how">Im jeweiligen Einrichtungsformular Handy-/QR-Eingabe wählen. Code mit einem Handy im gleichen Netzwerk scannen, Formular ausfüllen und senden. Zurück schließt die QR-Seite.</string>
@@ -58,5 +58,5 @@
     <string name="guide_f15_how">Apps &amp; Webradio → Webradio öffnen und mit OK abspielen. OK lange drücken, um Favoriten hinzuzufügen oder zu entfernen. Länder unter Einstellungen → Sender &amp; Kategorien → Radio ein- oder ausblenden.</string>
     <string name="guide_f16_title">Kindersicherung, Backup &amp; Themes</string>
     <string name="guide_f16_what">Inhalte per PIN schützen, Einstellungen ohne Zugangsdaten sichern oder synchronisieren und AstraFlow-Themes anpassen.</string>
-    <string name="guide_f16_how">PIN-Sperren unter Einstellungen → App-Verhalten → Kindersicherung setzen. Einstellungen → Backup &amp; Sync für Export, Wiederherstellung oder Synchronisierung nutzen; danach Zugangsdaten erneut eingeben. Theme unter Einstellungen → Darstellung wählen.</string>
+    <string name="guide_f16_how">PIN-Sperren unter Einstellungen → App-Verhalten → Kindersicherung setzen. Einstellungen → Backup &amp; Sync für Export, Wiederherstellung oder Synchronisierung nutzen; danach Zugangsdaten erneut eingeben. Theme unter Einstellungen → Darstellung wählen. Lauftext für lange Titel unter Einstellungen → Darstellung → Lauftext ein- oder ausschalten.</string>
 </resources>

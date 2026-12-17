@@ -2,20 +2,32 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v1.0.1</h1>
+<h1 align="center">AstraFlow v1.0.2</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [Full v1.0.1 feature set](#full-v101-feature-set) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.0.2](#new-in-v102-since-v101) · [Full v1.0.1 feature set](#full-v101-feature-set) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
 Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Compile and target SDK 35 do not change this minimum.
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
+
+## New in v1.0.2 (since v1.0.1)
+
+Current release: **v1.0.2**, Android **versionCode 29**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+
+- **Stremio source selection:** Choose a playback source for series and switch sources directly in the player.
+- **Automatic Stremio language sorting:** Sources matching the app language appear first, followed by English and then other languages.
+- **Catch-up return to live:** A dedicated **Back to Live** button in the catch-up player returns directly to live TV.
+- **Optional scrolling text:** Enable or disable long-title scrolling under **Settings → Appearance → Scrolling text**.
+- **Live TV transitions:** Seamless switching between fullscreen playback and the Live TV guide.
+- **Recording & playback stability:** Improved series recording and decoder stability.
+- **Feature guide:** Matching instructions for the new controls in all 14 UI languages.
 
 ## New in v1.0.1 (since v0.9.10)
 
@@ -130,7 +142,9 @@ Local and USB recordings use the app's storage and are removed on uninstall; rec
 - Continue watching sync with supported Plex, Jellyfin and Stremio integrations.
 - Background playlist/library refresh and incremental updates where the source supports them.
 
-Stremio plays direct HTTP/HTTPS streams only; there is no torrent engine or stream picker. The first direct link in add-on order is used. Each catalog is capped at 500 titles, and Continue watching covers titles in the selected catalogs.
+**Historical v1.0.1 behaviour:** Stremio plays direct HTTP/HTTPS streams only; there is no torrent engine or stream picker. The first direct link in add-on order is used. Each catalog is capped at 500 titles, and Continue watching covers titles in the selected catalogs.
+
+**v1.0.2 update:** Stremio still supports direct HTTP/HTTPS streams only, with no torrent engine. Series now offer source selection, and sources can be switched directly in the player. Sources are automatically prioritized by app language, then English, then other languages. The catalog and Continue watching limits above still apply.
 
 Media-server configurations can optionally be included in backups; credentials and tokens are never included. Initial imports of large libraries can take time.
 

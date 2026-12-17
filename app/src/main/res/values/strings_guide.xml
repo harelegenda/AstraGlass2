@@ -25,7 +25,7 @@
     <string name="guide_f4_how">Choose the buffer size and storage in Settings → Playback; Off disables the buffer. In the player, press OK → Timeshift or use the remote rewind and play/pause buttons.</string>
     <string name="guide_f5_title">Catch-up &amp; seamless rewind</string>
     <string name="guide_f5_what">Play past programmes or rewind beyond the live buffer into the provider archive, when supported.</string>
-    <string name="guide_f5_how">Select a past programme in the guide or rewind during live TV. Return to live to leave the archive. Adjust the separate catch-up time offset under Settings → Playlists → your playlist. Turn catch-up on or off in Settings → Playback.</string>
+    <string name="guide_f5_how">Select a past programme in the guide or rewind during live TV. Return to live to leave the archive. Adjust the separate catch-up time offset under Settings → Playlists → your playlist. Turn catch-up on or off in Settings → Playback. Use the Back to Live button in the catch-up player to return directly to live TV.</string>
     <string name="guide_f6_title">Catch-up downloads &amp; resume</string>
     <string name="guide_f6_what">Download past programmes and resume interrupted downloads when the provider supports it.</string>
     <string name="guide_f6_how">Open a past programme in the guide and choose the recording/download action. In Recordings, select an interrupted download and choose Resume download; cancel it there if no longer needed.</string>
@@ -49,7 +49,7 @@
     <string name="guide_f12_how">In Movies or Series, hold OK on any category → Add to favourites. Use the category menu to move it or remove it from favourites.</string>
     <string name="guide_f13_title">Media servers &amp; Stremio add-ons</string>
     <string name="guide_f13_what">Browse Plex, Jellyfin, Emby, a Stremio account or add-on URL, and SMB folders.</string>
-    <string name="guide_f13_how">Open Settings → Media servers, choose a service and connect your account or enter its address. Add Stremio add-on URLs or SMB folders there; remove a source there to disconnect it.</string>
+    <string name="guide_f13_how">Open Settings → Media servers, choose a service and connect your account or enter its address. Add Stremio add-on URLs or SMB folders there; remove a source there to disconnect it. For Stremio series, choose a playback source and switch sources directly in the player. Sources are automatically sorted by language: app language first, then English, then other languages.</string>
     <string name="guide_f14_title">Phone input with QR codes</string>
     <string name="guide_f14_what">Send playlist, EPG, Jellyfin, Emby and Stremio URLs directly from your phone without typing on the TV.</string>
     <string name="guide_f14_how">In the relevant setup form, choose phone/QR input. Scan the code with a phone on the same network, fill in the page and send it. Back closes the QR page.</string>
@@ -58,5 +58,5 @@
     <string name="guide_f15_how">Open Apps &amp; Webradio → Webradio and press OK to play. Hold OK to add or remove a favourite. Show or hide countries in Settings → Channels &amp; categories → Radio.</string>
     <string name="guide_f16_title">Parental controls, backup &amp; themes</string>
     <string name="guide_f16_what">Protect content with a PIN, back up or sync settings without credentials, and customize AstraFlow themes.</string>
-    <string name="guide_f16_how">Set PIN locks in Settings → App behaviour → Parental controls. Use Settings → Backup &amp; sync for export, restore or sync; re-enter credentials after restoring. Choose a theme in Settings → Appearance.</string>
+    <string name="guide_f16_how">Set PIN locks in Settings → App behaviour → Parental controls. Use Settings → Backup &amp; sync for export, restore or sync; re-enter credentials after restoring. Choose a theme in Settings → Appearance. Turn scrolling text for long titles on or off in Settings → Appearance → Scrolling text.</string>
 </resources>

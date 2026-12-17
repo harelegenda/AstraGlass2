@@ -25,7 +25,7 @@
     <string name="guide_f4_how">Ayarlar → Oynatma bölümünde arabellek boyutu ve depolamayı seçin; Kapalı arabelleği devre dışı bırakır. Oynatıcıda OK → Zaman kaydırma seçin veya geri sarma ve oynatma/duraklatma tuşlarını kullanın.</string>
     <string name="guide_f5_title">TV arşivi ve kesintisiz geri sarma</string>
     <string name="guide_f5_what">Destekleniyorsa geçmiş programları açın veya canlı arabelleğin ötesine, sağlayıcının arşivine geri sarın.</string>
-    <string name="guide_f5_how">Rehberden geçmiş bir program seçin ya da canlı TV’de geri sarın. Arşivden çıkmak için canlı yayına dönün. Arşive özel zaman kaydırmayı Ayarlar → Oynatma listeleri → listeniz bölümünde ayarlayın. TV arşivini Ayarlar → Oynatma bölümünde açın veya kapatın.</string>
+    <string name="guide_f5_how">Rehberden geçmiş bir program seçin ya da canlı TV’de geri sarın. Arşivden çıkmak için canlı yayına dönün. Arşive özel zaman kaydırmayı Ayarlar → Oynatma listeleri → listeniz bölümünde ayarlayın. TV arşivini Ayarlar → Oynatma bölümünde açın veya kapatın. Doğrudan canlı TV’ye dönmek için arşiv oynatıcısındaki canlı yayına dön düğmesini kullanın.</string>
     <string name="guide_f6_title">Arşivden indirme ve devam etme</string>
     <string name="guide_f6_what">Sağlayıcı destekliyorsa geçmiş programları indirin ve kesilen indirmelere devam edin.</string>
     <string name="guide_f6_how">Rehberde geçmiş bir programı açıp kayıt/indirme işlemini seçin. Kayıtlar bölümünde kesilmiş indirmeyi ve İndirmeye devam et seçeneğini seçin; gerekirse oradan iptal edin.</string>
@@ -49,7 +49,7 @@
     <string name="guide_f12_how">Filmler veya Diziler bölümünde herhangi bir kategoride OK’ye basılı tutun → Favorilere ekle. Kategori menüsüyle taşıyın veya favorilerden kaldırın.</string>
     <string name="guide_f13_title">Medya sunucuları ve Stremio eklentileri</string>
     <string name="guide_f13_what">Plex, Jellyfin, Emby, Stremio hesabı veya eklenti URL’si ve SMB klasörlerine göz atın.</string>
-    <string name="guide_f13_how">Ayarlar → Medya sunucuları bölümünde hizmeti seçip hesabınızı bağlayın veya adres girin. Stremio eklenti URL’lerini ya da SMB klasörlerini burada ekleyin; bağlantıyı kesmek için kaynağı kaldırın.</string>
+    <string name="guide_f13_how">Ayarlar → Medya sunucuları bölümünde hizmeti seçip hesabınızı bağlayın veya adres girin. Stremio eklenti URL’lerini ya da SMB klasörlerini burada ekleyin; bağlantıyı kesmek için kaynağı kaldırın. Stremio dizileri için oynatma kaynağını seçin ve kaynakları doğrudan oynatıcıda değiştirin. Kaynaklar dile göre otomatik sıralanır: önce uygulama dili, ardından İngilizce ve sonra diğer diller.</string>
     <string name="guide_f14_title">QR koduyla telefondan giriş</string>
     <string name="guide_f14_what">Liste, EPG, Jellyfin, Emby ve Stremio URL’lerini TV’de yazmadan doğrudan telefondan gönderin.</string>
     <string name="guide_f14_how">İlgili kurulum formunda telefon/QR girişini seçin. Aynı ağdaki telefonla kodu tarayın, sayfayı doldurup gönderin. Geri, QR sayfasını kapatır.</string>
@@ -58,5 +58,5 @@
     <string name="guide_f15_how">Uygulamalar ve radyo → İnternet radyosu bölümünü açıp dinlemek için OK’ye basın. Favori eklemek veya kaldırmak için OK’ye basılı tutun. Ayarlar → Kanallar ve kategoriler → Radyo bölümünde ülkeleri gösterin veya gizleyin.</string>
     <string name="guide_f16_title">Ebeveyn kontrolü, yedekleme ve temalar</string>
     <string name="guide_f16_what">İçeriği PIN ile koruyun, ayarları giriş bilgileri olmadan yedekleyin veya eşitleyin ve AstraFlow temalarını özelleştirin.</string>
-    <string name="guide_f16_how">Ayarlar → Uygulama davranışı → Ebeveyn kontrolü bölümünde PIN kilitlerini ayarlayın. Dışa aktarma, geri yükleme veya eşitleme için Ayarlar → Yedekleme ve eşitleme bölümünü kullanın; ardından giriş bilgilerini yeniden girin. Ayarlar → Görünüm bölümünde tema seçin.</string>
+    <string name="guide_f16_how">Ayarlar → Uygulama davranışı → Ebeveyn kontrolü bölümünde PIN kilitlerini ayarlayın. Dışa aktarma, geri yükleme veya eşitleme için Ayarlar → Yedekleme ve eşitleme bölümünü kullanın; ardından giriş bilgilerini yeniden girin. Ayarlar → Görünüm bölümünde tema seçin. Uzun başlıklar için kayan yazıyı Ayarlar → Görünüm → Kayan yazı bölümünde açın veya kapatın.</string>
 </resources>

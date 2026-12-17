@@ -25,7 +25,7 @@
     <string name="guide_f4_how">U Postavke → Reprodukcija izaberite veličinu i lokaciju međuspremnika; Isključeno ga onemogućuje. U plejeru izaberite OK → Vremensko pomjeranje ili koristite tipke za premotavanje i reprodukciju/pauzu.</string>
     <string name="guide_f5_title">TV arhiva i neprimjetno premotavanje</string>
     <string name="guide_f5_what">Pokrenite prošle emisije ili premotajte iza međuspremnika u arhivu operatera, ako je podržana.</string>
-    <string name="guide_f5_how">Izaberite prošlu emisiju u vodiču ili premotajte TV uživo. Vratite se uživo za izlazak iz arhive. Zaseban pomak arhive podesite u Postavke → Liste reprodukcije → vaša lista. TV arhivu uključite ili isključite u Postavke → Reprodukcija.</string>
+    <string name="guide_f5_how">Izaberite prošlu emisiju u vodiču ili premotajte TV uživo. Vratite se uživo za izlazak iz arhive. Zaseban pomak arhive podesite u Postavke → Liste reprodukcije → vaša lista. TV arhivu uključite ili isključite u Postavke → Reprodukcija. Za direktan povratak na TV uživo koristite dugme Nazad uživo u playeru TV arhive.</string>
     <string name="guide_f6_title">Preuzimanje iz arhive i nastavak</string>
     <string name="guide_f6_what">Preuzmite prošle emisije i nastavite prekinuta preuzimanja ako operater to podržava.</string>
     <string name="guide_f6_how">Otvorite prošlu emisiju u vodiču i izaberite snimanje/preuzimanje. U Snimci izaberite prekinuto preuzimanje i Nastavi preuzimanje; tamo ga možete i otkazati.</string>
@@ -49,7 +49,7 @@
     <string name="guide_f12_how">U Filmovi ili Serije držite OK na bilo kojoj kategoriji → Dodaj u omiljene. Kroz meni kategorije premjestite je ili uklonite iz omiljenih.</string>
     <string name="guide_f13_title">Medijski serveri i Stremio dodaci</string>
     <string name="guide_f13_what">Pregledajte Plex, Jellyfin, Emby, Stremio račun ili URL dodatka i SMB mape.</string>
-    <string name="guide_f13_how">U Postavke → Medijski serveri izaberite uslugu i povežite račun ili unesite adresu. Tu dodajte URL-ove Stremio dodataka ili SMB mape; uklonite izvor za prekid veze.</string>
+    <string name="guide_f13_how">U Postavke → Medijski serveri izaberite uslugu i povežite račun ili unesite adresu. Tu dodajte URL-ove Stremio dodataka ili SMB mape; uklonite izvor za prekid veze. Za Stremio serije izaberite izvor reprodukcije i mijenjajte izvore direktno u playeru. Izvori se automatski sortiraju po jeziku: prvo jezik aplikacije, zatim engleski, pa ostali jezici.</string>
     <string name="guide_f14_title">Unos telefonom putem QR koda</string>
     <string name="guide_f14_what">Šaljite URL-ove lista, EPG-a, Jellyfina, Embyja i Stremija direktno s telefona bez tipkanja na TV-u.</string>
     <string name="guide_f14_how">U odgovarajućem obrascu izaberite unos telefonom/QR kodom. Skenirajte kod telefonom na istoj mreži, popunite stranicu i pošaljite. Nazad zatvara QR stranicu.</string>
@@ -58,5 +58,5 @@
     <string name="guide_f15_how">Otvorite Aplikacije i radio → Internetski radio i pritisnite OK za slušanje. Držite OK za dodavanje ili uklanjanje omiljenih. Države prikažite ili sakrijte u Postavke → Kanali i kategorije → Radio.</string>
     <string name="guide_f16_title">Roditeljska zaštita, sigurnosna kopija i teme</string>
     <string name="guide_f16_what">Zaštitite sadržaj PIN-om, kopirajte ili sinhronizujte postavke bez pristupnih podataka i prilagodite AstraFlow teme.</string>
-    <string name="guide_f16_how">PIN zaštitu podesite u Postavke → Ponašanje aplikacije → Roditeljska zaštita. Za izvoz, vraćanje ili sinhronizaciju koristite Postavke → Sigurnosna kopija i sinhronizacija; potom ponovo unesite pristupne podatke. Temu izaberite u Postavke → Izgled.</string>
+    <string name="guide_f16_how">PIN zaštitu podesite u Postavke → Ponašanje aplikacije → Roditeljska zaštita. Za izvoz, vraćanje ili sinhronizaciju koristite Postavke → Sigurnosna kopija i sinhronizacija; potom ponovo unesite pristupne podatke. Temu izaberite u Postavke → Izgled. Pomični tekst za duge naslove uključite ili isključite u Postavke → Izgled → Pomični tekst.</string>
 </resources>

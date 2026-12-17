@@ -25,7 +25,7 @@
     <string name="guide_f4_how">Elija tamaño y almacenamiento del búfer en Ajustes → Reproducción; Desactivado lo deshabilita. En el reproductor, pulse OK → Reproducción diferida o use las teclas de retroceso y reproducción/pausa.</string>
     <string name="guide_f5_title">TV a la carta y retroceso continuo</string>
     <string name="guide_f5_what">Reproduzca programas anteriores o retroceda más allá del búfer hasta el archivo del proveedor, si está disponible.</string>
-    <string name="guide_f5_how">Seleccione un programa pasado en la guía o retroceda en la TV en directo. Vuelva al directo para salir del archivo. Ajuste el desfase independiente del archivo en Ajustes → Listas de reproducción → su lista. Active o desactive el acceso al archivo en Ajustes → Reproducción.</string>
+    <string name="guide_f5_how">Seleccione un programa pasado en la guía o retroceda en la TV en directo. Vuelva al directo para salir del archivo. Ajuste el desfase independiente del archivo en Ajustes → Listas de reproducción → su lista. Active o desactive el acceso al archivo en Ajustes → Reproducción. Use el botón de volver al directo en el reproductor del archivo para regresar directamente a la TV en directo.</string>
     <string name="guide_f6_title">Descargas del archivo y reanudación</string>
     <string name="guide_f6_what">Descargue programas anteriores y reanude descargas interrumpidas si el proveedor lo permite.</string>
     <string name="guide_f6_how">Abra un programa pasado en la guía y elija grabar/descargar. En Grabaciones, seleccione una descarga interrumpida y Reanudar descarga; también puede cancelarla allí.</string>
@@ -49,7 +49,7 @@
     <string name="guide_f12_how">En Películas o Series, mantenga OK sobre cualquier categoría → Añadir a favoritos. Use el menú de la categoría para moverla o quitarla de favoritos.</string>
     <string name="guide_f13_title">Servidores multimedia y complementos Stremio</string>
     <string name="guide_f13_what">Explore Plex, Jellyfin, Emby, una cuenta Stremio o una URL de complemento y carpetas SMB.</string>
-    <string name="guide_f13_how">Abra Ajustes → Servidores multimedia, elija el servicio y conecte su cuenta o indique su dirección. Añada allí URL de complementos Stremio o carpetas SMB; elimine la fuente para desconectarla.</string>
+    <string name="guide_f13_how">Abra Ajustes → Servidores multimedia, elija el servicio y conecte su cuenta o indique su dirección. Añada allí URL de complementos Stremio o carpetas SMB; elimine la fuente para desconectarla. En las series de Stremio, elija una fuente de reproducción y cambie de fuente directamente en el reproductor. Las fuentes se ordenan automáticamente por idioma: primero el idioma de la aplicación, después inglés y luego los demás idiomas.</string>
     <string name="guide_f14_title">Introducción desde el móvil con QR</string>
     <string name="guide_f14_what">Envíe URL de listas, EPG, Jellyfin, Emby y Stremio directamente desde el móvil sin escribir en la TV.</string>
     <string name="guide_f14_how">En el formulario correspondiente, elija entrada por móvil/QR. Escanee el código con un móvil en la misma red, rellene la página y envíela. Atrás cierra la página QR.</string>
@@ -58,5 +58,5 @@
     <string name="guide_f15_how">Abra Aplicaciones y radio → Radio por Internet y pulse OK para escuchar. Mantenga OK para añadir o quitar una favorita. Muestre u oculte países en Ajustes → Canales y categorías → Radio.</string>
     <string name="guide_f16_title">Control parental, copias de seguridad y temas</string>
     <string name="guide_f16_what">Proteja contenido con PIN, guarde o sincronice ajustes sin credenciales y personalice los temas AstraFlow.</string>
-    <string name="guide_f16_how">Configure bloqueos PIN en Ajustes → Comportamiento de la aplicación → Control parental. Use Ajustes → Copia de seguridad y sincronización para exportar, restaurar o sincronizar; vuelva a introducir credenciales después. Elija un tema en Ajustes → Apariencia.</string>
+    <string name="guide_f16_how">Configure bloqueos PIN en Ajustes → Comportamiento de la aplicación → Control parental. Use Ajustes → Copia de seguridad y sincronización para exportar, restaurar o sincronizar; vuelva a introducir credenciales después. Elija un tema en Ajustes → Apariencia. Active o desactive el texto deslizante para títulos largos en Ajustes → Apariencia → Texto deslizante.</string>
 </resources>

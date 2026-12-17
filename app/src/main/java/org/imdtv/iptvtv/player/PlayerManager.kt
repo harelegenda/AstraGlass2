@@ -9,7 +9,10 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecRenderer.DecoderInitializationException
+import androidx.media3.exoplayer.video.MediaCodecVideoDecoderException
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -258,6 +261,7 @@ class PlayerManager(private val context: Context) {
     var audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE
         private set
     private var wantedDecoder = audioDecoder
+    private var videoSoftwareFallback = false
     /** #53 Buffer before playing (s, 0 = default): like the decoder, a change rebuilds the player at the next stream. */
     private var bufferSeconds = 0
     private var wantedBufferSeconds = 0
@@ -318,6 +322,13 @@ class PlayerManager(private val context: Context) {
                         override fun getCurrentPositionUs(sourceEnded: Boolean) = delayedPositionUs(super.getCurrentPositionUs(sourceEnded), delay)
                     }
                 }
+        }.apply {
+            if (videoSoftwareFallback) setMediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                val decoders = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+                if (MimeTypes.isVideo(mimeType)) decoders.sortedByDescending { info ->
+                    info.softwareOnly || info.name.startsWith("OMX.google.") || info.name.startsWith("c2.android.")
+                } else decoders
+            }
         }.setEnableDecoderFallback(true).setExtensionRendererMode(
             if (d == AudioDecoder.SOFTWARE) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
             else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
@@ -948,8 +959,18 @@ class PlayerManager(private val context: Context) {
             player.currentMediaItem?.localConfiguration?.mimeType == null && unrecognized &&
             android.net.Uri.parse(request.url).scheme in listOf("http", "https")
         val software = !softwareRetryAttempted && audioDecoder != AudioDecoder.SOFTWARE &&
-            error.errorCode in listOf(PlaybackException.ERROR_CODE_DECODING_FAILED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)
-        if (!hls && !software) return false
+            error.errorCode in listOf(PlaybackException.ERROR_CODE_DECODING_FAILED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED)
+        val videoFailure = error.errorCode in listOf(PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED) &&
+            generateSequence<Throwable>(error) { it.cause }.take(16).any { cause ->
+                cause is ExoPlaybackException && (MimeTypes.isVideo(cause.rendererFormat?.sampleMimeType) ||
+                    cause.rendererName?.contains("Video", ignoreCase = true) == true) ||
+                    cause is MediaCodecVideoDecoderException ||
+                    cause is DecoderInitializationException && MimeTypes.isVideo(cause.mimeType)
+            }
+        val videoSoftware = !videoSoftwareFallback && videoFailure
+        if (!hls && !software && !videoSoftware) return false
         handler.removeCallbacks(retry)
         startAt = maxOf(startAt, player.currentPosition.coerceAtLeast(0))
         val playWhenReady = player.playWhenReady
@@ -959,6 +980,10 @@ class PlayerManager(private val context: Context) {
             formatHints[request] = FormatHint(true, android.os.SystemClock.elapsedRealtime())
         } else {
             softwareRetryAttempted = true
+            if (videoSoftware) {
+                videoSoftwareFallback = true
+                Log.i(TAG, "Video software decoder fallback enabled for this stream")
+            }
             val preference = wantedDecoder
             wantedDecoder = AudioDecoder.SOFTWARE
             try { applyDecoder(forceRebuild = true) } finally { wantedDecoder = preference }
@@ -1125,7 +1150,9 @@ class PlayerManager(private val context: Context) {
         startAt = startMs
         handler.removeCallbacks(retry)
         retries = 0
-        applyDecoder() // a new stream: a pending decoder change takes effect now, before playWhenReady is set on it
+        val resetVideoDecoder = videoSoftwareFallback
+        videoSoftwareFallback = false
+        applyDecoder(forceRebuild = resetVideoDecoder) // a new stream also restores the default video decoder order
         player.setSeekParameters(if (purpose == PlaybackPurpose.VOD_PREVIEW) SeekParameters.CLOSEST_SYNC else SeekParameters.DEFAULT)
         player.volume = if (purpose == PlaybackPurpose.VOD_PREVIEW && previewMuted) 0f else desiredVolume
         player.playWhenReady = true
@@ -1592,7 +1619,9 @@ class PlayerManager(private val context: Context) {
         resolving?.cancel()
         cancelPhpRedirect()
         retries = 0
-        applyDecoder()
+        val resetVideoDecoder = videoSoftwareFallback
+        videoSoftwareFallback = false
+        applyDecoder(forceRebuild = resetVideoDecoder)
         player.volume = 1f
         player.playWhenReady = true
         this.vod = true
