@@ -42,6 +42,7 @@ class SearchRepository(private val db: AppDatabase) {
         val sources: Map<Long, org.imdtv.iptvtv.data.db.EpgSourceEntity>,
         val offsets: Map<String, Long>,
         val globalOffsetMinutes: Int,
+        val globalOffsetSeconds: Int,
         val slack: Long,
     )
 
@@ -49,7 +50,7 @@ class SearchRepository(private val db: AppDatabase) {
                                     val sports: Boolean, val inDesc: Boolean = true, val cap: Int = 300)
 
     /** Refresh-local metadata; never retains programme candidates between refreshes. */
-    internal suspend fun sportsContext(providerId: Long, strip: List<String>, globalOffsetMinutes: Int): SportsContext {
+    internal suspend fun sportsContext(providerId: Long, strip: List<String>, globalOffsetMinutes: Int, globalOffsetSeconds: Int = 0): SportsContext {
         val entries = index(providerId, Kind.LIVE, strip)
         val channels = entries.map { it.id }.chunked(SQL_CHUNK)
             .flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
@@ -63,18 +64,19 @@ class SearchRepository(private val db: AppDatabase) {
             sources.values.maxOfOrNull { kotlin.math.abs(it.offsetMinutes) } ?: 0)
         val offsets = links.mapValues { (_, link) ->
             sources[link.sourceId]?.let { source ->
-                (effectiveOffsetMinutes(channels.getValue(link.channelId), source) + globalOffsetMinutes) * 60_000L
+                (effectiveOffsetMinutes(channels.getValue(link.channelId), source).toLong() + globalOffsetMinutes) * 60_000L + globalOffsetSeconds * 1_000L
             } ?: 0L
         }
         return SportsContext(channels, entries.mapNotNull { e -> channels[e.id]?.let { Hit(it, e.folded, e.number) } },
             entries.associate { it.id to foldForSports(it.folded) },
-            links, channelLinks, sources, offsets, globalOffsetMinutes, (maxOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L)
+            links, channelLinks, sources, offsets, globalOffsetMinutes, globalOffsetSeconds,
+            (maxOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L + kotlin.math.abs(globalOffsetSeconds * 1_000L))
     }
 
     internal suspend fun sportsProgramme(context: SportsContext, channel: ChannelEntity, now: Long): org.imdtv.iptvtv.data.repo.GuideProgramme? {
         val link = context.channelLinks[channel.id] ?: return null
         val source = context.sources[link.sourceId] ?: return null
-        val offset = (effectiveOffsetMinutes(channel, source) + context.globalOffsetMinutes) * 60_000L
+        val offset = (effectiveOffsetMinutes(channel, source).toLong() + context.globalOffsetMinutes) * 60_000L + context.globalOffsetSeconds * 1_000L
         return db.programmeDao().window(listOf(ProgrammeEntity.key(link.sourceId, link.xmltvId)), now - offset, now + 1 - offset)
             .firstOrNull()?.let { org.imdtv.iptvtv.data.repo.GuideProgramme(it.title, it.desc ?: it.subTitle,
                 it.episodeNum, it.start + offset, it.stop + offset, it.ageRating, it.subTitle, it.episodeSystem) }
@@ -193,11 +195,11 @@ class SearchRepository(private val db: AppDatabase) {
     suspend fun guide(providerId: Long, strip: List<String>, query: String, now: Long, cap: Int = 300,
                       /** SportsHub: descriptions count too, and only programmes starting by [startsBy] (and at most a day before). */
                       inDesc: Boolean = false, startsBy: Long = Long.MAX_VALUE / 2, sports: Boolean = false,
-                      globalOffsetMinutes: Int = 0): List<GuideHit> = withContext(Dispatchers.Default) {
+                      globalOffsetMinutes: Int = 0, globalOffsetSeconds: Int = 0): List<GuideHit> = withContext(Dispatchers.Default) {
         val words = queryWords(if (sports) foldForSports(query) else query)
         if (words.isEmpty()) return@withContext emptyList()
         if (sports) {
-            val context = sportsContext(providerId, strip, globalOffsetMinutes)
+            val context = sportsContext(providerId, strip, globalOffsetMinutes, globalOffsetSeconds)
             val request = SportsQuery(query, now, startsBy, sports = true, inDesc = inDesc, cap = cap)
             return@withContext sportsGuide(context, listOf(request))[request].orEmpty()
         }
@@ -212,22 +214,22 @@ class SearchRepository(private val db: AppDatabase) {
         val sources = db.epgDao().sources(providerId).associateBy { it.id }
         // Rows are on the guide's clock until shifted below: widen by the largest offset, so none ending "now" is missed.
         val maxExistingOffset = maxOf(db.channelDao().maxEpgOffset(providerId), sources.values.maxOfOrNull { kotlin.math.abs(it.offsetMinutes) } ?: 0)
-        val slack = (maxExistingOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L
+        val slack = (maxExistingOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L + kotlin.math.abs(globalOffsetSeconds * 1_000L)
         val rows = byKey.keys.chunked(SQL_CHUNK).flatMap { if (inDesc) db.programmeDao().searchWithDesc(it, now - slack, pattern, cap, startsBy - 86_400_000L - slack, startsBy + slack) else db.programmeDao().search(it, now - slack, pattern, cap) }
             .filter { matchesAll(foldForSearch(if (inDesc) it.title + " " + it.desc.orEmpty() else it.title), words) }
         val channels = rows.mapNotNull { byKey[it.epgChannelKey]?.channelId }.distinct().chunked(SQL_CHUNK).flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
         rows.mapNotNull { r ->
             val ch = channels[byKey[r.epgChannelKey]?.channelId] ?: return@mapNotNull null
-            val off = sources[r.sourceId]?.let { (effectiveOffsetMinutes(ch, it) + globalOffsetMinutes) * 60_000L } ?: 0L
+            val off = sources[r.sourceId]?.let { (effectiveOffsetMinutes(ch, it).toLong() + globalOffsetMinutes) * 60_000L + globalOffsetSeconds * 1_000L } ?: 0L
             GuideHit(ch, org.imdtv.iptvtv.data.repo.GuideProgramme(r.title, r.desc ?: r.subTitle, r.episodeNum, r.start + off, r.stop + off, r.ageRating, r.subTitle, r.episodeSystem))
         }.filter { it.p.stop > now }.sortedBy { it.p.start }.take(cap)
     }
 
     /** Each playlist uses its own clean-up rules; one cap applies after globally sorting the hits. */
     suspend fun guide(playlists: List<Pair<Long, List<String>>>, query: String, now: Long,
-                      cap: Int = 100, globalOffsetMinutes: Int = 0): List<GuideHit> =
+                      cap: Int = 100, globalOffsetMinutes: Int = 0, globalOffsetSeconds: Int = 0): List<GuideHit> =
         playlists.flatMap { (id, strip) ->
-            guide(id, strip, query, now, cap = cap, globalOffsetMinutes = globalOffsetMinutes)
+            guide(id, strip, query, now, cap = cap, globalOffsetMinutes = globalOffsetMinutes, globalOffsetSeconds = globalOffsetSeconds)
         }.sortedBy { it.p.start }.take(cap)
 
     /** [categoryId] null = every visible item of [kind]. No cap. */

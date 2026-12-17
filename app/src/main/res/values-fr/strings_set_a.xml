@@ -342,4 +342,6 @@
     <string name="set_a_reminder_lead_10">10 min avant</string>
     <string name="set_a_catchup_offset">Décalage horaire du rattrapage</string>
     <string name="set_a_catchup_offset_expl">Ajustez l’heure de début de la lecture en rattrapage pour cette liste.</string>
+    <string name="set_g_epg_offset_seconds">Réglage fin de l’EPG (secondes)</string>
+    <string name="set_g_epg_offset_seconds_expl">Ajouté au décalage global en minutes dans tous les guides pour ajuster précisément le retard du flux.</string>
 </resources>

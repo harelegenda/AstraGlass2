@@ -346,4 +346,6 @@
     <string name="set_a_reminder_lead_10">10 min. before</string>
     <string name="set_a_catchup_offset">Catch-up time offset</string>
     <string name="set_a_catchup_offset_expl">Adjust the start time of catch-up playback for this playlist.</string>
+    <string name="set_g_epg_offset_seconds">EPG fine adjustment (seconds)</string>
+    <string name="set_g_epg_offset_seconds_expl">Added to the global minute offset for every guide to fine-tune stream delays.</string>
 </resources>

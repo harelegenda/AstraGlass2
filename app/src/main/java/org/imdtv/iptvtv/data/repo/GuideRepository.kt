@@ -13,17 +13,20 @@ data class GuideProgramme(val title: String, val desc: String?, val episodeNum: 
 class GuideRepository(private val db: AppDatabase) {
     /** Programmes overlapping [from, to) per channel id, in start order. Unlinked channels are absent. */
     suspend fun programmes(
-        providerId: Long, channels: List<ChannelEntity>, from: Long, to: Long, globalOffsetMinutes: Int = 0,
+        providerId: Long, channels: List<ChannelEntity>, from: Long, to: Long, globalOffsetMinutes: Int = 0, globalOffsetSeconds: Int = 0,
     ): Map<Long, List<GuideProgramme>> {
         val links = channels.map { it.id }.chunked(SQL_CHUNK).flatMap { db.epgDao().linksFor(it) }.associateBy { it.channelId }
         val sources = db.epgDao().sources(providerId).associateBy { it.id }
         val offsets = channels.mapNotNull { c ->
             val l = links[c.id] ?: return@mapNotNull null
             val s = sources[l.sourceId] ?: return@mapNotNull null
-            c.id to (ProgrammeEntity.key(l.sourceId, l.xmltvId) to (globalOffsetMinutes + effectiveOffsetMinutes(c, s)) * MIN)
+            c.id to (ProgrammeEntity.key(l.sourceId, l.xmltvId) to
+                ((effectiveOffsetMinutes(c, s).toLong() + globalOffsetMinutes) * 60_000L + globalOffsetSeconds * 1_000L))
         }.toMap()
         if (offsets.isEmpty()) return emptyMap()
-        val slack = offsets.values.maxOf { kotlin.math.abs(it.second) }
+        // Widen the minute-based window by the fine adjustment, even when their signs differ.
+        val slack = offsets.values.maxOf { kotlin.math.abs(it.second - globalOffsetSeconds * 1_000L) } +
+            kotlin.math.abs(globalOffsetSeconds * 1_000L)
         val byKey = offsets.values.map { it.first }.distinct().chunked(SQL_CHUNK)
             .flatMap { db.programmeDao().window(it, from - slack, to + slack) }
             .groupBy { it.epgChannelKey }
@@ -34,6 +37,4 @@ class GuideRepository(private val db: AppDatabase) {
                 .sortedBy { it.start }
         }
     }
-
-    private companion object { const val MIN = 60_000L }
 }

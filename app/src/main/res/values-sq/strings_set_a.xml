@@ -343,4 +343,6 @@
     <string name="set_a_reminder_lead_10">10 min. përpara</string>
     <string name="set_a_catchup_offset">Zhvendosja kohore e rishikimit</string>
     <string name="set_a_catchup_offset_expl">Rregulloni orën e fillimit të rishikimit për këtë listë.</string>
+    <string name="set_g_epg_offset_seconds">Rregullimi i imët i EPG-së (sekonda)</string>
+    <string name="set_g_epg_offset_seconds_expl">I shtohet zhvendosjes globale në minuta në të gjithë udhëzuesit për të rregulluar me saktësi vonesën e transmetimit.</string>
 </resources>

@@ -342,4 +342,6 @@
     <string name="set_a_reminder_lead_10">10 min antes</string>
     <string name="set_a_catchup_offset">Desfase horario de catch-up</string>
     <string name="set_a_catchup_offset_expl">Ajusta la hora de inicio de la reproducción catch-up para esta lista.</string>
+    <string name="set_g_epg_offset_seconds">Ajuste fino de la EPG (segundos)</string>
+    <string name="set_g_epg_offset_seconds_expl">Se suma al desfase global en minutos en todas las guías para ajustar con precisión el retraso de la transmisión.</string>
 </resources>

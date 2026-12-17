@@ -80,6 +80,8 @@ fun sourceLabel(s: EpgSourceEntity) = s.name ?: android.net.Uri.parse(s.url).hos
 fun guideStatus(sources: List<EpgSourceEntity>): String? =
     sources.mapNotNull { it.lastStatus }.let { all -> all.firstOrNull { !it.startsWith("OK") } ?: all.firstOrNull() }
 
+private fun formatOffsetSeconds(seconds: Int): String = "${if (seconds > 0) "+" else ""}$seconds s"
+
 /** The TV guide (EPG) group (spec §5.3). */
 @Composable
 fun EpgGroupRows(vm: SettingsViewModel, first: Modifier, sourcesOpener: Modifier, onOpenSources: () -> Unit) {
@@ -97,6 +99,13 @@ fun EpgGroupRows(vm: SettingsViewModel, first: Modifier, sourcesOpener: Modifier
         s.epgTimeOffsetMinutes,
         ::formatOffset,
     ) { minutes -> vm.update { it.copy(epgTimeOffsetMinutes = minutes) } }
+    StepperRow(
+        stringResource(R.string.set_g_epg_offset_seconds),
+        stringResource(R.string.set_g_epg_offset_seconds_expl),
+        listOf(-120, -90, -60, -45, -30, -15, 0, 15, 30, 45, 60, 90, 120),
+        s.epgTimeOffsetSeconds,
+        ::formatOffsetSeconds,
+    ) { seconds -> vm.update { it.copy(epgTimeOffsetSeconds = seconds) } }
     PriorityRows(R.string.set_a_priority_where_guides, s.guideOrder, GuideKind.entries, 3, { stringResource(it.labelRes) }, defaults = DEFAULT_GUIDE_ORDER) { vm.setGuideOrder(it) }
     SwitchRow(stringResource(R.string.set_a_borrow_guide), stringResource(R.string.set_a_borrow_guide_expl),
         s.borrowSiblingGuide) { on -> vm.setBorrowSiblingGuide(on) }

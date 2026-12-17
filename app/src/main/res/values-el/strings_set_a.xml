@@ -342,4 +342,6 @@
     <string name="set_a_reminder_lead_10">10 λεπτά πριν</string>
     <string name="set_a_catchup_offset">Χρονική μετατόπιση catch-up</string>
     <string name="set_a_catchup_offset_expl">Προσαρμόστε την ώρα έναρξης αναπαραγωγής catch-up για αυτή τη λίστα.</string>
+    <string name="set_g_epg_offset_seconds">Λεπτή ρύθμιση EPG (δευτερόλεπτα)</string>
+    <string name="set_g_epg_offset_seconds_expl">Προστίθεται στην καθολική μετατόπιση λεπτών για όλους τους οδηγούς, για ακριβή ρύθμιση της καθυστέρησης ροής.</string>
 </resources>

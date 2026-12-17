@@ -90,7 +90,7 @@ internal data class LivePlaylistSection(
     val categories: List<Pair<CategoryEntity, Int>> = emptyList(),
 )
 
-private data class GuideQuery(val channels: List<ChannelEntity>, val windowStart: Long, val globalOffsetMinutes: Int, val inPast: Boolean)
+private data class GuideQuery(val channels: List<ChannelEntity>, val windowStart: Long, val globalOffsetMinutes: Int, val globalOffsetSeconds: Int, val inPast: Boolean)
 
 /** Where the guide list was scrolled when it was left, so coming back from full screen doesn't move it. */
 data class GuidePos(val channelId: Long?, val index: Int, val offset: Int)
@@ -252,20 +252,20 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     val programmes: StateFlow<Map<Long, List<GuideProgramme>>> =
         combine(channels, windowStart, c.db.epgDao().observeGuideVersion(), guideBump) { ch, w, _, _ -> ch to w }
-        .combine(c.settings.settings.map { it.epgTimeOffsetMinutes }.distinctUntilChanged()) { (ch, w), offset -> Triple(ch, w, offset) }
-        .combine(inPast) { (ch, w, offset), past -> GuideQuery(ch, w, offset, past) }
+        .combine(c.settings.settings.map { it.epgTimeOffsetMinutes to it.epgTimeOffsetSeconds }.distinctUntilChanged()) { (ch, w), offset -> Triple(ch, w, offset) }
+        .combine(inPast) { (ch, w, offset), past -> GuideQuery(ch, w, offset.first, offset.second, past) }
         .combine(focusedCatchUp) { query, catchUpChannel -> query to catchUpChannel } // reload after an EPG import
         .mapLatest { (query, catchUpChannel) ->
-            val (ch, w, globalOffset, past) = query
+            val (ch, w, globalOffset, globalOffsetSeconds, past) = query
             if (provider.value == null) return@mapLatest emptyMap()
             // In the past, Left needs the programme before the window too.
             val from = minOf(w, System.currentTimeMillis()) - if (past) 6 * 3_600_000L else 0
             // By playlist: Favourites hold other playlists' channels too, each with its own guide sources.
-            val visible = ch.groupBy { it.providerId }.map { (p, list) -> guide.programmes(p, list, from, w + WINDOW, globalOffset) }
+            val visible = ch.groupBy { it.providerId }.map { (p, list) -> guide.programmes(p, list, from, w + WINDOW, globalOffset, globalOffsetSeconds) }
                 .fold(emptyMap<Long, List<GuideProgramme>>()) { a, b -> a + b }
             val archive = catchUpChannel?.let { channel ->
                 guide.programmes(channel.providerId, listOf(channel),
-                    System.currentTimeMillis() - (channel.archiveDays ?: 0) * DAY, w + WINDOW, globalOffset)[channel.id]
+                    System.currentTimeMillis() - (channel.archiveDays ?: 0) * DAY, w + WINDOW, globalOffset, globalOffsetSeconds)[channel.id]
             }
             if (catchUpChannel != null && archive != null) visible + (catchUpChannel.id to archive) else visible
         }
@@ -498,8 +498,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun catchUpProgrammes(ch: ChannelEntity): List<org.imdtv.iptvtv.data.repo.GuideProgramme> {
         val days = ch.archiveDays?.takeIf { org.imdtv.iptvtv.ui.catchUpOn } ?: return emptyList()
         val now = System.currentTimeMillis()
+        val settings = c.settings.settings.first()
         return guide.programmes(ch.providerId, listOf(ch), now - days * 86_400_000L, now,
-            c.settings.settings.first().epgTimeOffsetMinutes)[ch.id].orEmpty()
+            settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds)[ch.id].orEmpty()
             .filter { it.stop <= now }.sortedByDescending { it.start }
     }
 
@@ -562,8 +563,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         jumpBackJob = viewModelScope.launch {
             var handedToCatchUp = false
             try {
+                val settings = c.settings.settings.first()
                 val p = guide.programmes(ch.providerId, listOf(ch), targetWallClockMs, targetWallClockMs + 1,
-                    c.settings.settings.first().epgTimeOffsetMinutes)[ch.id].orEmpty()
+                    settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds)[ch.id].orEmpty()
                     .firstOrNull { it.start <= targetWallClockMs && targetWallClockMs < it.stop } ?: return@launch
                 if (sleepTimerStopped.value || generation != playbackGeneration || playerGeneration != player.playbackGeneration ||
                     previewed.value?.id != ch.id) return@launch
@@ -606,8 +608,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun onNow(ch: ChannelEntity): GuideProgramme? = System.currentTimeMillis().let { now ->
+        val settings = c.settings.settings.first()
         guide.programmes(ch.providerId, listOf(ch), now, now + 1,
-            c.settings.settings.first().epgTimeOffsetMinutes)[ch.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
+            settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds)[ch.id].orEmpty().firstOrNull { it.start <= now && now < it.stop }
     }
     /** The channel and programme start last let through: a new programme on the same channel is checked again. */
     private var allowedOn: Pair<Long, Long?>? = null
@@ -746,8 +749,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Now and next for the overlay's Recents cards, which may be outside the selected category. */
     val recentProgrammes: StateFlow<Map<Long, List<GuideProgramme>>> =
         combine(recents, now, c.db.epgDao().observeGuideVersion(),
-            c.settings.settings.map { it.epgTimeOffsetMinutes }.distinctUntilChanged()) { r, n, _, offset -> Triple(r, n, offset) }
-            .mapLatest { (r, n, offset) -> r.groupBy { it.providerId }.flatMap { (id, channels) -> guide.programmes(id, channels, n, n + 12 * 3_600_000L, offset).entries.map { it.key to it.value } }.toMap() } // now and next
+            c.settings.settings.map { it.epgTimeOffsetMinutes to it.epgTimeOffsetSeconds }.distinctUntilChanged()) { r, n, _, offset -> Triple(r, n, offset) }
+            .mapLatest { (r, n, offset) -> r.groupBy { it.providerId }.flatMap { (id, channels) -> guide.programmes(id, channels, n, n + 12 * 3_600_000L, offset.first, offset.second).entries.map { it.key to it.value } }.toMap() } // now and next
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     /** Full screen Up/Down (spec §4.2): the next/previous channel of the selected category, wrapping. */
@@ -1058,8 +1061,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Now and the next programmes (up to 8, next 24 h) for "Record a later programme…". */
     suspend fun upcoming(ch: ChannelEntity): List<GuideProgramme> {
         val t = System.currentTimeMillis()
+        val settings = c.settings.settings.first()
         return guide.programmes(ch.providerId, listOf(ch), t, t + 24 * 3_600_000L,
-            c.settings.settings.first().epgTimeOffsetMinutes)[ch.id].orEmpty().take(8)
+            settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds)[ch.id].orEmpty().take(8)
     }
 
     fun recordNow(ch: ChannelEntity) {
@@ -1076,7 +1080,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshGuideSearch() { guideSearchRefresh.value++ }
     private val guideSearchVersion = combine(
         c.search.version, c.db.epgDao().observeGuideVersion(), c.providerRepository.activeProviderId,
-        c.settings.settings.map { it.epgTimeOffsetMinutes to it.removeNameSymbols }.distinctUntilChanged(),
+        c.settings.settings.map { Triple(it.epgTimeOffsetMinutes, it.epgTimeOffsetSeconds, it.removeNameSymbols) }.distinctUntilChanged(),
         combine(guideSearchRefresh, guideBump) { refresh, bump -> refresh to bump },
     ) { catalogue, epg, active, settings, refresh -> listOf(catalogue, epg, active, settings, refresh) }
 
@@ -1088,7 +1092,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
         val strips = playlists.associate { it.id to org.imdtv.iptvtv.data.catalogue.channelStrip(it.nameStrip, settings.removeNameSymbols) }
         c.search.guide(playlists.map { it.id to strips.getValue(it.id) }, query, System.currentTimeMillis(),
-            globalOffsetMinutes = settings.epgTimeOffsetMinutes).map { hit ->
+            globalOffsetMinutes = settings.epgTimeOffsetMinutes, globalOffsetSeconds = settings.epgTimeOffsetSeconds).map { hit ->
             GuideSearchHit(hit, hit.ch.displayName(strips.getValue(hit.ch.providerId)))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), null)

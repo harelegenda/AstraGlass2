@@ -268,7 +268,7 @@ class RecordingRepository(
             val earliest = mutableMapOf<Pair<String, String>, Candidate>()
             for (ids in byChannel.keys.filterNotNull().chunked(16)) {
                 val channels = db.channelDao().byIds(ids)
-                val programmes = guide.programmes(provider, channels, from, Long.MAX_VALUE / 2, s.epgTimeOffsetMinutes)
+                val programmes = guide.programmes(provider, channels, from, Long.MAX_VALUE / 2, s.epgTimeOffsetMinutes, s.epgTimeOffsetSeconds)
                 for (ch in channels) {
                     val titles = byChannel[ch.id].orEmpty().associateBy { it.normalizedTitle }
                     for (p in programmes[ch.id].orEmpty()) {

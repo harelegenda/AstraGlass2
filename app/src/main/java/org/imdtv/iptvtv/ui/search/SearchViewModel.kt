@@ -72,7 +72,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     /** Guide (EPG) matches, split at midnight: airing or starting today, and later. Its own flow, so the slower guide never holds up the rest. */
-    val guideRevision = combine(c.search.version, c.settings.settings.map { it.epgTimeOffsetMinutes }.distinctUntilChanged()) { version, offset ->
+    val guideRevision = combine(c.search.version, c.settings.settings.map { it.epgTimeOffsetMinutes to it.epgTimeOffsetSeconds }.distinctUntilChanged()) { version, offset ->
         version to offset
     }.distinctUntilChanged()
     val guide: StateFlow<GuideResults?> = searchFlow(query, guideRevision) { q ->
@@ -80,7 +80,7 @@ class SearchViewModel(app: Application) : AndroidViewModel(app) {
         val settings = c.settings.settings.first()
         val strip = org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(p)?.nameStrip, settings.removeNameSymbols)
         val now = System.currentTimeMillis()
-        guideResults(c.search.guide(p, strip, q, now, globalOffsetMinutes = settings.epgTimeOffsetMinutes), now)
+        guideResults(c.search.guide(p, strip, q, now, globalOffsetMinutes = settings.epgTimeOffsetMinutes, globalOffsetSeconds = settings.epgTimeOffsetSeconds), now)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val logoSource: StateFlow<List<LogoKind>> = c.settings.settings.map { it.logoOrder }.distinctUntilChanged()

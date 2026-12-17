@@ -342,4 +342,6 @@
     <string name="set_a_reminder_lead_10">10 min. vooraf</string>
     <string name="set_a_catchup_offset">Tijdverschuiving voor terugkijken</string>
     <string name="set_a_catchup_offset_expl">Pas de begintijd van terugkijken voor deze afspeellijst aan.</string>
+    <string name="set_g_epg_offset_seconds">EPG-fijnafstelling (seconden)</string>
+    <string name="set_g_epg_offset_seconds_expl">Wordt in alle gidsen bij de globale verschuiving in minuten opgeteld om de streamvertraging nauwkeurig af te stellen.</string>
 </resources>

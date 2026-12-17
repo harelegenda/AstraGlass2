@@ -342,4 +342,6 @@
     <string name="set_a_reminder_lead_10">10 dk. önce</string>
     <string name="set_a_catchup_offset">Geri izleme zaman kayması</string>
     <string name="set_a_catchup_offset_expl">Bu liste için geri izleme başlangıç saatini ayarlayın.</string>
+    <string name="set_g_epg_offset_seconds">EPG ince ayarı (saniye)</string>
+    <string name="set_g_epg_offset_seconds_expl">Yayın gecikmesini hassas ayarlamak için tüm rehberlerde genel dakika farkına eklenir.</string>
 </resources>

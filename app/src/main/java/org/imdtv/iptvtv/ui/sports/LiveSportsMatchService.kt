@@ -89,6 +89,7 @@ class LiveSportsMatchService(
         val playlists: List<Playlist>,
         val matchTvLanguage: Boolean,
         val epgOffsetMin: Int,
+        val epgOffsetSeconds: Int,
         val generation: Long,
         val sportsEventChannelsJson: String,
     )
@@ -127,7 +128,8 @@ class LiveSportsMatchService(
         })
         scope.launch { providers.activeProviderId.drop(1).collect { invalidate() } }
         scope.launch {
-            settings.settings.map { it.sportsEventChannelsJson }.distinctUntilChanged().drop(1).collect { invalidate() }
+            settings.settings.map { Triple(it.sportsEventChannelsJson, it.epgTimeOffsetMinutes, it.epgTimeOffsetSeconds) }
+                .distinctUntilChanged().drop(1).collect { invalidate() }
         }
     }
 
@@ -144,7 +146,7 @@ class LiveSportsMatchService(
         val playlists = db.providerDao().all().filter { it.enabled && !it.type.mediaServer && it.loads(Kind.LIVE) }
             .sortedWith(compareBy({ it.id != active }, { it.name }, { it.id }))
             .map { Playlist(it.id, if (it.id == active) strip.toList() else channelStrip(it.nameStrip, preferences.removeNameSymbols)) }
-        return SearchContext(playlists, preferences.matchTvLanguage, preferences.epgTimeOffsetMinutes, version, preferences.sportsEventChannelsJson)
+        return SearchContext(playlists, preferences.matchTvLanguage, preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds, version, preferences.sportsEventChannelsJson)
     }
 
     private data class MatchedChannel(val onTv: OnTv, val isEpgProgramMatch: Boolean)
@@ -264,7 +266,7 @@ class LiveSportsMatchService(
     private suspend fun refreshLookup(games: List<Game>, context: SearchContext, now: Long): RefreshLookup {
         val requests = games.filterNot { over(it) }.flatMap { game -> queries(game).map { guideQuery(game, it, now) } }.distinct()
         val playlists = context.playlists.associate { playlist ->
-            val metadata = search.sportsContext(playlist.id, playlist.strip, context.epgOffsetMin)
+            val metadata = search.sportsContext(playlist.id, playlist.strip, context.epgOffsetMin, context.epgOffsetSeconds)
             val guide = searchOrEmpty { listOf(search.sportsGuide(metadata, requests)) }.firstOrNull().orEmpty()
             playlist.id to PlaylistLookup(metadata, guide)
         }
