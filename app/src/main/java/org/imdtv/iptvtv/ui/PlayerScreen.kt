@@ -112,6 +112,7 @@ private enum class LiveOverlayMode { HIDDEN, NORMAL_OSD, TIMESHIFT_ONLY, INFO_RE
 /** Full-screen playback. Live ([liveVm] set) adds the info overlay and Up/Down (or Left/Right) zapping. */
 @Composable
 fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = null, onGuide: () -> Unit = {}, showClock: Boolean = false,
+                 onBackToLive: (() -> Unit)? = null,
                  aspect: VideoAspect = VideoAspect.AUTO, onCategories: () -> Unit = onGuide, onSettings: () -> Unit = {}, vod: VodViewModel? = null,
                  webRadioStation: org.imdtv.iptvtv.data.radio.WebRadioStation? = null,
                  webRadioQueue: List<WebRadioStation> = emptyList(),
@@ -230,6 +231,20 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     val onlineSubtitle by player.onlineSubtitle.collectAsState()
     val series = vod?.seriesOverlayState?.collectAsState()?.value ?: SeriesOverlayState()
     var controlsVisible by remember { mutableStateOf(false) }
+    val playbackSession by player.frameRateSession.collectAsState()
+    val backToLiveVisible = controlsVisible &&
+        playbackSession?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP &&
+        playbackSession?.ended == false && onBackToLive != null
+    val backToLiveFocus = remember { FocusRequester() }
+    var backToLiveFocused by remember { mutableStateOf(false) }
+    var backToLiveReturnFocus by remember { mutableStateOf<android.view.View?>(null) }
+    LaunchedEffect(backToLiveVisible) {
+        if (!backToLiveVisible && backToLiveFocused) {
+            backToLiveFocused = false
+            if (!onlineOpen && !sleepOpen && !vodMenuOpen && !externalOverlayOpen && !PromptVisibility.reminderVisible)
+                controller?.requestFocus()
+        }
+    }
     var pillFocused by remember { mutableStateOf(false) }
     var mainPillFocused by remember { mutableStateOf(false) }
     var dismissPillFocused by remember { mutableStateOf(false) }
@@ -405,7 +420,6 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     var overlayMode by remember { mutableStateOf(LiveOverlayMode.HIDDEN) }
     var lastKey by remember { mutableLongStateOf(0L) }
     val timeshift by player.timeshiftUiState.collectAsState()
-    val playbackSession by player.frameRateSession.collectAsState()
     var autoHidePaused by remember { mutableStateOf(false) }
     val keys = remember { FocusRequester() }
     var externalOverlayWasOpen by remember { mutableStateOf(externalOverlayOpen) }
@@ -494,6 +508,19 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     return@onPreviewKeyEvent true
                 }
                 val seekbar = controller?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_progress)
+                if (backToLiveVisible && !backToLiveFocused && !onlineOpen && !sleepOpen && !vodMenuOpen &&
+                    !externalOverlayOpen && !PromptVisibility.reminderVisible && event.key == Key.DirectionUp) {
+                    val nativeFocus = controller?.findFocus()
+                    val bottomBar = controller?.findViewById<android.view.View>(androidx.media3.ui.R.id.exo_bottom_bar)
+                    val inBottomBar = generateSequence(nativeFocus) { it.parent as? android.view.View }.any { it === bottomBar }
+                    if (inBottomBar) {
+                        if (event.type == KeyEventType.KeyDown) {
+                            backToLiveReturnFocus = nativeFocus
+                            runCatching { backToLiveFocus.requestFocus() }
+                        }
+                        return@onPreviewKeyEvent true
+                    }
+                }
                 if (!live && !onlineOpen && !sleepOpen && !pillFocused && pillVisible && nextPrompt != null &&
                     event.key == Key.DirectionRight && controller?.hasFocus() != true &&
                     seekbar?.hasFocus() != true && seekbar?.isPressed != true) {
@@ -636,6 +663,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 it.useController = !live && !radioMode
                 if (!live && !radioMode) { insetControls(it); it.setShowSubtitleButton(true); keepFocusWhenControlsHide(it, preserveFocus = { currentPreserveFocus() }, onVisibilityChanged = { visible ->
                     controlsVisible = visible
+                    // This pill disappears with the controls; allow native focus restoration.
+                    if (!visible) backToLiveFocused = false
                 }) } // shown beside the cog only when the file has subtitles
                 controller = it
                 // The common video host already renders subtitles; this view owns controls only.
@@ -768,6 +797,37 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                     radioListOpen = false
                 },
             )
+        }
+        if (backToLiveVisible) {
+            val shape = RoundedCornerShape(50)
+            val liquid = LocalTheme.current.id == ThemeId.LIQUID_GLASS
+            val surface = if (liquid) theme.panel.copy(alpha = .82f) else
+                androidx.compose.ui.graphics.lerp(theme.vodCard, Color.Black, .22f).copy(alpha = .96f)
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 96.dp)
+                .height(34.dp).widthIn(max = 200.dp)
+                .focusRequester(backToLiveFocus)
+                .onFocusChanged { backToLiveFocused = it.isFocused }
+                .onPreviewKeyEvent { e ->
+                    if (e.key == Key.DirectionDown) {
+                        if (e.type == KeyEventType.KeyDown) {
+                            controller?.showController()
+                            val target = backToLiveReturnFocus
+                            if (target?.isAttachedToWindow != true || !target.isShown || !target.requestFocus()) {
+                                if (settingsButton?.requestFocus() != true) controller?.requestFocus()
+                            }
+                        }
+                        true
+                    } else false
+                }
+                .clip(shape).background(if (backToLiveFocused) theme.focus else surface, shape)
+                .then(if (liquid) Modifier.glass(shape, smoked = true) else Modifier)
+                .border(1.dp, if (backToLiveFocused) theme.accent else theme.accent.copy(alpha = .42f), shape)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null,
+                    onClick = { onBackToLive?.invoke() })
+                .padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.ts_live), fontSize = 11.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, color = if (backToLiveFocused) theme.onFocus else theme.text)
+            }
         }
         if (vod != null && !live) {
             val bottom by animateDpAsState(if (controlsVisible) 96.dp else 32.dp, tween(220), label = "seriesPillBottom")

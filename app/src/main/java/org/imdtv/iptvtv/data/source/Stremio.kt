@@ -353,12 +353,17 @@ class StremioSource(private val authKey: String, private val skip: Set<String>, 
                 .onFailure { android.util.Log.w("Stremio", "Add-on request failed") }.getOrNull().orEmpty()
             streams.mapNotNull { s ->
                 val url = s.str("url")?.takeIf { it.toHttpUrlOrNull() != null } ?: return@mapNotNull null
-                val filename = ((s as? JsonObject)?.get("behaviorHints") as? JsonObject)?.get("filename")
+                val hints = (s as? JsonObject)?.get("behaviorHints") as? JsonObject
+                val headers = (((hints?.get("proxyHeaders") as? JsonObject)?.get("request")) as? JsonObject)
+                    ?.entries?.mapNotNull { (name, value) ->
+                        (value as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { name to it }
+                    }?.toMap().orEmpty()
+                val filename = hints?.get("filename")
                     ?.let { it as? JsonPrimitive }?.takeIf { it.isString }?.content
                 val priority = StremioLanguageMatcher.priority(language,
                     listOfNotNull(s.str("name"), s.str("title"), s.str("description"), filename, a.name))
                 val label = listOfNotNull(s.str("name"), s.str("title") ?: s.str("description")).joinToString(" · ").replace(Regex("""\s*\n\s*"""), " ").trim()
-                PrioritizedStremioStream(label.ifEmpty { a.name }.take(140), url, priority)
+                PrioritizedStremioStream(label.ifEmpty { a.name }.take(140), withStreamHeaders(url, headers), priority)
             }
         }.sortedBy { it.priority }.map { it.label to it.url }
     }

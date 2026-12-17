@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 import org.imdtv.iptvtv.MainActivity
 import kotlinx.coroutines.sync.Mutex
@@ -75,6 +76,14 @@ class RecordingScheduler(
         val showIntent = PendingIntent.getActivity(context, id.toInt(),
             Intent(context, MainActivity::class.java).putExtra(RecordingReceiver.EXTRA_ID, id),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        fun fallback() {
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+            Log.w("IptvRecord", "id=$id status=inexact_idle_armed")
+        }
+        if (Build.VERSION.SDK_INT >= 31 && !alarms.canScheduleExactAlarms()) {
+            fallback()
+            return
+        }
         try {
             alarms.setAlarmClock(AlarmManager.AlarmClockInfo(at, showIntent), pi)
             Log.i("IptvRecord", "id=$id status=alarm_clock_armed")
@@ -84,8 +93,8 @@ class RecordingScheduler(
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
                 Log.i("IptvRecord", "id=$id status=exact_idle_armed")
             } catch (_: SecurityException) {
-                Log.e("IptvRecord", "id=$id status=exact_alarm_denied")
-                throw SecurityException("Exact recording alarm permission denied")
+                Log.w("IptvRecord", "id=$id status=exact_alarm_denied")
+                fallback()
             }
         }
     }

@@ -99,12 +99,13 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
     val rules by vm.seriesRules.collectAsState(emptyList())
     val recordSeriesLabel = stringResource(R.string.live_series_record_channel)
     val manageSeriesLabel = stringResource(R.string.live_series_manage)
-    fun seriesAction(ch: ChannelEntity, title: String): Pair<String, () -> Unit>? {
+    fun seriesAction(ch: ChannelEntity, p: org.imdtv.iptvtv.data.repo.GuideProgramme): Pair<String, () -> Unit>? {
+        val title = p.title
         val normalized = org.imdtv.iptvtv.recording.normalizeSeriesTitle(title)
         if (!recordingOn || normalized.isEmpty()) return null
         val rule = rules.firstOrNull { it.rule.providerId == ch.providerId && it.rule.normalizedTitle == normalized &&
             (it.rule.channelId == ch.id || it.rule.scope == "ALL_CHANNELS") }
-        return if (rule == null) recordSeriesLabel to { vm.recordSeries(ch, title); state.menu = null }
+        return if (rule == null) recordSeriesLabel to { vm.recordSeries(ch, p); state.menu = null }
         else manageSeriesLabel to { state.menu = GuideMenu.ManageSeries(rule) }
     }
     when (m) {
@@ -129,7 +130,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 add(stringResource(R.string.live_menu_remove_from_group, e.group.name) to { state.refocusOnChange = true; vm.removeFromGroup(m.ch, e.group.id); state.menu = null })
             }
             if (recordingOn) add(stringResource(R.string.live_menu_recording) to { state.menu = GuideMenu.Recording(m.ch) })
-            current?.let { p -> seriesAction(m.ch, p.title)?.let { add(it) } }
+            current?.let { p -> seriesAction(m.ch, p)?.let { add(it) } }
             add(stringResource(R.string.multi_add) to { vm.multiWatch.tryEmit(m.ch); state.menu = null })
             add(stringResource(R.string.live_menu_guide_options) to { state.menu = GuideMenu.GuideOptions(m.ch) })
             if (state.hasGrid || m.ch.mergeHead) add(stringResource(R.string.live_menu_merge_options) to { state.menu = GuideMenu.MergeOptions(m.ch) })
@@ -272,7 +273,7 @@ fun GuideMenus(vm: LiveViewModel, state: GuideState) {
                 else if (running != null) stringResource(R.string.live_menu_stop_recording) to { vm.stopRecording(running); state.menu = null }
                 else if (marked) stringResource(R.string.live_menu_cancel_recording) to { vm.cancelRecording(m.ch, m.p); state.menu = null }
                 else stringResource(R.string.live_menu_record) to { vm.schedule(m.ch, m.p); state.menu = null },
-                seriesAction(m.ch, m.p.title),
+                seriesAction(m.ch, m.p),
                 // A popup shortly before the start, while the app is in front (#18).
                 if (m.p.start <= now) null
                 else if (reminded) stringResource(R.string.live_menu_cancel_reminder) to { vm.cancelReminder(m.ch, m.p) { reminderToast(R.string.live_reminder_removed) }; state.menu = null }

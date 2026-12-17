@@ -532,7 +532,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             previewed.value = null
             // vod: seekable, and not the live .ts reconnect path or the live stall watchdog.
             player.play(urls[0], prov.userAgent, prov.login(), vod = true, contentKind = PlaybackContentKind.CATCH_UP, startMs = startMs, fallbackUrl = urls.getOrNull(1), lengthMs = p.stop - p.start,
-                channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId, forceRestart = startMs == 0L,
+                channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId, forceRestart = false,
                 canStart = { !sleepTimerStopped.value && generation == playbackGeneration && stopGeneration == catchUpStopGeneration },
                 onStarted = {
                     if (!screenOpened && generation == playbackGeneration && stopGeneration == catchUpStopGeneration) {
@@ -629,6 +629,16 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 session.kind == PlaybackContentKind.CATCH_UP && !session.ended
             } == true && player.playingUrl.value != null
         }
+
+    /** Return to the live stream of the running archive's channel. */
+    fun backToLive(): ChannelEntity? {
+        val ch = activeCatchUpChannel ?: return null
+        preview(ch, userInitiated = true)
+        watched(ch)
+        return ch
+    }
+
+    fun displayName(ch: ChannelEntity): String = ch.displayName(strip.value)
 
     fun resumeAfterUserAction() { _sleepTimerStopped.value = false }
 
@@ -992,6 +1002,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             c.db.epgDao().upsertLinks(listOf(EpgLinkEntity(ch.id, l.sourceId, l.xmltvId, manual = true)))
             c.db.epgDao().refreshEpgLogos(ch.providerId)
             guideBump.value++
+            c.recordings.syncSeries(ch.providerId)
         }
     }
     /** A manual link to a channel of one of Your EPG sources: the matcher never touches it. */
@@ -1000,17 +1011,23 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             c.db.epgDao().upsertLinks(listOf(EpgLinkEntity(ch.id, s.sourceId, s.xmltvId, manual = true)))
             c.db.epgDao().refreshEpgLogos(ch.providerId)
             guideBump.value++
+            c.recordings.syncSeries(ch.providerId)
         }
     }
     /** null = follow the EPG source's offset. */
     fun setEpgOffset(ch: ChannelEntity, minutes: Int?) {
-        viewModelScope.launch { c.db.channelDao().setEpgOffset(ch.id, minutes); guideBump.value++ }
+        viewModelScope.launch {
+            c.db.channelDao().setEpgOffset(ch.id, minutes)
+            guideBump.value++
+            c.recordings.syncSeries(ch.providerId)
+        }
     }
     fun useAutomaticGuide(ch: ChannelEntity) {
         viewModelScope.launch {
             c.db.epgDao().deleteLink(ch.id)
             c.epgMatcher.rematch(ch.providerId)  // follows Guide source and Borrow settings
             guideBump.value++
+            c.recordings.syncSeries(ch.providerId)
         }
     }
 
@@ -1159,8 +1176,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val seriesRules = c.recordings.observeSeriesRules()
-    fun recordSeries(ch: ChannelEntity, title: String) {
-        viewModelScope.launch { c.recordings.addSeriesRule(ch, title) }
+    fun recordSeries(ch: ChannelEntity, p: GuideProgramme) {
+        viewModelScope.launch { c.recordings.addSeriesRule(ch, p.title, p) }
     }
 
     fun schedule(ch: ChannelEntity, p: GuideProgramme) { viewModelScope.launch { c.recordings.schedule(ch, ch.displayName(strip.value), p) } }

@@ -33,7 +33,8 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
             val current = dao.get(id) ?: return@withTransaction null
             val finished = current.copy(status = status, statusReason = reason, actualEnd = now(), location = location, bytes = bytes)
             dao.update(finished)
-            if (location != null && bytes > 0) db.seriesRuleDao().mark(id, EpisodeStatus.RECORDED, now())
+            if (status == RecStatus.DONE && location != null && bytes > 0)
+                db.seriesRuleDao().mark(id, EpisodeStatus.RECORDED, now())
             finished
         }
         if (finished != null && location != null) {
@@ -93,6 +94,7 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         if (resume) row.location!! to store.append(row.location!!) else store.create(recordingFileName(row.channelName, row.title, now()))
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
         if (storageFailure(e) == CaptureEnd.StorageFull) return finish(RecStatus.FAILED, "Stopped — storage full", row.location, row.bytes)
+        onRetryCategory(RetryCategory.TRANSIENT)
         Log.w(TAG, "id=$id status=storage_create_failed")
         return finish(RecStatus.FAILED, "Failed \u2014 recording storage unavailable", row.location, row.bytes)
     }

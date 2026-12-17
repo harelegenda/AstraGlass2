@@ -14,6 +14,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import org.imdtv.iptvtv.data.security.Login
 import org.imdtv.iptvtv.data.source.Drm
 import org.imdtv.iptvtv.data.source.DrmException
@@ -283,14 +284,31 @@ class PlayerManager(private val context: Context) {
         // SOFTWARE (PREFER): the FFmpeg audio renderer handles AC3/E-AC3/DTS that many TV boxes can't decode.
         // HARDWARE (ON): the platform decoders or passthrough to the TV/receiver first; FFmpeg only for audio the box can't
         // play (with OFF, Dolby channels were silent or failed on boxes/TVs without Dolby; Reddit, 2026-11-19).
-        // Video stays on the hardware decoders either way: the FFmpeg artifact also ships a software video renderer.
+        // Keep the aspect-aware platform renderer; extensions follow Media3's ON/PREFER ordering.
         object : DefaultRenderersFactory(context) {
             override fun buildVideoRenderers(
                 context: Context, extensionRendererMode: Int, mediaCodecSelector: MediaCodecSelector,
                 enableDecoderFallback: Boolean, eventHandler: Handler, eventListener: VideoRendererEventListener,
                 allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
-            ) { out += StreamAspectVideoRenderer(context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs,
-                enableDecoderFallback, eventHandler, eventListener) }
+            ) {
+                val platformIndex = out.size
+                out += StreamAspectVideoRenderer(context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs,
+                    enableDecoderFallback, eventHandler, eventListener)
+                if (extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) return
+                try {
+                    val renderer = Class.forName("androidx.media3.decoder.ffmpeg.ExperimentalFfmpegVideoRenderer")
+                        .getConstructor(Long::class.javaPrimitiveType, Handler::class.java,
+                            VideoRendererEventListener::class.java, Int::class.javaPrimitiveType)
+                        .newInstance(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50) as Renderer
+                    out.add(if (extensionRendererMode == EXTENSION_RENDERER_MODE_PREFER) platformIndex else out.size, renderer)
+                } catch (_: ClassNotFoundException) {
+                    // Optional extension is not packaged on every build.
+                } catch (e: ReflectiveOperationException) {
+                    Log.w(TAG, "FFmpeg video renderer unavailable", e)
+                } catch (e: LinkageError) {
+                    Log.w(TAG, "FFmpeg video renderer unavailable", e)
+                }
+            }
             // One delay per stream (taken at flush, i.e. start or seek): changed mid-stream, the renderer won't let the clock go back.
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean) =
                 super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let { sink ->
@@ -300,7 +318,7 @@ class PlayerManager(private val context: Context) {
                         override fun getCurrentPositionUs(sourceEnded: Boolean) = delayedPositionUs(super.getCurrentPositionUs(sourceEnded), delay)
                     }
                 }
-        }.setExtensionRendererMode(
+        }.setEnableDecoderFallback(true).setExtensionRendererMode(
             if (d == AudioDecoder.SOFTWARE) DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
             else DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
         ),
@@ -647,6 +665,12 @@ class PlayerManager(private val context: Context) {
     private val attemptedAgents = mutableSetOf<String>()
     private var agentAttempts = 0
     private var phpRedirectCall: okhttp3.Call? = null
+    private var formatProbe: kotlinx.coroutines.Job? = null
+    private data class FormatHint(val hls: Boolean, val checkedAt: Long)
+    private val formatHints = linkedMapOf<StreamRequest, FormatHint>()
+    private var hlsRetryAttempted = false
+    private var softwareRetryAttempted = false
+    private var directMimeType: String? = null
 
     private fun allowsAutomaticAgent(address: String): Boolean =
         (userAgent.isNullOrBlank() || userAgent in IPTV_AGENTS) &&
@@ -881,6 +905,7 @@ class PlayerManager(private val context: Context) {
     var liveFailure: ((Long?, () -> Unit) -> Boolean)? = null
 
     internal fun streamError(error: PlaybackException) {
+        if (retryDirectFormatOrDecoder(error)) return
         if (retryAutomaticAgent(error)) return
         if (delayedTimeshift != null) disposeTimeshift()
         if (purpose == PlaybackPurpose.VOD_PREVIEW) { finishPreview(PreviewPlaybackState.Failed); return }
@@ -910,6 +935,39 @@ class PlayerManager(private val context: Context) {
         Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${retries + 1}/$MAX_RETRIES)")
         fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false, startMs = startAt, providerId = playbackOwner.value?.providerId, contentKind = currentContentKind) }
         if (!scheduleRetry()) _errors.tryEmit(error)
+    }
+
+    private fun retryDirectFormatOrDecoder(error: PlaybackException): Boolean {
+        if (url == null || agentGeneration != playbackGeneration ||
+            timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return false
+        val request = agentRequest ?: return false
+        val address = resolvedAddress ?: return false
+        val unrecognized = generateSequence<Throwable>(error) { it.cause }.take(16)
+            .any { it is androidx.media3.exoplayer.source.UnrecognizedInputFormatException }
+        val hls = vod && !hlsRetryAttempted && directMimeType != MimeTypes.APPLICATION_M3U8 &&
+            player.currentMediaItem?.localConfiguration?.mimeType == null && unrecognized &&
+            android.net.Uri.parse(request.url).scheme in listOf("http", "https")
+        val software = !softwareRetryAttempted && audioDecoder != AudioDecoder.SOFTWARE &&
+            error.errorCode in listOf(PlaybackException.ERROR_CODE_DECODING_FAILED, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED)
+        if (!hls && !software) return false
+        handler.removeCallbacks(retry)
+        startAt = maxOf(startAt, player.currentPosition.coerceAtLeast(0))
+        val playWhenReady = player.playWhenReady
+        if (hls) {
+            hlsRetryAttempted = true
+            directMimeType = MimeTypes.APPLICATION_M3U8
+            formatHints[request] = FormatHint(true, android.os.SystemClock.elapsedRealtime())
+        } else {
+            softwareRetryAttempted = true
+            val preference = wantedDecoder
+            wantedDecoder = AudioDecoder.SOFTWARE
+            try { applyDecoder(forceRebuild = true) } finally { wantedDecoder = preference }
+        }
+        Log.i(TAG, if (hls) "Retrying stream as HLS" else "Retrying stream with software decoders")
+        loadDirect(address, request)
+        player.playWhenReady = playWhenReady
+        stall.reset()
+        return true
     }
 
     /** Queues the next retry (1s, 2s, 4s); false once they are used up. */
@@ -1033,10 +1091,16 @@ class PlayerManager(private val context: Context) {
         if (!canStart()) return
         if (purpose == PlaybackPurpose.NORMAL) previewSession?.let(::stopVodPreview)
         if (purpose == PlaybackPurpose.NORMAL) player.setSeekParameters(SeekParameters.DEFAULT)
-        if (!forceRestart && url == this.url && contentKind == _frameRateSession.value?.kind && purpose == this.purpose && player.playbackState != Player.STATE_IDLE) {
-            player.playWhenReady = true
-            onStarted?.invoke()
-            return
+        if (!forceRestart && url == this.url && vod == this.vod && contentKind == _frameRateSession.value?.kind &&
+            purpose == this.purpose && player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED && player.playerError == null) {
+            if (startMs >= 0L && player.isCurrentMediaItemSeekable) {
+                startAt = startMs
+                player.seekTo(startMs)
+                player.playWhenReady = true
+                onStarted?.invoke()
+                return
+            }
         }
         _icyTitle.value = null
         _audioOnly.value = false
@@ -1052,6 +1116,8 @@ class PlayerManager(private val context: Context) {
         cancelTimeshiftRecovery()
         _frameRateSession.value = FrameRateSession(++playbackGeneration, contentKind)
         cancelPhpRedirect()
+        formatProbe?.cancel(); formatProbe = null
+        hlsRetryAttempted = false; softwareRetryAttempted = false; directMimeType = null
         agentAttempts = 0
         attemptedAgents.clear(); agentRequest = null; agentKey = null
         clearOnlineSubtitle()
@@ -1358,6 +1424,7 @@ class PlayerManager(private val context: Context) {
 
     private fun loadDirect(address: String, retryRequest: StreamRequest? = null) {
         cancelPhpRedirect()
+        formatProbe?.cancel(); formatProbe = null
         resolvedAddress = address
         // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
         val original = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
@@ -1374,6 +1441,24 @@ class PlayerManager(private val context: Context) {
             .setConnectTimeoutMs(15_000).setReadTimeoutMs(READ_TIMEOUT_MS)
         req.headers["User-Agent"]?.let { http.setUserAgent(it) }
         (req.headers - "User-Agent").takeIf { it.isNotEmpty() }?.let { http.setDefaultRequestProperties(it) }
+        if (vod && directMimeType == null && needsFormatProbe(req.url)) {
+            val cached = formatHints[req]?.takeIf { android.os.SystemClock.elapsedRealtime() - it.checkedAt < 300_000L }
+            if (cached == null) {
+                val generation = playbackGeneration
+                val probeSources = previewConnections?.wrap(http) ?: http
+                player.stop()
+                formatProbe = scope.launch {
+                    val hint = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { probeHls(req, probeSources) }
+                    if (generation != playbackGeneration || url == null || agentRequest != req) return@launch
+                    if (formatHints.size >= 64) formatHints.remove(formatHints.keys.first())
+                    formatHints[req] = FormatHint(hint, android.os.SystemClock.elapsedRealtime())
+                    formatProbe = null
+                    loadDirect(address, req)
+                }
+                return
+            }
+            if (cached.hls) directMimeType = MimeTypes.APPLICATION_M3U8
+        }
         val spec = try { drm?.let(::drmSpec) } catch (e: DrmException) {
             return fail((e.uiText(context) ?: e.message!!), e, PlaybackException.ERROR_CODE_DRM_SCHEME_UNSUPPORTED)
         }
@@ -1408,7 +1493,7 @@ class PlayerManager(private val context: Context) {
         spec?.let { factory.setDrmSessionManagerProvider(drmSessions(it, http)) }
         // A stream format with no module in the app (e.g. Smooth Streaming) throws here: report it, don't crash.
         val source = try {
-            factory.createMediaSource(mediaItem(req.url, spec))
+            factory.createMediaSource(mediaItem(req.url, spec, directMimeType))
         } catch (e: IllegalStateException) {
             Log.w(TAG, "unsupported stream format ${tail(url)}", e)
             return fail(context.getString(R.string.live_err_unsupported_format), e, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)
@@ -1420,6 +1505,37 @@ class PlayerManager(private val context: Context) {
     }
     private var startAt = 0L
 
+    private fun needsFormatProbe(address: String): Boolean {
+        val uri = android.net.Uri.parse(address)
+        if (uri.scheme != "http" && uri.scheme != "https") return false
+        val path = uri.path.orEmpty().lowercase(java.util.Locale.ROOT)
+        return listOf(".mp4", ".mkv", ".avi", ".mov", ".webm", ".ts", ".m3u8", ".mpd", ".ism")
+            .none { path.endsWith(it) }
+    }
+
+    /** Reuse the playback HTTP factory: identical headers, redirects and timeouts; read only the signature. */
+    private fun probeHls(request: StreamRequest, factory: androidx.media3.datasource.DataSource.Factory): Boolean {
+        val source = factory.createDataSource()
+        return try {
+            source.open(androidx.media3.datasource.DataSpec.Builder().setUri(request.url).build())
+            val type = source.responseHeaders.entries.firstOrNull { it.key.equals("Content-Type", true) }
+                ?.value?.firstOrNull()?.substringBefore(';')?.trim()?.lowercase(java.util.Locale.ROOT)
+            if (source.uri?.path?.endsWith(".m3u8", true) == true ||
+                type in listOf("application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl")) true
+            else {
+                val prefix = ByteArray(7)
+                var read = 0
+                while (read < prefix.size) {
+                    val count = source.read(prefix, read, prefix.size - read)
+                    if (count <= 0) break
+                    read += count
+                }
+                read == prefix.size && prefix.toString(Charsets.US_ASCII) == "#EXTM3U"
+            }
+        } catch (_: java.io.IOException) { false }
+        finally { runCatching { source.close() } }
+    }
+
     /** Ends the start of the current stream with [message] shown to the user (see [StreamProblem]). */
     private fun fail(message: String, cause: Throwable?, code: Int) {
         if (purpose == PlaybackPurpose.VOD_PREVIEW) { finishPreview(PreviewPlaybackState.Failed); return }
@@ -1429,7 +1545,8 @@ class PlayerManager(private val context: Context) {
         _errors.tryEmit(PlaybackException(message, StreamProblem(message, cause), code))
     }
 
-    private fun mediaItem(uri: String, spec: DrmSpec?): MediaItem = MediaItem.Builder().setUri(uri).apply {
+    private fun mediaItem(uri: String, spec: DrmSpec?, mimeType: String? = null): MediaItem = MediaItem.Builder().setUri(uri).apply {
+        mimeType?.let { setMimeType(it) }
         if (vod) setSubtitleConfigurations(sideSubs.map {
             MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(withLogin(it.url, login))).setMimeType(it.mime)
                 .setLanguage(it.language).setLabel(it.label).build()
@@ -1595,6 +1712,7 @@ class PlayerManager(private val context: Context) {
     val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
+        formatProbe?.cancel(); formatProbe = null
         cancelTimeshiftRecovery()
         onPlaybackStopped?.invoke()
         _icyTitle.value = null

@@ -34,6 +34,7 @@ import org.imdtv.iptvtv.data.db.SeriesRuleEntity
 import org.imdtv.iptvtv.data.repo.GuideRepository
 
 private val titleSpaces = Regex("[\\p{Z}\\s]+")
+private val genericEpisodeSubtitles = setOf("episode", "folge", "staffel", "season", "part", "teil")
 
 internal fun normalizeSeriesTitle(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFC).replace(titleSpaces, " ").trim().lowercase(Locale.ROOT)
@@ -47,7 +48,9 @@ private fun GuideProgramme.episodeKey(channelId: Long): String {
     }
     if (system.isNotEmpty() && identifiable) return "num:${system.length}:$system:$number"
     val subtitle = normalizeSeriesTitle(subTitle.orEmpty())
-    return if (subtitle.isNotEmpty()) "sub:$subtitle" else "air:$channelId|$start"
+    // A series title or an unnumbered placeholder cannot identify a repeated episode.
+    return if (subtitle.isNotEmpty() && subtitle != normalizeSeriesTitle(title) && subtitle !in genericEpisodeSubtitles)
+        "sub:$subtitle" else "air:$channelId|$start"
 }
 
 /**
@@ -211,16 +214,23 @@ class RecordingRepository(
             if (rule != null && !series.isActive(rule.id)) return@withTransaction null
             val title = normalizeSeriesTitle(p.title)
             val key = p.episodeKey(ch.id)
-            val history = series.episode(ch.providerId, title, key)
+            var history = series.episode(ch.providerId, title, key)
             if (history != null && history.status != EpisodeStatus.PLANNED) return@withTransaction null
-            val old = history?.recordingId?.let { dao.get(it) }
+            var old = history?.recordingId?.let { dao.get(it) }
             if (history != null && old == null) return@withTransaction null
+            // Keep failed files, but allow a later airing of this episode to get a new timer.
+            if (old != null && old.status in listOf(RecStatus.FAILED, RecStatus.STOPPED, RecStatus.MISSED) &&
+                old.id !in running.value && old.programmeStart != p.start) {
+                series.release(old.id)
+                history = null
+                old = null
+            }
             val existing = series.airing(ch.providerId, ch.id, p.start)
             if (existing != null && existing != old?.id) {
                 // Adopt the identity of an existing v31 timer, preserving its ownership.
                 if (history == null) {
                     val row = dao.get(existing) ?: return@withTransaction null
-                    val status = if (row.bytes > 0) EpisodeStatus.RECORDED else EpisodeStatus.PLANNED
+                    val status = if (row.status == RecStatus.DONE && row.bytes > 0) EpisodeStatus.RECORDED else EpisodeStatus.PLANNED
                     series.remember(SeriesEpisodeHistoryEntity(ch.providerId, title, key, status, now(), existing))
                 }
                 return@withTransaction null
@@ -246,11 +256,28 @@ class RecordingRepository(
         return true
     }
 
-    suspend fun addSeriesRule(ch: ChannelEntity, title: String) {
+    suspend fun addSeriesRule(ch: ChannelEntity, title: String, programme: GuideProgramme? = null) {
         val normalized = normalizeSeriesTitle(title)
         if (normalized.isEmpty() || !settings().recordingOn) return
         series.add(SeriesRuleEntity(providerId = ch.providerId, scope = "CHANNEL", channelId = ch.id,
             scopeKey = "CHANNEL:${ch.id}", title = title, normalizedTitle = normalized, createdAt = now()))
+        if (programme != null && now() in programme.start until programme.stop) {
+            runCatching {
+                planningLock.withLock {
+                    val s = settings()
+                    val rule = series.active(ch.providerId).firstOrNull {
+                        it.channelId == ch.id && it.normalizedTitle == normalized
+                    }
+                    val active = dao.onChannel(ch.id, listOf(RecStatus.SCHEDULED, RecStatus.RECORDING))
+                    if (s.recordingOn && rule != null && now() in programme.start until programme.stop &&
+                        active.none { it.programmeStart == programme.start || it.status == RecStatus.RECORDING })
+                        plan(ch, ch.customName ?: ch.name, programme, s, rule)
+                }
+            }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                android.util.Log.w("IptvRecord", "status=series_current_plan_failed")
+            }
+        }
         syncSeries(ch.providerId)
     }
 
@@ -282,8 +309,13 @@ class RecordingRepository(
                 }
             }
             for ((ch, p, rule) in earliest.values.sortedWith(compareBy({ it.programme.start }, { it.ch.id }))) {
-                planningLock.withLock {
-                    if (p.start > now() && settings().recordingOn) plan(ch, ch.customName ?: ch.name, p, s, rule)
+                runCatching {
+                    planningLock.withLock {
+                        if (p.start > now() && settings().recordingOn) plan(ch, ch.customName ?: ch.name, p, s, rule)
+                    }
+                }.onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    android.util.Log.w("IptvRecord", "channel=${ch.id} status=series_plan_failed")
                 }
             }
         }

@@ -18,9 +18,18 @@ fun splitStreamHeaders(url: String): Pair<String, Map<String, String>> {
     return url.substring(0, bar) to headers
 }
 
-fun withStreamHeaders(url: String, headers: Map<String, String>): String =
-    if (headers.isEmpty()) url
-    else url + "|" + headers.entries.joinToString("&") { (k, v) -> k + "=" + URLEncoder.encode(v, "UTF-8").replace("+", "%20") }
+fun withStreamHeaders(url: String, headers: Map<String, String>): String {
+    if (headers.isEmpty()) return url
+    val (address, existing) = splitStreamHeaders(url)
+    val merged = existing.toMutableMap()
+    headers.forEach { (name, value) ->
+        merged.keys.filter { it.equals(name, ignoreCase = true) }.forEach { merged.remove(it) }
+        merged[name] = value
+    }
+    return address + "|" + merged.entries.joinToString("&") { (k, v) ->
+        k + "=" + URLEncoder.encode(v, "UTF-8").replace("+", "%20")
+    }
+}
 
 /** What to request for a saved link: the login filled in, link headers (Kodi/EXTVLCOPT) over the playlist's user agent. */
 data class StreamRequest(val url: String, val headers: Map<String, String>)

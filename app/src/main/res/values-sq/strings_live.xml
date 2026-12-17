@@ -185,4 +185,5 @@
     <string name="webradio_tab_favorites">Të preferuarat</string>
     <string name="webradio_tab_current">Lista aktuale</string>
     <string name="webradio_stage_hint">Lart/Poshtë = Ndërro · OK = Lista e stacioneve</string>
+    <string name="ts_live">Kthehu drejtpërdrejt</string>
 </resources>

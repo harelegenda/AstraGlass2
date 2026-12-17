@@ -242,6 +242,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live,
         catchUp = !live && player.frameRateSession.value?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP))
+    /** Replace the contiguous player section, retaining the screen beneath it. */
+    fun replacePlayerWithLive(title: String) {
+        val current = stack.value
+        if (current.lastOrNull() !is Screen.Player) return
+        setStack(current.dropLastWhile { it is Screen.Player } +
+            Screen.Player(title = title, live = true, catchUp = false))
+    }
+
     fun playWebRadio(station: WebRadioStation, queue: List<WebRadioStation>, currentList: List<WebRadioStation>, source: RadioQueueSource) =
         push(Screen.Player(station.name, live = false, webRadioStation = station,
             webRadioQueue = queue, webRadioCurrentList = currentList, webRadioQueueSource = source))

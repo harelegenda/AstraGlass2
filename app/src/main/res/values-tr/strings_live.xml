@@ -185,4 +185,5 @@
     <string name="webradio_tab_favorites">Favoriler</string>
     <string name="webradio_tab_current">Geçerli liste</string>
     <string name="webradio_stage_hint">Yukarı/Aşağı = Değiştir · OK = İstasyon listesi</string>
+    <string name="ts_live">Canlı yayına dön</string>
 </resources>

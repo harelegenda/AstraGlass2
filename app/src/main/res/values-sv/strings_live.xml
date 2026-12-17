@@ -185,4 +185,5 @@
     <string name="webradio_tab_favorites">Favoriter</string>
     <string name="webradio_tab_current">Aktuell lista</string>
     <string name="webradio_stage_hint">Upp/Ned = Byt · OK = Stationslista</string>
+    <string name="ts_live">Tillbaka till direktsändning</string>
 </resources>

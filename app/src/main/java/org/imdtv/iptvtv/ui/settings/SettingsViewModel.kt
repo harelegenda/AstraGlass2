@@ -103,6 +103,16 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         }
     } }
 
+    fun updateEpgOffset(change: (AppSettings) -> AppSettings) = viewModelScope.launch {
+        c.settings.update(change)
+        c.db.providerDao().ids().forEach { provider ->
+            runCatching { c.recordings.syncSeries(provider) }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                android.util.Log.w("IptvRecord", "provider=$provider status=series_offset_sync_failed")
+            }
+        }
+    }
+
     // --- Recording (Settings › Playback › Recording) ---
     fun recordingOff() { viewModelScope.launch { c.settings.update { it.copy(recordingOn = false) }; c.recordings.turnOff() } }
     suspend fun recordingFreeBytes(s: AppSettings): Long? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { c.recordingStore(s)?.freeBytes() }

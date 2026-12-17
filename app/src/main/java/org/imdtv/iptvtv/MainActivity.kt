@@ -463,6 +463,9 @@ class MainActivity : ComponentActivity() {
                         // keyed: live → catch-up (Restart) swaps one Player for another here, and PlayerScreen's live-only state calls must not be reused
                         is Screen.Player -> androidx.compose.runtime.key(stack.size, top.live, top.recordingId, if (top.webRadioStation != null) "webradio-session" else null) { PlayerScreen(app.player, top.title, live.takeIf { top.live }, onGuide = { if (top.webRadioStation != null) returnFromWebRadioPlayer() else app.back() }, showClock = settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.ALL ||
                             settings.playerClock == org.imdtv.iptvtv.data.settings.PlayerClock.LIVE && top.live, aspect = settings.videoAspect,
+                            onBackToLive = if (top.catchUp && live.activeCatchUpChannel != null) ({
+                                live.backToLive()?.let { ch -> app.replacePlayerWithLive(live.displayName(ch)) }
+                            }) else null,
                             recordingId = top.recordingId, webRadioStation = top.webRadioStation, onRecordingProgress = app::saveRecordingProgress,
                             webRadioQueue = top.webRadioQueue, webRadioCurrentList = top.webRadioCurrentList,
                             webRadioQueueSource = top.webRadioQueueSource, onWebRadioSelect = ::selectWebRadioStation,

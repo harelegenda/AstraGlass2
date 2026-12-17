@@ -185,4 +185,5 @@
     <string name="webradio_tab_favorites">Ulubione</string>
     <string name="webradio_tab_current">Bieżąca lista</string>
     <string name="webradio_stage_hint">Góra/Dół = Zmień · OK = Lista stacji</string>
+    <string name="ts_live">Powrót do transmisji na żywo</string>
 </resources>

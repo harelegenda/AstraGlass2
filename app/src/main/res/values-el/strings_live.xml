@@ -185,4 +185,5 @@
     <string name="webradio_tab_favorites">Αγαπημένα</string>
     <string name="webradio_tab_current">Τρέχουσα λίστα</string>
     <string name="webradio_stage_hint">Πάνω/Κάτω = Αλλαγή · OK = Λίστα σταθμών</string>
+    <string name="ts_live">Επιστροφή στη ζωντανή μετάδοση</string>
 </resources>

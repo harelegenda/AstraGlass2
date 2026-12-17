@@ -372,8 +372,8 @@ fun GuideGrid(
                             .onLongOk {
                                 state.focusIndex = i
                                 vm.guideFocus.value = GuideFocus.CHANNEL
-                                state.menu = if (guideFocus == GuideFocus.EPG && past && ch.hasCatchUp)
-                                    GuideMenu.PickDay(ch, style.windowMin) else GuideMenu.Channel(ch)
+                                val p = programmes[ch.id].orEmpty().firstOrNull { it.start <= at && at < it.stop }
+                                state.menu = p?.let { GuideMenu.Programme(ch, it) } ?: GuideMenu.Channel(ch)
                             },
                         onFocused = {
                             state.heldFocus = null
