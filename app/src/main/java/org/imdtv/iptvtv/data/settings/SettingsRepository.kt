@@ -82,6 +82,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val guideLogos = booleanPreferencesKey("guide_logos") // read-only: the pre-"Channel display" switch
     private val guideDisplay = stringPreferencesKey("guide_display")
     private val vodSort = stringPreferencesKey("vod_sort")
+    private val favoriteVodCategoriesJson = stringPreferencesKey("favorite_vod_categories_json")
     private val parentalOn = booleanPreferencesKey("parental_on")
     private val parentalPin = stringPreferencesKey("parental_pin")
     private val parentalWord = stringPreferencesKey("parental_word")
@@ -250,6 +251,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             epgTextSize = EpgTextSize.entries.find { it.name == this[epgTextSize] } ?: d.epgTextSize,
             guideDisplay = GuideChannelDisplay.entries.find { it.name == this[guideDisplay] } ?: if (this[guideLogos] == true) GuideChannelDisplay.LOGO else d.guideDisplay,
             vodSort = VodSort.entries.find { it.name == this[vodSort] } ?: d.vodSort,
+            favoriteVodCategoriesJson = this[favoriteVodCategoriesJson].orEmpty(),
             parentalOn = this[parentalOn] ?: d.parentalOn,
             parentalPin = this[parentalPin], parentalWord = this[parentalWord],
             ageLimit = org.imdtv.iptvtv.data.parental.AgeLimit.entries.find { it.name == this[ageLimit] } ?: d.ageLimit,
@@ -362,6 +364,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[epgTextSize] = s.epgTextSize.name
         this[guideDisplay] = s.guideDisplay.name
         this[vodSort] = s.vodSort.name
+        this[favoriteVodCategoriesJson] = s.favoriteVodCategoriesJson
         this[parentalOn] = s.parentalOn
         if (s.parentalPin != null) this[parentalPin] = s.parentalPin else remove(parentalPin)
         if (s.parentalWord != null) this[parentalWord] = s.parentalWord else remove(parentalWord)

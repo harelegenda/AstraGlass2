@@ -284,4 +284,6 @@
     <string name="vod_settings_external_player">Open in external player</string>
     <string name="vod_settings_no_stream">No stream available</string>
     <string name="vod_settings_no_external_player">No suitable external player available</string>
+    <string name="vod_cat_favorite_add">Add to favourites</string>
+    <string name="vod_cat_favorite_remove">Remove from favourites</string>
 </resources>

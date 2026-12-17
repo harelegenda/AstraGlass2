@@ -234,4 +234,6 @@
     <string name="vod_settings_external_player">Harici oynatıcıda aç</string>
     <string name="vod_settings_no_stream">Kullanılabilir akış yok</string>
     <string name="vod_settings_no_external_player">Uygun harici oynatıcı yok</string>
+    <string name="vod_cat_favorite_add">Favorilere ekle</string>
+    <string name="vod_cat_favorite_remove">Favorilerden kaldır</string>
 </resources>

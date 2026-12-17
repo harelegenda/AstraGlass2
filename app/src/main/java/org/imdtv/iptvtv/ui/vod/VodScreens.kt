@@ -168,6 +168,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
     }
     val kind by vm.kind.collectAsState()
     val cats by vm.categories.collectAsState()
+    val favoriteCats by vm.favoriteCategories.collectAsState()
     val favs by vm.favourites.collectAsState()
     val watchlist by vm.watchlist.collectAsState()
     val gridCat by vm.gridCategory.collectAsState()
@@ -199,9 +200,13 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             add(Triple("watchlist", R.string.vod_watchlist, watchlist))
         if (favs.isNotEmpty()) add(Triple("fav", R.string.vod_favourites_row, favs))
     }
+    val homeCategories = cats.filter { it.category.id == VodViewModel.CONTINUE_ID }.map { it to false } +
+        favoriteCats.map { it to true } + cats.filter { it.category.id != VodViewModel.CONTINUE_ID }.map { it to false }
+    fun homeRowKey(rc: RailCategory, favorite: Boolean) =
+        if (favorite) VodViewModel.favoriteRowId(rc.category) else VodViewModel.rowId(rc.category)
     val visibleKeys by rememberUpdatedState(buildList<Any> {
         leadingRows.forEach { add(it.first) }
-        cats.forEach { add(VodViewModel.rowId(it.category)) }
+        homeCategories.forEach { (rc, favorite) -> add(homeRowKey(rc, favorite)) }
         others.forEach { o -> o.categories.forEach { add(VodViewModel.rowId(it.first)) } }
     })
     // Back from a title: its row/grid scrolled back and the title focused, not the first poster (#55).
@@ -353,20 +358,25 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
                             coordinator = coordinator, restoreLocally = false, rowKey = key, onRowFocus = { enterRow(key) },
                             back = back?.takeIf { it.row == key }?.index?.let { it to firstItem }, onOpened = { opened(key, it, rows = true) })
                     }
-                    items(cats, key = { VodViewModel.rowId(it.category) }) { rc ->
+                    items(homeCategories, key = { homeRowKey(it.first, it.second) }) { (rc, favorite) ->
+                        val key = homeRowKey(rc, favorite)
+                        val other = others.firstOrNull { it.provider.id == rc.category.providerId }
+                        val title = (if (favorite) "★ " else "") +
+                            (if (favorite && other != null) "${other.provider.railTitle()} › " else "") +
+                            rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }
                         val cont = rc.category.id == VodViewModel.CONTINUE_ID
                         val items by if (cont) vm.continueWatching.collectAsState()
                             else produceState<List<VodItem>?>(null, rc.category.id) { value = vm.inCategory(rc.category.id) }
                         val rows by vm.progress.collectAsState()
-                        PosterRow(rc.category.name.ifEmpty { stringResource(R.string.vod_uncategorised) }, items, firstItem.takeIf { back == null && VodViewModel.rowId(rc.category) == visibleKeys.firstOrNull() }, vm, onOpen, openRail, claim,
+                        PosterRow(title, items, firstItem.takeIf { back == null && key == visibleKeys.firstOrNull() }, vm, onOpen, openRail, claim,
                             coordinator = coordinator, restoreLocally = false, progress = { if (cont) progressFraction(it, rows) else null }, poster = poster, gap = gap, sideways = sideways,
-                            rowKey = VodViewModel.rowId(rc.category),
-                            onCategoryLongPress = { categoryActions.open(rc.category) },
-                            rowActive = rowsState.layoutInfo.visibleItemsInfo.any { it.key == VodViewModel.rowId(rc.category) },
-                            category = if (cont) null else { index, sideIndex, sideOffset -> showCategory(rc.category, VodViewModel.rowId(rc.category), index, sideIndex, sideOffset, false) },
-                            restore = returning?.takeIf { it.row == VodViewModel.rowId(rc.category) }, onRestored = { vm.categoryReturn = null; restoringCategory = false },
-                            onRowFocus = { enterRow(VodViewModel.rowId(rc.category)) },
-                            back = back?.takeIf { it.row == VodViewModel.rowId(rc.category) }?.index?.let { it to firstItem }, onOpened = { opened(VodViewModel.rowId(rc.category), it, rows = true) })
+                            rowKey = key,
+                            onCategoryLongPress = { if (favorite) categoryActions.openFavorite(rc.category) else categoryActions.open(rc.category) },
+                            rowActive = rowsState.layoutInfo.visibleItemsInfo.any { it.key == key },
+                            category = if (cont) null else { index, sideIndex, sideOffset -> showCategory(rc.category, key, index, sideIndex, sideOffset, other != null) },
+                            restore = returning?.takeIf { it.row == key }, onRestored = { vm.categoryReturn = null; restoringCategory = false },
+                            onRowFocus = { enterRow(key) },
+                            back = back?.takeIf { it.row == key }?.index?.let { it to firstItem }, onOpened = { opened(key, it, rows = true) })
                     }
                     // All covers every playlist in use: the other playlists' categories follow, "Plex (Home) › Films".
                     others.forEach { o ->
@@ -392,7 +402,8 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             others = others, expanded = vm.expandedPlaylists.collectAsState().value,
             onToggle = { id -> vm.expandedPlaylists.value = vm.expandedPlaylists.value.toggled(id) },
             onPickOther = { pickOther(it) },
-            activeTitle = vm.activeProvider.collectAsState().value?.railTitle())
+            activeTitle = vm.activeProvider.collectAsState().value?.railTitle(),
+            favoriteCats = favoriteCats, onFavoriteLongPress = categoryActions::openFavorite)
         VodCategoryOverlay(vm, categoryActions) {
             if (railOpen) refocus++
             else activeRow?.let { row -> coordinator.request(scope, row, -1, prepare = {
@@ -713,16 +724,21 @@ private fun Hero(item: VodItem, d: VodDetail?, modifier: Modifier, extra: String
  * or closes it) with its categories under it, then the other playlists' sections.
  */
 internal class VodCategoryActions {
+    var isFavoriteRow = false
+        private set
     var menu by mutableStateOf<CategoryEntity?>(null)
     var origin: CategoryEntity? = null
         private set
-    fun open(category: CategoryEntity) { if (category.id > 0) { origin = category; menu = category } }
+    fun open(category: CategoryEntity) { if (category.id > 0) { isFavoriteRow = false; origin = category; menu = category } }
+    fun openFavorite(category: CategoryEntity) { open(category); isFavoriteRow = true }
 }
 
 /** Shared by the standard home and all theme entry points. Moving always uses the same ID-keyed rail. */
 @Composable
 internal fun VodCategoryOverlay(vm: VodViewModel, actions: VodCategoryActions, onFinished: () -> Unit = {}) {
     val cats by vm.categories.collectAsState()
+    val favoriteCats by vm.favoriteCategories.collectAsState()
+    val favoriteSettings by vm.favoriteCategorySettings.collectAsState()
     val others by vm.otherPlaylists.collectAsState()
     val provider by vm.activeProvider.collectAsState()
     val kind by vm.kind.collectAsState()
@@ -736,9 +752,10 @@ internal fun VodCategoryOverlay(vm: VodViewModel, actions: VodCategoryActions, o
         if (move != null) wasMoving = true
         else if (wasMoving) { wasMoving = false; finish() }
     }
-    LaunchedEffect(move, provider?.id, kind, real.map { it.id }) {
+    LaunchedEffect(move, provider?.id, kind, real.map { it.id }, favoriteCats) {
         move?.let { m ->
-            if (m.activeProviderId != provider?.id || m.tab != kind || real.none { it.id == m.category.id }) vm.endCategoryMove(false)
+            if (m.activeProviderId != provider?.id || m.tab != kind || real.none { it.id == m.category.id } ||
+                (m.isFavoriteRow && favoriteCats.none { it.category.id == m.category.id })) vm.endCategoryMove(false)
         }
         actions.menu?.let { cat ->
             if (cat.kind != kind || real.none { it.id == cat.id }) { actions.menu = null; finish() }
@@ -750,14 +767,20 @@ internal fun VodCategoryOverlay(vm: VodViewModel, actions: VodCategoryActions, o
         androidx.activity.compose.BackHandler { vm.endCategoryMove(true) }
         VodRail(cats, m.category.id, focus, {}, {}, {}, others, expanded,
             {}, {}, provider?.railTitle(), m,
-            onMove = { vm.moveCategory(m.category, it) }, onMoveEnd = { vm.endCategoryMove(it) })
+            onMove = { if (m.isFavoriteRow) vm.moveFavoriteCategory(m.category, it) else vm.moveCategory(m.category, it) },
+            onMoveEnd = { vm.endCategoryMove(it) }, favoriteCats = favoriteCats)
     }
     actions.menu?.let { original ->
         val cat = real.firstOrNull { it.id == original.id } ?: original
-        val movable = real.count { it.providerId == cat.providerId && it.kind == cat.kind } > 1
+        val movable = if (actions.isFavoriteRow) favoriteCats.size > 1
+            else real.count { it.providerId == cat.providerId && it.kind == cat.kind } > 1
+        val favorite = remember(favoriteSettings, cat) { vm.isFavoriteCategory(cat) }
         val items = buildList<Pair<String, () -> Unit>> {
+            add(stringResource(if (favorite) R.string.vod_cat_favorite_remove else R.string.vod_cat_favorite_add) to {
+                vm.toggleFavoriteCategory(cat); actions.menu = null; finish()
+            })
             if (movable) add(stringResource(R.string.live_menu_move) to {
-                actions.menu = null; vm.beginCategoryMove(cat)
+                actions.menu = null; vm.beginCategoryMove(cat, actions.isFavoriteRow)
             })
             if (parental) add(stringResource(if (cat.parentalLock) R.string.live_menu_parental_off else R.string.live_menu_parental_on) to {
                 vm.setParentalLock(cat, !cat.parentalLock); actions.menu = null; finish()
@@ -772,21 +795,25 @@ internal fun VodCategoryOverlay(vm: VodViewModel, actions: VodCategoryActions, o
 private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusRequester, onLongPress: (CategoryEntity) -> Unit, onPick: (CategoryEntity?) -> Unit, onClose: () -> Unit,
                     others: List<org.imdtv.iptvtv.data.repo.OtherPlaylist>, expanded: Set<Long>, onToggle: (Long) -> Unit, onPickOther: (CategoryEntity) -> Unit,
                     activeTitle: String?, move: VodViewModel.CategoryMove? = null,
-                    onMove: (Int) -> Unit = {}, onMoveEnd: (Boolean) -> Unit = {}) {
+                    onMove: (Int) -> Unit = {}, onMoveEnd: (Boolean) -> Unit = {},
+                    favoriteCats: List<RailCategory> = emptyList(), onFavoriteLongPress: (CategoryEntity) -> Unit = onLongPress) {
     var open by remember { mutableStateOf(true) }
     val (lead, own) = (listOf<RailCategory?>(null) + cats).partition { it == null || it.category.id == VodViewModel.CONTINUE_ID }
     fun key(rc: RailCategory?) = "v${rc?.category?.id ?: -1L}"
     val shownOwn = if (open || activeTitle == null) own else emptyList()
     // Hold Up/Down jumps by section: the top rows, this playlist, then each other playlist, as on the Live rail.
-    val keys = remember(cats, others, expanded, open, activeTitle) {
-        lead.map(::key) + listOfNotNull(activeTitle?.let { "pa" }) + shownOwn.map(::key) + org.imdtv.iptvtv.ui.live.otherPlaylistKeys(others, expanded)
+    val keys = remember(cats, others, expanded, open, activeTitle, favoriteCats) {
+        lead.map(::key) + favoriteCats.map { VodViewModel.favoriteRowId(it.category) } +
+            listOfNotNull(activeTitle?.let { "pa" }) + shownOwn.map(::key) + org.imdtv.iptvtv.ui.live.otherPlaylistKeys(others, expanded)
     }
     val starts = remember(keys) { keys.indices.filter { it == 0 || keys[it].startsWith("p") } }
-    val selectedKey = listOf("v${selectedId ?: -1L}", "o$selectedId").firstOrNull { it in keys } ?: "v-1"
+    val selectedKey = if (move?.isFavoriteRow == true) VodViewModel.favoriteRowId(move.category)
+        else listOf("v${selectedId ?: -1L}", "o$selectedId").firstOrNull { it in keys } ?: "v-1"
     val state = rememberLazyListState(keys.indexOf(selectedKey).coerceAtLeast(0))
     val railKeys = org.imdtv.iptvtv.ui.live.rememberRailKeys(state, keys, starts)
     val moveFocus = remember { FocusRequester() }
-    val movingKey = move?.category?.let { c -> if (cats.any { it.category.id == c.id }) "v${c.id}" else "o${c.id}" }
+    val movingKey = move?.let { m -> if (m.isFavoriteRow) VodViewModel.favoriteRowId(m.category)
+        else if (cats.any { it.category.id == m.category.id }) "v${m.category.id}" else "o${m.category.id}" }
     val movingIndex = keys.indexOf(movingKey)
     LaunchedEffect(movingKey, movingIndex) {
         if (movingKey != null && movingIndex >= 0) {
@@ -833,6 +860,19 @@ private fun VodRail(cats: List<RailCategory>, selectedId: Long?, focus: FocusReq
         }
         LazyColumn(state = state, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             items(lead, key = ::key) { CatRow(it, nested = false) }
+            items(favoriteCats, key = { VodViewModel.favoriteRowId(it.category) }) { rc ->
+                val cat = rc.category
+                val favoriteKey = VodViewModel.favoriteRowId(cat)
+                val source = others.firstOrNull { it.provider.id == cat.providerId }?.provider?.railTitle()
+                val title = (if (favoriteKey == movingKey) "↕ " else "") + "★ " + (source?.let { "$it › " } ?: "") +
+                    cat.name.ifEmpty { stringResource(R.string.vod_uncategorised) }
+                SectionRowBox(title, rc.count.toString(), false, false,
+                    { if (move != null) onMoveEnd(false) else if (source != null) onPickOther(cat) else onPick(cat) }, Color.White, Color.Black,
+                    railKeys.track(favoriteKey)
+                        .then(if (favoriteKey == selectedKey) Modifier.focusRequester(focus) else Modifier)
+                        .then(if (favoriteKey == movingKey) Modifier.focusRequester(moveFocus) else Modifier)
+                        .onLongOk { onFavoriteLongPress(cat) })
+            }
             if (activeTitle != null) item(key = "pa") {
                 Box(railKeys.track("pa")) { SectionRowBox(activeTitle, if (open) "⌃" else "⌄", true, false, { open = !open }, Color.White, Color.Black) }
             }

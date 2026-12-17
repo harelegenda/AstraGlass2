@@ -51,6 +51,8 @@ import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.source.PlaylistSource
 import org.imdtv.iptvtv.data.source.validImageUrl
 import org.imdtv.iptvtv.ui.live.RailCategory
+import org.imdtv.iptvtv.data.settings.favoriteVodCategoryKeys
+import org.imdtv.iptvtv.data.settings.withFavoriteVodCategoryKeys
 
 /** A movie or a series, as shown on posters and in the hero. */
 data class VodItem(
@@ -213,6 +215,59 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         org.imdtv.iptvtv.data.repo.otherPlaylists(c.db, c.providerRepository.activeProviderId, kind)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList()) // only while a rail shows: counts re-run on every sync write
     val expandedPlaylists = MutableStateFlow<Set<Long>>(emptySet())
+    val favoriteCategorySettings = c.settings.settings.map { it.favoriteVodCategoriesJson }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
+    private fun favoriteKey(cat: CategoryEntity) = "${cat.providerId}|${cat.kind.name}|${cat.remoteId}"
+    private fun canFavorite(cat: CategoryEntity) = cat.id > 0 && cat.kind != Kind.LIVE
+
+    fun isFavoriteCategory(cat: CategoryEntity): Boolean = canFavorite(cat) &&
+        favoriteKey(cat) in favoriteVodCategoryKeys(favoriteCategorySettings.value, cat.kind)
+
+    fun toggleFavoriteCategory(cat: CategoryEntity) {
+        if (!canFavorite(cat)) return
+        viewModelScope.launch {
+            c.settings.update { settings ->
+                val keys = favoriteVodCategoryKeys(settings.favoriteVodCategoriesJson, cat.kind).toMutableList()
+                val key = favoriteKey(cat)
+                if (!keys.remove(key)) keys.add(key)
+                settings.copy(favoriteVodCategoriesJson = withFavoriteVodCategoryKeys(settings.favoriteVodCategoriesJson, cat.kind, keys))
+            }
+        }
+    }
+
+    fun moveFavoriteCategory(cat: CategoryEntity, delta: Int) {
+        if (!canFavorite(cat) || delta !in listOf(-1, 1)) return
+        val queuedMove = _categoryMove.value
+        viewModelScope.launch {
+            categoryMoveLock.withLock {
+                if (queuedMove != null && queuedMove !== _categoryMove.value) return@withLock
+                updateFavoritePosition(cat, delta = delta)
+            }
+        }
+    }
+
+    private suspend fun updateFavoritePosition(cat: CategoryEntity, delta: Int = 0, restoreTo: Int? = null) {
+        c.settings.update { settings ->
+            val keys = favoriteVodCategoryKeys(settings.favoriteVodCategoriesJson, cat.kind).toMutableList()
+            val from = keys.indexOf(favoriteKey(cat))
+            if (from < 0) settings else {
+                val to = (restoreTo ?: (from + delta)).coerceIn(0, keys.lastIndex)
+                keys.add(to, keys.removeAt(from))
+                settings.copy(favoriteVodCategoriesJson = withFavoriteVodCategoryKeys(settings.favoriteVodCategoriesJson, cat.kind, keys))
+            }
+        }
+    }
+
+    val favoriteCategories: StateFlow<List<RailCategory>> = combine(
+        categories, otherPlaylists, favoriteCategorySettings, kind, provider
+    ) { own, others, json, k, active ->
+        val available = (own.filter { active?.enabled == true && active.loads(k) && it.category.providerId == active.id } +
+            others.flatMap { playlist -> playlist.categories.map { RailCategory(it.first, it.second) } })
+            .filter { canFavorite(it.category) && it.category.kind == k && it.count > 0 }
+            .associateBy { favoriteKey(it.category) }
+        favoriteVodCategoryKeys(json, k).mapNotNull(available::get)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private var pendingGrid: CategoryEntity? = null
 
     /** Opens [cat]'s grid once its playlist (being switched to) has loaded its categories. */
@@ -993,7 +1048,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         return runCatching { (source(p) as? org.imdtv.iptvtv.data.source.StremioSource)?.streams(url) }.getOrNull().orEmpty()
     }
 
-    data class CategoryMove(val category: CategoryEntity, val from: Int, val activeProviderId: Long?, val tab: Kind)
+    data class CategoryMove(val category: CategoryEntity, val from: Int, val activeProviderId: Long?, val tab: Kind, val isFavoriteRow: Boolean = false)
     private val categoryMoveLock = kotlinx.coroutines.sync.Mutex()
     private val _categoryMove = MutableStateFlow<CategoryMove?>(null)
     val categoryMove: StateFlow<CategoryMove?> = _categoryMove
@@ -1006,7 +1061,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
         return all to all.filter { !it.hidden && it.id in counts }
     }
 
-    fun beginCategoryMove(cat: CategoryEntity): kotlinx.coroutines.Job {
+    fun beginCategoryMove(cat: CategoryEntity, isFavoriteRow: Boolean = false): kotlinx.coroutines.Job {
         val activeId = provider.value?.id
         val tab = kind.value
         val generation = ++categoryMoveGeneration
@@ -1014,6 +1069,13 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             categoryMoveLock.withLock {
                 if (cat.id <= 0 || cat.kind != tab || cat.kind == Kind.LIVE ||
                     activeId != provider.value?.id || tab != kind.value || generation != categoryMoveGeneration) return@withLock
+                if (isFavoriteRow) {
+                    val keys = favoriteVodCategoryKeys(c.settings.settings.first().favoriteVodCategoriesJson, cat.kind)
+                    val from = keys.indexOf(favoriteKey(cat))
+                    if (from >= 0 && keys.size > 1 && activeId == provider.value?.id && tab == kind.value && generation == categoryMoveGeneration)
+                        _categoryMove.value = CategoryMove(cat, from, activeId, tab, true)
+                    return@withLock
+                }
                 c.db.withTransaction {
                     val visible = visibleCategoryOrder(cat).second
                     val from = visible.indexOfFirst { it.id == cat.id }
@@ -1058,7 +1120,10 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
             categoryMoveLock.withLock {
                 if (move == null || move !== _categoryMove.value) return@withLock
                 try {
-                    if (cancel) c.db.withTransaction { moveCategoryLocked(move.category, 0, move.from) }
+                    if (cancel) {
+                        if (move.isFavoriteRow) updateFavoritePosition(move.category, restoreTo = move.from)
+                        else c.db.withTransaction { moveCategoryLocked(move.category, 0, move.from) }
+                    }
                 } finally { _categoryMove.value = null }
             }
         }
@@ -1103,6 +1168,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
 
     companion object {
         fun rowId(cat: CategoryEntity): String = "${cat.kind}:${cat.providerId}:${cat.id}"
+        fun favoriteRowId(cat: CategoryEntity): String = "favcat:${cat.providerId}|${cat.kind.name}|${cat.remoteId}"
         const val ROW_LIMIT = 30
         const val GRID_LIMIT = 600
         /** The Continue watching pseudo-category (not a row in the category table). */

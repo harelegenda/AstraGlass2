@@ -285,4 +285,6 @@
     <string name="vod_rec_resume_download">Nastavi preuzimanje</string>
     <string name="vod_rec_not_now">Ne sada</string>
     <string name="vod_rec_reason_cant_resume">Zaustavljeno — pružatelj usluge ne podržava nastavak ovog preuzimanja</string>
+    <string name="vod_cat_favorite_add">Dodaj u favorite</string>
+    <string name="vod_cat_favorite_remove">Ukloni iz favorita</string>
 </resources>

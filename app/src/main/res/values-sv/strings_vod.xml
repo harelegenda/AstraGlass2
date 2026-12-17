@@ -234,4 +234,6 @@
     <string name="vod_settings_external_player">Öppna i extern spelare</string>
     <string name="vod_settings_no_stream">Ingen ström tillgänglig</string>
     <string name="vod_settings_no_external_player">Ingen lämplig extern spelare tillgänglig</string>
+    <string name="vod_cat_favorite_add">Lägg till i favoriter</string>
+    <string name="vod_cat_favorite_remove">Ta bort från favoriter</string>
 </resources>

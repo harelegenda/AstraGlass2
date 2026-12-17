@@ -3,6 +3,25 @@ package org.imdtv.iptvtv.data.settings
 import androidx.annotation.StringRes
 import org.imdtv.iptvtv.R
 
+/** Ignore malformed data and individual invalid keys without losing the other kind's order. */
+fun favoriteVodCategoryKeys(json: String, kind: org.imdtv.iptvtv.data.model.Kind): List<String> {
+    if (kind == org.imdtv.iptvtv.data.model.Kind.LIVE) return emptyList()
+    val array = runCatching { org.json.JSONObject(json).optJSONArray(kind.name) }.getOrNull() ?: return emptyList()
+    return (0 until array.length()).mapNotNull { index ->
+        (array.opt(index) as? String)?.takeIf { key ->
+            val parts = key.split('|', limit = 3)
+            parts.size == 3 && parts[0].toLongOrNull() != null && parts[1] == kind.name
+        }
+    }.distinct()
+}
+
+fun withFavoriteVodCategoryKeys(json: String, kind: org.imdtv.iptvtv.data.model.Kind, keys: List<String>): String =
+    org.json.JSONObject().apply {
+        listOf(org.imdtv.iptvtv.data.model.Kind.MOVIE, org.imdtv.iptvtv.data.model.Kind.SERIES).forEach { k ->
+            put(k.name, org.json.JSONArray(if (k == kind) keys.distinct() else favoriteVodCategoryKeys(json, k)))
+        }
+    }.toString()
+
 /** Layout themes (spec §6A); each sub-stage appends its entry, so the drop-down lists only built themes. */
 enum class ThemeId(val label: String, @StringRes val labelRes: Int) {
     ASTRA_CINEMA("Astra Cinema", R.string.set_a_theme_astra_cinema),
@@ -284,6 +303,7 @@ data class AppSettings(
     val epgTextSize: EpgTextSize = EpgTextSize.MEDIUM,
     val guideDisplay: GuideChannelDisplay = GuideChannelDisplay.NAME,
     val vodSort: VodSort = VodSort.PLAYLIST,
+    val favoriteVodCategoriesJson: String = "",
     /** Parental controls (App behaviour); [parentalPin] and [parentalWord] are hashes (Pin.hash), never the PIN itself. */
     val parentalOn: Boolean = false,
     val parentalPin: String? = null,
