@@ -474,4 +474,5 @@
     <string name="sleep_timer_off">Off</string>
     <string name="sleep_timer_minutes_fmt">%1$d min</string>
     <string name="sleep_timer_end_of_program">End of current program</string>
+    <string name="set_b_stremio_account_bad">Sign-in or retrieval of Stremio account add-ons failed.</string>
 </resources>

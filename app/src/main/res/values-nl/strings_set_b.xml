@@ -423,4 +423,5 @@
     <string name="sleep_timer_off">Uit</string>
     <string name="sleep_timer_minutes_fmt">%1$d min</string>
     <string name="sleep_timer_end_of_program">Na het huidige programma</string>
+    <string name="set_b_stremio_account_bad">Aanmelden of ophalen van de add-ons van het Stremio-account is mislukt.</string>
 </resources>

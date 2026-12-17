@@ -423,4 +423,5 @@
     <string name="sleep_timer_off">Ανενεργό</string>
     <string name="sleep_timer_minutes_fmt">%1$d λεπτά</string>
     <string name="sleep_timer_end_of_program">Στο τέλος της τρέχουσας εκπομπής</string>
+    <string name="set_b_stremio_account_bad">Η σύνδεση ή η ανάκτηση των πρόσθετων του λογαριασμού Stremio απέτυχε.</string>
 </resources>

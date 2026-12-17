@@ -94,8 +94,10 @@ class StremioAuth(private val http: OkHttpClient, private val json: Json, privat
 
     private suspend fun account(authKey: String): List<StremioAddon> =
         call(post("addonCollectionGet", "type" to "AddonCollectionGet", "authKey" to authKey, "update" to true)).arr("addons").mapNotNull { a ->
-            val url = a.str("transportUrl") ?: return@mapNotNull null
-            StremioAddon.of(url, (a as JsonObject)["manifest"] ?: return@mapNotNull null)
+            runCatching {
+                val url = a.str("transportUrl") ?: return@runCatching null
+                StremioAddon.of(url, (a as? JsonObject)?.get("manifest") ?: return@runCatching null)
+            }.getOrNull()
         }
 
     /**
@@ -194,6 +196,9 @@ data class StremioAddon(val base: String, val id: String, val name: String, val 
 
     companion object {
         fun of(transportUrl: String, m: JsonElement): StremioAddon {
+            if (m !is JsonObject || m.str("id").isNullOrBlank() || m.str("name").isNullOrBlank() ||
+                m.str("version").isNullOrBlank() || m["types"] !is JsonArray || m["resources"] !is JsonArray)
+                throw StremioException(0, "incomplete add-on manifest")
             val types = m.arr("types").mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.toSet()
             val prefixes = m.arr("idPrefixes").mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.ifEmpty { null }
             // A resource is "stream", or {name, types, idPrefixes} narrowing the manifest's own.
@@ -209,7 +214,7 @@ data class StremioAddon(val base: String, val id: String, val name: String, val 
                 val cid = c.str("id") ?: return@mapNotNull null
                 StremioCatalog("$id/${c.str("type")}/$cid", c.str("type")!!, cid, c.str("name") ?: cid, kind)
             }
-            val address = transportUrl.toHttpUrlOrNull() ?: throw StremioException(0, "invalid add-on address")
+            val address = addonManifest(transportUrl)?.toHttpUrlOrNull() ?: throw StremioException(0, "invalid add-on address")
             val base = address.newBuilder().encodedPath(address.encodedPath.trimEnd('/').removeSuffix("/manifest.json").trimEnd('/'))
                 .query(null).fragment(null).build().toString().trimEnd('/')
             return StremioAddon(base, id, m.str("name") ?: id, cats, res, address.encodedQuery)
@@ -225,7 +230,10 @@ data class StremioAddon(val base: String, val id: String, val name: String, val 
 class StremioSource(private val authKey: String, private val skip: Set<String>, private val auth: StremioAuth,
                     private val http: OkHttpClient, private val json: Json) : PlaylistSource {
     private var addonCache: List<StremioAddon>? = null
-    private suspend fun addons() = addonCache ?: auth.addons(authKey).also { addonCache = it }
+    private suspend fun addons() = addonCache ?: auth.addons(authKey).let { loaded ->
+        if (addonUrls(authKey) == null && loaded.isNotEmpty() && loaded.all { it.catalogs.isEmpty() })
+            loaded + auth.addon(CINEMETA) else loaded
+    }.also { addonCache = it }
     private suspend fun catalogs(kind: Kind) = addons().flatMap { a -> a.catalogs.filter { it.kind == kind && it.key !in skip }.map { a to it } }
 
     private suspend fun get(url: String) = http.json(json, Request.Builder().url(url).header("Accept", "application/json").build())

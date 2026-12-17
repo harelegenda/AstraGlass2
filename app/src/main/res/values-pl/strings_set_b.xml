@@ -423,4 +423,5 @@
     <string name="sleep_timer_off">Wyłączony</string>
     <string name="sleep_timer_minutes_fmt">%1$d min</string>
     <string name="sleep_timer_end_of_program">Po bieżącym programie</string>
+    <string name="set_b_stremio_account_bad">Logowanie lub pobieranie dodatków konta Stremio nie powiodło się.</string>
 </resources>

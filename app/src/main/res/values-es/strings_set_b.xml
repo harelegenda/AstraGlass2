@@ -423,4 +423,5 @@
     <string name="sleep_timer_off">Desactivado</string>
     <string name="sleep_timer_minutes_fmt">%1$d min</string>
     <string name="sleep_timer_end_of_program">Al finalizar el programa actual</string>
+    <string name="set_b_stremio_account_bad">No se pudo iniciar sesión o recuperar los complementos de la cuenta de Stremio.</string>
 </resources>

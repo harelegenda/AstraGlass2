@@ -473,4 +473,5 @@
     <string name="sleep_timer_off">Isključeno</string>
     <string name="sleep_timer_minutes_fmt">%1$d min</string>
     <string name="sleep_timer_end_of_program">Nakon trenutne emisije</string>
+    <string name="set_b_stremio_account_bad">Prijava ili preuzimanje dodataka sa Stremio računa nije uspjelo.</string>
 </resources>

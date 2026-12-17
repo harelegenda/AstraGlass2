@@ -66,11 +66,14 @@ abstract class ServerAddFlow(protected val c: AppContainer, private val scope: C
 
     protected fun launchStep(block: suspend () -> Unit) {
         job?.cancel()
+        val manualStremio = this is StremioAddFlow && (step.value == ServerStep.Address || step.value is ServerStep.Addons ||
+            (step.value as? ServerStep.Libraries)?.provider?.url == STREMIO_ADDONS_URL)
         job = scope.launch {
             try { block() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) {
                 if (this@ServerAddFlow is StremioAddFlow) {
                     android.util.Log.w(tag, "Stremio connection failed")
-                    step.value = ServerStep.Failed(c.appContext.getString(R.string.set_b_stremio_addon_bad))
+                    step.value = ServerStep.Failed(c.appContext.getString(
+                        if (manualStremio) R.string.set_b_stremio_addon_bad else R.string.set_b_stremio_account_bad))
                 } else {
                     android.util.Log.w(tag, "Add $tag server failed", e)
                     step.value = ServerStep.Failed(e.uiText(c.appContext) ?: e.toString())
@@ -332,7 +335,7 @@ class StremioAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, 
         launchStep {
             step.value = ServerStep.Working(R.string.set_b_jf_connecting)
             val key = try { auth.withPassword(s.user.trim(), s.password) } catch (e: org.imdtv.iptvtv.data.source.StremioException) {
-                step.value = s.copy(error = e.uiText(c.appContext) ?: e.text); return@launchStep // try again, email kept
+                step.value = s.copy(error = c.appContext.getString(R.string.set_b_stremio_account_bad)); return@launchStep // try again, email kept
             }
             signedIn(key)
         }
@@ -340,7 +343,9 @@ class StremioAddFlow(c: AppContainer, scope: CoroutineScope) : ServerAddFlow(c, 
 
     private suspend fun signedIn(key: String) {
         step.value = ServerStep.Working(R.string.set_b_jf_connecting)
-        val cats = auth.catalogs(auth.addons(key))
+        val loaded = auth.addons(key)
+        var cats = auth.catalogs(loaded)
+        if (loaded.isNotEmpty() && cats.isEmpty()) cats = auth.catalogs(listOf(auth.addon(org.imdtv.iptvtv.data.source.CINEMETA)))
         if (cats.isEmpty()) { step.value = ServerStep.Failed(c.appContext.getString(R.string.set_b_stremio_no_catalogs)); return }
         libraries("Stremio", cats, ProviderType.STREMIO, "https://api.strem.io", "", key)
     }
