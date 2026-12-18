@@ -371,9 +371,14 @@ fun GuideGrid(
                             })
                             .onLongOk {
                                 state.focusIndex = i
+                                val menu = if (guideFocus == GuideFocus.EPG) {
+                                    val p = programmes[ch.id].orEmpty().firstOrNull { it.start <= at && at < it.stop }
+                                    p?.let { GuideMenu.Programme(ch, it) } ?: GuideMenu.Channel(ch)
+                                } else {
+                                    GuideMenu.Channel(ch)
+                                }
                                 vm.guideFocus.value = GuideFocus.CHANNEL
-                                val p = programmes[ch.id].orEmpty().firstOrNull { it.start <= at && at < it.stop }
-                                state.menu = p?.let { GuideMenu.Programme(ch, it) } ?: GuideMenu.Channel(ch)
+                                state.menu = menu
                             },
                         onFocused = {
                             state.heldFocus = null
