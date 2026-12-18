@@ -133,4 +133,17 @@
     <string name="sports_table_jump">Tabell</string>
     <string name="sports_back_to_match">Tillbaka till matchen</string>
     <string name="sports_table_match_teams">Markerade lag: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golf</string>
+    <string name="sports_sport_rugby_union">Rugby union</string>
+    <string name="sports_sport_rugby_league">Rugby league</string>
+    <string name="sports_sport_cycling">Cykling</string>
+    <string name="sports_sport_snooker">Snooker</string>
+    <string name="sports_schedule_only">Endast schema</string>
+    <string name="sports_time_tbc">Tid ej fastställd</string>
+    <string name="sports_event_past">Evenemanget har passerat</string>
+    <string name="sports_source_attribution">Källa: %1$s</string>
+    <string name="sports_participants">Deltagare</string>
+    <string name="sports_no_participants">Inga deltagare tillkännagivna</string>
+    <string name="sports_event_cancelled">Inställt</string>
+    <string name="sports_event_postponed">Uppskjutet</string>
 </resources>

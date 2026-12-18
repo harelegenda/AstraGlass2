@@ -27,6 +27,7 @@ import androidx.tv.material3.Text
 import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.sports.DriverTeam
 import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.isF1
 import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.RaceSession
 import org.imdtv.iptvtv.data.sports.driverTeam
@@ -50,7 +51,7 @@ fun sessionName(s: RaceSession): String = when (s) {
 
 @Composable
 internal fun raceTitle(g: Game) =
-    if (g.league.sdb) g.race!!.gp else g.race!!.gp + " · " + sessionName(g.race.session)
+    if (!g.isF1) g.race!!.gp else g.race!!.gp + " · " + sessionName(g.race.session)
 
 /** The followed F1 teams' names ("racing:106893:Mercedes" → "Mercedes"). */
 internal fun followedF1Teams(favs: Collection<String>) = favs.filter { it.startsWith("racing:") }.map(::favouriteName)
@@ -60,6 +61,7 @@ internal fun followedF1Teams(favs: Collection<String>) = favs.filter { it.starts
  * (from [teams]: ESPN lists no drivers before a session).
  */
 internal fun followedDrivers(g: Game, favs: Collection<String>, teams: List<DriverTeam>): List<String> {
+    if (!g.isF1) return emptyList()
     val mine = followedF1Teams(favs)
     if (mine.isEmpty()) return emptyList()
     val order = g.race?.order.orEmpty()
@@ -73,7 +75,7 @@ internal fun followedDrivers(g: Game, favs: Collection<String>, teams: List<Driv
 internal fun RaceCardLines(g: Game, fg: Color) {
     val r = g.race!!
     Text(r.gp, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    val detail = if (g.league.sdb) r.order.firstOrNull()?.name ?: stringResource(R.string.sports_no_stats)
+    val detail = if (!g.isF1) r.order.firstOrNull()?.name ?: stringResource(R.string.sports_no_stats)
         else sessionName(r.session) + (r.order.firstOrNull()?.takeIf { g.state != GameState.PRE }?.let { " · ${it.short}" } ?: "")
     Text(detail,
         fontSize = 12.sp, color = fg, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -90,7 +92,7 @@ internal fun RaceScoreCard(g: Game, modifier: Modifier) {
             Text(g.leagueName, fontSize = 11.sp, color = colors.muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
         }
         Text(r.gp, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, modifier = Modifier.padding(top = 8.dp))
-        if (!g.league.sdb) Text(sessionName(r.session), fontSize = 13.sp, color = Color.White)
+        if (g.isF1) Text(sessionName(r.session), fontSize = 13.sp, color = Color.White)
         if (g.state == GameState.PRE) Text(startTime(g), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 6.dp))
         else r.order.take(3).forEachIndexed { i, d -> Text("${i + 1}. ${d.name}", fontSize = 12.sp, color = Color.White, maxLines = 1) }
         if (g.state != GameState.PRE) Text(g.detail, fontSize = 11.sp, color = if (g.state == GameState.IN) colors.accent else colors.muted, modifier = Modifier.padding(top = 6.dp))
@@ -102,12 +104,12 @@ internal fun RaceScoreCard(g: Game, modifier: Modifier) {
 internal fun RacePanel(g: Game, teams: List<DriverTeam>, favs: Collection<String>, staleSince: Long?, modifier: Modifier) {
     val colors = LocalTheme.current.colors
     val r = g.race!!
-    val mine = followedF1Teams(favs)
+    val mine = if (g.isF1) followedF1Teams(favs) else emptyList()
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.width(240.dp).fillMaxHeight().panel().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Badge(g.leagueLogo, 44.dp)
             Text(r.gp, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(top = 6.dp))
-            if (!g.league.sdb) Text(sessionName(r.session), fontSize = 14.sp, color = Color.White)
+            if (g.isF1) Text(sessionName(r.session), fontSize = 14.sp, color = Color.White)
             Text(if (g.state == GameState.PRE) (if (g.timed) dayDate(g.start) + " " else "") + startTime(g) else g.detail, fontSize = 13.sp, fontWeight = FontWeight.Bold,
                 color = if (g.state == GameState.IN) colors.accent else colors.muted)
             staleSince?.let { Text(stringResource(R.string.sports_updated, clockTime(it)), fontSize = 10.sp, color = colors.muted) }
@@ -115,7 +117,7 @@ internal fun RacePanel(g: Game, teams: List<DriverTeam>, favs: Collection<String
         // Focusable so Up/Down scroll it, like the events panel.
         LazyColumn(Modifier.weight(1f).fillMaxHeight().panel().padding(12.dp).focusable(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (r.order.isEmpty() || g.state == GameState.PRE) item {
-                Text(stringResource(if (g.league.sdb) R.string.sports_no_stats else R.string.sports_f1_no_results), fontSize = 12.sp, color = colors.muted)
+                Text(stringResource(if (!g.isF1) R.string.sports_no_stats else R.string.sports_f1_no_results), fontSize = 12.sp, color = colors.muted)
             } else itemsIndexed(r.order, key = { _, d -> d.id }) { i, d ->
                 val team = driverTeam(d, teams)
                 val fav = team != null && mine.any { sameTeam(it, team.team) }

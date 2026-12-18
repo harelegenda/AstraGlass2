@@ -168,4 +168,17 @@
     <string name="sports_table_jump">Tabela</string>
     <string name="sports_back_to_match">Nazad na utakmicu</string>
     <string name="sports_table_match_teams">Označeni timovi: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golf</string>
+    <string name="sports_sport_rugby_union">Ragbi union</string>
+    <string name="sports_sport_rugby_league">Ragbi liga</string>
+    <string name="sports_sport_cycling">Biciklizam</string>
+    <string name="sports_sport_snooker">Snuker</string>
+    <string name="sports_schedule_only">Samo raspored</string>
+    <string name="sports_time_tbc">Vrijeme nije potvrđeno</string>
+    <string name="sports_event_past">Termin je prošao</string>
+    <string name="sports_source_attribution">Izvor: %1$s</string>
+    <string name="sports_participants">Učesnici</string>
+    <string name="sports_no_participants">Učesnici još nisu objavljeni</string>
+    <string name="sports_event_cancelled">Otkazano</string>
+    <string name="sports_event_postponed">Odgođeno</string>
 </resources>

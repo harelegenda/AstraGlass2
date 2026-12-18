@@ -26,22 +26,24 @@ internal fun SportsEventCard(g: Game, favTeams: Set<String>, modifier: Modifier 
     FocusBox(onClick, modifier, onFocused) { focused ->
         val colors = LocalTheme.current.colors
         val fg = if (focused) colors.onFocus else colors.text
-        Row(Modifier.width(width).height(72.dp).clip(RoundedCornerShape(12.dp))
+        Row(Modifier.width(width).height(if (game.schedule != null) 100.dp else 72.dp).clip(RoundedCornerShape(12.dp))
             .background(if (focused) colors.focus else colors.panel)
             .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.muted.copy(alpha = .18f), RoundedCornerShape(12.dp))
             .padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (game.race != null) RaceCardLines(game, fg)
+                if (game.schedule != null) ScheduleCardLines(game, fg)
+                else if (game.race != null) RaceCardLines(game, fg)
                 else for (side in listOf(game.home, game.away)) {
+                    val teamFg = if (focused) colors.onFocus else teamInk(teamBand(side, colors.cell, colors.accent))
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp))
                         .background(if (focused) colors.focus else teamBand(side, colors.cell, colors.accent)).padding(horizontal = 4.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Badge(side.logo, 18.dp)
-                        Text(side.short, fontSize = 11.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        Text(side.short, fontSize = 11.sp, color = teamFg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 4.dp).weight(1f))
                         if (teamKey(game.league.sport, side.id) in favTeams) Text("★", fontSize = 10.sp, color = if (focused) colors.onFocus else colors.accent)
                         if (game.state != GameState.PRE && side.score != null) Text(side.score, style = SportsScoreStyle,
-                            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = fg, modifier = Modifier.padding(start = 5.dp))
+                            fontSize = 14.sp, fontWeight = FontWeight.Bold, color = teamFg, modifier = Modifier.padding(start = 5.dp))
                     }
                 }
             }

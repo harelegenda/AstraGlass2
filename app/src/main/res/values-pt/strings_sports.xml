@@ -133,4 +133,17 @@
     <string name="sports_table_jump">Classificação</string>
     <string name="sports_back_to_match">Voltar ao jogo</string>
     <string name="sports_table_match_teams">Equipas destacadas: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golfe</string>
+    <string name="sports_sport_rugby_union">Râguebi union</string>
+    <string name="sports_sport_rugby_league">Râguebi league</string>
+    <string name="sports_sport_cycling">Ciclismo</string>
+    <string name="sports_sport_snooker">Snooker</string>
+    <string name="sports_schedule_only">Apenas calendário</string>
+    <string name="sports_time_tbc">Hora por confirmar</string>
+    <string name="sports_event_past">Evento passado</string>
+    <string name="sports_source_attribution">Fonte: %1$s</string>
+    <string name="sports_participants">Participantes</string>
+    <string name="sports_no_participants">Ainda não há participantes anunciados</string>
+    <string name="sports_event_cancelled">Cancelado</string>
+    <string name="sports_event_postponed">Adiado</string>
 </resources>

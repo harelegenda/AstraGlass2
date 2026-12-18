@@ -17,6 +17,7 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 /** Keeps match composition, channel assignments and its navigation stack intact beneath the table. */
 @Composable
 internal fun MatchStandingsDialog(vm: SportsViewModel, game: Game, onDismiss: () -> Unit) {
+    if (game.league.fixtureSlug != null || !game.league.table) return
     val settings by vm.settings.collectAsState()
     val colors = LocalTheme.current.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

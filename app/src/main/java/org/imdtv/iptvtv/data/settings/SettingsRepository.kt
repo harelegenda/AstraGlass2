@@ -228,7 +228,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             showDate = this[showDate] ?: d.showDate,
             guidesOff = this[guidesOff].orEmpty(),
             sportsEventChannelsJson = this[sportsEventChannelsJson].orEmpty(),
-            sportsTab = this[sportsTab] ?: d.sportsTab, spoilerFree = this[spoilerFree] ?: d.spoilerFree, sportsReminders = this[sportsReminders] ?: d.sportsReminders, sports = this[sports]?.let { it + (d.sports - (this[sportsKnown] ?: SPORTS_0_7)) } ?: d.sports, sportsSport = this[sportsSport] ?: d.sportsSport,
+            sportsTab = this[sportsTab] ?: d.sportsTab, spoilerFree = this[spoilerFree] ?: d.spoilerFree, sportsReminders = this[sportsReminders] ?: d.sportsReminders, sports = migrateSportsSelection(this[sports], this[sportsKnown], d.sports), sportsSport = this[sportsSport] ?: d.sportsSport,
             sportsLeagues = this[sportsLeagues] ?: d.sportsLeagues, sportsTeams = this[sportsTeams] ?: d.sportsTeams,
             sportsRowOrder = runCatching {
                 val rows = org.json.JSONArray(this[sportsRowOrder] ?: "[]")
@@ -449,6 +449,13 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             s?.split(',')?.mapNotNull { n -> all.find { it.name == n.trim() } }?.distinct()?.takeIf { it.isNotEmpty() }
     }
 }
+
+/** Preserve choices for known sports; enable newly introduced default keys once, including calendars.
+ * Legacy installations have no sportsKnown: retain the existing 0.7 migration baseline.
+ * Encoding settings stores the complete current default key set in sportsKnown.
+ */
+internal fun migrateSportsSelection(selected: Set<String>?, known: Set<String>?, defaults: Set<String>): Set<String> =
+    selected?.let { it + (defaults - (known ?: SPORTS_0_7)) } ?: defaults
 
 /** The sports before "sports_known" was saved (0.7.x). */
 private val SPORTS_0_7 = setOf("soccer", "football", "basketball", "hockey", "rugby", "cricket")

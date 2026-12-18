@@ -168,4 +168,17 @@
     <string name="sports_table_jump">Table</string>
     <string name="sports_back_to_match">Back to match</string>
     <string name="sports_table_match_teams">Highlighted teams: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golf</string>
+    <string name="sports_sport_rugby_union">Rugby Union</string>
+    <string name="sports_sport_rugby_league">Rugby League</string>
+    <string name="sports_sport_cycling">Cycling</string>
+    <string name="sports_sport_snooker">Snooker</string>
+    <string name="sports_schedule_only">Schedule only</string>
+    <string name="sports_time_tbc">Time to be confirmed</string>
+    <string name="sports_event_past">Past event</string>
+    <string name="sports_source_attribution">Source: %1$s</string>
+    <string name="sports_participants">Participants</string>
+    <string name="sports_no_participants">No participants announced</string>
+    <string name="sports_event_cancelled">Cancelled</string>
+    <string name="sports_event_postponed">Postponed</string>
 </resources>

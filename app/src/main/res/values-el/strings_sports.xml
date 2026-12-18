@@ -133,4 +133,17 @@
     <string name="sports_table_jump">Βαθμολογία</string>
     <string name="sports_back_to_match">Επιστροφή στον αγώνα</string>
     <string name="sports_table_match_teams">Επισημασμένες ομάδες: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Γκολφ</string>
+    <string name="sports_sport_rugby_union">Ράγκμπι γιούνιον</string>
+    <string name="sports_sport_rugby_league">Ράγκμπι λιγκ</string>
+    <string name="sports_sport_cycling">Ποδηλασία</string>
+    <string name="sports_sport_snooker">Σνούκερ</string>
+    <string name="sports_schedule_only">Μόνο πρόγραμμα</string>
+    <string name="sports_time_tbc">Η ώρα δεν έχει οριστεί</string>
+    <string name="sports_event_past">Η εκδήλωση έχει παρέλθει</string>
+    <string name="sports_source_attribution">Πηγή: %1$s</string>
+    <string name="sports_participants">Συμμετέχοντες</string>
+    <string name="sports_no_participants">Δεν έχουν ανακοινωθεί συμμετέχοντες</string>
+    <string name="sports_event_cancelled">Ακυρώθηκε</string>
+    <string name="sports_event_postponed">Αναβλήθηκε</string>
 </resources>

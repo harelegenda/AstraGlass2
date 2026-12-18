@@ -32,9 +32,12 @@ import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.LEAGUES
 import org.imdtv.iptvtv.data.sports.SportsRepository
 import org.imdtv.iptvtv.data.sports.activeSports
+import org.imdtv.iptvtv.data.sports.fetchDaily
 import org.imdtv.iptvtv.data.sports.gameMatch
 import org.imdtv.iptvtv.data.sports.sdbMatch
 import org.imdtv.iptvtv.data.sports.raceMatch
+import org.imdtv.iptvtv.data.sports.isF1
+import org.imdtv.iptvtv.data.sports.scheduleMatch
 import org.imdtv.iptvtv.data.sports.teamNames
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
@@ -109,6 +112,19 @@ class LiveSportsMatchService(
     private val tvCache = HashMap<LookupKey, TvCache>()
     private val inFlight = HashMap<LookupKey, Deferred<List<MatchedChannel>>>()
     private val cacheLock = Any()
+    private val pauseLock = Any()
+    private var manualSearchUsers = 0
+    private val manualSearchPaused = MutableStateFlow(false)
+
+    /** Balanced by each manual picker's lifetime; shared searches are never cancelled. */
+    fun setManualSearchPaused(paused: Boolean) = synchronized(pauseLock) {
+        manualSearchUsers = if (paused) manualSearchUsers + 1 else (manualSearchUsers - 1).coerceAtLeast(0)
+        manualSearchPaused.value = manualSearchUsers > 0
+    }
+
+    private suspend fun awaitAutomaticSearch() {
+        manualSearchPaused.first { !it }
+    }
     private var generation = 0L
     private val refreshMutex = Mutex()
     private var refreshedContext: SearchContext? = null
@@ -155,6 +171,7 @@ class LiveSportsMatchService(
         whereToWatch(game, strip).firstOrNull()
 
     suspend fun whereToWatch(game: Game, strip: List<String>): List<OnTv> {
+        awaitAutomaticSearch()
         if (over(game) && game.id !in parsePickedEventChannels(settings.settings.first().sportsEventChannelsJson)) return emptyList()
         return whereToWatchDetailed(game, searchContext(strip, settings.settings.first())).map { it.onTv }
     }
@@ -166,6 +183,7 @@ class LiveSportsMatchService(
             tvCache[key]?.takeIf { now - it.loadedAt < CACHE_MS }?.let { return it.matches }
             inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
+                    awaitAutomaticSearch()
                     val loaded = refresh ?: refreshLookup(listOf(game), context, now)
                     val picked = loaded.picked[game.id]?.let { selection ->
                         if (context.playlists.none { it.id == selection.providerId }) null
@@ -185,6 +203,7 @@ class LiveSportsMatchService(
                     val automatic = if (over(game)) emptyList() else context.playlists.flatMap { playlist ->
                         lookup(game, loaded.playlists.getValue(playlist.id), loaded, context, loaded.now)
                     }
+                    awaitAutomaticSearch()
                     val found = (listOfNotNull(picked) + automatic).distinctBy { it.onTv.ch.providerId to it.onTv.ch.remoteId }
                     synchronized(cacheLock) {
                         if (generation == context.generation) {
@@ -206,18 +225,20 @@ class LiveSportsMatchService(
      * SportsHub and Live TV share the same per-game lookup cache.
      */
     suspend fun refreshLiveMatchesIfStale(strip: List<String>) {
+        awaitAutomaticSearch()
         refreshMutex.withLock {
+            awaitAutomaticSearch()
             val preferences = settings.settings.first()
             val context = searchContext(strip, preferences)
             synchronized(cacheLock) {
                 if (refreshedContext == context && System.currentTimeMillis() - refreshedAt < CACHE_MS) return
             }
             val active = activeSports(preferences.sports).toSet()
-            val leagues = LEAGUES.filter { it.sport in active && (!it.optIn || it.id in preferences.sportsLeagues) }
+            val leagues = LEAGUES.filter { it.sport in active && it.fetchDaily(preferences.sportsLeagues) }
             val fetched = sports.day(leagues, LocalDate.now())
                 ?: throw IllegalStateException("Live sports results are unavailable")
             val now = System.currentTimeMillis()
-            val games = fetched.value.filter { it.state == GameState.IN }.distinctBy { it.id }
+            val games = fetched.value.filter { it.state == GameState.IN && it.schedule == null }.distinctBy { it.id }
             val loaded = refreshLookup(games, context, now)
             val found = buildList {
                 for (game in games) {
@@ -226,6 +247,7 @@ class LiveSportsMatchService(
                     }
                 }
             }
+            awaitAutomaticSearch()
             synchronized(cacheLock) {
                 if (generation == context.generation) {
                     _liveMatches.value = LiveSportsSnapshot(loaded = true, matches = found)
@@ -251,8 +273,9 @@ class LiveSportsMatchService(
     private fun queries(game: Game): Collection<String> {
         val regional = org.imdtv.iptvtv.data.sports.regionalTvNames(game.league)
         return when {
+            game.schedule != null -> listOf(game.schedule.title)
             game.race != null && game.league.sdbWords != null -> game.league.sdbWords!!.toSet()
-            game.race != null -> listOf("formula 1", "f1", "grand prix")
+            game.isF1 && game.race != null -> listOf("formula 1", "f1", "grand prix")
             else -> teamNames(game.home, regional, game.league.sport == org.imdtv.iptvtv.data.sports.Sport.BASKETBALL)
         }
     }
@@ -266,7 +289,9 @@ class LiveSportsMatchService(
     private suspend fun refreshLookup(games: List<Game>, context: SearchContext, now: Long): RefreshLookup {
         val requests = games.filterNot { over(it) }.flatMap { game -> queries(game).map { guideQuery(game, it, now) } }.distinct()
         val playlists = context.playlists.associate { playlist ->
+            awaitAutomaticSearch()
             val metadata = search.sportsContext(playlist.id, playlist.strip, context.epgOffsetMin, context.epgOffsetSeconds)
+            awaitAutomaticSearch()
             val guide = searchOrEmpty { listOf(search.sportsGuide(metadata, requests)) }.firstOrNull().orEmpty()
             playlist.id to PlaylistLookup(metadata, guide)
         }
@@ -276,19 +301,22 @@ class LiveSportsMatchService(
     private suspend fun lookup(
         game: Game, playlist: PlaylistLookup, refresh: RefreshLookup, context: SearchContext, now: Long,
     ): List<MatchedChannel> {
+        awaitAutomaticSearch()
         val at = maxOf(now, game.start)
         val hits = LinkedHashMap<Long, Pair<GuideHit, Int>>()
         val syntheticChannels = HashSet<Long>()
         val regional = org.imdtv.iptvtv.data.sports.regionalTvNames(game.league)
-        val race = game.race
-        val sdb = game.league.sdbWords?.takeIf { race != null }
+        val race = game.race?.takeIf { game.isF1 }
+        val sdb = game.league.sdbWords?.takeIf { game.race != null }
         val names = queries(game)
         fun strength(text: String) = when {
+            game.schedule != null -> scheduleMatch(text, game)
             sdb != null -> sdbMatch(text, game)
             race != null -> raceMatch(text, race)
             else -> gameMatch(text, game.home, game.away, regional, game.league.sport == org.imdtv.iptvtv.data.sports.Sport.BASKETBALL)
         }
         for (query in names) {
+            awaitAutomaticSearch()
             playlist.guide[guideQuery(game, query, now)].orEmpty()
                 .filter { it.p.start <= at + 10 * 60_000 && it.p.stop > at }
                 .also { on ->
@@ -305,6 +333,7 @@ class LiveSportsMatchService(
         }
         val sameName = HashMap<String, List<ChannelEntity>>()
         for ((hit, match) in hits.values.toList()) {
+            awaitAutomaticSearch()
             val key = org.imdtv.iptvtv.data.logos.logoKey(hit.ch.name)?.key ?: continue
             sameName.getOrPut(key) {
                 searchOrEmpty {
@@ -322,6 +351,7 @@ class LiveSportsMatchService(
                 .forEach { hits[it.id] = GuideHit(it, hit.p) to match }
         }
         for (query in names) {
+            awaitAutomaticSearch()
             searchOrEmpty {
                 search.sportsChannels(playlist.context, query, sports = regional)
             }

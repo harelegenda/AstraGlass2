@@ -12,6 +12,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,13 +51,27 @@ import org.imdtv.iptvtv.R
 fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier,
               color: Color = Color.White, background: Color = Color(0x26FFFFFF),
               /** Left (-1) / Right (1) while not typing, instead of moving focus (Xcube: switch blade). */
-              onSide: ((Int) -> Unit)? = null) {
+              onSide: ((Int) -> Unit)? = null,
+              onEditingChanged: ((Boolean) -> Unit)? = null) {
     var editing by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
     val interaction = remember { MutableInteractionSource() }
-    OpenOnTap(interaction) { if (!editing) { editing = true; keyboard?.show() } }
+    val editingChanged by rememberUpdatedState(onEditingChanged)
+    fun finishEditing() {
+        editing = false
+        runCatching { keyboard?.hide() }
+    }
+    LaunchedEffect(editing) { editingChanged?.invoke(editing) }
+    LaunchedEffect(editing, focused) {
+        if (editing && focused) {
+            withFrameNanos { }
+            try { keyboard?.show() } catch (_: Exception) { /* No IME window on some TVs. */ }
+        }
+    }
+    BackHandler(enabled = editing) { finishEditing() }
+    OpenOnTap(interaction) { editing = true }
     Row(
         modifier.background(background, RoundedCornerShape(14.dp))
             .border(2.dp, if (focused) color else Color.Transparent, RoundedCornerShape(14.dp))
@@ -67,16 +85,16 @@ fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, mod
                 query, onQuery, singleLine = true, readOnly = !editing, interactionSource = interaction,
                 textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = color, fontSize = 13.sp)), cursorBrush = SolidColor(color),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); focus.moveFocus(FocusDirection.Down) }),
+                keyboardActions = KeyboardActions(onSearch = { finishEditing() }, onDone = { finishEditing() }),
                 modifier = Modifier.onFocusChanged {
                     // The first report is "not focused" (on first layout); only a real loss ends typing.
-                    if (focused && !it.isFocused) editing = false
+                    if (focused && !it.isFocused) finishEditing()
                     focused = it.isFocused
                 }.onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                     when (e.key) {
-                        Key.DirectionDown -> { focus.moveFocus(FocusDirection.Down); true }
-                        Key.DirectionUp -> { focus.moveFocus(FocusDirection.Up); true }
+                        Key.DirectionDown -> { if (!editing) runCatching { focus.moveFocus(FocusDirection.Down) }; true }
+                        Key.DirectionUp -> { if (!editing) runCatching { focus.moveFocus(FocusDirection.Up) }; true }
                         // Not typing: the read-only field would swallow Left/Right as cursor moves.
                         Key.DirectionLeft, Key.DirectionRight -> if (editing) false else {
                             val left = e.key == Key.DirectionLeft
@@ -85,7 +103,8 @@ fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, mod
                             else focus.moveFocus(if (left) FocusDirection.Left else FocusDirection.Right)
                             true
                         }
-                        Key.DirectionCenter, Key.Enter -> if (editing) false else { editing = true; keyboard?.show(); true }
+                        Key.Back -> if (editing) { finishEditing(); true } else false
+                        Key.DirectionCenter, Key.Enter -> if (editing) false else { editing = true; true }
                         else -> false
                     }
                 },

@@ -23,6 +23,7 @@ import java.text.Normalizer
 enum class Sport(val key: String) {
     FOOTBALL("soccer"), AMERICAN_FOOTBALL("football"), BASKETBALL("basketball"), HOCKEY("hockey"), TENNIS("tennis"), F1("racing"),
     BOXING("boxing"), DARTS("darts"), HANDBALL("handball"),
+    GOLF("golf"), RUGBY_UNION("rugby-union"), RUGBY_LEAGUE("rugby-league"), CYCLING("cycling"), SNOOKER("snooker"),
 }
 
 /**
@@ -30,13 +31,17 @@ enum class Sport(val key: String) {
  * [region] groups Followed competitions ("" = no heading); [cup] puts it in the cup column; [table] = ESPN has standings for it.
  */
 data class League(val sport: Sport, val slug: String, val name: String, val region: Region = Region.NONE, val cup: Boolean = false, val table: Boolean = !cup,
-                  /** Fetch daily games only when this competition is followed. */
+                  /** Fetch daily games only when this competition is followed or explicitly selected. */
                   val optIn: Boolean = false,
                   /** TheSportsDB league ID and words used to find its broadcasts in the guide. */
-                  val sdbWords: List<String>? = null) {
+                  val sdbWords: List<String>? = null,
+                  val fixtureSlug: String? = null) {
     val sdb get() = sdbWords != null
     val id get() = "${sport.key}/$slug"
 }
+
+/** A favourite team alone does not enable opt-in competitions. */
+fun League.fetchDaily(followed: Set<String>, selected: String? = null) = !optIn || id in followed || id == selected
 
 enum class Region { NONE, ENGLAND, AUSTRIA, SPAIN, GERMANY, ITALY, FRANCE, CROATIA, BOSNIA_HERZEGOVINA, EUROPE, INTERNATIONAL, ADRIATIC_BALKAN, SERBIA }
 
@@ -45,22 +50,43 @@ private fun extra(slug: String, name: String, r: Region, cup: Boolean = false, t
 private fun sdb(sport: Sport, id: String, name: String, vararg words: String) =
     League(sport, id, name, table = false, sdbWords = words.toList())
 
+private fun calendar(sport: Sport, slug: String, name: String) =
+    League(sport, slug, name, table = false, optIn = true, fixtureSlug = slug)
+
 val LEAGUES = listOf(
-    soccer("eng.1", "Premier League", Region.ENGLAND), soccer("eng.2", "Championship", Region.ENGLAND),
+    soccer("eng.1", "Premier League", Region.ENGLAND), extra("eng.2", "Championship", Region.ENGLAND),
+    extra("eng.w.1", "Women's Super League", Region.ENGLAND),
     soccer("eng.fa", "FA Cup", Region.ENGLAND, cup = true), soccer("eng.league_cup", "League Cup", Region.ENGLAND, cup = true),
     soccer("eng.trophy", "EFL Trophy", Region.ENGLAND, cup = true), soccer("eng.charity", "Community Shield", Region.ENGLAND, cup = true),
     extra("aut.1", "Austrian Bundesliga", Region.AUSTRIA, table = true),
     soccer("esp.1", "LaLiga", Region.SPAIN), soccer("esp.copa_del_rey", "Copa del Rey", Region.SPAIN, cup = true), soccer("esp.super_cup", "Supercopa", Region.SPAIN, cup = true),
+    extra("esp.2", "LaLiga 2", Region.SPAIN),
     soccer("ger.1", "Bundesliga", Region.GERMANY), soccer("ger.dfb_pokal", "DFB-Pokal", Region.GERMANY, cup = true), soccer("ger.super_cup", "Supercup", Region.GERMANY, cup = true),
     extra("ger.2", "2. Bundesliga", Region.GERMANY, table = true),
     extra("ger.3", "3. Liga", Region.GERMANY, table = true),
     soccer("ita.1", "Serie A", Region.ITALY), soccer("ita.coppa_italia", "Coppa Italia", Region.ITALY, cup = true), soccer("ita.super_cup", "Supercoppa", Region.ITALY, cup = true),
+    extra("ita.2", "Serie B", Region.ITALY),
     soccer("fra.1", "Ligue 1", Region.FRANCE), soccer("fra.coupe_de_france", "Coupe de France", Region.FRANCE, cup = true),
+    extra("fra.2", "Ligue 2", Region.FRANCE),
     soccer("fra.super_cup", "Trophée des Champions", Region.FRANCE, cup = true),
     extra("bih.1", "Premier League of Bosnia and Herzegovina", Region.BOSNIA_HERZEGOVINA, table = true),
     extra("cro.1", "Croatian HNL", Region.CROATIA, table = true),
+    extra("ned.1", "Eredivisie", Region.EUROPE),
+    extra("por.1", "Primeira Liga", Region.EUROPE),
+    extra("bel.1", "Belgian Pro League", Region.EUROPE),
+    extra("tur.1", "Süper Lig", Region.EUROPE),
+    extra("gre.1", "Greek Super League", Region.EUROPE),
+    extra("sco.1", "Scottish Premiership", Region.EUROPE),
+    extra("usa.1", "MLS", Region.INTERNATIONAL),
+    extra("ksa.1", "Saudi Pro League", Region.INTERNATIONAL),
     soccer("uefa.champions", "Champions League", Region.EUROPE, cup = true, table = true), soccer("uefa.europa", "Europa League", Region.EUROPE, cup = true, table = true),
     soccer("uefa.europa.conf", "Conference League", Region.EUROPE, cup = true, table = true),
+    extra("uefa.super_cup", "UEFA Super Cup", Region.EUROPE, cup = true, table = false),
+    extra("uefa.wchampions", "Women's Champions League", Region.EUROPE, cup = true, table = true),
+    extra("conmebol.libertadores", "Copa Libertadores", Region.INTERNATIONAL, cup = true, table = true),
+    extra("conmebol.sudamericana", "Copa Sudamericana", Region.INTERNATIONAL, cup = true, table = true),
+    extra("fifa.cwc", "FIFA Club World Cup", Region.INTERNATIONAL, cup = true, table = false),
+    extra("fifa.wwc", "Women's World Cup", Region.INTERNATIONAL, cup = true, table = true),
     // International football: fetched only when followed.
     extra("fifa.world", "World Cup", Region.INTERNATIONAL, cup = true, table = true),
     extra("fifa.worldq.uefa", "World Cup Qualifying (Europe)", Region.INTERNATIONAL, cup = true, table = true),
@@ -74,6 +100,8 @@ val LEAGUES = listOf(
     extra("afc.asian.cup", "AFC Asian Cup", Region.INTERNATIONAL, cup = true, table = true),
     extra("caf.nations", "Africa Cup of Nations", Region.INTERNATIONAL, cup = true, table = true),
     League(Sport.AMERICAN_FOOTBALL, "nfl", "NFL"), League(Sport.BASKETBALL, "nba", "NBA"),
+    League(Sport.BASKETBALL, "wnba", "WNBA", optIn = true),
+    League(Sport.BASKETBALL, "nbl", "NBL", optIn = true),
     League(Sport.BASKETBALL, "euroleague", "EuroLeague", Region.EUROPE, table = true, optIn = true), League(Sport.BASKETBALL, "eurocup", "EuroCup", Region.EUROPE, table = true, optIn = true), League(Sport.HOCKEY, "nhl", "NHL"),
     League(Sport.BASKETBALL, "aba", "ABA Liga", Region.ADRIATIC_BALKAN, table = true, optIn = true),
     League(Sport.BASKETBALL, "aba2", "ABA League 2", Region.ADRIATIC_BALKAN, table = true, optIn = true),
@@ -85,6 +113,12 @@ val LEAGUES = listOf(
     League(Sport.BASKETBALL, "fiba-wc", "FIBA World Cup & Qualifiers", Region.INTERNATIONAL, table = true, optIn = true),
     League(Sport.TENNIS, "atp", "ATP", table = false), League(Sport.TENNIS, "wta", "WTA", table = false),
     League(Sport.F1, "f1", "Formula 1", table = true),
+    calendar(Sport.GOLF, "golf", "Golf"),
+    calendar(Sport.RUGBY_UNION, "rugby-union", "Rugby Union"),
+    calendar(Sport.RUGBY_LEAGUE, "rugby-league", "Rugby League"),
+    calendar(Sport.CYCLING, "cycling", "Cycling"),
+    calendar(Sport.SNOOKER, "snooker", "Snooker"),
+    calendar(Sport.F1, "motogp", "MotoGP"),
     sdb(Sport.BOXING, "4445", "Boxing", "boxing"),
     sdb(Sport.DARTS, "4554", "PDC Darts", "darts"),
     sdb(Sport.HANDBALL, "4533", "Handball-Bundesliga", "handball"),
@@ -118,9 +152,10 @@ data class Game(
     val timed: Boolean = true,
     /** False when a source inferred the state only from the scheduled time. */
     val stateConfirmed: Boolean = true,
+    val schedule: ScheduleEvent? = null,
 ) {
     // Every followed participant is present in each event result.
-    fun has(teamKey: String) = if (race != null) teamKey.startsWith(league.sport.key + ":") else teamKey == teamKey(league.sport, home.id) || teamKey == teamKey(league.sport, away.id)
+    fun has(teamKey: String) = if (schedule != null) false else if (race != null) teamKey.startsWith(league.sport.key + ":") else teamKey == teamKey(league.sport, home.id) || teamKey == teamKey(league.sport, away.id)
 }
 
 /** Scores retain each set and both tie-break point totals; no invented team score. */
@@ -186,10 +221,26 @@ fun parseTennis(root: JsonElement, league: League, day: LocalDate? = null,
     })
 }
 
+data class ScheduleEvent(val title: String, val date: LocalDate, val location: String,
+    val participants: List<String>, val sourceUrl: String, val generated: String,
+    val cancelled: Boolean = false, val postponed: Boolean = false)
+
+/** Only this competition uses F1 sessions, Jolpica and F1 guide vocabulary. */
+val Game.isF1 get() = league.id == "racing/f1"
+
+/** Exact calendar title match, without inventing evidence of a live contest. */
+fun scheduleMatch(text: String, game: Game): Int? {
+    val title = game.schedule?.title ?: return null
+    val normalized = normTeam(title)
+    return if (normalized.length >= 5 && (" " + normTeam(text) + " ").contains(" $normalized ")) 0 else null
+}
+
 data class BasketballPeriod(val home: Int?, val away: Int?)
 data class BasketballResult(val periods: List<BasketballPeriod>)
 
-fun tableColumns(l: League): List<String> = if (l.sport == Sport.BASKETBALL && l.id != "basketball/nba")
+fun usesBasketballPointsTable(l: League) = usesEuroLeague(l) || usesBalkanBasketball(l)
+
+fun tableColumns(l: League): List<String> = if (usesBasketballPointsTable(l))
     listOf("gamesPlayed", "wins", "losses", "pointsFor", "pointsAgainst", "pointDifferential") else tableColumns(l.sport)
 
 enum class RaceSession { FP1, FP2, FP3, SPRINT_QUALIFYING, SPRINT, QUALIFYING, RACE }
@@ -249,7 +300,8 @@ fun tableColumns(s: Sport): List<String> = when (s) {
     Sport.BASKETBALL -> listOf("wins", "losses", "winPercent", "gamesBehind", "streak")
     Sport.HOCKEY -> listOf("gamesPlayed", "wins", "losses", "otLosses", "pointsFor", "pointsAgainst", "points")
     Sport.F1 -> listOf("championshipPts")
-    Sport.TENNIS, Sport.BOXING, Sport.DARTS, Sport.HANDBALL -> emptyList()
+    Sport.TENNIS, Sport.BOXING, Sport.DARTS, Sport.HANDBALL,
+    Sport.GOLF, Sport.RUGBY_UNION, Sport.RUGBY_LEAGUE, Sport.CYCLING, Sport.SNOOKER -> emptyList()
 }
 /** [abbr]: ESPN's short heading for each stat name ("winPercent" → "PCT"). */
 data class Table(val name: String, val rows: List<TableRow>, val abbr: Map<String, String> = emptyMap())
@@ -276,8 +328,11 @@ fun clash(a: String?, b: String?): Boolean {
 }
 
 /** Kit colours for the lineups: home in its home colour, away in its away colour, or its home colour if that would clash. */
-fun kitColours(home: Side, away: Side): Pair<String?, String?> =
-    home.color to (away.altColor?.takeIf { !clash(it, home.color) } ?: away.color)
+fun kitColours(home: Side, away: Side): Pair<String?, String?> {
+    val h = TeamColors.valid(home.color)
+    val a = TeamColors.valid(away.altColor)?.takeIf { !clash(it, h) } ?: TeamColors.valid(away.color)
+    return h to (if (h != null && (a == null || clash(h, a))) TeamColors.contrasting(h) else a)
+}
 
 private fun state(s: String?) = when (s) { "in" -> GameState.IN; "post" -> GameState.POST; else -> GameState.PRE }
 
@@ -327,6 +382,7 @@ fun gpName(name: String): String {
 
 /** An F1 weekend's scoreboard → one game per session. */
 fun parseRacing(root: JsonElement, league: League): List<Game> {
+    if (league.id != "racing/f1") return emptyList()
     val l = root.first("leagues")
     val leagueName = l.s("name") ?: league.name
     val leagueLogo = l.first("logos").s("href")
@@ -501,11 +557,15 @@ fun parseTeams(root: JsonElement): List<Side> = root.first("sports").first("leag
  * When a finished game most likely ended: kick-off plus the sport's usual length with breaks.
  * shortcut: ESPN's feeds give no end time; a long game (extra time, a rain delay) loses Where to watch early — record when POST is first seen if that matters.
  */
-fun usualEnd(g: Game): Long = g.start + 60_000L * when (g.race?.session.takeIf { g.league.sport != Sport.DARTS }) {
+fun usualEnd(g: Game): Long = g.start + 60_000L * if (g.race != null && g.league.sdb && g.league.sport != Sport.DARTS) {
+    120 // Preserve the existing duration of single-event TheSportsDB cards, independently of F1 sessions.
+} else when (g.race?.session.takeIf { g.isF1 }) {
     RaceSession.RACE -> 120; RaceSession.SPRINT -> 45; null -> when (g.league.sport) {
         Sport.FOOTBALL -> 115; Sport.AMERICAN_FOOTBALL -> 195; Sport.BASKETBALL, Sport.HOCKEY -> 150
         Sport.TENNIS -> 180; Sport.F1 -> 120
         Sport.BOXING -> 240; Sport.DARTS -> 240; Sport.HANDBALL -> 100
+        Sport.GOLF, Sport.CYCLING, Sport.SNOOKER -> 240
+        Sport.RUGBY_UNION, Sport.RUGBY_LEAGUE -> 120
     }
     else -> 60 // practice and qualifying
 }
@@ -748,7 +808,7 @@ class EspnClient(private val http: OkHttpClient, private val json: Json, private
         val parts = leagues.map { l ->
             async {
                 runCatching {
-                    if (l.sport == Sport.F1) get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { f ->
+                    if (l.id == "racing/f1") get("$site/${l.sport.key}/${l.slug}/scoreboard?dates=${DAY.format(day)}", cacheOnly, maxAge).let { f ->
                         // The weekend comes whole: keep the sessions on this (local) day.
                         Fetched(parseRacing(f.value, l).filter { java.time.Instant.ofEpochMilli(it.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == day }, f.updatedAt, f.stale)
                     } else if (l.sdb) sdbDay(l, day, cacheOnly)

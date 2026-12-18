@@ -49,6 +49,7 @@ import org.imdtv.iptvtv.R
 import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.data.sports.isF1
 import org.imdtv.iptvtv.data.sports.spoilerFree
 import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.LEAGUES
@@ -84,8 +85,11 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     }
     // The channel search index (47k names) builds while ESPN answers, not after it on the first lookup.
     LaunchedEffect(strip) { vm.warm(strip) }
-    LaunchedEffect(sportFilter, mode == SportsHomeMode.TV_NOW) {
-        if (mode != SportsHomeMode.TV_NOW && (sportFilter == null || sportFilter == Sport.F1)) vm.loadDriverTeams()
+    LaunchedEffect(sportFilter, leagueFilter, s.sports, s.sportsTeams, s.sportsLeagues, mode == SportsHomeMode.TV_NOW) {
+        if (mode != SportsHomeMode.TV_NOW && LEAGUES.any {
+            it.id == "racing/f1" && (leagueFilter == null || leagueFilter == it.id) &&
+                (sportFilter == null && (it.sport.key in s.sports || s.sportsTeams.any { team -> team.startsWith("racing:") } || it.id in s.sportsLeagues) || sportFilter == it.sport)
+        }) vm.loadDriverTeams()
     }
     val driverTeams by vm.driverTeams.collectAsState()
     if (mode == SportsHomeMode.TV_NOW) {
@@ -147,11 +151,11 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     var menuGame by remember { mutableStateOf<Game?>(null) }
     menuGame?.let { g ->
         val close = { menuGame = null }
-        org.imdtv.iptvtv.ui.ContextMenu(if (g.race != null) raceTitle(g) else "${g.home.short} v ${g.away.short}", buildList {
+        org.imdtv.iptvtv.ui.ContextMenu(if (g.schedule != null) g.schedule.title else if (g.race != null) raceTitle(g) else "${g.home.short} v ${g.away.short}", buildList {
             add(stringResource(R.string.sports_preview) to { close(); vm.preview(g, strip) })
             add(stringResource(R.string.sports_stats) to { close(); onMatch(g) })
             // F1: both "sides" are the Grand Prix; teams are followed on Favourite teams.
-            if (g.race == null) for (side in listOf(g.home, g.away)) {
+            if (g.race == null && g.schedule == null) for (side in listOf(g.home, g.away)) {
                 val key = teamKey(g.league.sport, side.id)
                 if (key in favTeams) add(stringResource(R.string.sports_fav_remove, side.name) to { close(); vm.update { st -> st.copy(sportsTeams = st.sportsTeams.filterNot { favouriteTeamKey(it) == key }.toSet()) } })
                 else add(stringResource(R.string.sports_fav_add, side.name) to { close(); vm.update { st -> st.copy(sportsTeams = st.sportsTeams + favouriteKey(g.league.sport, side.id, side.name)) } })
@@ -180,7 +184,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
                 else -> displayedHero?.let { g ->
                     Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv,
                         Modifier.height(heroH).fillMaxWidth(),
-                        if (g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
+                        if (g.isF1 && g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
                         returnFocus.modifier("hero:${g.id}"),
                         onFocused = { focused ->
                             if (focused) {

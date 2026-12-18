@@ -327,7 +327,7 @@ data class AppSettings(
     val sportsTab: Boolean = true,
     val spoilerFree: Boolean = false,
     val sportsReminders: Boolean = false,
-    /** Sport keys (data.sports.Sport.key) Change sport cycles through. */
+    /** Sport keys, including calendar sports, that Change sport cycles through. */
     val sports: Set<String> = org.imdtv.iptvtv.data.sports.Sport.entries.map { it.key }.toSet(),
     /** The sport SportsHub shows. */
     val sportsSport: String = "soccer",

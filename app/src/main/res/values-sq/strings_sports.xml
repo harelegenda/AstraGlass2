@@ -133,4 +133,17 @@
     <string name="sports_table_jump">Renditja</string>
     <string name="sports_back_to_match">Kthehu te ndeshja</string>
     <string name="sports_table_match_teams">Ekipet e theksuara: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golf</string>
+    <string name="sports_sport_rugby_union">Ragbi union</string>
+    <string name="sports_sport_rugby_league">Ragbi league</string>
+    <string name="sports_sport_cycling">Çiklizëm</string>
+    <string name="sports_sport_snooker">Snuker</string>
+    <string name="sports_schedule_only">Vetëm kalendari</string>
+    <string name="sports_time_tbc">Ora ende e pacaktuar</string>
+    <string name="sports_event_past">Ngjarje e kaluar</string>
+    <string name="sports_source_attribution">Burimi: %1$s</string>
+    <string name="sports_participants">Pjesëmarrësit</string>
+    <string name="sports_no_participants">Ende nuk janë shpallur pjesëmarrës</string>
+    <string name="sports_event_cancelled">Anuluar</string>
+    <string name="sports_event_postponed">Shtyrë</string>
 </resources>

@@ -133,4 +133,17 @@
     <string name="sports_table_jump">Clasament</string>
     <string name="sports_back_to_match">Înapoi la meci</string>
     <string name="sports_table_match_teams">Echipe evidențiate: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golf</string>
+    <string name="sports_sport_rugby_union">Rugby în XV</string>
+    <string name="sports_sport_rugby_league">Rugby în XIII</string>
+    <string name="sports_sport_cycling">Ciclism</string>
+    <string name="sports_sport_snooker">Snooker</string>
+    <string name="sports_schedule_only">Doar program</string>
+    <string name="sports_time_tbc">Ora urmează să fie confirmată</string>
+    <string name="sports_event_past">Eveniment trecut</string>
+    <string name="sports_source_attribution">Sursă: %1$s</string>
+    <string name="sports_participants">Participanți</string>
+    <string name="sports_no_participants">Nu au fost anunțați participanți</string>
+    <string name="sports_event_cancelled">Anulat</string>
+    <string name="sports_event_postponed">Amânat</string>
 </resources>

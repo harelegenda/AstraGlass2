@@ -133,4 +133,17 @@
     <string name="sports_table_jump">Tabela</string>
     <string name="sports_back_to_match">Powrót do meczu</string>
     <string name="sports_table_match_teams">Wyróżnione drużyny: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golf</string>
+    <string name="sports_sport_rugby_union">Rugby union</string>
+    <string name="sports_sport_rugby_league">Rugby league</string>
+    <string name="sports_sport_cycling">Kolarstwo</string>
+    <string name="sports_sport_snooker">Snooker</string>
+    <string name="sports_schedule_only">Tylko terminarz</string>
+    <string name="sports_time_tbc">Godzina do potwierdzenia</string>
+    <string name="sports_event_past">Wydarzenie minęło</string>
+    <string name="sports_source_attribution">Źródło: %1$s</string>
+    <string name="sports_participants">Uczestnicy</string>
+    <string name="sports_no_participants">Nie ogłoszono jeszcze uczestników</string>
+    <string name="sports_event_cancelled">Odwołano</string>
+    <string name="sports_event_postponed">Przełożono</string>
 </resources>

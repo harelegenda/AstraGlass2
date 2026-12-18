@@ -26,6 +26,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.onGloballyPositioned
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ensureActive
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -170,6 +175,10 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                         vm.setPickedChannel(game.id, null)
                     }
                 }
+                if (g.schedule != null) {
+                    SchedulePanel(g, Modifier.weight(1f).fillMaxWidth())
+                    return@Column
+                }
                 if (m == null) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         if (!failed) Spinner(Modifier, 24.dp, colors.muted)
@@ -178,10 +187,10 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                     return@Column
                 }
                 if (g.race != null) {
-                    LaunchedEffect(Unit) { if (!g.league.sdb) vm.loadDriverTeams() }
+                    LaunchedEffect(Unit) { if (g.league.id == "racing/f1") vm.loadDriverTeams() }
                     val driverTeams by vm.driverTeams.collectAsState()
                     val favs by vm.settings.collectAsState()
-                    RacePanel(g, if (g.league.sdb) emptyList() else driverTeams, if (g.league.sdb) emptyList() else favs.sportsTeams,
+                    RacePanel(g, if (g.league.id != "racing/f1") emptyList() else driverTeams, if (g.league.id != "racing/f1") emptyList() else favs.sportsTeams,
                         fetched?.takeIf { it.stale }?.updatedAt, Modifier.weight(1f))
                     return@Column
                 }
@@ -222,30 +231,45 @@ private fun ChannelAction(label: String, modifier: Modifier = Modifier, onClick:
 @Composable
 private fun EventChannelPicker(vm: SportsViewModel, onDismiss: () -> Unit, onPick: (ChannelEntity) -> Unit) {
     TrackModalPrompt()
+    DisposableEffect(vm) {
+        vm.setManualSearchPaused(true)
+        onDispose { vm.setManualSearchPaused(false) }
+    }
     val colors = LocalTheme.current.colors
     var query by remember { mutableStateOf("") }
     val channels by produceState<List<PickableChannel>?>(null) { value = vm.allEnabledLiveChannels() }
-    val visible = remember(channels, query) { channels.orEmpty().filter { item ->
+    val visible by produceState(emptyList<PickableChannel>(), channels, query) {
+        value = withContext(Dispatchers.Default) { channels.orEmpty().filter { item ->
+        ensureActive()
         item.channel.name.contains(query, ignoreCase = true) ||
             item.categoryName.contains(query, ignoreCase = true) || item.providerName.contains(query, ignoreCase = true)
-    } }
+        } }
+    }
     val field = remember { FocusRequester() }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { withFrameNanos { }; runCatching { field.requestFocus() } }
+    val cancel = remember { FocusRequester() }
+    var attachedFirst by remember { mutableStateOf<Long?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        LaunchedEffect(Unit) { withFrameNanos { }; runCatching { field.requestFocus() } }
         Column(Modifier.width(680.dp).heightIn(max = 480.dp)
             .background(colors.vodBg, RoundedCornerShape(16.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.sports_select_channel), color = colors.text, fontSize = 20.sp)
             SearchBar(query, { query = it }, stringResource(R.string.live_picker_search),
-                Modifier.fillMaxWidth().focusRequester(field).focusProperties { if (visible.isNotEmpty()) down = first },
+                Modifier.fillMaxWidth().focusRequester(field).focusProperties {
+                    down = if (attachedFirst != null && attachedFirst == visible.firstOrNull()?.channel?.id) first else cancel
+                },
                 color = colors.text, background = colors.cell)
             if (channels == null) Spinner(Modifier.size(24.dp), 24.dp, colors.muted)
             else if (visible.isEmpty()) Text(stringResource(R.string.sports_no_channels), color = colors.muted, fontSize = 14.sp)
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(visible, key = { _, item -> item.channel.id }) { index, item ->
+                    if (index == 0) DisposableEffect(item.channel.id) {
+                        onDispose { if (attachedFirst == item.channel.id) attachedFirst = null }
+                    }
                     FocusBox({ onPick(item.channel) }, Modifier.fillMaxWidth()
-                        .then(if (index == 0) Modifier.focusRequester(first).focusProperties { up = field } else Modifier)) { focused ->
+                        .then(if (index == 0) Modifier.focusRequester(first)
+                            .onGloballyPositioned { attachedFirst = item.channel.id }.focusProperties { up = field } else Modifier)) { focused ->
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                             .background(if (focused) Color.White else colors.cell).padding(10.dp)) {
                             Text(item.channel.name, color = if (focused) colors.vodBg else colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -255,7 +279,7 @@ private fun EventChannelPicker(vm: SportsViewModel, onDismiss: () -> Unit, onPic
                     }
                 }
             }
-            ChannelAction(stringResource(R.string.live_cancel), onClick = onDismiss)
+            ChannelAction(stringResource(R.string.live_cancel), Modifier.focusRequester(cancel), onClick = onDismiss)
         }
     }
 }
@@ -275,20 +299,20 @@ private fun TeamsPanel(g: Game, teams: List<TeamSheet>, staleSince: Long?, modif
             }
         }
         teams.forEach { t ->
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(teamBand(t.side, colors.cell, colors.accent)).padding(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Badge(t.side.logo, 32.dp)
-                    Text(t.side.name, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    Text(t.side.name, fontSize = 15.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold, color = teamInk(teamBand(t.side, colors.cell, colors.accent)), maxLines = 2, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 8.dp).weight(1f))
                     if (g.state != GameState.PRE) Text((if (t.side.id == g.away.id) g.away.score else g.home.score).orEmpty(), fontSize = 22.sp, fontWeight = FontWeight.Bold,
-                        color = Color.White, modifier = Modifier.padding(start = 6.dp))
+                        color = teamInk(teamBand(t.side, colors.cell, colors.accent)), modifier = Modifier.padding(start = 6.dp))
                 }
-                Text(stringResource(R.string.sports_recent_form), fontSize = 11.sp, color = colors.muted, modifier = Modifier.padding(top = 6.dp, bottom = 3.dp))
+                Text(stringResource(R.string.sports_recent_form), fontSize = 11.sp, color = teamInk(teamBand(t.side, colors.cell, colors.accent)), modifier = Modifier.padding(top = 6.dp, bottom = 3.dp))
                 t.form.take(5).forEach { f ->
                     Row(Modifier.padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(f.result, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                             modifier = Modifier.width(18.dp).clip(RoundedCornerShape(4.dp)).background(when (f.result) { "W" -> Color(0xFF2E7D32); "L" -> Color(0xFFC62828); else -> Color(0xFF757575) }))
-                        Text("${f.score}  ${f.atVs} ${f.opponent}", fontSize = 11.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                        Text("${f.score}  ${f.atVs} ${f.opponent}", fontSize = 11.sp, color = teamInk(teamBand(t.side, colors.cell, colors.accent)), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
                     }
                 }
             }

@@ -43,9 +43,9 @@ data class SportsTvProgramme(val tv: OnTv, val game: Game?) {
 /** Preselect by cached aliases so large playlists do not compare every programme with every fixture. */
 internal class SportsTvMatcher(games: List<Game>) {
     private val words = HashMap<String, MutableSet<Game>>()
-    private val special = games.filter { it.race != null || it.league.sdb }
+    private val special = games.filter { it.race != null || it.league.sdb || it.schedule != null }
     init {
-        for (game in games.filter { it.race == null && !it.league.sdb }) {
+        for (game in games.filter { it.race == null && !it.league.sdb && it.schedule == null }) {
             for (side in listOf(game.home, game.away)) {
                 teamNames(side, regionalTvNames(game.league), game.league.sport == Sport.BASKETBALL)
                     .flatMap { it.split(' ') }.filter { it.length >= 3 }.forEach { word ->
@@ -70,7 +70,8 @@ internal fun matchTvProgramme(p: GuideProgramme, games: List<Game>): Game? {
         if (replay && game.start > p.start) return@mapNotNull null
         val score = when {
             game.league.sdb -> sdbMatch(text, game)
-            game.race != null -> raceMatch(text, game.race)
+            game.schedule != null -> scheduleMatch(text, game)
+            game.isF1 && game.race != null -> raceMatch(text, game.race)
             else -> gameMatch(text, game.home, game.away, regional = regionalTvNames(game.league),
                 basketball = game.league.sport == Sport.BASKETBALL)
         } ?: return@mapNotNull null
@@ -156,7 +157,7 @@ internal fun BoxScope.SportsTvNow(vm: SportsViewModel, live: LiveViewModel, hide
                                         Text(entry.tv.ch.name, color = fg, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     }
                                     // EPG text can contain results: hide it completely when spoiler protection is on.
-                                    val title = if (!hideScores) entry.tv.p.title else if (game != null && game.race == null)
+                                    val title = if (game?.schedule != null) game.schedule.title else if (!hideScores) entry.tv.p.title else if (game != null && game.race == null)
                                         "${game.home.short} · ${game.away.short}" else stringResource(R.string.sports_tv_hidden_title)
                                     Text(title, color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     if (game != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {

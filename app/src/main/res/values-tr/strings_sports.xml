@@ -133,4 +133,17 @@
     <string name="sports_table_jump">Puan durumu</string>
     <string name="sports_back_to_match">Maça dön</string>
     <string name="sports_table_match_teams">Vurgulanan takımlar: %1$s · %2$s</string>
+    <string name="sports_sport_golf">Golf</string>
+    <string name="sports_sport_rugby_union">Ragbi birliği</string>
+    <string name="sports_sport_rugby_league">Ragbi ligi</string>
+    <string name="sports_sport_cycling">Bisiklet</string>
+    <string name="sports_sport_snooker">Snooker</string>
+    <string name="sports_schedule_only">Yalnızca takvim</string>
+    <string name="sports_time_tbc">Saat henüz belli değil</string>
+    <string name="sports_event_past">Etkinlik tarihi geçti</string>
+    <string name="sports_source_attribution">Kaynak: %1$s</string>
+    <string name="sports_participants">Katılımcılar</string>
+    <string name="sports_no_participants">Katılımcılar henüz açıklanmadı</string>
+    <string name="sports_event_cancelled">İptal edildi</string>
+    <string name="sports_event_postponed">Ertelendi</string>
 </resources>

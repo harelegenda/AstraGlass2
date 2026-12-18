@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -34,12 +35,12 @@ internal fun isReplayProgramme(p: org.imdtv.iptvtv.data.repo.GuideProgramme): Bo
 internal fun broadcastState(g: Game?, tv: OnTv?, now: Long): BroadcastState {
     val started = tv != null && tv.p.start <= now
     val replay = started && (isReplayProgramme(tv!!.p) ||
-        g?.state == GameState.POST && g.stateConfirmed && tv.p.start >= org.imdtv.iptvtv.data.sports.usualEnd(g))
+        g?.schedule == null && g?.state == GameState.POST && g.stateConfirmed && tv.p.start >= org.imdtv.iptvtv.data.sports.usualEnd(g))
     return when {
         replay -> BroadcastState.REPLAY
-        g?.state == GameState.IN && g.stateConfirmed -> BroadcastState.LIVE
+        g?.schedule == null && g?.state == GameState.IN && g.stateConfirmed -> BroadcastState.LIVE
         tv?.liveAt(now) == true -> BroadcastState.ON_AIR
-        g?.state == GameState.POST && g.stateConfirmed -> BroadcastState.FINAL
+        g?.schedule == null && g?.state == GameState.POST && g.stateConfirmed -> BroadcastState.FINAL
         started && tv!!.p.stop <= now -> BroadcastState.AIRED
         else -> BroadcastState.SCHEDULED
     }
@@ -49,8 +50,12 @@ internal fun broadcastState(g: Game?, tv: OnTv?, now: Long): BroadcastState {
 internal fun teamBand(side: Side, cell: Color, accent: Color): Color {
     val brand = side.color?.removePrefix("#")?.takeIf { it.matches(Regex("[0-9a-fA-F]{6}")) }
         ?.toLongOrNull(16)?.let { Color((it or 0xFF000000).toInt()) } ?: accent
-    return lerp(cell, brand, .24f)
+    return lerp(cell, brand, .52f)
 }
+
+/** Black/white guarantees readable text on the actual mixed team surface. */
+internal fun teamInk(background: Color): Color =
+    if (background.luminance() > .179f) Color.Black else Color.White
 
 /** Semantic red/blue hues retain the active theme accent's brightness and saturation. */
 private fun statusTint(accent: Color, live: Boolean): Color {

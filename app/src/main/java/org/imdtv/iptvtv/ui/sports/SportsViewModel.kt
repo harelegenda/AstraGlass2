@@ -29,6 +29,7 @@ import org.imdtv.iptvtv.data.sports.Side
 import org.imdtv.iptvtv.data.sports.Sport
 import org.imdtv.iptvtv.data.sports.Table
 import org.imdtv.iptvtv.data.sports.favouritesFirst
+import org.imdtv.iptvtv.data.sports.fetchDaily
 import java.time.LocalDate
 
 enum class SportsPage { GAMES, TEAMS, LEAGUES, STANDINGS, SETTINGS }
@@ -90,7 +91,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     fun leagues(s: Sport) = LEAGUES.filter { it.sport == s }
 
     /** Opt-in competitions contribute daily games only when followed. */
-    private fun dayLeagues(s: Sport) = leagues(s).filter { !it.optIn || it.id in settings.value.sportsLeagues }
+    private fun dayLeagues(s: Sport) = leagues(s).filter { it.fetchDaily(settings.value.sportsLeagues) }
 
     fun day(): LocalDate = LocalDate.now().plusDays(dayOffset.value.toLong())
 
@@ -158,7 +159,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
                             current[channel.channel.id]?.lastOrNull { it.start <= now && now < it.stop }?.let { channel to it }
                         }
                     }
-                    val leagues = LEAGUES.filter { !it.optIn || it.id in preferences.sportsLeagues || it.id == leagueFilter.value }
+                    val leagues = LEAGUES.filter { it.fetchDaily(preferences.sportsLeagues, leagueFilter.value) }
                     val today = LocalDate.now()
                     val cached = listOf(today, today.minusDays(1)).flatMap { date ->
                         try { sports.day(leagues, date, cacheOnly = true)?.value.orEmpty() }
@@ -192,8 +193,8 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         val selectedSports = sportFilter?.let { listOf(it) }
             ?: org.imdtv.iptvtv.data.sports.activeSports(settings.value.sports)
         val requestedLeagues = (selectedSports.flatMap { dayLeagues(it) } + LEAGUES.filter {
-            it.id in settings.value.sportsLeagues ||
-                it.sport.key in followedSports || it.id == leagueFilter.value
+            it.fetchDaily(settings.value.sportsLeagues, leagueFilter.value) &&
+                (it.id in settings.value.sportsLeagues || it.sport.key in followedSports || it.id == leagueFilter.value)
         }).distinctBy { it.id }
         // Same sport and day as last time (back from a match page or full screen): keep what's shown, refresh in place.
         val key = requestedLeagues.map { it.id } to offset
@@ -279,7 +280,9 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    suspend fun allEnabledLiveChannels(): List<PickableChannel> =
+    fun setManualSearchPaused(paused: Boolean) = c.liveSportsMatches.setManualSearchPaused(paused)
+
+    suspend fun allEnabledLiveChannels(): List<PickableChannel> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         c.db.providerDao().all()
             .filter { it.enabled && !it.type.mediaServer && it.loads(Kind.LIVE) }
             .sortedBy { it.name }
@@ -300,6 +303,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
                 .thenBy { it.first.channel.number ?: Int.MAX_VALUE }
                 .thenBy { it.first.channel.name.lowercase() })
             .map { it.first }
+    }
 
     /** The favourite team's card focused: its game in the preview (playing if on now, else its score card). */
     fun focusHero(g: Game, strip: List<String>) {
@@ -338,7 +342,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         while (true) {
             // F1 has no summary: the session comes back with its weekend.
             val m = runCatching {
-                if (g.race == null) sports.match(g)
+                if (g.league.id != "racing/f1" && g.race == null) sports.match(g)
                 else sports.day(listOf(g.league), java.time.Instant.ofEpochMilli(g.start).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
                     ?.let { f -> f.value.find { it.id == g.id }?.let { Fetched(org.imdtv.iptvtv.data.sports.Match(it, emptyList(), emptyList(), null), f.updatedAt, f.stale) } }
             }.getOrNull()
