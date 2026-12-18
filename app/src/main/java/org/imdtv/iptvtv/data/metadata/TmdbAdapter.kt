@@ -317,6 +317,15 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         return null
     }
 
+    /** Identity-only lookup: no title fallback or movie-detail requests. */
+    internal fun movieTmdbId(imdbId: String, options: MetadataOptions): Long? {
+        if (!Regex("tt\\d+").matches(imdbId)) return null
+        val mapping = cached("$TMDB_CACHE_VERSION|tmdb|movie|find|$imdbId", {
+            request("find/$imdbId", mapOf("external_source" to "imdb_id"), options.credential)
+        }, { it.items("movie_results").isNotEmpty() })
+        return mapping.items("movie_results").singleOrNull()?.text("id")?.toLongOrNull()?.takeIf { it > 0 }
+    }
+
     /** Strict requests distinguish transport failures from an absent collection. */
     internal fun collection(id: Long, options: MetadataOptions): TmdbCollection? {
         val data = cached("$TMDB_CACHE_VERSION|tmdb|collection|$id|${options.language}", {

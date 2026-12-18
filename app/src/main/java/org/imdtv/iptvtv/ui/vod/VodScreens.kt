@@ -1073,7 +1073,13 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                         }) {
                         itemsIndexed(cards, key = { _, card -> card.part.id }) { index, card ->
                             CollectionPoster(card, if (index == 0) Modifier.focusRequester(firstCollection) else Modifier) {
-                                card.item?.let(::openMovie)
+                                if (card.item != null) openMovie(card.item)
+                                else if (!card.checkingAvailability) scope.launch {
+                                    val resolved = vm.resolveCollectionCard(card)
+                                    if (resolved != null) openMovie(resolved)
+                                    else android.widget.Toast.makeText(context, R.string.vod_collection_unavailable,
+                                        android.widget.Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
                     }

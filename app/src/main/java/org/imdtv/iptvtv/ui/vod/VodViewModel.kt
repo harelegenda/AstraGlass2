@@ -388,9 +388,86 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private var collectionGeneration = 0L
     private data class CollectionIndex(val version: Long, val providers: List<Long>,
         val titles: Map<Pair<String, Int>, List<VodItem>>, val items: Map<Long, VodItem>,
-        val tmdbIds: Map<Long, List<VodItem>>)
+        val tmdbIds: Map<Long, List<VodItem>>,
+        val allTitles: Map<String, List<VodItem>>)
     private var collectionIndex: CollectionIndex? = null
     private val knownMovieTmdbIds = mutableMapOf<Long, Long>()
+    private var collectionOptions: org.imdtv.iptvtv.data.metadata.MetadataOptions? = null
+    private val collectionResolutionMutex = kotlinx.coroutines.sync.Mutex()
+
+    private fun collectionTitles(part: org.imdtv.iptvtv.data.metadata.TmdbCollectionPart) =
+        listOfNotNull(part.title, part.originalTitle).map { org.imdtv.iptvtv.data.metadata.cleanSeriesTitle(it) }
+            .filter { it.isNotBlank() }.toSet()
+
+    /** Only exact-title candidates of an unresolved part may cause IMDb requests. */
+    private suspend fun resolveCollectionPart(part: org.imdtv.iptvtv.data.metadata.TmdbCollectionPart,
+        parts: List<org.imdtv.iptvtv.data.metadata.TmdbCollectionPart>, index: CollectionIndex,
+        owner: VodItem, options: org.imdtv.iptvtv.data.metadata.MetadataOptions, generation: Long): VodItem? {
+        val titles = collectionTitles(part)
+        val uniqueTitle = parts.none { it.id != part.id && collectionTitles(it).intersect(titles).isNotEmpty() }
+        val candidates = (index.tmdbIds[part.id].orEmpty() +
+            titles.flatMap { index.allTitles[it].orEmpty() }).distinctBy { it.id }.sortedWith(
+            compareBy<VodItem> {
+                when {
+                    it.providerId == owner.providerId && it.categoryId == owner.categoryId -> 0
+                    it.providerId == owner.providerId -> 1
+                    else -> 2
+                }
+            }.thenBy { it.id })
+        var requests = 0
+        val resolved = mutableMapOf<String, Long?>()
+        for (candidate in candidates) {
+            if (generation != collectionGeneration) return null
+            val known = knownMovieTmdbIds[candidate.id]
+            if (known != null) {
+                if (known == part.id) return candidate
+                continue
+            }
+            if (Regex("tt\\d+").matches(candidate.remoteId)) {
+                // Bound network work even for providers with many duplicate editions.
+                val id = if (resolved.containsKey(candidate.remoteId)) resolved[candidate.remoteId] else {
+                    if (requests >= 6) continue
+                    requests++
+                    val value = try { c.metadata.movieTmdbId(candidate.remoteId, options) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: java.io.IOException) { null }
+                    resolved[candidate.remoteId] = value
+                    value
+                }
+                if (generation != collectionGeneration) return null
+                if (id != null) rememberMovieTmdbId(candidate, id)
+                if (id == part.id) return candidate
+                continue
+            }
+            val year = org.imdtv.iptvtv.data.metadata.metadataSearchTitle(candidate.name, candidate.year).year
+            if ((year == null && uniqueTitle) ||
+                (year != null && part.year?.let { kotlin.math.abs(year.toLong() - it.toLong()) <= 1 } == true)) {
+                rememberMovieTmdbId(candidate, part.id)
+                return candidate
+            }
+        }
+        return null
+    }
+
+    suspend fun resolveCollectionCard(card: CollectionCard): VodItem? = collectionResolutionMutex.withLock {
+        val snapshot = collection.value ?: return@withLock null
+        val owner = lastDetailItem ?: return@withLock null
+        val options = collectionOptions ?: return@withLock null
+        val generation = collectionGeneration
+        val current = snapshot.cards.firstOrNull { it.part.id == card.part.id } ?: return@withLock null
+        if (current.checkingAvailability) return@withLock null
+        val active = provider.value?.id ?: return@withLock null
+        val index = prepareCollectionIndex(c.search.version.value, active)
+        val match = current.item ?: resolveCollectionPart(card.part, snapshot.cards.map { it.part }, index, owner, options, generation)
+        if (generation != collectionGeneration) return@withLock null
+        val full = match?.let { selectedMovie(it) } ?: return@withLock null
+        if (generation != collectionGeneration) return@withLock null
+        rememberMovieTmdbId(full, card.part.id)
+        collection.value = collection.value?.let { value -> value.copy(cards = value.cards.map {
+            if (it.part.id == card.part.id) it.copy(item = full, checkingAvailability = false) else it
+        }) }
+        full
+    }
 
     private fun rememberMovieTmdbId(item: VodItem, tmdbId: Long) {
         if (knownMovieTmdbIds.put(item.id, tmdbId) == tmdbId) return
@@ -411,10 +488,14 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                 title.year?.let { (org.imdtv.iptvtv.data.metadata.cleanSeriesTitle(title.title) to it) to movie }
             }.groupBy({ it.first }, { it.second })
         }
+        val allTitles = withContext(Dispatchers.Default) {
+            movies.groupBy { org.imdtv.iptvtv.data.metadata.cleanSeriesTitle(it.name) }
+        }
         // Snapshot identities after suspending work, so newly resolved identities are included.
         return CollectionIndex(version, providers, titles, movies.associateBy { it.id },
             movies.mapNotNull { movie -> knownMovieTmdbIds[movie.id]?.let { it to movie } }
-                .groupBy({ it.first }, { it.second })).also { collectionIndex = it }
+                .groupBy({ it.first }, { it.second }), allTitles)
+            .also { collectionIndex = it }
     }
 
     fun leaveCollection(item: VodItem) {
@@ -429,6 +510,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun loadCollection(item: VodItem, ref: org.imdtv.iptvtv.data.metadata.TmdbCollectionRef?,
         options: org.imdtv.iptvtv.data.metadata.MetadataOptions) {
         val generation = ++collectionGeneration
+        collectionOptions = options
         collectionJob?.cancel()
         collection.value = null
         if (item.kind != Kind.MOVIE || ref == null || !options.enabled || options.credential.isBlank()) return
@@ -449,7 +531,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     .collectLatest { (version, active) ->
                         if (active == null) return@collectLatest
                         val index = prepareCollectionIndex(version, active)
-                        // Reuse resolved identities; never fetch metadata for catalogue rows.
+                        // Keep the fast identity / exact title-and-year pass first.
                         val knownIds = knownMovieTmdbIds.toMap()
                         val cards = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                             data.parts.map { part ->
@@ -469,7 +551,18 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                                     }.thenBy { it.id }).firstOrNull())
                             }
                         }
-                        if (generation == collectionGeneration) collection.value = VodCollection(data.name ?: ref.name, cards)
+                        if (generation == collectionGeneration) collection.value = VodCollection(data.name ?: ref.name,
+                            cards.map { if (it.item == null) it.copy(checkingAvailability = true) else it })
+                        val resolvedCards = cards.toMutableList()
+                        for ((position, card) in cards.withIndex()) {
+                            if (card.item != null) continue
+                            val match = resolveCollectionPart(card.part, data.parts, index, item, options, generation)
+                            if (generation != collectionGeneration) return@collectLatest
+                            resolvedCards[position] = card.copy(item = match)
+                            collection.value = VodCollection(data.name ?: ref.name, resolvedCards.mapIndexed { i, entry ->
+                                if (i > position && entry.item == null) entry.copy(checkingAvailability = true) else entry
+                            })
+                        }
                     }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) { throw e }

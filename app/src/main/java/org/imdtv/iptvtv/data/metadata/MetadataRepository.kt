@@ -111,6 +111,11 @@ class MetadataRepository(
         tmdbAdapter(strict = true).collection(id, options)
     }
 
+    suspend fun movieTmdbId(imdbId: String, options: MetadataOptions): Long? = withContext(Dispatchers.IO) {
+        if (!options.enabled || options.credential.isBlank()) return@withContext null
+        tmdbAdapter(strict = true).movieTmdbId(imdbId, options)
+    }
+
     suspend fun resolveSubtitleImdb(search: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext,
         settings: org.imdtv.iptvtv.data.settings.AppSettings): String? = withContext(Dispatchers.IO) {
         val credential = settings.tmdbCredential.ifBlank { org.imdtv.iptvtv.BuildConfig.TMDB_API_TOKEN }
