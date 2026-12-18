@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Hem</string>
+    <string name="home_discover">Upptäck</string>
+    <string name="home_popular_movies_series">Populära filmer och serier</string>
+    <string name="home_live_tv">Direkt-tv</string>
+    <string name="home_live_sports">Direktsänd sport</string>
+    <string name="home_continue_movies">Fortsätt titta på filmer</string>
+    <string name="home_continue_series">Fortsätt titta på serier</string>
+    <string name="home_details">Detaljer</string>
+    <string name="home_no_programme">Ingen programinformation</string>
+    <string name="home_empty">Inget innehåll tillgängligt ännu</string>
+    <string name="home_hero_position">Rekommendation %1$d av %2$d</string>
+</resources>

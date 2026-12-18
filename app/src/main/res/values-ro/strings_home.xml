@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Acasă</string>
+    <string name="home_discover">Descoperă</string>
+    <string name="home_popular_movies_series">Filme și seriale populare</string>
+    <string name="home_live_tv">TV în direct</string>
+    <string name="home_live_sports">Sport în direct</string>
+    <string name="home_continue_movies">Continuă filmele</string>
+    <string name="home_continue_series">Continuă serialele</string>
+    <string name="home_details">Detalii</string>
+    <string name="home_no_programme">Nu există informații despre program</string>
+    <string name="home_empty">Nu există încă niciun conținut disponibil</string>
+    <string name="home_hero_position">Recomandarea %1$d din %2$d</string>
+</resources>

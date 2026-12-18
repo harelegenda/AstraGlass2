@@ -36,6 +36,7 @@ sealed interface Screen {
     /** Add a playlist, or edit [editId]. */
     data class Setup(val editId: Long? = null) : Screen
     data class Settings(val group: org.imdtv.iptvtv.ui.settings.SettingsGroup = org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) : Screen
+    data object Home : Screen
     data object Live : Screen
     data object Vod : Screen
     data object Search : Screen
@@ -60,7 +61,7 @@ enum class RootBack { FOCUS_MENU, SHOW_HINT, EXIT }
  * With [confirmExit] off, Back at a root exits at once.
  */
 fun rootBack(top: Screen, menuFocused: Boolean, hintShowing: Boolean, confirmExit: Boolean) = when {
-    !confirmExit || (top != Screen.Live && top != Screen.Vod && top != Screen.Search && top != Screen.Recordings && top != Screen.Sports) -> RootBack.EXIT
+    !confirmExit || (top != Screen.Home && top != Screen.Live && top != Screen.Vod && top != Screen.Search && top != Screen.Recordings && top != Screen.Sports) -> RootBack.EXIT
     !menuFocused -> RootBack.FOCUS_MENU
     !hintShowing -> RootBack.SHOW_HINT
     else -> RootBack.EXIT
@@ -70,7 +71,7 @@ fun rootBack(top: Screen, menuFocused: Boolean, hintShowing: Boolean, confirmExi
 fun startStack(hasProvider: Boolean, s: AppSettings, lastChannelExists: Boolean): List<Screen> = when {
     !hasProvider -> listOf(Screen.Setup())
     s.lastChannelOnStart && s.lastLiveChannelId != null && lastChannelExists -> listOf(Screen.Live, Screen.Player("", live = true))
-    else -> listOf(Screen.Live)
+    else -> listOf(Screen.Home)
 }
 
 enum class SleepTimerMode { OFF, MINUTES, END_OF_PROGRAM }
@@ -165,7 +166,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         stack.value = screens
     }
 
-    val tab = MutableStateFlow(Tab.LIVE)
+    val tab = MutableStateFlow(Tab.HOME)
     val form = MutableStateFlow(FormState())
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
     /** Set once at launch when the app opens full screen on the last channel; the activity hands it to LiveViewModel. */
@@ -208,6 +209,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val last = s.lastLiveChannelId?.let { c.db.channelDao().get(it) }?.takeIf { it.providerId == active }
             val start = startStack(hasProvider, s, last != null)
             if (start.last() is Screen.Player && last != null) {
+                tab.value = Tab.LIVE
                 startChannel.value = last
                 setStack(listOf(Screen.Live, Screen.Player(last.displayName(org.imdtv.iptvtv.data.catalogue.channelStrip(c.db.providerDao().get(last.providerId)?.nameStrip, s.removeNameSymbols)), live = true)))
             } else {
@@ -226,7 +228,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (t == Tab.SETTINGS) { push(Screen.Settings()); return }
         if (t != Tab.LIVE) player.stop() // the live preview shouldn't keep playing behind Movies/Series
         tab.value = t
-        setStack(listOf(when (t) { Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod }))
+        setStack(listOf(when (t) { Tab.HOME -> Screen.Home; Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod }))
     }
 
     fun addPlaylist() { form.value = FormState(); push(Screen.Setup()) }
@@ -354,8 +356,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // directly, retaining the archive player and its current position.
         setStack(if (returningCatchUp) stack.value.dropLastWhile { it is Screen.Player } else stack.value.dropLast(1))
         if (top == Screen.MultiWatch) player.toForeground()
-        // A channel played from search: there is no preview to return to.
-        if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()
+        // Home and search have no live preview to return to.
+        if (top is Screen.Player && (stack.value.last() == Screen.Search || stack.value.last() == Screen.Home)) player.stop()
         // Other non-live players may return to an underlying live player.
         if (!returningCatchUp && top is Screen.Player && !top.live && top.webRadioStation == null && (stack.value.last() as? Screen.Player)?.live == true) resumeLive()
         // Back from Settings on the first-run form: a restore there has added playlists, so go on to the guide (#37).
@@ -482,7 +484,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun done() { form.value = FormState(); tab.value = Tab.LIVE; setStack(listOf(Screen.Live)) }
+    fun done() { form.value = FormState(); tab.value = Tab.HOME; setStack(listOf(Screen.Home)) }
 
 }
 

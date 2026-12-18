@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Ana sayfa</string>
+    <string name="home_discover">Keşfet</string>
+    <string name="home_popular_movies_series">Popüler filmler ve diziler</string>
+    <string name="home_live_tv">Canlı TV</string>
+    <string name="home_live_sports">Canlı spor</string>
+    <string name="home_continue_movies">Filmlere devam et</string>
+    <string name="home_continue_series">Dizilere devam et</string>
+    <string name="home_details">Ayrıntılar</string>
+    <string name="home_no_programme">Program bilgisi yok</string>
+    <string name="home_empty">Henüz içerik yok</string>
+    <string name="home_hero_position">Öneri %1$d / %2$d</string>
+</resources>

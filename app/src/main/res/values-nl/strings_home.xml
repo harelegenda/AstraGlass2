@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Home</string>
+    <string name="home_discover">Ontdekken</string>
+    <string name="home_popular_movies_series">Populaire films en series</string>
+    <string name="home_live_tv">Live-tv</string>
+    <string name="home_live_sports">Live sport</string>
+    <string name="home_continue_movies">Films verder kijken</string>
+    <string name="home_continue_series">Series verder kijken</string>
+    <string name="home_details">Details</string>
+    <string name="home_no_programme">Geen programma-informatie</string>
+    <string name="home_empty">Nog geen inhoud beschikbaar</string>
+    <string name="home_hero_position">Aanbeveling %1$d van %2$d</string>
+</resources>

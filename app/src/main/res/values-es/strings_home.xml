@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Inicio</string>
+    <string name="home_discover">Descubrir</string>
+    <string name="home_popular_movies_series">Películas y series populares</string>
+    <string name="home_live_tv">TV en directo</string>
+    <string name="home_live_sports">Deportes en directo</string>
+    <string name="home_continue_movies">Seguir viendo películas</string>
+    <string name="home_continue_series">Seguir viendo series</string>
+    <string name="home_details">Detalles</string>
+    <string name="home_no_programme">Sin información del programa</string>
+    <string name="home_empty">Aún no hay contenido disponible</string>
+    <string name="home_hero_position">Recomendación %1$d de %2$d</string>
+</resources>

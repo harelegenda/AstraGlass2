@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Početna</string>
+    <string name="home_discover">Istraži</string>
+    <string name="home_popular_movies_series">Popularni filmovi i serije</string>
+    <string name="home_live_tv">TV uživo</string>
+    <string name="home_live_sports">Sport uživo</string>
+    <string name="home_continue_movies">Nastavi gledati filmove</string>
+    <string name="home_continue_series">Nastavi gledati serije</string>
+    <string name="home_details">Detalji</string>
+    <string name="home_no_programme">Nema informacija o programu</string>
+    <string name="home_empty">Još nema dostupnog sadržaja</string>
+    <string name="home_hero_position">Preporuka %1$d od %2$d</string>
+</resources>

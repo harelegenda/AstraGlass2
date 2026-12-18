@@ -1,0 +1,381 @@
+package org.imdtv.iptvtv.ui.home
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import org.imdtv.iptvtv.ui.ChannelLogo
+import org.imdtv.iptvtv.ui.safeMarquee
+import org.imdtv.iptvtv.data.settings.LogoKind
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.tv.material3.Text
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
+import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.ui.FocusBox
+import org.imdtv.iptvtv.ui.theme.LocalTheme
+import org.imdtv.iptvtv.ui.vod.*
+import org.imdtv.iptvtv.data.db.ChannelEntity
+import org.imdtv.iptvtv.data.sports.Game
+import org.imdtv.iptvtv.ui.sports.SportsEventCard
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import org.imdtv.iptvtv.data.model.Kind
+import org.imdtv.iptvtv.player.NextEpisode
+import org.imdtv.iptvtv.player.nextEpisode
+import androidx.compose.ui.input.key.*
+
+/** The nav requests focus asynchronously: Lazy targets must be composed after scrolling first. */
+class HomeFocusEntry {
+    var restore: (() -> Unit)? = null
+    fun requestFocus() { restore?.invoke() }
+}
+private data class HomeTarget(val row: Int, val section: String, val column: Int)
+
+
+@Composable
+fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit,
+               entry: HomeFocusEntry, menu: FocusRequester, navHasFocus: Boolean, logoSources: List<LogoKind>, onOpen: (VodItem) -> Unit,
+                onLive: (ChannelEntity) -> Unit,
+                onSportLive: (ChannelEntity, Game) -> Unit, onMatch: (Game) -> Unit) {
+    val colors = LocalTheme.current.colors
+    val heroes by vm.heroes.collectAsState()
+    val channels by vm.channels.collectAsState()
+    val programmes by vm.programmes.collectAsState()
+    val games by vm.games.collectAsState()
+    val hideScores by vm.spoilerFree.collectAsState()
+    val details by vod.details.collectAsState()
+    val movies by vm.continueMovies.collectAsState()
+    val series by vm.continueSeries.collectAsState()
+    val vertical = rememberLazyListState(vm.savedVerticalIndex, vm.savedVerticalOffset)
+    val liveRow = rememberLazyListState(vm.savedRowOffsets["live"]?.first ?: 0, vm.savedRowOffsets["live"]?.second ?: 0)
+    val sportsRow = rememberLazyListState(vm.savedRowOffsets["sport"]?.first ?: 0, vm.savedRowOffsets["sport"]?.second ?: 0)
+    val moviesRow = rememberLazyListState(vm.savedRowOffsets["movies"]?.first ?: 0, vm.savedRowOffsets["movies"]?.second ?: 0)
+    val seriesRow = rememberLazyListState(vm.savedRowOffsets["series"]?.first ?: 0, vm.savedRowOffsets["series"]?.second ?: 0)
+    val rowStates = mapOf("live" to liveRow, "sport" to sportsRow, "movies" to moviesRow, "series" to seriesRow)
+    val requesters = remember { mutableMapOf<String, FocusRequester>() }
+    val placedTargets = remember { mutableStateMapOf<String, FocusRequester>() }
+    val scope = rememberCoroutineScope()
+    var restoreJob by remember { mutableStateOf<Job?>(null) }
+    var index by remember { mutableIntStateOf(vm.savedHeroIndex) }
+    val latestHeroIndex by rememberUpdatedState(index)
+    val focusEntryVersion = remember { vm.focusEntryVersion }
+    DisposableEffect(vm, vertical, liveRow, sportsRow, moviesRow, seriesRow) {
+        onDispose {
+            // A tab selection deliberately resets Home before it leaves composition.
+            if (vm.focusEntryVersion == focusEntryVersion) {
+                vm.savePosition(vertical.firstVisibleItemIndex, vertical.firstVisibleItemScrollOffset,
+                    rowStates.filterValues { it.layoutInfo.totalItemsCount > 0 }
+                        .mapValues { (_, state) -> state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset },
+                    latestHeroIndex)
+            }
+        }
+    }
+    var manualStepTick by remember { mutableIntStateOf(0) }
+    var heroFocused by remember { mutableStateOf(false) }
+    val owner = LocalLifecycleOwner.current
+    var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, _ -> active = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(active) { if (active) vm.observe() }
+    LaunchedEffect(active, heroFocused, heroes, manualStepTick) {
+        if (active && !heroFocused && heroes.size > 1) while (true) { delay(10_000L); index = (index + 1) % heroes.size }
+    }
+    val hero = heroes.getOrNull(index % heroes.size.coerceAtLeast(1))
+    LaunchedEffect(hero?.detailKey, active) { if (active && hero != null) vod.loadDetail(hero) }
+    val targets = linkedMapOf<String, HomeTarget>()
+    if (hero != null) {
+        targets["hero:poster"] = HomeTarget(0, "hero", 0)
+    }
+    var nextRow = 1
+    fun addTargets(section: String, keys: List<String>) {
+        if (keys.isNotEmpty()) {
+            keys.forEachIndexed { column, key -> targets[key] = HomeTarget(nextRow, section, column) }
+            nextRow++
+        }
+    }
+    addTargets("live", channels.map { "live:${it.id}" })
+    addTargets("sport", games.map { "sport:${it.first.league.id}:${it.first.id}" })
+    addTargets("movies", movies.map { it.key })
+    addTargets("series", series.map { it.key })
+    targets.keys.forEach { requesters.getOrPut(it) { FocusRequester() } }
+    val latestTargets by rememberUpdatedState(targets)
+    fun restore(key: String?, savedPosition: Boolean = false): Job {
+        restoreJob?.cancel()
+        val neighbours = vm.returnNeighbours.toList()
+        restoreJob = scope.launch {
+            val targetKey = key ?: latestTargets.keys.firstOrNull()
+            suspend fun awaitFocus(candidates: List<String>): Boolean = withTimeoutOrNull(1500L) {
+                val rejected = mutableSetOf<String>()
+                while (true) {
+                    withFrameNanos { }
+                    val available = candidates.filter(latestTargets::containsKey)
+                    val candidate = available.firstOrNull { it !in rejected }
+                        ?: available.firstOrNull()?.also { rejected.clear() } ?: continue
+                    val destination = latestTargets[candidate] ?: continue
+                    if (vertical.layoutInfo.visibleItemsInfo.none { it.index == destination.row }) {
+                        if (destination.row < vertical.layoutInfo.totalItemsCount) vertical.scrollToItem(destination.row)
+                        continue
+                    }
+                    val row = rowStates[destination.section]
+                    if (row != null && row.layoutInfo.visibleItemsInfo.none { it.index == destination.column }) {
+                        if (destination.column < row.layoutInfo.totalItemsCount) row.scrollToItem(destination.column)
+                        continue
+                    }
+                    val requester = placedTargets[candidate] ?: continue
+                    val result = runCatching { requester.requestFocus() }
+                    if (result.isSuccess && result.getOrNull() == true) return@withTimeoutOrNull true
+                    rejected.add(candidate)
+                }
+                @Suppress("UNREACHABLE_CODE")
+                false
+            } == true
+
+            // The lists already start at their saved pixel offsets. Only scroll if the
+            // destination moved out of view, and wait for its actual layout before focus.
+            val restored = awaitFocus(listOfNotNull(targetKey) + neighbours.filter { it != targetKey })
+            if (restored) {
+                if (savedPosition && vm.pendingReturnKey == key) vm.consumeReturnKey()
+                return@launch
+            }
+            if (targetKey != "hero:poster" && awaitFocus(listOf("hero:poster"))) {
+                if (savedPosition && vm.pendingReturnKey == key) vm.consumeReturnKey()
+                return@launch
+            }
+            runCatching { menu.requestFocus() }
+        }
+        return restoreJob!!
+    }
+    // Capture only on entry: a click may wait for a PIN before Home is disposed.
+    val returnKey = remember { vm.pendingReturnKey }
+    LaunchedEffect(returnKey, active) {
+        if (returnKey != null && vm.pendingReturnKey == returnKey && active) {
+            restore(returnKey, savedPosition = true).join()
+        }
+    }
+    fun rememberReturn(key: String) {
+        val section = targets[key]?.section
+        vm.setReturnKey(key, targets.filterValues { it.section == section }.keys.toList(),
+            vertical.firstVisibleItemIndex, vertical.firstVisibleItemScrollOffset,
+            rowStates.filterValues { it.layoutInfo.totalItemsCount > 0 }
+                .mapValues { (_, state) -> state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset })
+    }
+    val latestRestore by rememberUpdatedState(newValue = {
+        if (vm.pendingReturnKey != null) restore(vm.pendingReturnKey, savedPosition = true)
+        else restore(null)
+    })
+    DisposableEffect(entry) {
+        entry.restore = { latestRestore() }
+        onDispose { entry.restore = null; restoreJob?.cancel() }
+    }
+    var previousTargets by remember { mutableStateOf<Map<String, HomeTarget>>(emptyMap()) }
+    LaunchedEffect(targets, active, navHasFocus) {
+        val missing = vm.lastFocusedKey?.takeIf { it !in targets }
+        val old = previousTargets[missing]
+        if (missing != null && old != null && active && !navHasFocus && vm.pendingReturnKey == null) {
+            val neighbour = targets.entries.filter { it.value.section == old.section }
+                .minByOrNull { kotlin.math.abs(it.value.column - old.column) }?.key
+            restore(neighbour ?: "hero:poster")
+        }
+        previousTargets = targets
+        requesters.keys.retainAll(targets.keys)
+    }
+    fun target(key: String) = Modifier.composed {
+        val requester = requesters.getValue(key)
+        DisposableEffect(key, requester) {
+            onDispose { if (placedTargets[key] === requester) placedTargets.remove(key) }
+        }
+        Modifier.onGloballyPositioned { coordinates ->
+            if (coordinates.isAttached) placedTargets[key] = requester
+        }.focusRequester(requester)
+        .onFocusChanged { if (it.isFocused) vm.lastFocusedKey = key }
+        .onPreviewKeyEvent { event ->
+            if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && targets[key]?.row == 0) {
+                menu.requestFocus(); true
+            } else false
+        }
+    }
+    Column(Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp)) {
+        nav()
+        LazyColumn(state = vertical, modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item(key = "hero") {
+                Column(Modifier.fillMaxWidth().onFocusChanged { heroFocused = it.hasFocus }.focusGroup(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.home_discover), color = colors.accent, fontSize = 18.sp)
+                    if (hero != null) {
+                        val detail = details[hero.detailKey]
+                        Row(Modifier.fillMaxWidth().heightIn(min = 216.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                            FocusBox(onClick = { rememberReturn("hero:poster"); onOpen(hero) }, showFocusBorder = false,
+                                modifier = target("hero:poster").onPreviewKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyDown && heroes.isNotEmpty()) {
+                                        when (event.key) {
+                                            Key.DirectionRight -> { index = (index + 1) % heroes.size; manualStepTick++; true }
+                                            Key.DirectionLeft -> { index = (index - 1 + heroes.size) % heroes.size; manualStepTick++; true }
+                                            else -> false
+                                        }
+                                    } else false
+                                }) { focused ->
+                                val scale by animateFloatAsState(if (focused) 1.02f else 1f, tween(140), label = "homeHeroFocus")
+                                AsyncImage(ImageRequest.Builder(LocalContext.current).data(detail?.backdrop ?: hero.poster).size(640, 360).build(),
+                                    contentDescription = hero.name, contentScale = ContentScale.Crop,
+                                    modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+                                        .width(384.dp).height(216.dp).clip(RoundedCornerShape(10.dp))
+                                        .then(if (focused) Modifier.border(2.dp, colors.focusBorder, RoundedCornerShape(10.dp)) else Modifier))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(hero.name, color = colors.text, fontSize = 24.sp, lineHeight = 26.sp,
+                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(listOfNotNull(hero.year?.toString(), hero.rating?.toString()).joinToString(" · "), color = colors.muted)
+                                Text(detail?.plot.orEmpty(), color = colors.text, fontSize = 13.sp, lineHeight = 18.sp)
+                            }
+                        }
+                    } else Box(Modifier.fillMaxWidth().height(216.dp)) { Text(stringResource(R.string.home_empty), color = colors.muted) }
+                }
+            }
+            if (channels.isNotEmpty()) item(key = "live") {
+                Column {
+                    Text(stringResource(R.string.home_live_tv), color = colors.text, fontSize = 18.sp)
+                    LazyRow(state = liveRow, contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(channels, key = { it.id }) { ch ->
+                            FocusBox(onClick = { rememberReturn("live:${ch.id}"); onLive(ch) }, showFocusBorder = false,
+                                modifier = target("live:${ch.id}").focusProperties { if (hero == null) up = menu }) { focused ->
+                                val scale by animateFloatAsState(if (focused) 1.025f else 1f, tween(140), label = "homeLiveFocus")
+                                Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.width(190.dp).height(110.dp)
+                                    .background(colors.vodCard, RoundedCornerShape(10.dp))
+                                    .background(if (focused) colors.focus.copy(alpha = .12f) else Color.Transparent, RoundedCornerShape(10.dp))
+                                    .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(10.dp)).padding(12.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        ChannelLogo(ch, logoSources, Modifier.size(32.dp), fontSize = 10.sp)
+                                        Text(ch.customName ?: ch.name, color = colors.muted,
+                                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(programmes[ch.id]?.firstOrNull()?.title ?: stringResource(R.string.home_no_programme),
+                                        color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
+                                        maxLines = if (focused) 1 else 2, softWrap = !focused, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.fillMaxWidth().safeMarquee(enabled = focused))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (games.isNotEmpty()) item(key = "sport") {
+                Column {
+                    Text(stringResource(R.string.home_live_sports), color = colors.text, fontSize = 18.sp)
+                    LazyRow(state = sportsRow, contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(games, key = { it.first.league.id + it.first.id }) { (game, tv) ->
+                            SportsEventCard(game, emptySet(), modifier = target("sport:${game.league.id}:${game.id}").focusProperties { if (hero == null && channels.isEmpty()) up = menu }, tv = tv, hideScores = hideScores) {
+                                rememberReturn("sport:${game.league.id}:${game.id}")
+                                val channel = tv?.ch
+                                if (channel != null) onSportLive(channel, game) else onMatch(game)
+                            }
+                        }
+                    }
+                }
+            }
+            if (movies.isNotEmpty()) item(key = "movies") {
+                ResumeRow(stringResource(R.string.home_continue_movies), movies, moviesRow, vod,
+                    modifierFor = { card ->
+                        target(card.key).focusProperties {
+                            if (hero == null && channels.isEmpty() && games.isEmpty()) up = menu
+                        }
+                    },
+                    onOpen = { item -> rememberReturn(movies.first { it.item == item }.key); onOpen(item) })
+            }
+            if (series.isNotEmpty()) item(key = "series") {
+                ResumeRow(stringResource(R.string.home_continue_series), series, seriesRow, vod,
+                    modifierFor = { card ->
+                        target(card.key).focusProperties {
+                            if (hero == null && channels.isEmpty() && games.isEmpty() && movies.isEmpty()) up = menu
+                        }
+                    },
+                    onOpen = { item -> rememberReturn(series.first { it.item == item }.key); onOpen(item) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResumeRow(title: String, cards: List<HomeResume>, state: LazyListState, vod: VodViewModel,
+                      modifierFor: (HomeResume) -> Modifier, onOpen: (VodItem) -> Unit) {
+    val colors = LocalTheme.current.colors
+    Column {
+        Text(title, color = colors.text, fontSize = 18.sp)
+        LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(cards, key = { it.key }) { card ->
+                val next by produceState<NextEpisode?>(null, card) {
+                    if (card.item.kind == Kind.SERIES) {
+                        try {
+                            val detail = vod.ensureProviderDetail(card.item) as? ProviderDetailResult.Ready
+                            value = nextEpisode(detail?.detail?.episodes.orEmpty(), card.rows)
+                        } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+                    }
+                }
+                val row = if (card.item.kind == Kind.SERIES) card.rows.find { it.episode == next?.episode?.remoteId } else card.rows.firstOrNull()
+                val fraction = if (row != null && !row.completed && row.durationMs > 0)
+                    (row.positionMs.toFloat() / row.durationMs).coerceIn(0f, 1f) else 0f
+                FocusBox(onClick = { onOpen(card.item) }, modifier = modifierFor(card), showFocusBorder = false) { focused ->
+                    Column(Modifier.width(148.dp).padding(horizontal = 4.dp, vertical = 8.dp)) {
+                        Box(Modifier.graphicsLayer {
+                            val scale = if (focused) 1.04f else 1f
+                            scaleX = scale; scaleY = scale
+                        }.then(if (focused) Modifier.border(2.dp, colors.focusBorder, RoundedCornerShape(6.dp)) else Modifier)
+                            .size(140.dp, 210.dp).clip(RoundedCornerShape(6.dp))) {
+                            AsyncImage(ImageRequest.Builder(LocalContext.current).data(card.item.poster).size(280, 420).build(),
+                                contentDescription = card.item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = .45f))) {
+                                Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(colors.accent))
+                            }
+                        }
+                        Column(Modifier.fillMaxWidth().height(48.dp).padding(top = 6.dp)) {
+                            Text(card.item.name, color = colors.text, fontSize = 12.sp, lineHeight = 16.sp,
+                                maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth().safeMarquee(enabled = focused))
+                            next?.let { ep ->
+                                Text(stringResource(if (ep.resume) R.string.vod_btn_resume_episode else R.string.vod_btn_play_episode,
+                                    ep.episode.season, ep.episode.number), color = colors.muted, fontSize = 11.sp, lineHeight = 15.sp,
+                                    maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth().safeMarquee(enabled = focused))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+

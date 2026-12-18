@@ -3,7 +3,7 @@ package org.imdtv.iptvtv.ui.xmb
 import org.imdtv.iptvtv.ui.Tab
 
 /** The XMB's icon row, left to right (spec §6A.8). */
-enum class XmbColumn(val tab: Tab) { SETTINGS(Tab.SETTINGS), SEARCH(Tab.SEARCH), LIVE(Tab.LIVE), MOVIES(Tab.MOVIES), SERIES(Tab.SERIES), RECORDINGS(Tab.RECORDINGS) }
+enum class XmbColumn(val tab: Tab) { HOME(Tab.HOME), SETTINGS(Tab.SETTINGS), SEARCH(Tab.SEARCH), LIVE(Tab.LIVE), MOVIES(Tab.MOVIES), SERIES(Tab.SERIES), RECORDINGS(Tab.RECORDINGS) }
 
 /** The icon row: Recordings only while recording is switched on. */
 fun xmbColumns(recordingOn: Boolean): List<XmbColumn> = XmbColumn.entries.filter { it != XmbColumn.RECORDINGS || recordingOn }

@@ -64,7 +64,7 @@ import org.imdtv.iptvtv.ui.vod.VodCategoryActions
 import org.imdtv.iptvtv.ui.vod.VodCategoryOverlay
 import org.imdtv.iptvtv.ui.onLongOk
 
-private val RETRO_TABS = listOf(Tab.SEARCH to R.string.vod_retro_tab_search, Tab.LIVE to R.string.vod_retro_tab_guide, Tab.MOVIES to R.string.vod_retro_tab_movies,
+private val RETRO_TABS = listOf(Tab.HOME to R.string.home_tab, Tab.SEARCH to R.string.vod_retro_tab_search, Tab.LIVE to R.string.vod_retro_tab_guide, Tab.MOVIES to R.string.vod_retro_tab_movies,
     Tab.SERIES to R.string.vod_retro_tab_series, Tab.RECORDINGS to R.string.vod_retro_tab_recordings, Tab.SETTINGS to R.string.vod_retro_tab_settings)
 
 /** One bar's title and what picking it opens. */

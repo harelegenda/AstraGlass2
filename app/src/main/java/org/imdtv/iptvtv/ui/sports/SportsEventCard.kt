@@ -1,13 +1,18 @@
 package org.imdtv.iptvtv.ui.sports
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -23,25 +28,30 @@ import java.time.LocalDate
 internal fun SportsEventCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modifier, day: LocalDate? = null,
     width: Dp = 206.dp, onFocused: () -> Unit = {}, tv: OnTv? = null, hideScores: Boolean = false, onClick: () -> Unit) {
     val game = if (hideScores) g.spoilerFree() else g
-    FocusBox(onClick, modifier, onFocused) { focused ->
+    FocusBox(onClick, modifier, onFocused, showFocusBorder = false) { focused ->
         val colors = LocalTheme.current.colors
-        val fg = if (focused) colors.onFocus else colors.text
-        Row(Modifier.width(width).height(if (game.schedule != null) 100.dp else 72.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (focused) colors.focus else colors.panel)
-            .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.muted.copy(alpha = .18f), RoundedCornerShape(12.dp))
+        val fg = colors.text
+        val scale by animateFloatAsState(if (focused) 1.025f else 1f, tween(140), label = "sportsCardFocus")
+        Row(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
+            .width(width).height(if (game.schedule != null) 100.dp else 72.dp).clip(RoundedCornerShape(12.dp))
+            .background(colors.panel)
+            .background(if (focused) colors.focus.copy(alpha = .12f) else Color.Transparent)
+            .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(12.dp))
             .padding(7.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (game.schedule != null) ScheduleCardLines(game, fg)
                 else if (game.race != null) RaceCardLines(game, fg)
                 else for (side in listOf(game.home, game.away)) {
-                    val teamFg = if (focused) colors.onFocus else teamInk(teamBand(side, colors.cell, colors.accent))
+                    val teamFg = teamInk(teamBand(side, colors.cell, colors.accent))
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp))
-                        .background(if (focused) colors.focus else teamBand(side, colors.cell, colors.accent)).padding(horizontal = 4.dp, vertical = 2.dp),
+                        .background(teamBand(side, colors.cell, colors.accent))
+                        .background(if (focused) colors.focus.copy(alpha = .12f) else Color.Transparent)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Badge(side.logo, 18.dp)
                         Text(side.short, fontSize = 11.sp, color = teamFg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(start = 4.dp).weight(1f))
-                        if (teamKey(game.league.sport, side.id) in favTeams) Text("★", fontSize = 10.sp, color = if (focused) colors.onFocus else colors.accent)
+                        if (teamKey(game.league.sport, side.id) in favTeams) Text("★", fontSize = 10.sp, color = colors.accent)
                         if (game.state != GameState.PRE && side.score != null) Text(side.score, style = SportsScoreStyle,
                             fontSize = 14.sp, fontWeight = FontWeight.Bold, color = teamFg, modifier = Modifier.padding(start = 5.dp))
                     }
@@ -49,8 +59,8 @@ internal fun SportsEventCard(g: Game, favTeams: Set<String>, modifier: Modifier 
             }
             Column(Modifier.padding(start = 5.dp).width(56.dp), horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                SportsStatusBadge(game, tv, focused)
-                Text(status(game, day), fontSize = 9.sp, color = if (focused) colors.onFocus else colors.muted, maxLines = 1,
+                SportsStatusBadge(game, tv)
+                Text(status(game, day), fontSize = 9.sp, color = colors.muted, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
                 val channel = tv?.ch?.name ?: game.broadcasts.firstOrNull()
                 if (channel != null) Text(channel, fontSize = 8.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,

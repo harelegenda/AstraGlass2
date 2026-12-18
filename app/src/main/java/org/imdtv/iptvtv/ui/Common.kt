@@ -1,5 +1,8 @@
 package org.imdtv.iptvtv.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -64,14 +67,14 @@ fun keepOrFirst(current: org.imdtv.iptvtv.data.db.CategoryEntity?, list: List<or
     list.firstOrNull { it.id == current?.id } ?: list.firstOrNull { it.id == preferId } ?: list.firstOrNull()
 
 enum class Tab(val label: String, @androidx.annotation.DrawableRes val icon: Int, @androidx.annotation.StringRes val labelRes: Int) {
-    SEARCH("Search", R.drawable.ic_tab_search, R.string.live_tab_search), LIVE("Live", R.drawable.ic_tab_live, R.string.live_tab_live), MOVIES("Movies", R.drawable.ic_tab_movies, R.string.live_tab_movies),
+    HOME("Home", R.drawable.ic_tab_home, R.string.home_tab), SEARCH("Search", R.drawable.ic_tab_search, R.string.live_tab_search), LIVE("Live", R.drawable.ic_tab_live, R.string.live_tab_live), MOVIES("Movies", R.drawable.ic_tab_movies, R.string.live_tab_movies),
     SERIES("Series", R.drawable.ic_tab_series, R.string.live_tab_series), RECORDINGS("Recordings", R.drawable.ic_tab_recordings, R.string.live_tab_recordings),
     SPORTS("SportsHub", R.drawable.ic_tab_sports, R.string.live_tab_sports), SETTINGS("Settings", R.drawable.ic_tab_settings, R.string.live_tab_settings),
 }
 
 /** The main menu's entries: Recordings only while recording is switched on, SportsHub unless hidden in its settings. */
 fun visibleTabs(recordingOn: Boolean, sportsOn: Boolean = false): List<Tab> =
-    listOf(Tab.SEARCH, Tab.LIVE, Tab.SPORTS, Tab.MOVIES, Tab.SERIES, Tab.RECORDINGS, Tab.SETTINGS)
+    listOf(Tab.HOME, Tab.LIVE, Tab.SPORTS, Tab.MOVIES, Tab.SERIES, Tab.RECORDINGS, Tab.SEARCH, Tab.SETTINGS)
         .filter { (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) }
 
 /** A D-pad focusable, OK-clickable box that tells its content whether it has focus. */
@@ -101,33 +104,42 @@ fun FocusBox(
 @Composable
 fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier, selectedFocus: FocusRequester? = null, showClock: Boolean = true,
            showDate: Boolean = false, pingMs: Int? = null, tabs: List<Tab> = visibleTabs(false), onOpenApps: (() -> Unit)? = null,
-           appsFocus: FocusRequester? = null) {
+           appsFocus: FocusRequester? = null, onDown: (() -> Unit)? = null) {
     val colors = LocalTheme.current.colors
     val textShadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 1.5f), blurRadius = 4f)
     // Entering the menu from below lands on the current tab, not the nearest one.
     Row(
-        modifier.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup()
+        modifier.onPreviewKeyEvent { event ->
+            if (onDown != null && event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
+                event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                onDown(); true
+            } else false
+        }.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup()
             // Liquid Glass: the nav sits in a glass pill (no-op in other themes).
             .glass(RoundedCornerShape(22.dp)).padding(if (LocalGlassBackdrop.current != null) 5.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEach { t ->
-            FocusBox(onClick = { onSelect(t) }, modifier = if (t == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier) { f ->
+            val compact = t == Tab.SEARCH || t == Tab.SETTINGS
+            val label = stringResource(t.labelRes)
+            FocusBox(onClick = { onSelect(t) }, modifier = (if (t == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier)
+                .then(if (compact) Modifier.defaultMinSize(48.dp, 48.dp).semantics { contentDescription = label } else Modifier)) { f ->
                 val active = (LocalTheme.current.colors.opaque || LocalTheme.current.colors.contrastAware) && t == selected
                 val fg = when { LocalTheme.current.colors.contrastAware && (f || active) -> LocalTheme.current.colors.onFocus; LocalTheme.current.colors.contrastAware && t == selected -> LocalTheme.current.colors.text; f || active -> Color.Black; t == selected -> Color.White; !colors.contrastAware -> Color.White.copy(alpha = 0.92f); else -> colors.muted }
                 Row(
-                    Modifier.clip(RoundedCornerShape(15.dp))
+                    Modifier.then(if (compact) Modifier.defaultMinSize(48.dp, 48.dp) else Modifier).then(if (compact && f) Modifier.border(2.dp, colors.focusBorder, RoundedCornerShape(15.dp)) else Modifier).clip(RoundedCornerShape(15.dp))
                         .background(when { LocalTheme.current.colors.contrastAware && (f || active) -> LocalTheme.current.colors.focus; f || active -> Color.White; t == selected -> Color(0x1FFFFFFF); else -> Color.Transparent })
                         .padding(horizontal = 13.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
                 ) {
                     Icon(painterResource(t.icon), contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
-                    Text("  " + stringResource(t.labelRes), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg,
+                    if (!compact) Text("  " + stringResource(t.labelRes), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = fg,
                         style = TextStyle(shadow = if (!colors.contrastAware && !f && !active) textShadow else null))
                 }
             }
-            if (t == Tab.SEARCH && onOpenApps != null) {
+            if (t == Tab.SERIES && onOpenApps != null) {
                 FocusBox(onClick = onOpenApps, modifier = if (appsFocus != null) Modifier.focusRequester(appsFocus) else Modifier) { focused ->
                     val colors = LocalTheme.current.colors
                     val fg = if (focused) colors.onFocus else colors.text

@@ -57,9 +57,9 @@ import org.imdtv.iptvtv.ui.theme.ThemeColors
 
 private val BLADE = 34.dp      // width of each stacked side blade
 private val EDGE = 22.dp       // screen margin outside the stacks
-private val LABELS = mapOf(Tab.SEARCH to R.string.vod_xcube_blade_search, Tab.LIVE to R.string.vod_xcube_blade_live, Tab.MOVIES to R.string.vod_xcube_blade_movies,
+private val LABELS = mapOf(Tab.HOME to R.string.home_tab, Tab.SEARCH to R.string.vod_xcube_blade_search, Tab.LIVE to R.string.vod_xcube_blade_live, Tab.MOVIES to R.string.vod_xcube_blade_movies,
     Tab.SERIES to R.string.vod_xcube_blade_series, Tab.RECORDINGS to R.string.vod_xcube_blade_recordings, Tab.SETTINGS to R.string.vod_xcube_blade_settings)
-private val TITLES = mapOf(Tab.SEARCH to R.string.vod_nav_search, Tab.LIVE to R.string.vod_nav_live, Tab.MOVIES to R.string.vod_nav_movies,
+private val TITLES = mapOf(Tab.HOME to R.string.home_tab, Tab.SEARCH to R.string.vod_nav_search, Tab.LIVE to R.string.vod_nav_live, Tab.MOVIES to R.string.vod_nav_movies,
     Tab.SERIES to R.string.vod_nav_series, Tab.RECORDINGS to R.string.vod_nav_recordings, Tab.SETTINGS to R.string.vod_nav_settings)
 
 /** The blade card's focus: Left/Right switch blade, and it is the "menu" the app's root Back focuses. */

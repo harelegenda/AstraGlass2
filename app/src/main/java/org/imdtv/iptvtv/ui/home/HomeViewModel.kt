@@ -1,0 +1,217 @@
+package org.imdtv.iptvtv.ui.home
+
+import android.app.Application
+import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import org.imdtv.iptvtv.data.db.ProgressEntity
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import org.imdtv.iptvtv.IptvApp
+import org.imdtv.iptvtv.data.db.ChannelEntity
+import org.imdtv.iptvtv.data.db.ProviderEntity
+import org.imdtv.iptvtv.data.settings.AppSettings
+import org.imdtv.iptvtv.data.model.Kind
+import org.imdtv.iptvtv.data.repo.GuideRepository
+import org.imdtv.iptvtv.data.repo.GuideProgramme
+import org.imdtv.iptvtv.data.sports.*
+import org.imdtv.iptvtv.ui.vod.*
+import org.imdtv.iptvtv.ui.sports.OnTv
+import java.time.LocalDate
+
+data class HomeResume(val item: VodItem, val rows: List<ProgressEntity>) {
+    val key get() = "resume:${item.providerId}:${item.kind}:${item.id}"
+}
+
+/** Home owns bounded selections, never the Movies/Series tab's mutable kind or SportsHub filters. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class HomeViewModel(app: Application) : AndroidViewModel(app) {
+    private val c = (app as IptvApp).container
+    val heroes = MutableStateFlow<List<VodItem>>(emptyList())
+    val channels = MutableStateFlow<List<ChannelEntity>>(emptyList())
+    val programmes = MutableStateFlow<Map<Long, List<GuideProgramme>>>(emptyMap())
+    val games = MutableStateFlow<List<Pair<Game, OnTv?>>>(emptyList())
+    val spoilerFree = MutableStateFlow(false)
+    private val sessionSeed = kotlin.random.Random.nextInt()
+    private val heroRefreshInterval = 2 * 60 * 60 * 1000L
+    private var lastHeroRefresh: Long? = null
+    private var lastHeroInputs: Triple<Long, AppSettings, List<ProviderEntity>>? = null
+
+    var lastFocusedKey: String? = null
+    var pendingReturnKey: String? = null
+        private set
+    var returnNeighbours: List<String> = emptyList()
+        private set
+    var savedVerticalIndex: Int = 0
+        private set
+    var savedVerticalOffset: Int = 0
+        private set
+    var savedRowOffsets: Map<String, Pair<Int, Int>> = emptyMap()
+        private set
+    var savedHeroIndex: Int = 0
+        private set
+    var focusEntryVersion: Int = 0
+        private set
+    private var savedLiveOrder: List<Long> = emptyList()
+
+    fun savePosition(verticalIndex: Int, verticalOffset: Int,
+                     rowOffsets: Map<String, Pair<Int, Int>>, heroIndex: Int) {
+        savedVerticalIndex = verticalIndex
+        savedVerticalOffset = verticalOffset
+        savedRowOffsets = savedRowOffsets + rowOffsets
+        savedHeroIndex = heroIndex
+    }
+
+    fun setReturnKey(key: String, rowKeys: List<String>, verticalIndex: Int, verticalOffset: Int,
+                     rowOffsets: Map<String, Pair<Int, Int>>) {
+        savedVerticalIndex = verticalIndex
+        savedVerticalOffset = verticalOffset
+        savedRowOffsets = rowOffsets.toMap()
+        savedLiveOrder = channels.value.map { it.id }
+        lastFocusedKey = key
+        pendingReturnKey = key
+        val column = rowKeys.indexOf(key)
+        returnNeighbours = rowKeys.sortedBy { kotlin.math.abs(rowKeys.indexOf(it) - column) }
+    }
+
+    fun consumeReturnKey() {
+        pendingReturnKey = null
+        returnNeighbours = emptyList()
+    }
+
+    fun resetFocusEntry() {
+        focusEntryVersion++
+        consumeReturnKey()
+        lastFocusedKey = null
+        savedVerticalIndex = 0
+        savedVerticalOffset = 0
+        savedRowOffsets = emptyMap()
+        savedHeroIndex = 0
+        savedLiveOrder = emptyList()
+    }
+    private val resumeRows = c.providerRepository.activeProviderId.flatMapLatest { active ->
+        if (active == null) flowOf(emptyList()) else c.db.progressDao().observeShown(active)
+    }
+    private fun resume(kind: Kind): StateFlow<List<HomeResume>> = combine(
+        resumeRows, c.search.version, c.settings.settings, c.db.providerDao().observeAll(),
+        c.providerRepository.activeProviderId,
+    ) { rows, _, settings, providers, active ->
+        withContext(Dispatchers.IO) {
+            val allowed = providers.filter { (it.enabled || it.id == active) && it.loads(kind) }.map { it.id }.toSet()
+            val cutoff = System.currentTimeMillis() - 30L * 24 * 3_600_000
+            val newest = rows.filter { it.kind == kind && it.providerId in allowed }
+                .distinctBy { it.itemId }
+                .filter { !it.completed || kind == Kind.SERIES && it.updatedAt > cutoff }
+            val items = newest.map { it.itemId }.chunked(200).flatMap { chunk ->
+                if (kind == Kind.MOVIE) c.db.movieDao().byIds(chunk).map { it.item() }
+                else c.db.seriesDao().byIds(chunk).map { it.item() }
+            }.associateBy { it.id }
+            val categories = allowed.flatMap { c.db.categoryDao().all(it, kind) }.associateBy { it.id }
+            newest.mapNotNull { latest ->
+                val item = items[latest.itemId] ?: return@mapNotNull null
+                val category = item.categoryId?.let(categories::get)
+                if (category?.hidden == true || settings.parentalOn && category?.parentalLock == true) null
+                else HomeResume(item, rows.filter { it.kind == kind && it.itemId == item.id && it.providerId == item.providerId })
+            }.take(12)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val continueMovies = resume(Kind.MOVIE)
+    val continueSeries = resume(Kind.SERIES)
+
+    suspend fun observe() = coroutineScope {
+        launch {
+            combine(c.providerRepository.activeProviderId, c.db.providerDao().observeAll()) { active, providers ->
+                providers.filter { (it.enabled || it.id == active) && it.type.mediaServer &&
+                    (it.loads(Kind.MOVIE) || it.loads(Kind.SERIES)) }.map { it.id }
+            }.distinctUntilChanged().collectLatest { ids ->
+                while (true) {
+                    ids.forEach { c.providerRepository.importResume(it) }
+                    delay(5 * 60_000L)
+                }
+            }
+        }
+        launch {
+            combine(c.search.version, c.settings.settings, c.db.providerDao().observeAll()) { version, s, providers -> Triple(version, s, providers) }
+                .collectLatest { inputs ->
+                    val (_, s, providers) = inputs
+                    while (true) {
+                        val elapsed = lastHeroRefresh?.let { SystemClock.elapsedRealtime() - it }
+                        if (inputs == lastHeroInputs && elapsed != null && elapsed < heroRefreshInterval) {
+                            delay(heroRefreshInterval - elapsed)
+                            continue
+                        }
+                        val picks = withContext(Dispatchers.IO) {
+                            providers.filter { it.enabled }.flatMap { p ->
+                                listOf(Kind.MOVIE, Kind.SERIES).filter { p.loads(it) }.flatMap { k ->
+                                    c.db.categoryDao().all(p.id, k)
+                                        .filter { !it.hidden && !(s.parentalOn && it.parentalLock) }
+                                        .sortedByDescending { it.name.contains("popular", true) || it.name.contains("trending", true) }
+                                        .take(4).flatMap { cat ->
+                                            if (k == Kind.MOVIE) c.db.movieDao().inCategory(cat.id, 4, "ADDED").map { it.item() }
+                                            else c.db.seriesDao().inCategory(cat.id, 4, "ADDED").map { it.item() }
+                                        }.take(8)
+                                }.take(16)
+                            }.distinctBy { it.detailKey }.take(16).shuffled()
+                        }
+                        heroes.value = picks
+                        lastHeroInputs = inputs
+                        lastHeroRefresh = SystemClock.elapsedRealtime()
+                    }
+                }
+        }
+        launch {
+            combine(c.db.recentDao().observeRecent(), c.db.channelDao().observeFavourites(), c.search.version, c.settings.settings) { recent, fav, _, s -> Triple(recent, fav, s) }
+                .collectLatest { (recent, fav, s) ->
+                    val selected = withContext(Dispatchers.IO) {
+                        val eligible = c.db.providerDao().all().filter { it.enabled && it.loads(Kind.LIVE) }.flatMap { p ->
+                            val cats = c.db.categoryDao().all(p.id, Kind.LIVE).filter { !it.hidden }.map { it.id }.toSet()
+                            c.db.channelDao().searchable(p.id).filter { it.categoryId in cats }
+                        }
+                        val ids = eligible.map { it.id }.toSet()
+                        val personal = (recent + fav).filter { it.id in ids }.distinctBy { it.id }
+                        val picks = if (personal.isNotEmpty()) personal.take(12) else {
+                            val random = kotlin.random.Random(sessionSeed)
+                            val groups = eligible.groupBy { it.categoryId }.values.shuffled(random)
+                            val selectedIds = groups.mapNotNull { it.randomOrNull(random)?.id }.take(12).toMutableList()
+                            selectedIds += eligible.shuffled(random).map { it.id }.filter { it !in selectedIds }.take(12 - selectedIds.size)
+                            val byId = c.db.channelDao().byIds(selectedIds).associateBy { it.id }
+                            selectedIds.mapNotNull(byId::get)
+                        }
+                        // watched() updates recents before returning. Keep eligible cards in
+                        // the clicked row's order so the saved offsets still match.
+                        val savedIds = savedLiveOrder.filter { it in ids }
+                        val savedById = c.db.channelDao().byIds(savedIds).associateBy { it.id }
+                        (savedIds.mapNotNull(savedById::get) + picks).distinctBy { it.id }.take(12)
+                    }
+                    channels.value = selected
+                    combine(c.db.epgDao().observeGuideVersion(), flow { while (true) { emit(System.currentTimeMillis()); delay(30_000) } }) { _, now -> now }
+                        .collectLatest { now ->
+                            programmes.value = withContext(Dispatchers.IO) {
+                                selected.groupBy { it.providerId }.flatMap { (id, list) ->
+                                    GuideRepository(c.db).programmes(id, list, now, now + 1, s.epgTimeOffsetMinutes, s.epgTimeOffsetSeconds).entries
+                                }.associate { it.key to it.value }
+                            }
+                        }
+                }
+        }
+        launch {
+            c.settings.settings.collectLatest { s ->
+                spoilerFree.value = s.spoilerFree
+                if (!s.sportsTab) { games.value = emptyList(); return@collectLatest }
+                val leagues = LEAGUES.filter { it.sport in activeSports(s.sports) && it.fetchDaily(s.sportsLeagues) }
+                suspend fun publish(only: Boolean) {
+                    val fetched = c.sports.day(leagues, LocalDate.now(), cacheOnly = only) ?: return
+                    games.value = fetched.value.filter { it.state == GameState.IN || it.state == GameState.PRE }
+                        .sortedWith(compareBy<Game> { it.state != GameState.IN }.thenBy { it.start }).take(12)
+                        .map { g -> g to c.liveSportsMatches.whereToWatch(g, emptyList()).firstOrNull() }
+                }
+                try { publish(true) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+                while (true) {
+                    try { publish(false) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+                    delay(if (games.value.any { it.first.state == GameState.IN }) 60_000L else 15 * 60_000L)
+                }
+            }
+        }
+    }
+}

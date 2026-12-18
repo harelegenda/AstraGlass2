@@ -196,7 +196,7 @@ data class AppSettings(
     val theme: ThemeId = ThemeId.ASTRA_SAGE,
     val autoplayOnScroll: Boolean = false,
     val audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE,
-    val lastChannelOnStart: Boolean = true,
+    val lastChannelOnStart: Boolean = false,
     val confirmExit: Boolean = true,
     val startOnBoot: Boolean = false,
     val epgUpdateIntervalHours: Int = 12,

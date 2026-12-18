@@ -671,7 +671,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
-    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false) {
+    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false, onStarted: (() -> Unit)? = null) {
         if (userInitiated) resumeAfterUserAction()
         if (sleepTimerStopped.value || (!ask && !restoreComplete.value)) return
         // Guide recreation schedules autoplay again; retain the archive session on its row.
@@ -712,6 +712,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(),
                     channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId,
                     canStart = { !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id })
+                onStarted?.invoke()
             }
             saveLast(ch, key)
         }

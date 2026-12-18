@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_tab">Ballina</string>
+    <string name="home_discover">Zbulo</string>
+    <string name="home_popular_movies_series">Filma dhe seriale të njohura</string>
+    <string name="home_live_tv">TV drejtpërdrejt</string>
+    <string name="home_live_sports">Sport drejtpërdrejt</string>
+    <string name="home_continue_movies">Vazhdo filmat</string>
+    <string name="home_continue_series">Vazhdo serialet</string>
+    <string name="home_details">Detaje</string>
+    <string name="home_no_programme">Nuk ka informacion për programin</string>
+    <string name="home_empty">Ende nuk ka përmbajtje të disponueshme</string>
+    <string name="home_hero_position">Rekomandimi %1$d nga %2$d</string>
+</resources>

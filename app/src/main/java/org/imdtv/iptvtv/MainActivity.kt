@@ -1,4 +1,4 @@
-﻿package org.imdtv.iptvtv
+package org.imdtv.iptvtv
 
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.SpanStyle
@@ -101,6 +101,7 @@ class MainActivity : ComponentActivity() {
     private val vod: VodViewModel by viewModels()
     private val settingsVm: SettingsViewModel by viewModels()
     private val searchVm: org.imdtv.iptvtv.ui.search.SearchViewModel by viewModels()
+    private val homeVm: org.imdtv.iptvtv.ui.home.HomeViewModel by viewModels()
     private val sportsVm: org.imdtv.iptvtv.ui.sports.SportsViewModel by viewModels()
     private var reminderSwitchJob: Job? = null
 
@@ -215,6 +216,7 @@ class MainActivity : ComponentActivity() {
                 val startChannel by app.startChannel.collectAsState()
                 LaunchedEffect(startChannel) { startChannel?.let { live.startOn(it); app.startChannel.value = null } }
                 val menuFocus = remember { FocusRequester() }
+                val homeEntry = remember { org.imdtv.iptvtv.ui.home.HomeFocusEntry() }
                 val screenFocus = remember { FocusRequester() }
                 val reminderScope = androidx.compose.runtime.rememberCoroutineScope()
                 val rootView = androidx.compose.ui.platform.LocalView.current
@@ -332,15 +334,18 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val selectTab = { t: Tab ->
+                    homeVm.resetFocusEntry()
                     if (t == Tab.MOVIES) vod.setKind(Kind.MOVIE)
                     if (t == Tab.SERIES) vod.setKind(Kind.SERIES)
                     app.selectTab(t)
                 }
                 val nav = @androidx.compose.runtime.Composable {
                     TopNav(tab, onSelect = selectTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }, menuFocus,
+                        onDown = if (top == Screen.Home) ({ homeEntry.requestFocus() }) else null,
                         showClock = settings.showDateTime,
                         showDate = settings.showDate, pingMs = pingMs,
-                        tabs = org.imdtv.iptvtv.ui.visibleTabs(settings.recordingOn, settings.sportsTab),
+                        tabs = org.imdtv.iptvtv.ui.visibleTabs(settings.recordingOn, settings.sportsTab)
+                            .let { tabs -> listOf(Tab.SEARCH) + tabs.filterNot { it == Tab.SEARCH } },
                         appsFocus = appsButtonFocus,
                         onOpenApps = {
                             appsNativeFocus[0] = rootView.findFocus()?.takeIf { it !== rootView }
@@ -419,14 +424,28 @@ class MainActivity : ComponentActivity() {
                             onAdd = app::pickForMulti,
                         )
                     }
+                    val homeLive: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
+                        live.preview(ch, userInitiated = true, onStarted = {
+                            live.watched(ch)
+                            app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                        })
+                    }
                     val screens = @androidx.compose.runtime.Composable { card: XcubeCard? ->
                     when (top) {
+                        Screen.Home -> org.imdtv.iptvtv.ui.home.HomeScreen(homeVm, vod, nav, homeEntry, menuFocus, navHasFocus = menuFocused, logoSources = settings.logoOrder,
+                            onOpen = app::open,
+                            onLive = homeLive,
+                            onSportLive = { ch, game ->
+                                live.setExplicitSportsGame(ch.id, game)
+                                homeLive(ch)
+                            },
+                            onMatch = app::openMatch)
                         Screen.Loading -> Unit
                         is Screen.Setup -> Box(Modifier.fillMaxSize().background(LocalTheme.current.colors.vodBg)) { ProviderFormScreen(app, top.editId) }
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
                             onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.group)
                         Screen.Live, Screen.Vod -> if (themeId == ThemeId.GAMESTATION) {
-                            XmbScreen(live, vod, full, app::open, app::openSettings, menuFocus, { menuFocused = it }, searchVm, searchChannel, app::playRecording)
+                            XmbScreen(live, vod, full, app::open, app::openSettings, menuFocus, { menuFocused = it }, searchVm, searchChannel, app::playRecording, onHome = { selectTab(Tab.HOME) })
                         } else if (top == Screen.Live) when (themeId) {
                             ThemeId.CELESTIAL_PLUS -> PlusGuideScreen(live, nav, full, pingMs)
                             ThemeId.CELESTIAL_RETRO -> if (live.retroGuideOpen) RetroGuideScreen(live, full) else retroMenu(Tab.LIVE)
