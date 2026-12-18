@@ -98,6 +98,9 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
     val eventsFocus = remember { FocusRequester() }
     var pickerOpen by remember(game.id) { mutableStateOf(false) }
     var restoreFocus by remember(game.id) { mutableStateOf(false) }
+    var standingsOpen by remember(game.id) { mutableStateOf(false) }
+    var restoreTableFocus by remember(game.id) { mutableStateOf(false) }
+    val tableButton = remember(game.id) { FocusRequester() }
     val picked = vm.pickedChannelFor(game.id)
     val enabledChannels by produceState<List<PickableChannel>?>(null, game.id, settings.sportsEventChannelsJson, pickerOpen) {
         value = vm.allEnabledLiveChannels()
@@ -110,17 +113,22 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
         if (watch.isNotEmpty()) up = firstWatch
         if (hasEvents) down = eventsFocus
     }
-    LaunchedEffect(game.id, watch.isNotEmpty(), pickerOpen) {
-        if (!pickerOpen) {
+    LaunchedEffect(game.id, watch.isNotEmpty(), pickerOpen, standingsOpen) {
+        if (!pickerOpen && !standingsOpen) {
             withFrameNanos { }
-            runCatching { (if (restoreFocus || watch.isEmpty()) assignChannel else firstWatch).requestFocus() }
+            runCatching { (if (restoreTableFocus) tableButton else if (restoreFocus || watch.isEmpty()) assignChannel else firstWatch).requestFocus() }
             restoreFocus = false
+            restoreTableFocus = false
         }
     }
     if (pickerOpen) EventChannelPicker(vm, onDismiss = { pickerOpen = false; restoreFocus = true }) { channel ->
         vm.setPickedChannel(game.id, channel)
         pickerOpen = false
         restoreFocus = true
+    }
+    if (standingsOpen) MatchStandingsDialog(vm, g) {
+        standingsOpen = false
+        restoreTableFocus = true
     }
     Box(Modifier.sportsBackground()) {
         // Keep channel actions available even while match details are loading or unavailable.
@@ -149,6 +157,8 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                         .clip(RoundedCornerShape(8.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 8.dp))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (g.league.table) ChannelAction(stringResource(R.string.sports_table_jump),
+                        Modifier.focusRequester(tableButton).then(actionNavigation)) { standingsOpen = true }
                     if (picked != null && enabledChannels != null) Text(
                         if (resolvedPicked != null) stringResource(R.string.sports_channel_fixed, resolvedPicked.name)
                         else stringResource(R.string.sports_channel_missing),
@@ -203,8 +213,9 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
 @Composable
 private fun ChannelAction(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) = FocusBox(onClick, modifier) { focused ->
     val colors = LocalTheme.current.colors
-    Text(label, color = if (focused) colors.vodBg else colors.text, fontSize = 12.sp,
-        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (focused) Color.White else colors.cell)
+    Text(label, color = if (focused) colors.onFocus else colors.text, fontSize = 12.sp,
+        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (focused) colors.focus else colors.cell)
+            .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.muted.copy(alpha = .2f), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 7.dp))
 }
 

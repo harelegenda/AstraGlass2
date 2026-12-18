@@ -1,6 +1,5 @@
 package org.imdtv.iptvtv.ui.sports
 
-import org.imdtv.iptvtv.ui.theme.opaque
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.zIndex
@@ -26,13 +25,11 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -55,11 +52,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
@@ -89,17 +82,13 @@ import org.imdtv.iptvtv.data.sports.Table
 import org.imdtv.iptvtv.data.sports.favouriteKey
 import org.imdtv.iptvtv.data.sports.favouriteName
 import org.imdtv.iptvtv.data.sports.favouriteTeamKey
-import org.imdtv.iptvtv.data.sports.favouritesFirst
 import org.imdtv.iptvtv.data.sports.smallLogo
 import org.imdtv.iptvtv.data.sports.teamKey
 import org.imdtv.iptvtv.ui.FocusBox
-import org.imdtv.iptvtv.ui.onLongOk
 import org.imdtv.iptvtv.ui.Spinner
 import org.imdtv.iptvtv.ui.clockTime
 import org.imdtv.iptvtv.ui.dayDate
 import org.imdtv.iptvtv.ui.live.LiveViewModel
-import org.imdtv.iptvtv.ui.live.Preview
-import org.imdtv.iptvtv.ui.live.PreviewEdge
 import org.imdtv.iptvtv.ui.live.backgroundBitmap
 import org.imdtv.iptvtv.ui.settings.SwitchRow
 import org.imdtv.iptvtv.ui.theme.LocalGlassBackdrop
@@ -175,20 +164,22 @@ internal fun Modifier.sportsBackground(onScreen: (Size) -> Unit = {}): Modifier 
     }
 }
 
-/** A rounded panel: a faint tint in Celestial Glass, glass in Liquid Glass. */
-internal val PANEL_TINT = Color(0x12FFFFFF)
-
+/** Shared AstraFlow surfaces: no fixed light-theme colors. */
 @Composable
-internal fun Modifier.panel(): Modifier = clip(RoundedCornerShape(20.dp)).background(if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.cell else PANEL_TINT)
-    .border(1.dp, if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color(0x22FFFFFF), RoundedCornerShape(20.dp)).glass(RoundedCornerShape(20.dp), blur = false)
+internal fun Modifier.panel(): Modifier = clip(RoundedCornerShape(20.dp))
+    .background(LocalTheme.current.colors.panel)
+    .border(1.dp, LocalTheme.current.colors.muted.copy(alpha = .18f), RoundedCornerShape(20.dp))
+    .glass(RoundedCornerShape(20.dp), blur = false)
 
 @Composable
 internal fun Pill(text: String, modifier: Modifier = Modifier, selected: Boolean = false, small: Boolean = false, onClick: () -> Unit) =
-    FocusBox(onClick, modifier) { f ->
+    FocusBox(onClick, modifier) { focused ->
+        val colors = LocalTheme.current.colors
         Text(text, fontSize = if (small) 11.sp else 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-            color = when { LocalTheme.current.colors.contrastAware && f -> LocalTheme.current.colors.onFocus; LocalTheme.current.colors.contrastAware && selected -> LocalTheme.current.colors.text; f -> Color.Black; selected -> Color.White; else -> LocalTheme.current.colors.muted },
+            color = if (focused) colors.onFocus else if (selected) colors.text else colors.muted,
             modifier = Modifier.clip(RoundedCornerShape(15.dp))
-                .background(when { LocalTheme.current.colors.contrastAware && f -> LocalTheme.current.colors.focus; f -> Color.White; selected -> Color(0x33FFFFFF); else -> Color(0x14FFFFFF) })
+                .background(if (focused) colors.focus else if (selected) colors.accent.copy(alpha = .22f) else colors.cell)
+                .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.muted.copy(alpha = .15f), RoundedCornerShape(15.dp))
                 .padding(horizontal = if (small) 10.dp else 14.dp, vertical = if (small) 4.dp else 6.dp))
     }
 
@@ -225,34 +216,14 @@ internal fun status(g: Game, day: java.time.LocalDate? = null): String {
 /** A league's row: live games first, then those still to kick off (soonest first), full time last (user, 26 Nov). */
 internal fun liveFirst(games: List<Game>) = games.sortedWith(compareBy({ when (it.state) { GameState.IN -> 0; GameState.PRE -> 1; GameState.POST -> 2 } }, { it.start }))
 
-@Composable
-internal fun GameCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modifier, day: java.time.LocalDate? = null, width: androidx.compose.ui.unit.Dp = 206.dp, onFocused: () -> Unit = {}, onClick: () -> Unit) =
-    FocusBox(onClick, modifier, onFocused) { f ->
-        val colors = LocalTheme.current.colors
-        val fg = if (f) colors.onFocus else if (colors.contrastAware) colors.text else Color.White
-        Row(Modifier.size(width, 56.dp).clip(RoundedCornerShape(10.dp)).background(if (f) { if (colors.contrastAware) colors.focus else Color.White } else colors.cell).padding(horizontal = 9.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                if (g.race != null) RaceCardLines(g, fg)
-                else for (side in listOf(g.home, g.away)) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Badge(side.logo, 16.dp)
-                    val fav = teamKey(g.league.sport, side.id) in favTeams
-                    Text(side.short, fontSize = 12.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        fontWeight = if (fav) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).weight(1f))
-                    if (g.state != GameState.PRE) Text(side.score.orEmpty(), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg, maxLines = 1)
-                }
-            }
-            Text(status(g, day), fontSize = 10.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                color = when { g.state == GameState.IN -> if (f && !colors.opaque) Color(0xFFC62828) else colors.accent; f -> colors.onFocus; else -> colors.muted },
-                fontWeight = if (g.state == GameState.IN) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.padding(start = 6.dp).width(44.dp))
-        }
-    }
 
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -> Unit, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
     val s by vm.settings.collectAsState()
     val page by vm.page.collectAsState()
+    val mode by vm.homeMode.collectAsState()
+    val sportFilter by vm.sportFilter.collectAsState()
     val sport = vm.sport(s)
     var screen by remember { mutableStateOf(Size.Zero) }
     var pillsAfterBack by remember { mutableStateOf(false) }
@@ -263,27 +234,51 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
         Box(Modifier.padding(start = 24.dp, top = 22.dp)) { nav() }
         // Down from the nav lands on the open page's pill, not on whichever pill is under the SportsHub tab.
         val pageFocus = remember { FocusRequester() }
-        @Composable fun PagePill(res: Int, p: SportsPage) =
-            Pill(stringResource(res), if (page == p) Modifier.focusRequester(pageFocus) else Modifier, selected = page == p) { vm.page.value = p }
-        // Above the pages: the sport drop-down opens over them.
-        Row(Modifier.zIndex(1f).padding(start = 24.dp, top = 62.dp).focusProperties { enter = { pageFocus } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The sport first: every page below is for it (the open page stays, now for the sport picked).
+        // Keep the drop-down outside the scrolling tabs so its overlay is not clipped.
+        Row(Modifier.zIndex(3f).padding(start = 24.dp, end = 24.dp, top = 62.dp).fillMaxWidth()
+            .focusProperties { enter = { pageFocus } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
             val sports = org.imdtv.iptvtv.data.sports.activeSports(s.sports)
-            DropDown(stringResource(R.string.sports_change_sport, sportName(sport)), sports.map { sportName(it) }, sports.indexOf(sport)) { i ->
-                vm.update { it.copy(sportsSport = sports[i].key) }
+            val filterSport = if (page == SportsPage.GAMES) sportFilter else sport
+            val allSports = stringResource(R.string.sports_all_sports)
+            DropDown(stringResource(R.string.sports_change_sport, filterSport?.let { sportName(it) } ?: allSports),
+                listOf(allSports) + sports.map { sportName(it) },
+                filterSport?.let { sports.indexOf(it) + 1 } ?: 0, small = true) { i ->
+                val chosen = sports.getOrNull(i - 1)
+                vm.sportFilter.value = chosen
+                vm.leagueFilter.value = null
+                if (chosen != null) vm.update { it.copy(sportsSport = chosen.key) }
             }
-            PagePill(R.string.sports_games, SportsPage.GAMES)
-            PagePill(if (sport == Sport.TENNIS) R.string.sports_fav_players else R.string.sports_fav_teams, SportsPage.TEAMS)
-            PagePill(R.string.sports_followed_leagues, SportsPage.LEAGUES)
-            PagePill(R.string.sports_standings, SportsPage.STANDINGS)
-            PagePill(R.string.sports_settings, SportsPage.SETTINGS)
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                for (choice in SportsHomeMode.entries) {
+                    val active = page == SportsPage.GAMES && mode == choice
+                    Pill(stringResource(when (choice) {
+                        SportsHomeMode.MY_SPORT -> R.string.sports_my_sport
+                        SportsHomeMode.LIVE -> R.string.sports_status_live
+                        SportsHomeMode.ALL -> R.string.sports_all_games
+                        SportsHomeMode.TV_NOW -> R.string.sports_tv_now
+                    }), if (active) Modifier.focusRequester(pageFocus) else Modifier, selected = active, small = true) {
+                        if (choice == SportsHomeMode.MY_SPORT || choice == SportsHomeMode.LIVE) vm.leagueFilter.value = null
+                        if (choice == SportsHomeMode.LIVE) vm.dayOffset.value = 0
+                        vm.homeMode.value = choice
+                        vm.page.value = SportsPage.GAMES
+                    }
+                }
+                Pill(stringResource(R.string.sports_standings),
+                    if (page == SportsPage.STANDINGS) Modifier.focusRequester(pageFocus) else Modifier,
+                    selected = page == SportsPage.STANDINGS, small = true) { vm.page.value = SportsPage.STANDINGS }
+                val managing = page == SportsPage.TEAMS || page == SportsPage.LEAGUES || page == SportsPage.SETTINGS
+                SportsManagement(vm, s, sport, sportFilter, managing,
+                    if (managing) Modifier.focusRequester(pageFocus) else Modifier)
+            }
         }
         // Opened from the nav (whose tab left composition with the old screen, taking focus with it): start on the page pills.
         LaunchedEffect(Unit) { if (!vm.returning) { androidx.compose.runtime.withFrameNanos { }; runCatching { pageFocus.requestFocus() } } }
         // Back from a page: focus its row of pills (the page's own items have gone).
         LaunchedEffect(page) { if (pillsAfterBack) { pillsAfterBack = false; androidx.compose.runtime.withFrameNanos { }; runCatching { pageFocus.requestFocus() } } }
         when (page) {
-            SportsPage.GAMES -> GamesPage(vm, live, s, sport, screen, onFull, onMatch)
+            SportsPage.GAMES -> SportsHome(vm, live, s, sport, screen, onFull, onMatch)
             SportsPage.TEAMS -> TeamsPage(vm, s, sport)
             SportsPage.LEAGUES -> LeaguesPage(vm, s, sport)
             SportsPage.STANDINGS -> StandingsPage(vm, s, sport)
@@ -343,198 +338,10 @@ internal class SportsReturnFocus(val id: String?) {
     }
 }
 
-@Composable
-private fun androidx.compose.foundation.layout.BoxScope.GamesPage(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sport: Sport, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
-    val offset by vm.dayOffset.collectAsState()
-    val fetched = vm.games.collectAsState().value.let { f -> if (s.spoilerFree && f != null) f.copy(value = f.value.map { it.spoilerFree() }) else f }
-    val failed by vm.failed.collectAsState()
-    val pane = vm.pane.collectAsState().value.let { p -> if (s.spoilerFree && p != null) p.copy(game = p.game.spoilerFree()) else p }
-    val lineups by vm.lineupsOut.collectAsState()
-    val strip by live.strip.collectAsState()
-    val colors = LocalTheme.current.colors
-    LaunchedEffect(sport, offset) { vm.poll(sport, offset, strip) } // stops when the page closes: no calls off screen
-    // The channel search index (47k names) builds while ESPN answers, not after it on the first lookup.
-    LaunchedEffect(strip) { vm.warm(strip) }
-    LaunchedEffect(sport) { if (sport == Sport.F1) vm.loadDriverTeams() }
-    val driverTeams by vm.driverTeams.collectAsState()
-    // Day strip
-    Row(Modifier.padding(start = 24.dp, top = 98.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        for (d in 0..4) {
-            val label = when (d) {
-                0 -> stringResource(R.string.sports_today); 1 -> stringResource(R.string.sports_tomorrow)
-                else -> dayDate(System.currentTimeMillis() + d * 86_400_000L)
-            }
-            Pill(label, selected = d == offset) { vm.dayOffset.value = d }
-        }
-        fetched?.takeIf { it.stale }?.let {
-            Text(stringResource(R.string.sports_updated, clockTime(it.updatedAt)), fontSize = 11.sp, color = colors.muted, modifier = Modifier.padding(start = 8.dp))
-        }
-    }
-    val all = fetched?.value.orEmpty()
-    // Top box: favourite teams' games only. Every other game is below, favourite leagues first (★) (user, 26 Nov).
-    val heroes = remember(all, s.sportsTeams, s.sportsTeamResults) { vm.heroes(all, s) }
-    val rest = remember(all, heroes) { all.filter { it !in heroes } }
-    val favTeams = remember(s.sportsTeams) { s.sportsTeams.map(::favouriteTeamKey).toSet() }
-    val returnFocus = remember { SportsReturnFocus(vm.lastFocusedGame) }
-    val leagueScroll = rememberLazyListState()
-    val sections = remember(rest, s.sportsLeagues) { rest.groupBy { if (it.league.id == "soccer/aut.1") it.league.id else it.leagueName }.toList().map { (name, games) -> name to liveFirst(games) }
-        .sortedBy { it.second.first().league.id !in s.sportsLeagues } }
-    val leagueRows = remember(sections.map { it.first }) { sections.associate { it.first to LazyListState() } }
-    val paneFocus = remember { FocusRequester() }
-    var toPane by remember { mutableStateOf<String?>(null) }
-    // The card OK was pressed on (no followed games): Down from Watch full screen returns to it.
-    val fromCard = remember { FocusRequester() }
-    var cameFrom by remember { mutableStateOf<String?>(null) }
-    val favScroll = rememberScrollState()
-    var heroFocused by remember { mutableStateOf(false) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    // A card held in focus for a moment previews its game if a channel shows it now (no Preview buttons).
-    var dwell by remember { mutableStateOf<Game?>(null) }
-    // Off (Settings › SportsHub › Preview on focus): only the hold-OK menu's Preview changes the preview.
-    LaunchedEffect(dwell) { dwell?.takeIf { s.sportsFocusPreview }?.let { kotlinx.coroutines.delay(250); vm.focusPreview(it, strip) } } // long enough to scroll past a card
-
-    // Hold OK on a card: Preview, Stats, and each team in or out of the favourites.
-    var menuGame by remember { mutableStateOf<Game?>(null) }
-    menuGame?.let { g ->
-        val close = { menuGame = null }
-        org.imdtv.iptvtv.ui.ContextMenu(if (g.race != null) raceTitle(g) else "${g.home.short} v ${g.away.short}", buildList {
-            add(stringResource(R.string.sports_preview) to { close(); vm.preview(g, strip) })
-            add(stringResource(R.string.sports_stats) to { close(); onMatch(g) })
-            // F1: both "sides" are the Grand Prix; teams are followed on Favourite teams.
-            if (g.race == null) for (side in listOf(g.home, g.away)) {
-                val key = teamKey(sport, side.id)
-                if (key in favTeams) add(stringResource(R.string.sports_fav_remove, side.name) to { close(); vm.update { st -> st.copy(sportsTeams = st.sportsTeams.filterNot { favouriteTeamKey(it) == key }.toSet()) } })
-                else add(stringResource(R.string.sports_fav_add, side.name) to { close(); vm.update { st -> st.copy(sportsTeams = st.sportsTeams + favouriteKey(sport, side.id, side.name)) } })
-            }
-        }, onDismiss = close)
-    }
-    @Composable fun Card(g: Game, width: androidx.compose.ui.unit.Dp = 206.dp, onFocused: () -> Unit = { dwell = g }) =
-        GameCard(g, favTeams, returnFocus.modifier(g.id)
-            .then(if (g.id == cameFrom) Modifier.focusRequester(fromCard) else Modifier).onLongOk { menuGame = g }, vm.day(), width,
-            onFocused = { vm.lastFocusedGame = g.id; onFocused() }) {
-            // No followed games: OK puts the game in the top card and moves to Watch full screen (Stats beside it; Down comes back).
-            vm.preview(g, strip); toPane = g.id; cameFrom = g.id
-        }
-
-    // Favourites box: the whole width, the preview inside it on the right.
-    val boxH = 212.dp
-    val heroH = boxH - 20.dp
-    val previewH = 202.5.dp
-    val previewW = 360.dp
-    Box(Modifier.padding(start = 24.dp, top = 136.dp, end = 24.dp).height(boxH).fillMaxWidth().panel()) {
-        // 912 - 12 - (360 + 10 gap + 10 right inset) = 520 dp for the hero.
-        Box(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = previewW + 20.dp).fillMaxSize()) {
-            when {
-                fetched == null && !failed -> Spinner(Modifier.align(Alignment.Center), 20.dp, colors.muted)
-                failed -> Text(stringResource(R.string.sports_unavailable), fontSize = 13.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center))
-                // Nothing followed on this day: the game being browsed below (the preview's), else one on now, as the big card.
-                heroes.isEmpty() -> (pane?.game ?: all.firstOrNull { it.state == GameState.IN } ?: all.firstOrNull())?.let { g ->
-                    Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(heroH).fillMaxWidth(),
-                        emptyList(), Modifier, onFocused = { heroFocused = it }) { onMatch(g) }
-                } ?: Text(stringResource(R.string.sports_no_favourites), fontSize = 12.sp, color = colors.muted, modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
-                // A favourite team playing fills the box; the followed leagues' other games are further down (scroll).
-                // A plain scrolling column, not a lazy one: everything stays composed, so focus moving back up to a hero
-                // can't land on an item that's being disposed (it jumped on to the Sport pill).
-                else -> Column(Modifier.fillMaxSize().verticalScroll(favScroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    heroes.forEach { g ->
-                        androidx.compose.runtime.key("h" + g.id) {
-                            Hero(g, favTeams, lineups[g.id] == true, pane?.takeIf { it.game.id == g.id }?.tv, Modifier.height(heroH).fillMaxWidth(),
-                                if (g.race != null) followedDrivers(g, s.sportsTeams, driverTeams) else emptyList(),
-                                returnFocus.modifier(g.id),
-                                onFocused = { on ->
-                                    heroFocused = on
-                                    if (on) { vm.lastFocusedGame = g.id; dwell = null; if (s.sportsFocusPreview) vm.focusHero(g, strip) }
-                                }) { onMatch(g) }
-                        }
-                    }
-                }
-            }
-            // More games below: only while the favourite team's card has focus.
-            if (heroFocused && heroes.size > 1) Text("▾", fontSize = 16.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.align(Alignment.BottomCenter).offset(y = 9.dp)
-                .clip(RoundedCornerShape(8.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 14.dp))
-        }
-        // Preview pane: the channel showing the game, else its score card. OK = full screen.
-        val tv = pane?.tv?.takeIf { it.liveAt(System.currentTimeMillis()) }
-        LaunchedEffect(tv?.ch?.id) { if (tv != null) live.preview(tv.ch, ask = false) else live.player.stop() }
-        val fade = s.sportsPreviewFade && LocalGlassBackdrop.current == null // Liquid: framed, like its guide
-        LaunchedEffect(toPane, pane?.game?.id) { if (toPane != null && pane?.game?.id == toPane) { toPane = null; runCatching { paneFocus.requestFocus() } } }
-        FocusBox(onClick = { tv?.let {
-            live.setExplicitSportsGame(it.ch.id, pane?.game)
-            onFull(it.ch)
-        } ?: pane?.game?.let(onMatch) },
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(previewW, previewH).focusRequester(paneFocus)
-                .focusProperties { canFocus = pane != null }
-                // Unhandled (card scrolled away): the usual Down.
-                .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && cameFrom != null && runCatching { fromCard.requestFocus() }.isSuccess }) { f ->
-            Box(Modifier.fillMaxSize()) {
-                if (tv != null) {
-                    Preview(live, visible = true, screen = screen, edge = if (fade) PreviewEdge.NONE else PreviewEdge.RIM, modifier = Modifier.fillMaxSize())
-                    if (fade) PanelFade(screen)
-                } else pane?.game?.let { ScoreCard(it, Modifier.fillMaxSize()) }
-                val line = when {
-                    tv != null -> stringResource(R.string.sports_watch_full) // the channel's name meant little here (user, 2026-11-25)
-                    pane?.looked == true && pane?.tv != null -> stringResource(R.string.sports_on_channel_at, pane!!.tv!!.ch.name, clockTime(pane!!.tv!!.p.start))
-                    pane?.looked == true -> stringResource(R.string.sports_not_on_tv)
-                    else -> null
-                }
-                if (line != null) Text(line, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = if (f) Color.Black else if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(if (f) Color.White else Color(0x59000000))
-                        .padding(horizontal = 10.dp, vertical = 5.dp))
-                else if (f) Box(Modifier.fillMaxSize().border(2.dp, LocalTheme.current.colors.focusBorder, RoundedCornerShape(16.dp)))
-            }
-        }
-    }
-
-    // All matches: league sections; only this part scrolls, so the preview stays put.
-    Box(Modifier.padding(start = 24.dp, top = 356.dp, end = 24.dp, bottom = 12.dp).fillMaxSize().panel().padding(horizontal = 12.dp, vertical = 6.dp)) {
-        if (fetched != null && rest.isEmpty()) Text(stringResource(if (all.isEmpty()) R.string.sports_no_games else R.string.sports_no_other_games), fontSize = 12.sp,
-            color = colors.muted, modifier = Modifier.align(Alignment.Center))
-        // Each league is exactly 76 dp (16 heading + 4 + 56 cards) and two plus their gap fill the panel, so no row is cut off at the bottom.
-        // Exactly four cards across: with scroll-only-if-needed, moving along shifts by whole cards, none half off the edge.
-        androidx.compose.foundation.layout.BoxWithConstraints {
-        val cardW = (maxWidth - 6.dp * 3) / 4
-        LazyColumn(state = leagueScroll, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(sections, key = { it.first }) { (name, games) ->
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(16.dp).padding(start = 2.dp)) {
-                        Badge(games.first().leagueLogo, 14.dp)
-                        Text((if (games.first().league.id in s.sportsLeagues) "★ " else "") + gameCompetitionName(games.first()), fontSize = 11.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 6.dp))
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Box {
-                        val row = leagueRows.getValue(name)
-                        LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(games, key = { it.id }) { Card(it, cardW) } }
-                        // More games off to the right.
-                        if (row.canScrollForward) Text("▸", fontSize = 16.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.align(Alignment.CenterEnd).offset(x = 9.dp)
-                            .clip(RoundedCornerShape(8.dp)).background(Color(0x59000000)).padding(horizontal = 4.dp, vertical = 10.dp))
-                    }
-                }
-            }
-        }
-        }
-    }
-    // Back from a match page or full screen: the card it was opened from (only then: opening the tab leaves focus on the pills).
-    LaunchedEffect(fetched != null, sections, heroes) {
-        if (fetched == null || !vm.returning) return@LaunchedEffect
-        val id = returnFocus.id
-        val section = sections.indexOfFirst { (_, games) -> games.any { it.id == id } }
-        when {
-            id == null -> vm.returning = false
-            heroes.any { it.id == id } -> { returnFocus.restore(); vm.returning = false }
-            section >= 0 -> {
-                val (name, games) = sections[section]
-                returnFocus.restore(leagueScroll, section, leagueRows.getValue(name), games.indexOfFirst { it.id == id })
-                vm.returning = false
-            }
-            else -> vm.returning = false
-        }
-    }
-}
 
 /** Fades the video's edges into the favourites box: the box's own look (background + its tint) drawn over them, soft towards the middle. */
 @Composable
-private fun PanelFade(screen: Size) {
+internal fun PanelFade(screen: Size) {
     val colors = LocalTheme.current.colors
     var origin by remember { mutableStateOf(Offset.Zero) }
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
@@ -543,7 +350,7 @@ private fun PanelFade(screen: Size) {
         fun edge(brush: androidx.compose.ui.graphics.Brush): androidx.compose.ui.graphics.ImageBitmap {
             val img = androidx.compose.ui.graphics.ImageBitmap(w, h)
             androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(img), size) {
-                drawImage(bg); drawRect(if (colors.opaque) colors.cell else PANEL_TINT)
+                drawImage(bg); drawRect(colors.panel)
                 drawRect(brush, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
             }
             return img
@@ -571,13 +378,18 @@ private fun Countdown(to: Long, @androidx.annotation.StringRes res: Int, style: 
 
 /** A favourite team's game: both badges large behind it (faded), the teams, a countdown to kick-off and to the lineups, Stats. */
 @Composable
-private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?, modifier: Modifier, drivers: List<String>, statsModifier: Modifier, onFocused: (Boolean) -> Unit, onStats: () -> Unit) {
+internal fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?, modifier: Modifier, drivers: List<String>, statsModifier: Modifier, onFocused: (Boolean) -> Unit, favoriteLeague: Boolean = false, onStats: () -> Unit) {
     val colors = LocalTheme.current.colors
     val favHome = teamKey(g.league.sport, g.home.id) in favTeams
     val (fav, other) = if (favHome || teamKey(g.league.sport, g.away.id) !in favTeams) g.home to g.away else g.away to g.home
     // The whole card takes focus, so moving onto it scrolls all of it into view; OK = Stats.
     FocusBox(onStats, modifier.then(statsModifier).onFocusChanged { onFocused(it.isFocused) }) { f ->
-    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp))) {
+    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(colors.panel)
+        .border(if (f) 2.dp else 1.dp, if (f) colors.focusBorder else colors.muted.copy(alpha = .2f), RoundedCornerShape(16.dp))) {
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxSize().background(teamBand(g.home, colors.cell, colors.accent)))
+            Box(Modifier.weight(1f).fillMaxSize().background(teamBand(g.away, colors.cell, colors.accent)))
+        }
         // Badges behind: the favourite's big on the left, the opponent's on the right, both faded into the box.
         // Home badge on the left, away on the right, as the names read; the favourite's is the big, stronger one.
         @Composable fun Behind(side: org.imdtv.iptvtv.data.sports.Side, align: Alignment) {
@@ -585,32 +397,37 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
             Box(Modifier.align(align).padding(horizontal = 8.dp).size(if (big) 190.dp else 140.dp).graphicsLayer { alpha = if (big) .28f else .18f }) { Badge(side.logo, if (big) 190.dp else 140.dp) }
         }
         Behind(g.home, Alignment.CenterStart); Behind(g.away, Alignment.CenterEnd)
-        Column(Modifier.align(Alignment.CenterStart).background(if (colors.contrastAware) colors.cell else Color.Transparent).padding(start = 28.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.align(Alignment.CenterStart).background(colors.panel.copy(alpha = .72f)).padding(start = 28.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                SportsStatusBadge(g, tv)
+                if (favoriteLeague || favTeams.any(g::has)) Text("★", color = colors.accent, modifier = Modifier.padding(horizontal = 6.dp))
                 Badge(g.leagueLogo, 16.dp)
                 Text(gameCompetitionName(g), fontSize = 11.sp, color = colors.muted, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
             }
             if (g.race != null) {
                 // F1: the Grand Prix and session, the followed teams' drivers (with places once it has run).
-                Text(raceTitle(g), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (drivers.isNotEmpty()) Text(drivers.joinToString(" · "), fontSize = 13.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            } else if (g.tennis != null) TennisSummary(g) else Row(verticalAlignment = Alignment.CenterVertically) {
-                // Home team first (as listed everywhere); the favourite larger and bold.
-                // Neither followed (a game browsed with no favourites): both plain.
-                @Composable fun Name(side: org.imdtv.iptvtv.data.sports.Side) = (side == fav && teamKey(g.league.sport, side.id) in favTeams).let { big ->
-                    Text(side.name, fontSize = if (big) 22.sp else 18.sp,
-                        fontWeight = if (big) FontWeight.Bold else FontWeight.Normal, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                Name(g.home)
-                Text(if (g.state == GameState.PRE) "  v  " else "  ${g.home.score.orEmpty()} – ${g.away.score.orEmpty()}  ", fontSize = 22.sp,
-                    fontWeight = if (g.state == GameState.PRE) FontWeight.Normal else FontWeight.Bold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White)
-                Name(g.away)
+                Text(raceTitle(g), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (drivers.isNotEmpty()) Text(drivers.joinToString(" · "), fontSize = 13.sp, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else if (g.tennis != null) TennisSummary(g) else Column(
+                Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (side in listOf(g.home, g.away)) Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp))
+                        .background(teamBand(side, colors.cell, colors.accent)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Badge(side.logo, 24.dp)
+                    Text(side.name, fontSize = 17.sp, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (teamKey(g.league.sport, side.id) in favTeams) FontWeight.Bold else FontWeight.Medium,
+                        modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    if (g.state != GameState.PRE && side.score != null) Text(side.score, style = SportsScoreStyle,
+                        fontSize = 21.sp, color = colors.text, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
+                }
             }
             val big = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Medium)
             val small = androidx.compose.ui.text.TextStyle(fontSize = 12.sp)
             when (g.state) {
-                GameState.PRE -> if (!g.timed) Text(startTime(g), style = big, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White)
-                else if (g.race != null || g.tennis != null) Countdown(g.start, R.string.sports_starts_in, big, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White) else {
-                    Countdown(g.start, if (g.league.sport in setOf(Sport.BOXING, Sport.HANDBALL)) R.string.sports_starts_in else R.string.sports_kickoff_in, big, if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White)
+                GameState.PRE -> if (!g.timed) Text(startTime(g), style = big, color = colors.text)
+                else if (g.race != null || g.tennis != null) Countdown(g.start, R.string.sports_starts_in, big, colors.text) else {
+                    Countdown(g.start, if (g.league.sport in setOf(Sport.BOXING, Sport.HANDBALL)) R.string.sports_starts_in else R.string.sports_kickoff_in, big, colors.text)
                     if (g.league.sport != Sport.TENNIS && !g.league.sdb && !org.imdtv.iptvtv.data.sports.usesOpenLiga(g.league)) when {
                         lineupsOut -> Text(stringResource(R.string.sports_lineups_out), style = small, color = colors.accent)
                         System.currentTimeMillis() < lineupsAt(g) -> Countdown(lineupsAt(g), R.string.sports_lineups_in, small, colors.muted)
@@ -620,8 +437,8 @@ private fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?,
                 else -> Text(g.detail, style = big, color = if (g.state == GameState.IN) colors.accent else colors.muted)
             }
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.sports_stats), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (f) Color.Black else colors.muted,
-                    modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(if (f) Color.White else Color(0x14FFFFFF)).padding(horizontal = 14.dp, vertical = 6.dp))
+                Text(stringResource(R.string.sports_stats), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (f) colors.onFocus else colors.text,
+                    modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(if (f) colors.focus else colors.cell).padding(horizontal = 14.dp, vertical = 6.dp))
                 tv?.let { Text("  " + stringResource(R.string.sports_on_channel, it.ch.name) + if (it.liveAt(System.currentTimeMillis())) "" else " · " + clockTime(it.p.start),
                     fontSize = 11.sp, color = colors.muted, maxLines = 1) }
             }
@@ -756,7 +573,7 @@ private fun LeaguesPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun DropDown(label: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, onPick: (Int) -> Unit) {
+internal fun DropDown(label: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, small: Boolean = false, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val colors = LocalTheme.current.colors
     val button = remember { FocusRequester() }
@@ -764,7 +581,7 @@ private fun DropDown(label: String, options: List<String>, selected: Int, modifi
     // it, and the closing list took focus away with it, to the top menu).
     val leaving = remember { BooleanArray(1) }
     Box {
-        Pill(label, modifier.focusRequester(button), selected = open) { open = !open }
+        Pill(label, modifier.focusRequester(button), selected = open, small = small) { open = !open }
         if (open) {
             val current = remember { FocusRequester() }
             val close = { leaving[0] = true; runCatching { button.requestFocus() }; open = false }
@@ -773,7 +590,7 @@ private fun DropDown(label: String, options: List<String>, selected: Int, modifi
             Column(Modifier.layout { m, c -> val p = m.measure(c.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                     layout(0, 0) { p.place(0, 38.dp.roundToPx()) } }
                 .width(280.dp).heightIn(max = 360.dp).clip(RoundedCornerShape(14.dp))
-                .background(colors.panel.copy(alpha = .98f)).border(1.dp, colors.outline, RoundedCornerShape(14.dp)).padding(6.dp)
+                .background(colors.panel.copy(alpha = .98f)).border(1.dp, colors.muted.copy(alpha = .2f), RoundedCornerShape(14.dp)).padding(6.dp)
                 .focusProperties { exit = { if (leaving[0]) FocusRequester.Default else FocusRequester.Cancel } }.focusGroup().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 options.forEachIndexed { i, o ->
@@ -794,19 +611,21 @@ private fun DropDownOption(label: String, modifier: Modifier, selected: Boolean,
         Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1,
             color = if (focused) colors.onFocus else if (selected) colors.text else colors.muted,
             modifier = Modifier.fillMaxWidth().clip(shape)
-                .background(if (focused) colors.focus else if (selected) colors.cellDim else Color.Transparent)
-                .border(1.dp, if (focused) colors.focusBorder else Color.Transparent, shape)
+                .background(if (focused) colors.focus else if (selected) colors.cell else colors.panel)
+                .border(1.dp, if (focused) colors.focusBorder else colors.muted.copy(alpha = .1f), shape)
                 .padding(horizontal = 14.dp, vertical = 6.dp))
     }
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
+internal fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport,
+    initialLeague: League? = null, highlightTeams: Set<String> = emptySet(),
+    top: androidx.compose.ui.unit.Dp = 104.dp) {
     val colors = LocalTheme.current.colors
     val all = vm.leagues(sport).filter { it.table }
     val leagues = all.sortedBy { it.id !in s.sportsLeagues }
-    var league by remember(sport) { mutableStateOf(leagues.firstOrNull()) }
+    var league by remember(sport, initialLeague) { mutableStateOf(initialLeague?.takeIf { it in leagues } ?: leagues.firstOrNull()) }
     var tableFailed by remember { mutableStateOf(false) }
     val tables by produceState<org.imdtv.iptvtv.data.sports.Fetched<List<Table>>?>(null, league) { value = null; tableFailed = false
         try { value = league?.let { vm.standings(it) } }
@@ -821,8 +640,14 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
     }
     val favTeams = s.sportsTeams.map(::favouriteTeamKey).toSet()
     val picker = remember { FocusRequester() }
+    LaunchedEffect(initialLeague) {
+        if (initialLeague != null) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { picker.requestFocus() }
+        }
+    }
     // Down from the pills lands on the competition button, not in the table.
-    Column(Modifier.padding(start = 24.dp, top = 104.dp, end = 24.dp, bottom = 12.dp).focusProperties { enter = { picker } }.focusGroup()) {
+    Column(Modifier.padding(start = 24.dp, top = top, end = 24.dp, bottom = 12.dp).focusProperties { enter = { picker } }.focusGroup()) {
         if (leagues.isEmpty()) { Text(stringResource(R.string.sports_no_tables), fontSize = 13.sp, color = colors.muted); return@Column }
         // One button for the competition: OK drops the list down over the table, on this screen.
         Box(Modifier.zIndex(1f)) { DropDown((league?.let { competitionName(it) } ?: "") + " ▾", leagues.map { competitionName(it) }, leagues.indexOf(league), Modifier.focusRequester(picker)) { league = leagues[it] } }
@@ -847,14 +672,16 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
                     for (table in t.value) {
                         item(key = "h" + table.name) {
                             Column {
-                                if (t.value.size > 1) Text(table.name, fontSize = 13.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                                if (t.value.size > 1) Text(table.name, fontSize = 13.sp, color = colors.text, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
                                 TableLine("#", null, "", heads, header = true, form = if (football) stringResource(R.string.sports_last5) else null, bold = bold)
                             }
                         }
                         items(table.rows, key = { table.name + it.team.id }) { r ->
                             FocusBox({}) { f ->
-                                TableLine(if (r.rank > 0) r.rank.toString() else "", r.team.logo, r.team.name, cols.map { r.stats[it].orEmpty() },
-                                    focused = f, fav = teamKey(sport, r.team.id) in favTeams, zone = r.zone?.let(::colour), form = if (football) form[r.team.id].orEmpty() else null, bold = bold)
+                                TableLine(if (r.rank > 0) r.rank.toString() else "", r.team.logo, r.team.name, cols.map { if (s.spoilerFree) "—" else r.stats[it].orEmpty() },
+                                    focused = f, fav = teamKey(sport, r.team.id) in favTeams,
+                                    highlighted = r.team.id in highlightTeams && league?.id == initialLeague?.id,
+                                    zone = r.zone?.let(::colour), form = if (football && !s.spoilerFree) form[r.team.id].orEmpty() else null, bold = bold)
                             }
                         }
                     }
@@ -870,10 +697,13 @@ private fun StandingsPage(vm: SportsViewModel, s: AppSettings, sport: Sport) {
  */
 @Composable
 private fun TableLine(rank: String, logo: String?, name: String, cols: List<String>, header: Boolean = false, focused: Boolean = false, fav: Boolean = false,
-                      zone: Color? = null, form: String? = null, bold: Int = cols.lastIndex) {
+                      zone: Color? = null, form: String? = null, bold: Int = cols.lastIndex, highlighted: Boolean = false) {
     val colors = LocalTheme.current.colors
-    val fg = when { focused -> colors.onFocus; header -> colors.muted; fav -> colors.accent; colors.contrastAware -> colors.text; else -> Color.White }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(if (focused && colors.contrastAware) colors.focus else if (focused) Color.White else if (header) Color.Transparent else Color(0x0DFFFFFF))
+    val fg = when { focused -> colors.onFocus; header -> colors.muted; fav || highlighted -> colors.accent; else -> colors.text }
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+        .background(when { focused -> colors.focus; highlighted -> colors.accent.copy(alpha = .18f); header -> colors.panel; else -> colors.cell })
+        .border(if (focused || highlighted) 2.dp else 0.dp,
+            if (focused) colors.focusBorder else if (highlighted) colors.accent else colors.cell, RoundedCornerShape(8.dp))
         .padding(end = 10.dp, top = if (header) 2.dp else 4.dp, bottom = if (header) 2.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(4.dp).height(20.dp).background(zone ?: Color.Transparent))
         Text(rank, fontSize = 12.sp, color = fg, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.padding(end = 10.dp).width(28.dp))

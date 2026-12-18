@@ -56,6 +56,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val sportsSport = stringPreferencesKey("sports_sport")
     private val sportsLeagues = androidx.datastore.preferences.core.stringSetPreferencesKey("sports_leagues")
     private val sportsTeams = androidx.datastore.preferences.core.stringSetPreferencesKey("sports_teams")
+    private val sportsRowOrder = stringPreferencesKey("sports_row_order")
     private val sportsPreviewFade = booleanPreferencesKey("sports_preview_fade")
     private val sportsTeamResults = booleanPreferencesKey("sports_team_results")
     private val sportsFocusPreview = booleanPreferencesKey("sports_focus_preview")
@@ -229,6 +230,10 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             sportsEventChannelsJson = this[sportsEventChannelsJson].orEmpty(),
             sportsTab = this[sportsTab] ?: d.sportsTab, spoilerFree = this[spoilerFree] ?: d.spoilerFree, sportsReminders = this[sportsReminders] ?: d.sportsReminders, sports = this[sports]?.let { it + (d.sports - (this[sportsKnown] ?: SPORTS_0_7)) } ?: d.sports, sportsSport = this[sportsSport] ?: d.sportsSport,
             sportsLeagues = this[sportsLeagues] ?: d.sportsLeagues, sportsTeams = this[sportsTeams] ?: d.sportsTeams,
+            sportsRowOrder = runCatching {
+                val rows = org.json.JSONArray(this[sportsRowOrder] ?: "[]")
+                (0 until rows.length()).map { rows.getString(it) }.distinct()
+            }.getOrDefault(emptyList()),
             sportsPreviewFade = this[sportsPreviewFade] ?: d.sportsPreviewFade, sportsTeamResults = this[sportsTeamResults] ?: d.sportsTeamResults,
             sportsFocusPreview = this[sportsFocusPreview] ?: d.sportsFocusPreview,
             themeLooks = this[themeLooks]?.split('|')?.mapNotNull { e -> e.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }?.toMap().orEmpty(),
@@ -345,6 +350,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[sportsEventChannelsJson] = s.sportsEventChannelsJson
         this[spoilerFree] = s.spoilerFree; this[sportsReminders] = s.sportsReminders; this[sportsTab] = s.sportsTab; this[sports] = s.sports; this[sportsKnown] = AppSettings().sports; this[sportsSport] = s.sportsSport
         this[sportsLeagues] = s.sportsLeagues; this[sportsTeams] = s.sportsTeams; this[sportsPreviewFade] = s.sportsPreviewFade; this[sportsTeamResults] = s.sportsTeamResults; this[sportsFocusPreview] = s.sportsFocusPreview
+        this[sportsRowOrder] = org.json.JSONArray(s.sportsRowOrder.distinct()).toString()
         this[themeLooks] = s.themeLooks.entries.joinToString("|") { "${it.key}=${it.value}" }
         this[liveSubtitlesOn] = s.liveSubtitlesOn
         this[videoAspect] = s.videoAspect.name

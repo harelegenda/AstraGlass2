@@ -154,6 +154,7 @@ data class BSettings(
     val sportsSport: String = AppSettings().sportsSport,
     val sportsLeagues: List<String> = emptyList(),
     val sportsTeams: List<String> = emptyList(),
+    val sportsRowOrder: List<String> = emptyList(),
     val sportsPreviewFade: Boolean = AppSettings().sportsPreviewFade,
     val sportsTeamResults: Boolean = AppSettings().sportsTeamResults,
     val sportsFocusPreview: Boolean = AppSettings().sportsFocusPreview,
@@ -276,6 +277,7 @@ data class BSettings(
             playlistUpdateHours = playlistUpdateHours,
             sportsTab = sportsTab, spoilerFree = spoilerFree, sportsReminders = sportsReminders, sports = sports.toSet(), sportsSport = sportsSport, sportsLeagues = sportsLeagues.toSet(),
             sportsTeams = sportsTeams.toSet(), sportsPreviewFade = sportsPreviewFade, sportsTeamResults = sportsTeamResults, sportsFocusPreview = sportsFocusPreview,
+            sportsRowOrder = sportsRowOrder.distinct(),
         ).clamped()
     }
 
@@ -297,6 +299,7 @@ data class BSettings(
             keepAwake = s.keepAwake, smbServer = s.smbServer, smbShare = s.smbShare, smbFolder = s.smbFolder, smbUser = s.smbUser, playlistUpdateHours = s.playlistUpdateHours,
             sportsTab = s.sportsTab, spoilerFree = s.spoilerFree, sportsReminders = s.sportsReminders, sports = s.sports.toList(), sportsSport = s.sportsSport, sportsLeagues = s.sportsLeagues.toList(),
             sportsTeams = s.sportsTeams.toList(), sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
+            sportsRowOrder = s.sportsRowOrder,
             hiddenWebRadioCountries = s.hiddenWebRadioCountries,
             epgTimeOffsetMinutes = s.epgTimeOffsetMinutes,
             epgTimeOffsetSeconds = s.epgTimeOffsetSeconds,

@@ -99,6 +99,9 @@ fun leagueById(id: String) = LEAGUES.find { it.id == id }
 
 enum class GameState { PRE, IN, POST }
 
+/** A programme being on air does not confirm a live competition. */
+enum class BroadcastState { LIVE, ON_AIR, REPLAY, FINAL, AIRED, SCHEDULED }
+
 /** [color] / [altColor]: ESPN's home and away colours, "660e36" (lineup tags, see [kitColours]). */
 /** [form]: ESPN's last results, newest first ("DWWLW", all competitions). */
 data class Side(val id: String, val name: String, val short: String, val abbr: String, val logo: String?, val score: String?,
@@ -113,6 +116,8 @@ data class Game(
     val tennis: TennisResult? = null,
     val basketball: BasketballResult? = null,
     val timed: Boolean = true,
+    /** False when a source inferred the state only from the scheduled time. */
+    val stateConfirmed: Boolean = true,
 ) {
     // Every followed participant is present in each event result.
     fun has(teamKey: String) = if (race != null) teamKey.startsWith(league.sport.key + ":") else teamKey == teamKey(league.sport, home.id) || teamKey == teamKey(league.sport, away.id)
@@ -382,6 +387,7 @@ fun parseSportsDb(root: JsonElement, league: League, now: Long = System.currentT
                 emptyList(),
                 if (pair) null else Race(name, RaceSession.RACE, setOf(normTeam(name)), order),
                 timed = timed,
+                stateConfirmed = status.isNotBlank() && status !in DB_NOT_STARTED,
             )
             game.copy(state = when {
                 status in DB_DONE || (if (timed) now > usualEnd(game) else now > start + 86_400_000L) -> GameState.POST

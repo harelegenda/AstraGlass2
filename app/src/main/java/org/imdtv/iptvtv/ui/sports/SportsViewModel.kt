@@ -1,6 +1,9 @@
 package org.imdtv.iptvtv.ui.sports
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
@@ -64,6 +67,10 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     // Kept here, so Back from a match page returns to the same page, day and card.
     var page = MutableStateFlow(SportsPage.GAMES)
     val dayOffset = MutableStateFlow(0)
+    val homeMode = MutableStateFlow(SportsHomeMode.MY_SPORT)
+    // A null filter means all enabled sports; sportsSport remains the concrete management context.
+    val sportFilter = MutableStateFlow<Sport?>(null)
+    val leagueFilter = MutableStateFlow<String?>(null)
     var lastFocusedGame: String? = null
     /** Set when a match page opens: on return the screen puts focus back on [lastFocusedGame]. */
     var returning = false
@@ -73,8 +80,9 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     val failed = MutableStateFlow(false)
     val pane = MutableStateFlow<Pane?>(null)
     /** True once the user picked a preview: auto-play then leaves the pane alone until the day or sport changes. */
-    private var paneManual = false
-    private var shownKey: Pair<Sport, Int>? = null
+    var paneManual by mutableStateOf(false)
+        private set
+    private var shownKey: Pair<List<String>, Int>? = null
 
     fun sport(s: AppSettings = settings.value): Sport =
         org.imdtv.iptvtv.data.sports.activeSports(s.sports).let { known -> known.find { it.key == s.sportsSport } ?: known.first() }
@@ -110,19 +118,95 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch { c.settings.update(change) } }
 
+    /** Includes followed rows even on days without fixtures; never changes the favorites themselves. */
+    fun personalizedRowKeys(s: AppSettings = settings.value): List<String> {
+        val active = (s.sportsTeams.sorted().map { "team:${org.imdtv.iptvtv.data.sports.favouriteTeamKey(it)}" } +
+            LEAGUES.filter { it.id in s.sportsLeagues }.map { "league:${it.id}" }).distinct()
+        return s.sportsRowOrder.filter { it in active }.distinct() + active.filter { it !in s.sportsRowOrder }
+    }
+
+    fun moveSportsRow(key: String, direction: Int) = update { current ->
+        val order = personalizedRowKeys(current).toMutableList()
+        val from = order.indexOf(key)
+        val to = from + direction
+        if (from >= 0 && to in order.indices) {
+            order.add(to, order.removeAt(from))
+            current.copy(sportsRowOrder = order + current.sportsRowOrder.filter { it !in order })
+        } else current
+    }
+
+    val tvNow = MutableStateFlow<List<SportsTvProgramme>?>(null)
+    val tvNowFailed = MutableStateFlow(false)
+    val tvGuideRevision get() = c.search.version
+    var lastFocusedTvKey: String? = null
+    var tvFocusControl: String? = null
+    var selectedTvKey: String? = null
+
+    /** Local EPG + cache-only snapshots. No provider API calls or channel-assignment writes. */
+    suspend fun pollTvNow() {
+        val guide = org.imdtv.iptvtv.data.repo.GuideRepository(c.db)
+        while (true) {
+            try {
+                val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val preferences = settings.value
+                    val now = System.currentTimeMillis()
+                    val channels = allEnabledLiveChannels()
+                    val programmes = channels.groupBy { it.channel.providerId }.flatMap { (provider, list) ->
+                        val current = guide.programmes(provider, list.map { it.channel }, now, now + 1,
+                            preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds)
+                        list.mapNotNull { channel ->
+                            current[channel.channel.id]?.lastOrNull { it.start <= now && now < it.stop }?.let { channel to it }
+                        }
+                    }
+                    val leagues = LEAGUES.filter { !it.optIn || it.id in preferences.sportsLeagues || it.id == leagueFilter.value }
+                    val today = LocalDate.now()
+                    val cached = listOf(today, today.minusDays(1)).flatMap { date ->
+                        try { sports.day(leagues, date, cacheOnly = true)?.value.orEmpty() }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { emptyList() } // EPG remains useful without a score cache.
+                    }
+                    val known = (cached + games.value?.value.orEmpty()).distinctBy { it.league.id to it.id }
+                    val matcher = SportsTvMatcher(known)
+                    programmes.mapNotNull { (channel, programme) ->
+                        val game = matcher.match(programme)
+                        if (game == null && !isSportsCategoryOrChannel(channel.categoryName, channel.channel.name) &&
+                            !isSportsCategoryOrChannel("", programme.title)) null
+                        else SportsTvProgramme(OnTv(channel.channel, programme), game)
+                    }.distinctBy { it.key }
+                }
+                tvNow.value = loaded
+                tvNowFailed.value = false
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                tvNowFailed.value = true
+            }
+            delay(60_000L)
+        }
+    }
+
     /** Polls while the caller (the screen's LaunchedEffect) is alive: every 60 s with a live game, else at the next kick-off or 15 min. */
-    suspend fun poll(sport: Sport, offset: Int, strip: List<String>) {
+    suspend fun poll(sportFilter: Sport?, offset: Int, strip: List<String>) {
+        // One union request for every home row. Repository caches and provider rate limits stay shared.
+        val followedSports = settings.value.sportsTeams.map { it.substringBefore(':') }.toSet()
+        val selectedSports = sportFilter?.let { listOf(it) }
+            ?: org.imdtv.iptvtv.data.sports.activeSports(settings.value.sports)
+        val requestedLeagues = (selectedSports.flatMap { dayLeagues(it) } + LEAGUES.filter {
+            it.id in settings.value.sportsLeagues ||
+                it.sport.key in followedSports || it.id == leagueFilter.value
+        }).distinctBy { it.id }
         // Same sport and day as last time (back from a match page or full screen): keep what's shown, refresh in place.
-        if (shownKey != sport to offset) { games.value = null; failed.value = false; paneManual = false; pane.value = null }
-        shownKey = sport to offset
+        val key = requestedLeagues.map { it.id } to offset
+        if (shownKey != key) { games.value = null; failed.value = false; paneManual = false; pane.value = null }
+        shownKey = key
         // Nothing shown yet: the last saved games at once ("Updated hh:mm"), and the preview's channel lookup starts from them
         // (teams and kick-off don't change) while ESPN answers.
-        if (games.value == null) sports.day(dayLeagues(sport), LocalDate.now().plusDays(offset.toLong()), cacheOnly = true)?.let {
+        if (games.value == null) sports.day(requestedLeagues, LocalDate.now().plusDays(offset.toLong()), cacheOnly = true)?.let {
             games.value = it
             viewModelScope.launch { autoPane(strip) }
         }
         while (true) {
-            val got = sports.day(dayLeagues(sport), LocalDate.now().plusDays(offset.toLong()))
+            val got = sports.day(requestedLeagues, LocalDate.now().plusDays(offset.toLong()))
             if (got != null) games.value = got
             failed.value = got == null && games.value == null
             autoPane(strip)
@@ -219,16 +303,16 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The favourite team's card focused: its game in the preview (playing if on now, else its score card). */
     fun focusHero(g: Game, strip: List<String>) {
-        paneManual = false
         if (pane.value?.game?.id == g.id) return
+        paneManual = false
         pane.value = Pane(g, null, false)
         viewModelScope.launch { onTv(g, strip).let { if (pane.value?.game?.id == g.id) pane.value = Pane(g, it, true) } }
     }
 
     /** A card held in focus: its score card in the preview at once, then its channel if one shows it now. */
     suspend fun focusPreview(g: Game, strip: List<String>) {
-        if (pane.value?.game?.id == g.id) return
         paneManual = true
+        if (pane.value?.game?.id == g.id) return
         pane.value = Pane(g, null, false)
         val tv = onTv(g, strip)
         if (pane.value?.game?.id == g.id) pane.value = Pane(g, tv, true)
