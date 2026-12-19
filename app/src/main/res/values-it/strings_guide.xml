@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Registra subito o programma registrazioni su dispositivo, USB o NAS tramite SMB2/3.</string>
     <string name="guide_f7_how">Configura registrazione e memoria in Impostazioni → Riproduzione → Registrazioni. Registra dal lettore o programma dalla guida. Gestisci o annulla i timer in Registrazioni; per NAS inserisci server SMB, condivisione e credenziali.</string>
     <string name="guide_f8_title">SportsHub: punteggi e rilevamento canali</string>
-    <string name="guide_f8_what">Segui i punteggi in diretta e trova automaticamente i canali corrispondenti nelle tue playlist.</string>
-    <string name="guide_f8_how">Apri SportsHub, scegli sport e partita, poi un canale disponibile. Configura SportsHub nelle sue impostazioni; il rilevamento richiede canali in diretta adatti nelle playlist.</string>
+    <string name="guide_f8_what">Il mio sport raggruppa squadre e competizioni preferite. Tutte le partite mostra il calendario. Ora in TV trova le trasmissioni in corso e dà automaticamente priorità ai canali per lingua e paese, riconoscendo anche prefissi delle playlist come DE |, GE |, BIH | ed EXYU |.</string>
+    <string name="guide_f8_how">Apri SportsHub e gestisci squadre e competizioni preferite nelle sue impostazioni; disponile nell’ordine desiderato. Scegli Il mio sport, Tutte le partite o Ora in TV, apri una partita e seleziona un canale disponibile. Nei dettagli apri Classifica per vedere la tabella del campionato con entrambe le squadre evidenziate. La ricerca richiede canali in diretta adatti e dati EPG; le classifiche dipendono dalla competizione. Cambiando la lingua dell’app si aggiornano subito Ora in TV e i consigli in primo piano della Home.</string>
     <string name="guide_f9_title">SportsHub: modalità senza anticipazioni</string>
     <string name="guide_f9_what">Nascondi punteggi, risultati ed eventi per non conoscere l’esito.</string>
     <string name="guide_f9_how">Attiva o disattiva la modalità senza anticipazioni in SportsHub → Impostazioni.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Apri App e radio → Radio Internet e premi OK per ascoltare. Tieni premuto OK per aggiungere o rimuovere un preferito. Mostra o nascondi paesi in Impostazioni → Canali e categorie → Radio.</string>
     <string name="guide_f16_title">Controllo parentale, backup e temi</string>
     <string name="guide_f16_what">Proteggi i contenuti con PIN, salva o sincronizza le impostazioni senza credenziali e personalizza i temi AstraFlow.</string>
-    <string name="guide_f16_how">Imposta i blocchi PIN in Impostazioni → Comportamento dell’app → Controllo parentale. Usa Impostazioni → Backup e sincronizzazione per esportare, ripristinare o sincronizzare; reinserisci poi le credenziali. Scegli un tema in Impostazioni → Aspetto. Attiva o disattiva lo scorrimento dei titoli lunghi in Impostazioni → Aspetto → Testo scorrevole.</string>
+    <string name="guide_f16_how">Imposta i blocchi PIN in Impostazioni → Comportamento dell’app → Controllo parentale. Usa Impostazioni → Backup e sincronizzazione per esportare, ripristinare o sincronizzare; reinserisci poi le credenziali. Scegli un tema in Impostazioni → Aspetto. Attiva o disattiva lo scorrimento dei titoli lunghi in Impostazioni → Aspetto → Testo scorrevole. Per sfondi neri OLED, seleziona Astra Obsidian in Impostazioni → Aspetto.</string>
+    <string name="guide_f17_title">Home: consigli e contenuti in diretta</string>
+    <string name="guide_f17_what">La Home riunisce fino a 16 consigli selezionati di film e serie in primo piano, oltre alle righe per continuare a guardare, la TV in diretta e lo sport in diretta.</string>
+    <string name="guide_f17_how">Usa i tasti direzionali per scorrere i consigli e le righe. Premi OK per aprire un titolo o una diretta; scegli un titolo nella riga per continuare a guardare per riprenderlo. Al ritorno, la Home ripristina il focus e la posizione di scorrimento. Se le anteprime sono attive, l’area in primo piano offre un’anteprima VOD di 35 secondi.</string>
+    <string name="guide_f18_title">Pagina iniziale: filtri per contenuti e generi</string>
+    <string name="guide_f18_what">Filtra i consigli e i titoli da riprendere per film o serie e nove generi: Azione, Commedia, Thriller, Fantascienza e fantasy, Dramma, Horror, Documentario, Animazione e famiglia, Poliziesco.</string>
+    <string name="guide_f18_how">Apri Impostazioni → Pagina iniziale. Scegli Entrambi, Solo film o Solo serie, poi attiva o disattiva i generi desiderati. Se tutti i generi sono disattivati, vengono inclusi tutti; il ripristino dei generi cancella la selezione. Se nessun titolo in primo piano corrisponde, vengono usati tutti i generi.</string>
 </resources>

@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Neem direct op of plan opnamen op het apparaat, USB of NAS via SMB2/3.</string>
     <string name="guide_f7_how">Stel opname en opslag in via Instellingen → Afspelen → Opnamen. Neem op vanuit de speler of plan via de gids. Beheer of annuleer timers in Opnamen; voer voor NAS de SMB-server, gedeelde map en inloggegevens in.</string>
     <string name="guide_f8_title">SportsHub: live uitslagen en zenderherkenning</string>
-    <string name="guide_f8_what">Volg live standen en vind automatisch passende zenders in uw afspeellijsten.</string>
-    <string name="guide_f8_how">Open SportsHub, kies een sport en wedstrijd en daarna een beschikbare zender. Stel SportsHub in via de eigen instellingen; herkenning vereist passende livezenders in uw lijsten.</string>
+    <string name="guide_f8_what">Mijn sport groepeert je favoriete teams en competities. Alle wedstrijden toont het programma. Nu op TV vindt huidige uitzendingen en geeft automatisch voorrang aan zenders op basis van taal en land, ook via afspeellijstvoorvoegsels zoals DE |, GE |, BIH | en EXYU |.</string>
+    <string name="guide_f8_how">Open SportsHub en beheer favoriete teams en competities in de instellingen ervan; zet ze in de gewenste volgorde. Kies Mijn sport, Alle wedstrijden of Nu op TV, open een wedstrijd en kies een beschikbare zender. Open Stand in de wedstrijddetails voor de ranglijst met beide teams gemarkeerd. Zenderherkenning vereist geschikte livezenders en EPG-gegevens; standen zijn afhankelijk van de competitie. Een andere app-taal werkt Nu op TV en de uitgelichte aanbevelingen op de startpagina direct bij.</string>
     <string name="guide_f9_title">SportsHub: spoilervrije modus</string>
     <string name="guide_f9_what">Verberg standen, uitslagen en wedstrijdgebeurtenissen om de afloop niet te zien.</string>
     <string name="guide_f9_how">Zet de spoilervrije modus aan of uit in SportsHub → Instellingen.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Open Apps en radio → Internetradio en druk op OK om te luisteren. Houd OK ingedrukt om favorieten toe te voegen of te verwijderen. Toon of verberg landen in Instellingen → Zenders en categorieën → Radio.</string>
     <string name="guide_f16_title">Ouderlijk toezicht, back-up en thema’s</string>
     <string name="guide_f16_what">Beveilig inhoud met een pincode, bewaar of synchroniseer instellingen zonder inloggegevens en pas AstraFlow-thema’s aan.</string>
-    <string name="guide_f16_how">Stel pincodesloten in via Instellingen → Appgedrag → Ouderlijk toezicht. Gebruik Instellingen → Back-up en synchronisatie voor export, herstel of synchronisatie; vul daarna de inloggegevens opnieuw in. Kies een thema in Instellingen → Uiterlijk. Zet scrollende tekst voor lange titels aan of uit in Instellingen → Uiterlijk → Lopende tekst.</string>
+    <string name="guide_f16_how">Stel pincodesloten in via Instellingen → Appgedrag → Ouderlijk toezicht. Gebruik Instellingen → Back-up en synchronisatie voor export, herstel of synchronisatie; vul daarna de inloggegevens opnieuw in. Kies een thema in Instellingen → Uiterlijk. Zet scrollende tekst voor lange titels aan of uit in Instellingen → Uiterlijk → Lopende tekst. Kies voor OLED-zwarte achtergronden Astra Obsidian onder Instellingen → Uiterlijk.</string>
+    <string name="guide_f17_title">Startpagina: aanbevelingen en live-inhoud</string>
+    <string name="guide_f17_what">De startpagina combineert maximaal 16 geselecteerde films en series in de uitgelichte aanbevelingen met rijen voor verder kijken, live-tv en live sport.</string>
+    <string name="guide_f17_how">Blader met de richtingstoetsen door de aanbevelingen en rijen. Druk op OK om een titel of live-uitzending te openen; kies een titel in de rij voor verder kijken om deze te hervatten. Bij terugkeer herstelt de startpagina de focus en scrollpositie. Als voorvertoningen aanstaan, biedt het uitgelichte gedeelte een VOD-voorvertoning van 35 seconden.</string>
+    <string name="guide_f18_title">Startpagina: filters voor inhoud en genres</string>
+    <string name="guide_f18_what">Filter aanbevelingen en verder kijken op films of series en negen genres: Actie, Komedie, Thriller, Sciencefiction en fantasy, Drama, Horror, Documentaire, Animatie en familie, Misdaad.</string>
+    <string name="guide_f18_how">Open Instellingen → Startpagina. Kies Beide, Alleen films of Alleen series en schakel de gewenste genres in of uit. Als alle genres uitstaan, worden alle genres gebruikt; met genres herstellen wis je de selectie. Als geen uitgelichte titels overeenkomen, worden alle genres gebruikt.</string>
 </resources>

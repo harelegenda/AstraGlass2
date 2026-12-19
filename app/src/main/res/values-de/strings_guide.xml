@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Sofort- und Timer-Aufnahmen auf Gerät, USB oder NAS über SMB2/3 speichern.</string>
     <string name="guide_f7_how">Aufnahmen und Speicher unter Einstellungen → Wiedergabe → Aufnahmen konfigurieren. Im Player sofort aufnehmen oder im Guide planen. Timer unter Aufnahmen verwalten oder löschen; für NAS SMB-Server, Freigabe und Zugangsdaten eintragen.</string>
     <string name="guide_f8_title">SportsHub: Live-Scores &amp; Sender-Erkennung</string>
-    <string name="guide_f8_what">Live-Spielstände verfolgen und passende Sender aus deinen Live-Playlists automatisch finden.</string>
-    <string name="guide_f8_how">SportsHub öffnen, Sportart und Spiel wählen, dann einen verfügbaren Sender auswählen. SportsHub in dessen Einstellungen konfigurieren; die Erkennung benötigt passende Live-Sender in deinen Playlists.</string>
+    <string name="guide_f8_what">Mein Sport bündelt favorisierte Teams und Wettbewerbe. Alle Spiele zeigt den Spielplan. Jetzt im TV findet laufende Übertragungen und priorisiert Sender automatisch nach Sprache und Land, auch anhand von Playlist-Präfixen wie DE |, GE |, BIH | und EXYU |.</string>
+    <string name="guide_f8_how">SportsHub öffnen und in dessen Einstellungen favorisierte Teams und Wettbewerbe auswählen und anordnen. Mein Sport, Alle Spiele oder Jetzt im TV wählen, ein Spiel öffnen und einen verfügbaren Sender auswählen. In den Spieldetails Tabelle öffnen, um die Ligatabelle mit beiden hervorgehobenen Teams zu sehen. Die Senderzuordnung benötigt passende Live-Sender und EPG-Daten; Tabellen sind abhängig vom Wettbewerb verfügbar. Ein Wechsel der App-Sprache aktualisiert Jetzt im TV und den Home-Hero sofort.</string>
     <string name="guide_f9_title">SportsHub: Spoiler-Free-Modus</string>
     <string name="guide_f9_what">Spielstände, Ergebnisse und Spielereignisse ausblenden, damit der Ausgang unbekannt bleibt.</string>
     <string name="guide_f9_how">Unter SportsHub → Einstellungen den Spoiler-Free-Modus ein- oder ausschalten.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Apps &amp; Webradio → Webradio öffnen und mit OK abspielen. OK lange drücken, um Favoriten hinzuzufügen oder zu entfernen. Länder unter Einstellungen → Sender &amp; Kategorien → Radio ein- oder ausblenden.</string>
     <string name="guide_f16_title">Kindersicherung, Backup &amp; Themes</string>
     <string name="guide_f16_what">Inhalte per PIN schützen, Einstellungen ohne Zugangsdaten sichern oder synchronisieren und AstraFlow-Themes anpassen.</string>
-    <string name="guide_f16_how">PIN-Sperren unter Einstellungen → App-Verhalten → Kindersicherung setzen. Einstellungen → Backup &amp; Sync für Export, Wiederherstellung oder Synchronisierung nutzen; danach Zugangsdaten erneut eingeben. Theme unter Einstellungen → Darstellung wählen. Lauftext für lange Titel unter Einstellungen → Darstellung → Lauftext ein- oder ausschalten.</string>
+    <string name="guide_f16_how">PIN-Sperren unter Einstellungen → App-Verhalten → Kindersicherung setzen. Einstellungen → Backup &amp; Sync für Export, Wiederherstellung oder Synchronisierung nutzen; danach Zugangsdaten erneut eingeben. Theme unter Einstellungen → Darstellung wählen. Lauftext für lange Titel unter Einstellungen → Darstellung → Lauftext ein- oder ausschalten. Für OLED-schwarze Hintergründe unter Einstellungen → Darstellung Astra Obsidian wählen.</string>
+    <string name="guide_f17_title">Home: Empfehlungen und Live-Inhalte</string>
+    <string name="guide_f17_what">Home vereint bis zu 16 kuratierte Film- und Serienempfehlungen im Hero-Bereich sowie die Reihen Weiterschauen, Live-TV und Live-Sport.</string>
+    <string name="guide_f17_how">Mit dem Steuerkreuz durch Hero-Empfehlungen und Reihen navigieren. Mit OK einen Titel oder Live-Inhalt öffnen; zum Fortsetzen einen Titel unter Weiterschauen wählen. Bei der Rückkehr stellt Home Fokus und Scrollposition wieder her. Bei aktivierten Vorschauen bietet der Hero-Bereich eine 35-sekündige VOD-Vorschau.</string>
+    <string name="guide_f18_title">Home-Seite: Inhalts- und Genrefilter</string>
+    <string name="guide_f18_what">Home-Empfehlungen und Weiterschauen nach Filmen oder Serien und neun Genres filtern: Action, Komödie, Thriller, Science-Fiction &amp; Fantasy, Drama, Horror, Dokumentation, Animation &amp; Familie, Krimi.</string>
+    <string name="guide_f18_how">Einstellungen → Home-Seite öffnen. Beides, Nur Filme oder Nur Serien wählen und gewünschte Genres ein- oder ausschalten. Sind alle Genres ausgeschaltet, gelten alle Genres; Genres zurücksetzen löscht die Auswahl. Ohne passende Hero-Titel werden alle Genres verwendet.</string>
 </resources>

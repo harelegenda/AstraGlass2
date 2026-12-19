@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Spela in direkt eller schemalägg till enheten, USB eller NAS via SMB2/3.</string>
     <string name="guide_f7_how">Ställ in inspelning och lagring under Inställningar → Uppspelning → Inspelningar. Starta i spelaren eller schemalägg i guiden. Hantera eller avbryt scheman under Inspelningar; ange SMB-server, delad mapp och inloggningsuppgifter för NAS.</string>
     <string name="guide_f8_title">SportsHub: liveresultat och kanalidentifiering</string>
-    <string name="guide_f8_what">Följ liveresultat och hitta automatiskt passande kanaler i dina spellistor.</string>
-    <string name="guide_f8_how">Öppna SportsHub, välj sport och match och sedan en tillgänglig kanal. Ställ in SportsHub i dess inställningar; identifiering kräver passande direktkanaler i listorna.</string>
+    <string name="guide_f8_what">Min sport samlar dina favoritlag och favorittävlingar. Alla matcher visar spelschemat. På TV nu hittar aktuella sändningar och prioriterar automatiskt kanaler efter språk och land, även med hjälp av spellisteprefix som DE |, GE |, BIH | och EXYU |.</string>
+    <string name="guide_f8_how">Öppna SportsHub och hantera favoritlag och favorittävlingar i dess inställningar; ordna dem som du vill. Välj Min sport, Alla matcher eller På TV nu, öppna en match och välj en tillgänglig kanal. Öppna Tabell i matchdetaljerna för att se ligatabellen med båda lagen markerade. Matchningen kräver lämpliga livekanaler och EPG-data; tabeller beror på tävlingen. När appens språk ändras uppdateras På TV nu och startsidans huvudrekommendationer direkt.</string>
     <string name="guide_f9_title">SportsHub: spoilerfritt läge</string>
     <string name="guide_f9_what">Dölj ställningar, resultat och matchhändelser för att inte få veta hur det går.</string>
     <string name="guide_f9_how">Slå på eller av spoilerfritt läge under SportsHub → Inställningar.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Öppna Appar och webbradio → Webbradio och tryck OK för att lyssna. Håll OK för att lägga till eller ta bort favoriter. Visa eller dölj länder under Inställningar → Kanaler och kategorier → Radio.</string>
     <string name="guide_f16_title">Föräldrakontroll, säkerhetskopiering och teman</string>
     <string name="guide_f16_what">Skydda innehåll med PIN, spara eller synka inställningar utan inloggningsuppgifter och anpassa AstraFlow-teman.</string>
-    <string name="guide_f16_how">Ställ in PIN-lås under Inställningar → Appbeteende → Föräldrakontroll. Använd Inställningar → Säkerhetskopiering och synkning för export, återställning eller synkning; ange sedan inloggningsuppgifterna igen. Välj tema under Inställningar → Utseende. Slå på eller av rullande text för långa titlar under Inställningar → Utseende → Rullande text.</string>
+    <string name="guide_f16_how">Ställ in PIN-lås under Inställningar → Appbeteende → Föräldrakontroll. Använd Inställningar → Säkerhetskopiering och synkning för export, återställning eller synkning; ange sedan inloggningsuppgifterna igen. Välj tema under Inställningar → Utseende. Slå på eller av rullande text för långa titlar under Inställningar → Utseende → Rullande text. För OLED-svarta bakgrunder väljer du Astra Obsidian under Inställningar → Utseende.</string>
+    <string name="guide_f17_title">Startsida: rekommendationer och direktsändningar</string>
+    <string name="guide_f17_what">Startsidan samlar upp till 16 utvalda film- och serierekommendationer i huvudfältet samt rader för fortsatt tittande, direktsänd TV och direktsänd sport.</string>
+    <string name="guide_f17_how">Använd riktningsknapparna för att bläddra bland rekommendationerna och raderna. Tryck på OK för att öppna en titel eller direktsändning; välj en titel i raden för fortsatt tittande för att återuppta den. När du återvänder återställs fokus och rullningsposition. När förhandsvisningar är aktiverade erbjuder huvudfältet en VOD-förhandsvisning på 35 sekunder.</string>
+    <string name="guide_f18_title">Startsida: filter för innehåll och genrer</string>
+    <string name="guide_f18_what">Filtrera rekommendationer och fortsatt tittande efter filmer eller serier och nio genrer: Action, Komedi, Thriller, Science fiction och fantasy, Drama, Skräck, Dokumentär, Animerat och familj, Kriminalare.</string>
+    <string name="guide_f18_how">Öppna Inställningar → Startsida. Välj Båda, Endast filmer eller Endast serier och slå sedan på eller av önskade genrer. Om alla genrer är avstängda används alla genrer; återställning av genrer rensar valet. Om inga titlar i huvudfältet matchar används alla genrer.</string>
 </resources>

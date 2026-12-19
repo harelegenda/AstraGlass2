@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Grave de imediato ou agende para o dispositivo, USB ou NAS através de SMB2/3.</string>
     <string name="guide_f7_how">Configure gravações e armazenamento em Definições → Reprodução → Gravações. Grave no leitor ou agende no guia. Gira ou cancele temporizadores em Gravações; para NAS indique servidor SMB, partilha e credenciais.</string>
     <string name="guide_f8_title">SportsHub: resultados em direto e deteção de canais</string>
-    <string name="guide_f8_what">Acompanhe resultados em direto e encontre automaticamente os canais correspondentes nas suas listas.</string>
-    <string name="guide_f8_how">Abra SportsHub, escolha desporto e jogo e depois um canal disponível. Configure SportsHub nas respetivas definições; a deteção precisa de canais em direto adequados nas listas.</string>
+    <string name="guide_f8_what">O meu desporto reúne as equipas e competições favoritas. Todos os jogos apresenta o calendário. Agora na TV encontra as emissões atuais e dá automaticamente prioridade aos canais por idioma e país, reconhecendo também prefixos de listas como DE |, GE |, BIH | e EXYU |.</string>
+    <string name="guide_f8_how">Abra o SportsHub e gira as equipas e competições favoritas nas respetivas definições; organize-as pela ordem pretendida. Escolha O meu desporto, Todos os jogos ou Agora na TV, abra um jogo e selecione um canal disponível. Nos detalhes, abra Classificação para ver a tabela da liga com ambas as equipas destacadas. A correspondência exige canais em direto adequados e dados EPG; as tabelas dependem da competição. Alterar o idioma da aplicação atualiza de imediato Agora na TV e os destaques da página inicial.</string>
     <string name="guide_f9_title">SportsHub: modo sem revelações</string>
     <string name="guide_f9_what">Oculte marcadores, resultados e acontecimentos para não conhecer o desfecho.</string>
     <string name="guide_f9_how">Ative ou desative o modo sem revelações em SportsHub → Definições.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Abra Aplicações e rádio → Rádio pela Internet e prima OK para ouvir. Mantenha OK para adicionar ou remover favoritos. Mostre ou oculte países em Definições → Canais e categorias → Rádio.</string>
     <string name="guide_f16_title">Controlo parental, cópia de segurança e temas</string>
     <string name="guide_f16_what">Proteja conteúdos com PIN, guarde ou sincronize definições sem credenciais e personalize os temas AstraFlow.</string>
-    <string name="guide_f16_how">Configure bloqueios PIN em Definições → Comportamento da aplicação → Controlo parental. Use Definições → Cópia de segurança e sincronização para exportar, restaurar ou sincronizar; volte a introduzir as credenciais depois. Escolha um tema em Definições → Aspeto. Ative ou desative o texto deslizante para títulos longos em Definições → Aspeto → Texto deslizante.</string>
+    <string name="guide_f16_how">Configure bloqueios PIN em Definições → Comportamento da aplicação → Controlo parental. Use Definições → Cópia de segurança e sincronização para exportar, restaurar ou sincronizar; volte a introduzir as credenciais depois. Escolha um tema em Definições → Aspeto. Ative ou desative o texto deslizante para títulos longos em Definições → Aspeto → Texto deslizante. Para fundos pretos OLED, selecione Astra Obsidian em Definições → Aparência.</string>
+    <string name="guide_f17_title">Início: recomendações e conteúdos em direto</string>
+    <string name="guide_f17_what">A página inicial reúne até 16 recomendações selecionadas de filmes e séries em destaque, além das filas para continuar a ver, TV em direto e desporto em direto.</string>
+    <string name="guide_f17_how">Use os botões direcionais para percorrer os destaques e as filas. Prima OK para abrir um título ou uma emissão; escolha um título na fila para continuar a ver para retomar a reprodução. Ao regressar, a página inicial repõe o foco e a posição de deslocamento. Com as pré-visualizações ativas, a área de destaque apresenta uma pré-visualização VOD de 35 segundos.</string>
+    <string name="guide_f18_title">Página inicial: filtros de conteúdos e géneros</string>
+    <string name="guide_f18_what">Filtre as recomendações e os títulos para continuar a ver por filmes ou séries e nove géneros: Ação, Comédia, Thriller, Ficção científica e fantasia, Drama, Terror, Documentário, Animação e família, Crime.</string>
+    <string name="guide_f18_how">Abra Definições → Página inicial. Escolha Ambos, Só filmes ou Só séries e ative ou desative os géneros pretendidos. Se todos estiverem desativados, são usados todos os géneros; repor os géneros limpa a seleção. Se não houver títulos em destaque correspondentes, são usados todos os géneros.</string>
 </resources>

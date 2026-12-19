@@ -2,14 +2,14 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v1.0.2</h1>
+<h1 align="center">AstraFlow v1.1.0</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.0.2](#new-in-v102-since-v101) · [Full v1.0.1 feature set](#full-v101-feature-set) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.1.0](#new-in-v110-since-v102) · [Full v1.1.0 feature set](#full-v110-feature-set) · [New in v1.0.2](#new-in-v102-since-v101) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,9 +17,18 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-## New in v1.0.2 (since v1.0.1)
+## New in v1.1.0 (since v1.0.2)
 
-Current release: **v1.0.2**, Android **versionCode 29**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+Current release: **v1.1.0**, Android **versionCode 30**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+
+- **New Home screen:** Up to 16 curated movie and series hero recommendations, Live TV, Live Sports and Continue Watching rows, restored focus and scroll position, and a 35-second VOD preview.
+- **Home Page Settings:** Filter Home recommendations and Continue Watching by content type (**Both**, **Movies only**, **Series only**) and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime.
+- **Smart language and playlist prefix recognition:** Recognizes all 14 app languages and prefixes such as `DE |`, `GE |`, `BIH |` and `EXYU |`, with instant language switching for the Home hero and SportsHub **On TV Now**.
+- **Redesigned SportsHub:** Streamlined **My Sports**, **All Games** and **On TV Now** navigation with language/country prioritization; favourite teams and competitions with custom ordering and backup support; synchronized match preview, consistent team colours and league standings with the match teams highlighted. Expanded coverage includes Golf, Rugby Union and Rugby League, Cycling, Snooker, MotoGP, additional second divisions, women's competitions, Eredivisie, Primeira Liga, Süper Lig, MLS, Saudi Pro League, WNBA and NBL.
+- **Movies, collections & playback:** Cross-category and Stremio collection matching by title, year, IMDb and TMDB identifiers; availability re-checks, resilient poster/backdrop fallbacks and automatic playback retry for mislabeled AVI-in-MP4 streams.
+- **Design & navigation:** New OLED-black **Astra Obsidian** theme, borderless compact top navigation pills (`34dp`) and updated localization and feature help in all 14 languages.
+
+## New in v1.0.2 (since v1.0.1)
 
 - **Stremio source selection:** Choose a playback source for series and switch sources directly in the player.
 - **Automatic Stremio language sorting:** Sources matching the app language appear first, followed by English and then other languages.
@@ -39,9 +48,16 @@ Current release: **v1.0.2**, Android **versionCode 29**. The application ID rema
 - **Localization (14 languages):** The app launcher, web radio and VOD settings are fully translated into all 14 UI languages, including Bosnian.
 - **SMB/NAS & PVR:** SMB2/3 connections to private home-network addresses, such as a FRITZ!Box or NAS, are now explicitly bound to the local LAN/Wi-Fi network. Live TV, timeshift and PVR use the shared stream connection described in the full feature set below.
 
-## Full v1.0.1 feature set
+## Full v1.1.0 feature set
 
-The following sections cover the complete feature set, including features introduced before v1.0.1.
+The following sections cover the complete feature set, including features introduced before v1.1.0.
+
+### Home and navigation
+
+- Up to 16 curated movie and series hero recommendations, with a 35-second VOD preview, plus Live TV, Live Sports and Continue Watching rows.
+- Focus and scroll restoration when returning to Home; compact, borderless top navigation pills (`34dp`).
+- **Settings → Home page** filters recommendations and Continue Watching by **Both**, **Movies only** or **Series only**, and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime.
+- Recognition of 14 languages and playlist prefixes such as `DE |`, `GE |`, `BIH |` and `EXYU |`; Home hero and SportsHub **On TV Now** respond immediately to language changes.
 
 ### Web radio and TV app launcher
 
@@ -80,13 +96,14 @@ The following sections cover the complete feature set, including features introd
 
 - Posters, film details, seasons, episodes, resume playback, Continue watching and a separate **My List** watchlist.
 - Redesigned series HUD and VOD settings menu, cleaned display titles and smooth marquee scrolling for long titles.
-- TMDB movie collections with progressive local playlist matching and local recommendations.
+- TMDB movie collections with cross-category and Stremio matching by title, year, IMDb and TMDB identifiers, availability re-checks and local recommendations.
+- Resilient poster/backdrop fallbacks and automatic playback retry for mislabeled AVI-in-MP4 streams.
 - Long-press **OK** to reorder movie and series categories across all themes.
 - Home-screen and episode auto-previews, plus online subtitle search with optional OpenSubtitles API key, frame-rate conversion and subtitle delay/cue synchronization.
 - Asynchronous TMDB/TVmaze fallbacks for missing or invalid series posters and episode stills, with series poster persistence.
 - Improved title normalization for artwork matching, including common abbreviations, prefixes and special characters.
 - VOD next-episode overlay with immediate focus and one-click start (`OK` / D-pad Right) or close (D-pad Down / Back).
-- Category preview rails with **Show all › / Alle anzeigen ›** to browse the full category.
+- Category preview rails with **Show all ›** to browse the full category.
 - Sorting by playlist order, alphabetical order or recently added, plus search across playlists and media servers.
 - TMDB metadata lookup with language-aware fallbacks, including the streamlined Bosnian cascade.
 - On-demand translation of eligible English TMDB descriptions into the selected language, including episode descriptions. Translation depends on the external service and available source text.
@@ -96,7 +113,9 @@ The following sections cover the complete feature set, including features introd
 
 Follow competitions and favourite teams, browse fixtures and results, and open available match details, standings and form. SportsHub matches live fixtures to channels using EPG data across your playlists. When a provider carries the broadcast, you can switch to a matching channel from the Live TV OSD.
 
-All **nine sports** and their configured competitions:
+Use **My Sports** for favourite teams and competitions, **All Games** for the full schedule and **On TV Now** for broadcasts prioritized by language and country. Favourites support custom ordering and backup. Match previews stay synchronized, teams use consistent colours, and league standings highlight the teams in the selected match.
+
+Sports and configured competitions include:
 
 | Sport | Competitions |
 |---|---|
@@ -108,12 +127,17 @@ All **nine sports** and their configured competitions:
 | Football — France | Ligue 1, Coupe de France, Trophée des Champions |
 | Football — Croatia / Bosnia and Herzegovina | Croatian HNL; WWin liga BiH (listed in code as Premier League of Bosnia and Herzegovina) |
 | Football — European clubs | Champions League, Europa League, Conference League |
+| Football — expanded coverage | Additional second divisions and women's competitions; Eredivisie, Primeira Liga, Süper Lig, MLS and Saudi Pro League |
 | Football — International | World Cup, World Cup Qualifying (Europe), European Championship, Euro Qualifying, Nations League, International Friendlies, Gold Cup, CONCACAF Nations League, Copa América, AFC Asian Cup, Africa Cup of Nations |
 | American football | NFL |
-| Basketball | NBA, EuroLeague, EuroCup; ABA Liga, ABA League 2, Prvenstvo BiH, Croatian Premijer liga, Serbian KLS; Basketball Champions League, FIBA EuroBasket & Qualifiers, FIBA World Cup & Qualifiers. Balkan/FIBA coverage uses the new basketball data feed with FibaLiveStats enrichment where available. |
+| Basketball | NBA, WNBA, NBL, EuroLeague, EuroCup; ABA Liga, ABA League 2, Prvenstvo BiH, Croatian Premijer liga, Serbian KLS; Basketball Champions League, FIBA EuroBasket & Qualifiers, FIBA World Cup & Qualifiers. Balkan/FIBA coverage uses the new basketball data feed with FibaLiveStats enrichment where available. |
 | Ice hockey | NHL |
 | Tennis | Selected major ATP/WTA tournaments: main-draw singles, with set scores and tie-break details |
-| Motorsport | Formula 1 sessions and race results |
+| Motorsport | Formula 1 sessions and race results; MotoGP |
+| Golf | Golf tournaments |
+| Rugby | Rugby Union and Rugby League |
+| Cycling | Cycling events |
+| Snooker | Snooker tournaments |
 | Boxing | Boxing |
 | Darts | PDC Darts |
 | Handball | Handball-Bundesliga, French LNH Division 1, EHF Champions League, EHF European League |
@@ -165,7 +189,7 @@ Media-server configurations can optionally be included in backups; credentials a
 
 ### Themes
 
-The four offered themes are **Astra Cinema**, **Celestial Glass**, **Astra Autumn** and **Astra Sage** (pastel green). Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance. Popups, menus, dialogs and input fields follow the active theme; QR codes keep a white background. Adaptive and legacy launcher icons use an AstraFlow night-blue background.
+The five offered themes are **Astra Cinema**, **Celestial Glass**, **Astra Autumn**, **Astra Sage** (pastel green) and **Astra Obsidian** (OLED black). Choose Astra Obsidian under **Settings → Appearance**. Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance. Popups, menus, dialogs and input fields follow the active theme; QR codes keep a white background. Adaptive and legacy launcher icons use an AstraFlow night-blue background.
 
 ### Languages
 
@@ -173,13 +197,13 @@ All **14 UI languages**, plus the system default:
 
 **Bosanski**, English, French, Spanish, Polish, Dutch, German, Italian, Portuguese, Turkish, Romanian, Greek, Swedish and Albanian.
 
-The app launcher, web radio and VOD settings are fully translated into all 14 UI languages, including Bosnian.
+The app launcher, web radio, VOD settings and feature guide include updated localization in all 14 UI languages, including Bosnian.
 
 UI language selection does not guarantee translated provider content or metadata; those depend on source availability and translation settings.
 
 ## See it
 
-Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v1.0.1.
+Existing screenshots illustrate the guide, library browsing and recording. Individual controls may differ in v1.1.0.
 
 | Live TV guide | Movies / VOD |
 |---|---|
@@ -236,7 +260,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.0.1 uses versionCode 28.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.1.0 uses versionCode 30.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 

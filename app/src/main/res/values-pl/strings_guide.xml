@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Nagrywaj od razu lub planuj nagrania na urządzeniu, USB albo NAS przez SMB2/3.</string>
     <string name="guide_f7_how">Skonfiguruj nagrywanie i zapis w Ustawienia → Odtwarzanie → Nagrania. Nagrywaj z odtwarzacza lub zaplanuj z przewodnika. Zarządzaj harmonogramami i anuluj je w Nagrania; dla NAS podaj serwer SMB, udział i dane logowania.</string>
     <string name="guide_f8_title">SportsHub: wyniki na żywo i wykrywanie kanałów</string>
-    <string name="guide_f8_what">Śledź wyniki na żywo i automatycznie znajduj pasujące kanały na swoich listach.</string>
-    <string name="guide_f8_how">Otwórz SportsHub, wybierz dyscyplinę i mecz, a następnie dostępny kanał. Skonfiguruj SportsHub w jego ustawieniach; wykrywanie wymaga odpowiednich kanałów na żywo na listach.</string>
+    <string name="guide_f8_what">Mój sport gromadzi ulubione drużyny i rozgrywki. Wszystkie mecze pokazuje terminarz. Teraz w TV znajduje bieżące transmisje i automatycznie nadaje priorytet kanałom według języka i kraju, rozpoznając też prefiksy list, np. DE |, GE |, BIH | i EXYU |.</string>
+    <string name="guide_f8_how">Otwórz SportsHub i zarządzaj ulubionymi drużynami oraz rozgrywkami w jego ustawieniach; ustaw je w wybranej kolejności. Wybierz Mój sport, Wszystkie mecze lub Teraz w TV, otwórz mecz i wybierz dostępny kanał. W szczegółach otwórz Tabela, aby zobaczyć tabelę ligi z wyróżnionymi obiema drużynami. Dopasowanie wymaga odpowiednich kanałów na żywo i danych EPG; tabele zależą od rozgrywek. Zmiana języka aplikacji natychmiast aktualizuje Teraz w TV i wyróżnione rekomendacje na stronie głównej.</string>
     <string name="guide_f9_title">SportsHub: tryb bez zdradzania wyników</string>
     <string name="guide_f9_what">Ukrywaj wyniki, rezultaty i wydarzenia meczowe, by nie poznać zakończenia.</string>
     <string name="guide_f9_how">Włącz lub wyłącz tryb bez zdradzania wyników w SportsHub → Ustawienia.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Otwórz Aplikacje i radio → Radio internetowe i naciśnij OK, aby słuchać. Przytrzymaj OK, aby dodać lub usunąć ulubioną stację. Pokazuj lub ukrywaj kraje w Ustawienia → Kanały i kategorie → Radio.</string>
     <string name="guide_f16_title">Kontrola rodzicielska, kopia zapasowa i motywy</string>
     <string name="guide_f16_what">Chroń treści kodem PIN, zapisuj lub synchronizuj ustawienia bez danych logowania i dopasuj motywy AstraFlow.</string>
-    <string name="guide_f16_how">Ustaw blokady PIN w Ustawienia → Zachowanie aplikacji → Kontrola rodzicielska. Użyj Ustawienia → Kopia zapasowa i synchronizacja do eksportu, przywracania lub synchronizacji; potem wpisz ponownie dane logowania. Motyw wybierz w Ustawienia → Wygląd. Włącz lub wyłącz przewijanie długich tytułów w Ustawienia → Wygląd → Przewijany tekst.</string>
+    <string name="guide_f16_how">Ustaw blokady PIN w Ustawienia → Zachowanie aplikacji → Kontrola rodzicielska. Użyj Ustawienia → Kopia zapasowa i synchronizacja do eksportu, przywracania lub synchronizacji; potem wpisz ponownie dane logowania. Motyw wybierz w Ustawienia → Wygląd. Włącz lub wyłącz przewijanie długich tytułów w Ustawienia → Wygląd → Przewijany tekst. Aby uzyskać czarne tło OLED, wybierz Astra Obsidian w Ustawienia → Wygląd.</string>
+    <string name="guide_f17_title">Strona główna: polecane treści i transmisje na żywo</string>
+    <string name="guide_f17_what">Strona główna łączy do 16 wybranych polecanych filmów i seriali w sekcji wyróżnionej z rzędami kontynuacji oglądania, telewizji na żywo i sportu na żywo.</string>
+    <string name="guide_f17_how">Przeglądaj polecane treści i rzędy przyciskami kierunkowymi. Naciśnij OK, aby otworzyć tytuł lub transmisję; wybierz tytuł w rzędzie kontynuacji oglądania, aby wznowić odtwarzanie. Po powrocie strona główna przywraca fokus i pozycję przewijania. Gdy podglądy są włączone, wyróżniona sekcja oferuje 35-sekundowy podgląd VOD.</string>
+    <string name="guide_f18_title">Strona główna: filtry treści i gatunków</string>
+    <string name="guide_f18_what">Filtruj rekomendacje i kontynuację oglądania według filmów lub seriali oraz dziewięciu gatunków: Akcja, Komedia, Thriller, Science fiction i fantasy, Dramat, Horror, Dokumentalny, Animacja i familijne, Kryminał.</string>
+    <string name="guide_f18_how">Otwórz Ustawienia → Strona główna. Wybierz Oba, Tylko filmy lub Tylko seriale, a następnie włącz lub wyłącz wybrane gatunki. Gdy wszystkie są wyłączone, uwzględniane są wszystkie gatunki; resetowanie gatunków usuwa wybór. Jeśli nie ma pasujących wyróżnionych tytułów, używane są wszystkie gatunki.</string>
 </resources>

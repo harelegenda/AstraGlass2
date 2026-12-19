@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Snimajte odmah ili zakazujte snimanja na uređaj, USB ili NAS putem SMB2/3.</string>
     <string name="guide_f7_how">Podesite snimanje i pohranu u Postavke → Reprodukcija → Snimanje. Pokrenite iz plejera ili zakažite iz vodiča. U Snimci upravljajte terminima i otkažite ih; za NAS unesite SMB server, dijeljenu mapu i pristupne podatke.</string>
     <string name="guide_f8_title">SportsHub: rezultati uživo i prepoznavanje kanala</string>
-    <string name="guide_f8_what">Pratite rezultate uživo i automatski pronađite odgovarajuće kanale na svojim listama.</string>
-    <string name="guide_f8_how">Otvorite SportsHub, izaberite sport i utakmicu, zatim dostupan kanal. Podesite SportsHub u njegovim postavkama; potrebni su odgovarajući kanali uživo na vašim listama.</string>
+    <string name="guide_f8_what">Moj sport okuplja omiljene timove i takmičenja. Sve utakmice prikazuje raspored. Sada na TV-u pronalazi trenutne prijenose i automatski daje prednost kanalima prema jeziku i zemlji, uključujući prefikse lista kao što su DE |, GE |, BIH | i EXYU |.</string>
+    <string name="guide_f8_how">Otvorite SportsHub i u njegovim postavkama odaberite omiljene timove i takmičenja te podesite njihov redoslijed. Odaberite Moj sport, Sve utakmice ili Sada na TV-u, zatim utakmicu i dostupan kanal. U detaljima utakmice otvorite Tabele da vidite tabelu lige s istaknuta oba tima. Za pronalazak kanala potrebni su odgovarajući kanali uživo i EPG; dostupnost tabela zavisi od takmičenja. Promjena jezika aplikacije odmah ažurira Sada na TV-u i istaknute preporuke na početnoj stranici.</string>
     <string name="guide_f9_title">SportsHub: način bez otkrivanja rezultata</string>
     <string name="guide_f9_what">Sakrijte rezultat, ishod i događaje utakmice da ne saznate šta se desilo.</string>
     <string name="guide_f9_how">U SportsHub → Postavke uključite ili isključite način bez otkrivanja rezultata.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Otvorite Aplikacije i radio → Internetski radio i pritisnite OK za slušanje. Držite OK za dodavanje ili uklanjanje omiljenih. Države prikažite ili sakrijte u Postavke → Kanali i kategorije → Radio.</string>
     <string name="guide_f16_title">Roditeljska zaštita, sigurnosna kopija i teme</string>
     <string name="guide_f16_what">Zaštitite sadržaj PIN-om, kopirajte ili sinhronizujte postavke bez pristupnih podataka i prilagodite AstraFlow teme.</string>
-    <string name="guide_f16_how">PIN zaštitu podesite u Postavke → Ponašanje aplikacije → Roditeljska zaštita. Za izvoz, vraćanje ili sinhronizaciju koristite Postavke → Sigurnosna kopija i sinhronizacija; potom ponovo unesite pristupne podatke. Temu izaberite u Postavke → Izgled. Pomični tekst za duge naslove uključite ili isključite u Postavke → Izgled → Pomični tekst.</string>
+    <string name="guide_f16_how">PIN zaštitu podesite u Postavke → Ponašanje aplikacije → Roditeljska zaštita. Za izvoz, vraćanje ili sinhronizaciju koristite Postavke → Sigurnosna kopija i sinhronizacija; potom ponovo unesite pristupne podatke. Temu izaberite u Postavke → Izgled. Pomični tekst za duge naslove uključite ili isključite u Postavke → Izgled → Pomični tekst. Za OLED crnu pozadinu odaberite Astra Obsidian u Postavke → Izgled.</string>
+    <string name="guide_f17_title">Početna stranica: preporuke i sadržaj uživo</string>
+    <string name="guide_f17_what">Početna stranica objedinjuje do 16 odabranih preporuka filmova i serija u istaknutom prikazu, nastavak gledanja, TV uživo i sport uživo.</string>
+    <string name="guide_f17_how">Tipkama za smjer pregledajte preporuke i redove. Pritisnite OK da otvorite naslov ili prijenos; za nastavak odaberite naslov u redu za nastavak gledanja. Pri povratku se vraćaju fokus i položaj pomicanja. Kada su pregledi uključeni, istaknuti naslov nudi VOD pregled od 35 sekundi.</string>
+    <string name="guide_f18_title">Početna stranica: filteri sadržaja i žanrova</string>
+    <string name="guide_f18_what">Filtrirajte preporuke i nastavak gledanja prema filmovima ili serijama te devet žanrova: Akcija, Komedija, Triler, Naučna fantastika i fantazija, Drama, Horor, Dokumentarni, Animacija i porodični, Kriminalistički.</string>
+    <string name="guide_f18_how">Otvorite Postavke → Početna stranica. Odaberite Oboje, Samo filmovi ili Samo serije, pa uključite ili isključite željene žanrove. Ako su svi prekidači isključeni, prikazuju se svi žanrovi; Poništi žanrove briše odabir. Ako nema odgovarajućih istaknutih naslova, koriste se svi žanrovi.</string>
 </resources>

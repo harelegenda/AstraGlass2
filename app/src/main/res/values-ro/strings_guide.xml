@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Înregistrați imediat sau programați pe dispozitiv, USB sau NAS prin SMB2/3.</string>
     <string name="guide_f7_how">Configurați înregistrarea și stocarea în Setări → Redare → Înregistrări. Porniți din player sau programați din ghid. Gestionați sau anulați programările în Înregistrări; pentru NAS introduceți serverul SMB, partajarea și datele de conectare.</string>
     <string name="guide_f8_title">SportsHub: scoruri live și detectarea canalelor</string>
-    <string name="guide_f8_what">Urmăriți scorurile în direct și găsiți automat canalele potrivite din liste.</string>
-    <string name="guide_f8_how">Deschideți SportsHub, alegeți sportul și meciul, apoi un canal disponibil. Configurați SportsHub în setările sale; detectarea necesită canale live potrivite în liste.</string>
+    <string name="guide_f8_what">Sportul meu grupează echipele și competițiile favorite. Toate meciurile afișează programul. Acum la TV găsește transmisiunile curente și prioritizează automat canalele după limbă și țară, recunoscând și prefixe de liste precum DE |, GE |, BIH | și EXYU |.</string>
+    <string name="guide_f8_how">Deschide SportsHub și gestionează echipele și competițiile favorite în setările sale; aranjează-le în ordinea dorită. Alege Sportul meu, Toate meciurile sau Acum la TV, deschide un meci și selectează un canal disponibil. În detalii, deschide Clasament pentru tabelul ligii cu ambele echipe evidențiate. Asocierea necesită canale în direct potrivite și date EPG; clasamentele depind de competiție. Schimbarea limbii aplicației actualizează imediat Acum la TV și recomandările din zona principală.</string>
     <string name="guide_f9_title">SportsHub: mod fără dezvăluiri</string>
     <string name="guide_f9_what">Ascundeți scorurile, rezultatele și evenimentele pentru a nu afla deznodământul.</string>
     <string name="guide_f9_how">Activați sau dezactivați modul fără dezvăluiri în SportsHub → Setări.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Deschideți Aplicații și radio → Radio online și apăsați OK pentru ascultare. Țineți OK pentru adăugare sau eliminare din favorite. Afișați ori ascundeți țări în Setări → Canale și categorii → Radio.</string>
     <string name="guide_f16_title">Control parental, copie de siguranță și teme</string>
     <string name="guide_f16_what">Protejați conținutul cu PIN, salvați ori sincronizați setările fără date de conectare și personalizați temele AstraFlow.</string>
-    <string name="guide_f16_how">Setați blocări PIN în Setări → Comportamentul aplicației → Control parental. Folosiți Setări → Copie de siguranță și sincronizare pentru export, restaurare sau sincronizare; reintroduceți apoi datele de conectare. Alegeți tema în Setări → Aspect. Activați sau dezactivați derularea titlurilor lungi în Setări → Aspect → Text derulant.</string>
+    <string name="guide_f16_how">Setați blocări PIN în Setări → Comportamentul aplicației → Control parental. Folosiți Setări → Copie de siguranță și sincronizare pentru export, restaurare sau sincronizare; reintroduceți apoi datele de conectare. Alegeți tema în Setări → Aspect. Activați sau dezactivați derularea titlurilor lungi în Setări → Aspect → Text derulant. Pentru fundaluri negre OLED, selectează Astra Obsidian în Setări → Aspect.</string>
+    <string name="guide_f17_title">Pagina principală: recomandări și conținut în direct</string>
+    <string name="guide_f17_what">Pagina principală reunește până la 16 recomandări alese de filme și seriale în zona principală, plus rânduri pentru continuarea vizionării, TV în direct și sport în direct.</string>
+    <string name="guide_f17_how">Folosește butoanele direcționale pentru a parcurge recomandările și rândurile. Apasă OK pentru a deschide un titlu sau o transmisie; alege un titlu din rândul de continuare a vizionării pentru a-l relua. La revenire, pagina principală restabilește focalizarea și poziția de derulare. Când previzualizările sunt activate, zona principală oferă o previzualizare VOD de 35 de secunde.</string>
+    <string name="guide_f18_title">Pagina principală: filtre de conținut și genuri</string>
+    <string name="guide_f18_what">Filtrează recomandările și continuarea vizionării după filme sau seriale și nouă genuri: Acțiune, Comedie, Thriller, SF și fantezie, Dramă, Groază, Documentar, Animație și familie, Crimă.</string>
+    <string name="guide_f18_how">Deschide Setări → Pagina principală. Alege Ambele, Doar filme sau Doar seriale, apoi activează sau dezactivează genurile dorite. Dacă toate sunt dezactivate, se folosesc toate genurile; resetarea genurilor șterge selecția. Dacă nu există titluri potrivite în zona principală, se folosesc toate genurile.</string>
 </resources>

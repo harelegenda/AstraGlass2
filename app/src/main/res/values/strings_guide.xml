@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Record now or schedule programmes to the device, USB or a NAS using SMB2/3.</string>
     <string name="guide_f7_how">Configure recording and storage in Settings → Playback → Recordings. Start a recording from the player or schedule it from the guide. Manage or cancel timers in Recordings; enter SMB server, share and credentials for NAS storage.</string>
     <string name="guide_f8_title">SportsHub: live scores &amp; channel detection</string>
-    <string name="guide_f8_what">Follow live scores and automatically find matching channels in your live playlists.</string>
-    <string name="guide_f8_how">Open SportsHub, choose a sport and match, then select an available channel. Configure SportsHub in its settings; matching needs suitable live channels in your playlists.</string>
+    <string name="guide_f8_what">My sport groups your favourite teams and competitions. All games shows the schedule. TV now finds current broadcasts and automatically prioritizes channels by language and country, including playlist prefixes such as DE |, GE |, BIH | and EXYU |.</string>
+    <string name="guide_f8_how">Open SportsHub and manage favourite teams and competitions in its settings; arrange them in your preferred order. Choose My sport, All games or TV now, select a match and open an available channel. Open Standings in the match details to see the league table with both teams highlighted. Channel matching requires suitable live channels and EPG data; tables depend on the competition. Changing the app language immediately updates TV now and the Home hero.</string>
     <string name="guide_f9_title">SportsHub: spoiler-free mode</string>
     <string name="guide_f9_what">Hide scores, results and match events so you can watch without learning the outcome.</string>
     <string name="guide_f9_how">Turn Spoiler-free mode on or off in SportsHub → Settings.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Open Apps &amp; Webradio → Webradio and press OK to play. Hold OK to add or remove a favourite. Show or hide countries in Settings → Channels &amp; categories → Radio.</string>
     <string name="guide_f16_title">Parental controls, backup &amp; themes</string>
     <string name="guide_f16_what">Protect content with a PIN, back up or sync settings without credentials, and customize AstraFlow themes.</string>
-    <string name="guide_f16_how">Set PIN locks in Settings → App behaviour → Parental controls. Use Settings → Backup &amp; sync for export, restore or sync; re-enter credentials after restoring. Choose a theme in Settings → Appearance. Turn scrolling text for long titles on or off in Settings → Appearance → Scrolling text.</string>
+    <string name="guide_f16_how">Set PIN locks in Settings → App behaviour → Parental controls. Use Settings → Backup &amp; sync for export, restore or sync; re-enter credentials after restoring. Choose a theme in Settings → Appearance. Turn scrolling text for long titles on or off in Settings → Appearance → Scrolling text. For OLED-black backgrounds, select Astra Obsidian under Settings → Appearance.</string>
+    <string name="guide_f17_title">Home: recommendations &amp; live rows</string>
+    <string name="guide_f17_what">Home brings together up to 16 curated movie and series hero recommendations, Continue Watching, Live TV and Live Sports.</string>
+    <string name="guide_f17_how">Use the D-pad to browse the hero and rows. Press OK to open a title or live item; choose a title in Continue Watching to resume. Home restores your focus and scroll position when you return. The hero offers a 35-second VOD preview when previews are enabled.</string>
+    <string name="guide_f18_title">Home page: content &amp; genre filters</string>
+    <string name="guide_f18_what">Filter Home recommendations and Continue Watching by movies or series and nine genres: Action, Comedy, Thriller, Science fiction &amp; fantasy, Drama, Horror, Documentary, Animation &amp; family, Crime.</string>
+    <string name="guide_f18_how">Open Settings → Home page. Choose Both, Movies only or Series only, then switch the desired genres on or off. All genre switches off means all genres; Reset genres clears the selection. If no hero titles match, all genres are used.</string>
 </resources>

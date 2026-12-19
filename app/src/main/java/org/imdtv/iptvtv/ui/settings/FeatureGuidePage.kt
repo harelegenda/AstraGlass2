@@ -53,6 +53,8 @@ private data class GuideFeature(
 )
 
 private val guideFeatures = listOf(
+    GuideFeature(17, GuideCategory.VOD, R.string.guide_f17_title, R.string.guide_f17_what, R.string.guide_f17_how),
+    GuideFeature(18, GuideCategory.VOD, R.string.guide_f18_title, R.string.guide_f18_what, R.string.guide_f18_how),
     GuideFeature(1, GuideCategory.LIVE, R.string.guide_f1_title, R.string.guide_f1_what, R.string.guide_f1_how),
     GuideFeature(2, GuideCategory.LIVE, R.string.guide_f2_title, R.string.guide_f2_what, R.string.guide_f2_how),
     GuideFeature(3, GuideCategory.LIVE, R.string.guide_f3_title, R.string.guide_f3_what, R.string.guide_f3_how),

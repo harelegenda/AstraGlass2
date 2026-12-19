@@ -33,8 +33,8 @@
     <string name="guide_f7_what">Cihaza, USB’ye veya SMB2/3 üzerinden NAS’a anında ya da zamanlanmış kayıt yapın.</string>
     <string name="guide_f7_how">Ayarlar → Oynatma → Kayıtlar bölümünde kayıt ve depolamayı yapılandırın. Oynatıcıdan kayıt başlatın veya rehberden planlayın. Kayıtlar bölümünde zamanlayıcıları yönetin ya da iptal edin; NAS için SMB sunucusu, paylaşım ve giriş bilgilerini yazın.</string>
     <string name="guide_f8_title">SportsHub: canlı skorlar ve kanal algılama</string>
-    <string name="guide_f8_what">Canlı skorları takip edin ve listelerinizdeki uygun kanalları otomatik bulun.</string>
-    <string name="guide_f8_how">SportsHub’ı açın, spor dalı ve maç seçip kullanılabilir bir kanal seçin. SportsHub’ı kendi ayarlarında yapılandırın; algılama için listelerde uygun canlı kanallar bulunmalıdır.</string>
+    <string name="guide_f8_what">Sporum, favori takımlarınızı ve organizasyonlarınızı bir araya getirir. Tüm maçlar fikstürü gösterir. Şimdi TV’de, mevcut yayınları bulur ve DE |, GE |, BIH | ve EXYU | gibi çalma listesi öneklerini de tanıyarak kanalları dil ve ülkeye göre otomatik olarak önceliklendirir.</string>
+    <string name="guide_f8_how">SportsHub’ı açın ve kendi ayarlarından favori takımları ve organizasyonları yönetin; istediğiniz sıraya koyun. Sporum, Tüm maçlar veya Şimdi TV’de bölümünü seçin, bir maçı açıp mevcut bir kanal seçin. İki takımın da vurgulandığı lig tablosunu görmek için maç ayrıntılarında Puan durumu bölümünü açın. Eşleştirme için uygun canlı kanallar ve EPG verileri gerekir; tablolar organizasyona göre değişir. Uygulama dili değiştirildiğinde Şimdi TV’de ve ana sayfanın öne çıkan önerileri hemen güncellenir.</string>
     <string name="guide_f9_title">SportsHub: sonucu gizleme modu</string>
     <string name="guide_f9_what">Sonucu öğrenmemek için skorları, sonuçları ve maç olaylarını gizleyin.</string>
     <string name="guide_f9_how">SportsHub → Ayarlar bölümünde sonucu gizleme modunu açın veya kapatın.</string>
@@ -58,5 +58,11 @@
     <string name="guide_f15_how">Uygulamalar ve radyo → İnternet radyosu bölümünü açıp dinlemek için OK’ye basın. Favori eklemek veya kaldırmak için OK’ye basılı tutun. Ayarlar → Kanallar ve kategoriler → Radyo bölümünde ülkeleri gösterin veya gizleyin.</string>
     <string name="guide_f16_title">Ebeveyn kontrolü, yedekleme ve temalar</string>
     <string name="guide_f16_what">İçeriği PIN ile koruyun, ayarları giriş bilgileri olmadan yedekleyin veya eşitleyin ve AstraFlow temalarını özelleştirin.</string>
-    <string name="guide_f16_how">Ayarlar → Uygulama davranışı → Ebeveyn kontrolü bölümünde PIN kilitlerini ayarlayın. Dışa aktarma, geri yükleme veya eşitleme için Ayarlar → Yedekleme ve eşitleme bölümünü kullanın; ardından giriş bilgilerini yeniden girin. Ayarlar → Görünüm bölümünde tema seçin. Uzun başlıklar için kayan yazıyı Ayarlar → Görünüm → Kayan yazı bölümünde açın veya kapatın.</string>
+    <string name="guide_f16_how">Ayarlar → Uygulama davranışı → Ebeveyn kontrolü bölümünde PIN kilitlerini ayarlayın. Dışa aktarma, geri yükleme veya eşitleme için Ayarlar → Yedekleme ve eşitleme bölümünü kullanın; ardından giriş bilgilerini yeniden girin. Ayarlar → Görünüm bölümünde tema seçin. Uzun başlıklar için kayan yazıyı Ayarlar → Görünüm → Kayan yazı bölümünde açın veya kapatın. OLED siyah arka planlar için Ayarlar → Görünüm bölümünden Astra Obsidian temasını seçin.</string>
+    <string name="guide_f17_title">Ana sayfa: öneriler ve canlı içerikler</string>
+    <string name="guide_f17_what">Ana sayfa, öne çıkan alanda özenle seçilmiş en fazla 16 film ve dizi önerisini; izlemeye devam etme, canlı TV ve canlı spor satırlarıyla bir araya getirir.</string>
+    <string name="guide_f17_how">Öneriler ve satırlar arasında gezinmek için yön tuşlarını kullanın. Bir yapımı veya canlı yayını açmak için OK tuşuna basın; kaldığınız yerden sürdürmek için izlemeye devam etme satırından bir yapım seçin. Geri döndüğünüzde odak ve kaydırma konumu geri yüklenir. Önizlemeler etkinse öne çıkan alan 35 saniyelik VOD önizlemesi sunar.</string>
+    <string name="guide_f18_title">Ana sayfa: içerik ve tür filtreleri</string>
+    <string name="guide_f18_what">Önerileri ve izlemeye devam etme listesini film veya diziye ve dokuz türe göre filtreleyin: Aksiyon, Komedi, Gerilim, Bilim kurgu ve fantastik, Dram, Korku, Belgesel, Animasyon ve aile, Suç.</string>
+    <string name="guide_f18_how">Ayarlar → Ana sayfa bölümünü açın. Her ikisi, Yalnızca filmler veya Yalnızca diziler seçeneğini belirleyip istediğiniz türleri açın veya kapatın. Tüm türler kapalıysa tüm türler kullanılır; türleri sıfırlama seçimi temizler. Öne çıkan alanda eşleşen yapım yoksa tüm türler kullanılır.</string>
 </resources>
