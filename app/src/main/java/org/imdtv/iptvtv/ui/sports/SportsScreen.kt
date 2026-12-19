@@ -1,5 +1,7 @@
 package org.imdtv.iptvtv.ui.sports
 
+import org.imdtv.iptvtv.data.catalogue.displayName
+
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.zIndex
@@ -385,7 +387,7 @@ private fun Countdown(to: Long, @androidx.annotation.StringRes res: Int, style: 
 
 /** A favourite team's game: both badges large behind it (faded), the teams, a countdown to kick-off and to the lineups, Stats. */
 @Composable
-internal fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?, modifier: Modifier, drivers: List<String>, statsModifier: Modifier, onFocused: (Boolean) -> Unit, favoriteLeague: Boolean = false, onStats: () -> Unit) {
+internal fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?, modifier: Modifier, drivers: List<String>, statsModifier: Modifier, onFocused: (Boolean) -> Unit, favoriteLeague: Boolean = false, strip: List<String> = emptyList(), onStats: () -> Unit) {
     val colors = LocalTheme.current.colors
     val favHome = teamKey(g.league.sport, g.home.id) in favTeams
     val (fav, other) = if (favHome || teamKey(g.league.sport, g.away.id) !in favTeams) g.home to g.away else g.away to g.home
@@ -448,7 +450,7 @@ internal fun Hero(g: Game, favTeams: Set<String>, lineupsOut: Boolean, tv: OnTv?
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.sports_stats), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = if (f) colors.onFocus else colors.text,
                     modifier = Modifier.clip(RoundedCornerShape(15.dp)).background(if (f) colors.focus else colors.cell).padding(horizontal = 14.dp, vertical = 6.dp))
-                tv?.let { Text("  " + stringResource(R.string.sports_on_channel, it.ch.name) + if (it.liveAt(System.currentTimeMillis())) "" else " · " + clockTime(it.p.start),
+                tv?.let { Text("  " + stringResource(R.string.sports_on_channel, it.ch.displayName(strip)) + if (it.liveAt(System.currentTimeMillis())) "" else " · " + clockTime(it.p.start),
                     fontSize = 11.sp, color = colors.muted, maxLines = 1) }
             }
         }

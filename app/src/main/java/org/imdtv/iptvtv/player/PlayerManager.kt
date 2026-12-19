@@ -683,6 +683,24 @@ class PlayerManager(private val context: Context) {
     private var hlsRetryAttempted = false
     private var softwareRetryAttempted = false
     private var directMimeType: String? = null
+    private var aviRetryAttempted = false
+    private var directPreparedAt = 0L
+    private var directStartPosition = 0L
+
+    private fun retryEarlyMp3End(): Boolean {
+        if (!vod || aviRetryAttempted || purpose == PlaybackPurpose.VOD_PREVIEW ||
+            timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT || agentGeneration != playbackGeneration ||
+            player.videoFormat != null || player.audioFormat?.sampleMimeType != MimeTypes.AUDIO_MPEG ||
+            android.os.SystemClock.elapsedRealtime() - directPreparedAt !in 0L..3_000L) return false
+        val address = resolvedAddress ?: return false
+        val request = agentRequest ?: return false
+        aviRetryAttempted = true
+        directMimeType = null
+        startAt = directStartPosition
+        Log.i(TAG, "Retry early audio-only end with AVI extractor first")
+        loadDirect(address, request)
+        return true
+    }
 
     private fun allowsAutomaticAgent(address: String): Boolean =
         (userAgent.isNullOrBlank() || userAgent in IPTV_AGENTS) &&
@@ -742,6 +760,7 @@ class PlayerManager(private val context: Context) {
 
     private val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED && retryEarlyMp3End()) return
                 if (state != Player.STATE_READY) timeshiftStabilityRevision++
                 if (state != Player.STATE_READY) resetFreezeWindow()
                 Log.i(TAG, "state ${arrayOf("?", "IDLE", "BUFFERING", "READY", "ENDED")[state]} ${tail(url)}")
@@ -1156,6 +1175,7 @@ class PlayerManager(private val context: Context) {
         cancelPhpRedirect()
         formatProbe?.cancel(); formatProbe = null
         hlsRetryAttempted = false; softwareRetryAttempted = false; directMimeType = null
+        aviRetryAttempted = false
         agentAttempts = 0
         attemptedAgents.clear(); agentRequest = null; agentKey = null
         clearOnlineSubtitle()
@@ -1550,7 +1570,12 @@ class PlayerManager(private val context: Context) {
         }
         // #50: a live .ts whose PMT declares no captions (IPTV restreams drop it) got no caption track; HLS already gets CC1.
         val dataSources = DefaultDataSource.Factory(context, upstream)
-        val factory = if (vod) DefaultMediaSourceFactory(previewConnections?.wrap(dataSources) ?: dataSources)
+        val factory = if (vod && aviRetryAttempted) DefaultMediaSourceFactory(
+            previewConnections?.wrap(dataSources) ?: dataSources,
+            androidx.media3.extractor.ExtractorsFactory {
+                arrayOf<androidx.media3.extractor.Extractor>(androidx.media3.extractor.avi.AviExtractor()) +
+                    androidx.media3.extractor.DefaultExtractorsFactory().createExtractors()
+            }) else if (vod) DefaultMediaSourceFactory(previewConnections?.wrap(dataSources) ?: dataSources)
             else DefaultMediaSourceFactory(DefaultDataSource.Factory(context, upstream),
                 androidx.media3.extractor.DefaultExtractorsFactory().setTsSubtitleFormats(LIVE_CAPTIONS))
         if (purpose == PlaybackPurpose.VOD_PREVIEW) factory.setLoadErrorHandlingPolicy(object : androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy(0) {
@@ -1565,6 +1590,8 @@ class PlayerManager(private val context: Context) {
             return fail(context.getString(R.string.live_err_unsupported_format), e, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED)
         }
         val at = startAt
+        directStartPosition = at
+        directPreparedAt = android.os.SystemClock.elapsedRealtime()
         if (currentContentKind != PlaybackContentKind.CATCH_UP) startAt = 0
         if (at > 0 || onlineSubtitle.value != null) player.setMediaSource(source, at) else player.setMediaSource(source)
         player.prepare()

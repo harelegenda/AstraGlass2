@@ -291,7 +291,8 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         if (it.type == KeyEventType.KeyDown && it.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)) coordinator.cancel()
         false
     }.themeBackground(LocalTheme.current.colors.vodBg)) {
-        VodPreviewBackdrop(focused?.let { details[it.detailKey]?.backdrop ?: it.poster }, vm, screenInstance)
+        VodPreviewBackdrop(focused?.let { details[it.detailKey]?.backdrop }, vm, screenInstance,
+            fallbacks = focused?.let { listOfNotNull(details[it.detailKey]?.poster, posterOverrides[it.id], it.poster) }.orEmpty())
         Box(Modifier.padding(start = 50.dp, top = 22.dp).onFocusChanged { if (it.hasFocus) vm.cancelPreview() }) { nav() }
         // On the search bar's line: the nav's clock and ping take the top right.
         Row(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 50.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -611,10 +612,32 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
 }
 
 @Composable
-fun Backdrop(url: String?) {
+private fun FallbackBackdropImage(url: String?, fallbacks: List<String>, onAllImagesFailed: (() -> Unit)?) {
+    val candidates = (listOfNotNull(url) + fallbacks).mapNotNull { validImageUrl(it) }.distinct()
+    key(candidates) {
+        var index by remember { mutableStateOf(0) }
+        val failed by rememberUpdatedState(onAllImagesFailed)
+        val colors = LocalTheme.current.colors
+        Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(colors.vodCard, colors.panel, colors.vodBg))))
+        LaunchedEffect(index, candidates) {
+            if (index >= candidates.size) failed?.invoke()
+        }
+        candidates.getOrNull(index)?.let { candidate ->
+            key(index) {
+                AsyncImage(candidate, null, alignment = Alignment.TopCenter, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(), onError = {
+                        if (candidates.getOrNull(index) == candidate) index++
+                    })
+            }
+        }
+    }
+}
+
+@Composable
+fun Backdrop(url: String?, fallbacks: List<String> = emptyList(), onAllImagesFailed: (() -> Unit)? = null) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopEnd) {
         Box(Modifier.size(700.dp, 410.dp)) {
-            if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            FallbackBackdropImage(url, fallbacks, onAllImagesFailed)
             BackdropFades()
         }
     }
@@ -623,7 +646,7 @@ fun Backdrop(url: String?) {
 @Composable
 private fun BackdropFades(videoActive: Boolean = false) {
     val colors = LocalTheme.current.colors
-    val opaqueFade = colors.opaque && !colors.autumn && !videoActive
+    val opaqueFade = colors.opaque && !colors.autumn && !colors.obsidian && !videoActive
     Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
         0f to colors.vodBg,
         .22f to colors.vodBg.copy(alpha = if (opaqueFade) .96f else .85f),
@@ -641,7 +664,8 @@ private fun BackdropFades(videoActive: Boolean = false) {
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String,
-    coverTop: androidx.compose.ui.unit.Dp = 260.dp) {
+    coverTop: androidx.compose.ui.unit.Dp = 260.dp, embedded: Boolean = false, homeHero: Boolean = false,
+    fallbacks: List<String> = emptyList(), onAllImagesFailed: (() -> Unit)? = null) {
     val preview by vm.previewState.collectAsState()
     val status by vm.player.previewStatus.collectAsState()
     val state = preview?.takeIf { it.target.screenId == screenId }
@@ -671,8 +695,8 @@ fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String,
         }
     }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.align(Alignment.TopEnd).size(700.dp, 410.dp)) {
-            if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        Box(if (embedded) Modifier.fillMaxSize() else Modifier.align(Alignment.TopEnd).size(700.dp, 410.dp)) {
+            FallbackBackdropImage(url, fallbacks, onAllImagesFailed)
             if (ownsPlayer) key(id) {
                 androidx.compose.ui.viewinterop.AndroidView(
                     factory = { context ->
@@ -680,18 +704,32 @@ fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String,
                             useController = false
                             isFocusable = false; isFocusableInTouchMode = false
                             descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                            resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            resizeMode = if (homeHero) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                             setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                             vm.player.attach(this)
                         }
+                    },
+                    update = { view ->
+                        view.resizeMode = if (homeHero) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                            else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                     },
                     onRelease = { vm.player.detach(it) },
                     modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
                 )
             }
-            BackdropFades(videoActive = ownsPlayer)
+            if (homeHero) {
+                val bg = LocalTheme.current.colors.vodBg
+                Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(
+                    0f to bg,
+                    .16f to bg.copy(alpha = 0f),
+                    1f to bg.copy(alpha = 0f),
+                )))
+            } else {
+                BackdropFades(videoActive = ownsPlayer)
+            }
         }
-        Box(Modifier.padding(top = coverTop).fillMaxSize().background(LocalTheme.current.colors.vodBg.copy(alpha = 1f)))
+        if (!embedded) Box(Modifier.padding(top = coverTop).fillMaxSize().background(LocalTheme.current.colors.vodBg.copy(alpha = 1f)))
     }
 }
 
@@ -984,8 +1022,9 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
     val resolution = (d?.height ?: vm.learnedHeight(item))?.let { org.imdtv.iptvtv.player.resolutionLabel(it) }
 
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
-        if (item.kind == Kind.SERIES) VodPreviewBackdrop(d?.backdrop ?: item.poster, vm, detailScreenId, coverTop = 300.dp)
-        else Backdrop(d?.backdrop ?: item.poster)
+        if (item.kind == Kind.SERIES) VodPreviewBackdrop(d?.backdrop, vm, detailScreenId, coverTop = 300.dp,
+            fallbacks = listOfNotNull(d?.poster, posterOverrides[item.id], item.poster))
+        else Backdrop(d?.backdrop, fallbacks = listOfNotNull(d?.poster, item.poster))
         if (item.kind == Kind.MOVIE) {
             val collection by vm.collection.collectAsState()
             val cards = collection?.cards.orEmpty()

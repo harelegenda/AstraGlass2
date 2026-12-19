@@ -277,7 +277,7 @@ class XtreamSource(
             }
         return MovieDetail(
             movie = movie,
-            backdrop = firstUrl(info?.backdropPath),
+            backdrop = validImageUrl(firstUrl(info?.backdropPath), "$base/"),
             plot = info?.plot,
             genre = info?.genre,
             director = info?.director,

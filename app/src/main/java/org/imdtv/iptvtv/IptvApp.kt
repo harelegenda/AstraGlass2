@@ -54,7 +54,16 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
     /** SVG badges (OpenLigaDB), plus Plex image links with their saved server token. */
     override fun newImageLoader(): coil.ImageLoader = coil.ImageLoader.Builder(this).components { add(coil.decode.SvgDecoder.Factory()) }.okHttpClient {
         okhttp3.OkHttpClient.Builder().addInterceptor(org.imdtv.iptvtv.data.metadata.WikimediaUserAgent("AstraGlass2/" + BuildConfig.VERSION_NAME)).addInterceptor { chain ->
-            val r = chain.request()
+            var r = chain.request()
+            if (r.header("User-Agent") == null) {
+                val host = r.url.host
+                val agent = runBlocking(Dispatchers.IO) {
+                    container.db.providerDao().all().firstOrNull {
+                        it.url.toHttpUrlOrNull()?.host == host && !it.userAgent.isNullOrBlank()
+                    }?.userAgent
+                }
+                if (agent != null) r = r.newBuilder().header("User-Agent", agent).build()
+            }
             if (r.url.queryParameter("X-Plex-Token") != org.imdtv.iptvtv.data.security.PASS_TOKEN) return@addInterceptor chain.proceed(r)
             val login = plexLogins(r.url.host)
             chain.proceed(r.newBuilder().url(org.imdtv.iptvtv.data.security.withLogin(r.url.toString(), login)).build())

@@ -20,13 +20,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.sports.*
+import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.ui.FocusBox
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 import java.time.LocalDate
 
 @Composable
 internal fun SportsEventCard(g: Game, favTeams: Set<String>, modifier: Modifier = Modifier, day: LocalDate? = null,
-    width: Dp = 206.dp, onFocused: () -> Unit = {}, tv: OnTv? = null, hideScores: Boolean = false, onClick: () -> Unit) {
+    width: Dp = 206.dp, onFocused: () -> Unit = {}, tv: OnTv? = null, hideScores: Boolean = false, strip: List<String> = emptyList(), onClick: () -> Unit) {
     val game = if (hideScores) g.spoilerFree() else g
     FocusBox(onClick, modifier, onFocused, showFocusBorder = false) { focused ->
         val colors = LocalTheme.current.colors
@@ -62,7 +63,7 @@ internal fun SportsEventCard(g: Game, favTeams: Set<String>, modifier: Modifier 
                 SportsStatusBadge(game, tv)
                 Text(status(game, day), fontSize = 9.sp, color = colors.muted, maxLines = 1,
                     overflow = TextOverflow.Ellipsis)
-                val channel = tv?.ch?.name ?: game.broadcasts.firstOrNull()
+                val channel = tv?.ch?.displayName(strip) ?: game.broadcasts.firstOrNull()
                 if (channel != null) Text(channel, fontSize = 8.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(colors.cell.copy(alpha = .3f)).padding(horizontal = 3.dp))
             }

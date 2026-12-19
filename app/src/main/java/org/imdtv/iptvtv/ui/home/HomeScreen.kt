@@ -12,6 +12,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import org.imdtv.iptvtv.ui.ChannelLogo
 import org.imdtv.iptvtv.ui.safeMarquee
 import org.imdtv.iptvtv.data.settings.LogoKind
+import org.imdtv.iptvtv.data.catalogue.displayName
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -70,10 +71,12 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     val colors = LocalTheme.current.colors
     val heroes by vm.heroes.collectAsState()
     val channels by vm.channels.collectAsState()
+    val providerStrips by vm.providerStrips.collectAsState()
     val programmes by vm.programmes.collectAsState()
     val games by vm.games.collectAsState()
     val hideScores by vm.spoilerFree.collectAsState()
     val details by vod.details.collectAsState()
+    val heroPosterOverrides by vod.posterOverrides.collectAsState()
     val movies by vm.continueMovies.collectAsState()
     val series by vm.continueSeries.collectAsState()
     val vertical = rememberLazyListState(vm.savedVerticalIndex, vm.savedVerticalOffset)
@@ -102,18 +105,39 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     }
     var manualStepTick by remember { mutableIntStateOf(0) }
     var heroFocused by remember { mutableStateOf(false) }
+    val homeScreenId = remember { "home_hero:${java.util.UUID.randomUUID()}" }
     val owner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
-    DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, _ -> active = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+    DisposableEffect(owner, vod, homeScreenId) {
+        val observer = LifecycleEventObserver { _, _ ->
+            active = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            if (!active) vod.previewController.cancelScreen(homeScreenId)
+        }
         owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
+        onDispose {
+            owner.lifecycle.removeObserver(observer)
+            vod.previewController.cancelScreen(homeScreenId)
+        }
     }
     LaunchedEffect(active) { if (active) vm.observe() }
     LaunchedEffect(active, heroFocused, heroes, manualStepTick) {
         if (active && !heroFocused && heroes.size > 1) while (true) { delay(10_000L); index = (index + 1) % heroes.size }
     }
     val hero = heroes.getOrNull(index % heroes.size.coerceAtLeast(1))
+    LaunchedEffect(active, heroFocused, hero?.detailKey) {
+        if (active && heroFocused && hero != null && vertical.firstVisibleItemIndex == 0 &&
+            vertical.firstVisibleItemScrollOffset > 0) {
+            vertical.animateScrollToItem(0, 0)
+        }
+    }
+    val heroAtTop by remember {
+        derivedStateOf { vertical.firstVisibleItemIndex == 0 && vertical.firstVisibleItemScrollOffset < 90 }
+    }
+    LaunchedEffect(active, heroFocused, hero?.detailKey, heroAtTop) {
+        if (active && heroFocused && heroAtTop && hero != null) {
+            vod.previewController.focus(PosterFocusEvent(hero, 0L, true, areaId = "hero"), homeScreenId)
+        } else vod.previewController.cancelScreen(homeScreenId)
+    }
     LaunchedEffect(hero?.detailKey, active) { if (active && hero != null) vod.loadDetail(hero) }
     val targets = linkedMapOf<String, HomeTarget>()
     if (hero != null) {
@@ -131,6 +155,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     addTargets("movies", movies.map { it.key })
     addTargets("series", series.map { it.key })
     targets.keys.forEach { requesters.getOrPut(it) { FocusRequester() } }
+    val heroDownKey = targets.entries.firstOrNull { it.value.row > 0 && it.value.column == 0 }?.key
     val latestTargets by rememberUpdatedState(targets)
     fun restore(key: String?, savedPosition: Boolean = false): Job {
         restoreJob?.cancel()
@@ -232,38 +257,47 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
         LazyColumn(state = vertical, modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(key = "hero") {
-                Column(Modifier.fillMaxWidth().onFocusChanged { heroFocused = it.hasFocus }.focusGroup(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.home_discover), color = colors.accent, fontSize = 18.sp)
                     if (hero != null) {
                         val detail = details[hero.detailKey]
-                        Row(Modifier.fillMaxWidth().heightIn(min = 216.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            FocusBox(onClick = { rememberReturn("hero:poster"); onOpen(hero) }, showFocusBorder = false,
-                                modifier = target("hero:poster").onPreviewKeyEvent { event ->
+                            FocusBox(onClick = { vod.previewController.cancelScreen(homeScreenId); rememberReturn("hero:poster"); onOpen(hero) }, showFocusBorder = false,
+                                modifier = target("hero:poster").focusProperties {
+                                    down = heroDownKey?.let { requesters.getValue(it) } ?: FocusRequester.Default
+                                }.onFocusChanged {
+                                    heroFocused = it.hasFocus
+                                    if (!it.hasFocus) vod.previewController.cancelScreen(homeScreenId)
+                                }.onPreviewKeyEvent { event ->
                                     if (event.type == KeyEventType.KeyDown && heroes.isNotEmpty()) {
                                         when (event.key) {
+                                            Key.DirectionDown -> {
+                                                // Lazy rows may have scrolled column zero out of composition.
+                                                heroDownKey?.let { restore(it) } != null
+                                            }
                                             Key.DirectionRight -> { index = (index + 1) % heroes.size; manualStepTick++; true }
                                             Key.DirectionLeft -> { index = (index - 1 + heroes.size) % heroes.size; manualStepTick++; true }
                                             else -> false
                                         }
                                     } else false
                                 }) { focused ->
-                                val scale by animateFloatAsState(if (focused) 1.02f else 1f, tween(140), label = "homeHeroFocus")
-                                AsyncImage(ImageRequest.Builder(LocalContext.current).data(detail?.backdrop ?: hero.poster).size(640, 360).build(),
-                                    contentDescription = hero.name, contentScale = ContentScale.Crop,
-                                    modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
-                                        .width(384.dp).height(216.dp).clip(RoundedCornerShape(10.dp))
-                                        .then(if (focused) Modifier.border(2.dp, colors.focusBorder, RoundedCornerShape(10.dp)) else Modifier))
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(hero.name, color = colors.text, fontSize = 24.sp, lineHeight = 26.sp,
+                                Box(Modifier.fillMaxWidth().height(280.dp).background(colors.vodBg)) {
+                                    Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.68f).fillMaxHeight()) {
+                                        key(hero.detailKey) {
+                                        VodPreviewBackdrop(detail?.backdrop, vod, homeScreenId, embedded = true, homeHero = true,
+                                            fallbacks = listOfNotNull(detail?.poster, heroPosterOverrides[hero.id], hero.poster),
+                                            onAllImagesFailed = { vm.removeFailedHero(hero) })
+                                        }
+                                    }
+                            Column(Modifier.width(430.dp).padding(start = 16.dp, top = 16.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(stringResource(R.string.home_discover), color = colors.accent, fontSize = 18.sp)
+                                Text(hero.name, color = colors.text, fontSize = 28.sp, lineHeight = 30.sp,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(listOfNotNull(hero.year?.toString(), hero.rating?.toString()).joinToString(" · "), color = colors.muted)
-                                Text(detail?.plot.orEmpty(), color = colors.text, fontSize = 13.sp, lineHeight = 18.sp)
+                                Text(detail?.plot.orEmpty(), color = colors.text, fontSize = 13.sp, lineHeight = 18.sp,
+                                    maxLines = 6, overflow = TextOverflow.Ellipsis)
                             }
+                                    if (focused) Box(Modifier.align(Alignment.CenterStart).width(2.dp).height(64.dp).background(colors.focusBorder))
+                                }
                         }
-                    } else Box(Modifier.fillMaxWidth().height(216.dp)) { Text(stringResource(R.string.home_empty), color = colors.muted) }
-                }
+                    } else Box(Modifier.fillMaxWidth().height(280.dp)) { Text(stringResource(R.string.home_empty), color = colors.muted) }
             }
             if (channels.isNotEmpty()) item(key = "live") {
                 Column {
@@ -279,7 +313,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                                     .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(10.dp)).padding(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ChannelLogo(ch, logoSources, Modifier.size(32.dp), fontSize = 10.sp)
-                                        Text(ch.customName ?: ch.name, color = colors.muted,
+                                        Text(ch.displayName(providerStrips[ch.providerId].orEmpty()), color = colors.muted,
                                             fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     }
                                     Spacer(Modifier.height(6.dp))
@@ -298,7 +332,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                     Text(stringResource(R.string.home_live_sports), color = colors.text, fontSize = 18.sp)
                     LazyRow(state = sportsRow, contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(games, key = { it.first.league.id + it.first.id }) { (game, tv) ->
-                            SportsEventCard(game, emptySet(), modifier = target("sport:${game.league.id}:${game.id}").focusProperties { if (hero == null && channels.isEmpty()) up = menu }, tv = tv, hideScores = hideScores) {
+                            SportsEventCard(game, emptySet(), modifier = target("sport:${game.league.id}:${game.id}").focusProperties { if (hero == null && channels.isEmpty()) up = menu }, tv = tv, hideScores = hideScores, strip = providerStrips[tv?.ch?.providerId].orEmpty()) {
                                 rememberReturn("sport:${game.league.id}:${game.id}")
                                 val channel = tv?.ch
                                 if (channel != null) onSportLive(channel, game) else onMatch(game)

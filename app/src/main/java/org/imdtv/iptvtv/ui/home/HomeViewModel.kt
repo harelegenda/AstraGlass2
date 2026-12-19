@@ -9,15 +9,41 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import org.imdtv.iptvtv.IptvApp
 import org.imdtv.iptvtv.data.db.ChannelEntity
+import org.imdtv.iptvtv.data.catalogue.channelStrip
+import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.data.db.ProviderEntity
+import org.imdtv.iptvtv.data.db.ProviderType
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.model.Kind
+import org.imdtv.iptvtv.data.source.validImageUrl
 import org.imdtv.iptvtv.data.repo.GuideRepository
 import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.sports.*
 import org.imdtv.iptvtv.ui.vod.*
 import org.imdtv.iptvtv.ui.sports.OnTv
+import org.imdtv.iptvtv.ui.AppLanguage
 import java.time.LocalDate
+import java.util.Locale
+
+private val heroLanguagePatterns = mapOf(
+    "bs" to "BS BA BOS EXYU EX-YU BALKAN HR RS SR BIH",
+    "de" to "DE GE GER", "en" to "EN ENG US UK GB", "el" to "EL GR GRE",
+    "es" to "ES ESP SPA", "fr" to "FR FRA FRE", "it" to "IT ITA",
+    "nl" to "NL NLD DUT", "pl" to "PL POL", "pt" to "PT PRT POR BR",
+    "ro" to "RO ROU ROM", "sq" to "SQ SQI AL ALB", "sv" to "SV SE SWE",
+    "tr" to "TR TUR",
+).mapValues { (_, aliases) ->
+    Regex("(?<![\\p{L}\\p{N}])(?:${aliases.split(' ').joinToString("|") { Regex.escape(it) }})(?![\\p{L}\\p{N}])",
+        RegexOption.IGNORE_CASE)
+}
+
+private data class HeroInputs(
+    val version: Long,
+    val settings: AppSettings,
+    val providers: List<ProviderEntity>,
+    val language: String,
+    val languageRevision: Long,
+)
 
 data class HomeResume(val item: VodItem, val rows: List<ProgressEntity>) {
     val key get() = "resume:${item.providerId}:${item.kind}:${item.id}"
@@ -25,9 +51,21 @@ data class HomeResume(val item: VodItem, val rows: List<ProgressEntity>) {
 
 /** Home owns bounded selections, never the Movies/Series tab's mutable kind or SportsHub filters. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class HomeViewModel(app: Application) : AndroidViewModel(app) {
+class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
+    val providerStrips: StateFlow<Map<Long, List<String>>> = combine(
+        c.db.providerDao().observeAll(), c.settings.settings,
+    ) { providers, settings ->
+        providers.associate { it.id to channelStrip(it.nameStrip, settings.removeNameSymbols) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+    fun displayNameFor(ch: ChannelEntity): String = ch.displayName(providerStrips.value[ch.providerId].orEmpty())
+
     val heroes = MutableStateFlow<List<VodItem>>(emptyList())
+    fun removeFailedHero(item: VodItem) {
+        // Retain the final title with the local gradient when all remote images fail.
+        heroes.update { current -> if (current.size > 1) current.filterNot { it.detailKey == item.detailKey } else current }
+    }
     val channels = MutableStateFlow<List<ChannelEntity>>(emptyList())
     val programmes = MutableStateFlow<Map<Long, List<GuideProgramme>>>(emptyMap())
     val games = MutableStateFlow<List<Pair<Game, OnTv?>>>(emptyList())
@@ -35,7 +73,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     private val sessionSeed = kotlin.random.Random.nextInt()
     private val heroRefreshInterval = 2 * 60 * 60 * 1000L
     private var lastHeroRefresh: Long? = null
-    private var lastHeroInputs: Triple<Long, AppSettings, List<ProviderEntity>>? = null
+    private var lastHeroInputs: HeroInputs? = null
 
     var lastFocusedKey: String? = null
     var pendingReturnKey: String? = null
@@ -132,7 +170,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         launch {
-            combine(c.search.version, c.settings.settings, c.db.providerDao().observeAll()) { version, s, providers -> Triple(version, s, providers) }
+            combine(c.search.version, c.settings.settings, c.db.providerDao().observeAll(), AppLanguage.changes) { version, s, providers, revision ->
+                HeroInputs(version, s, providers,
+                    AppLanguage.wrap(app).resources.configuration.locales[0].language.lowercase(Locale.ROOT), revision)
+            }
                 .collectLatest { inputs ->
                     val (_, s, providers) = inputs
                     while (true) {
@@ -142,17 +183,49 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                             continue
                         }
                         val picks = withContext(Dispatchers.IO) {
-                            providers.filter { it.enabled }.flatMap { p ->
+                            val languagePattern = heroLanguagePatterns[inputs.language]
+                            val categories = providers.filter { it.enabled }.flatMap { p ->
                                 listOf(Kind.MOVIE, Kind.SERIES).filter { p.loads(it) }.flatMap { k ->
                                     c.db.categoryDao().all(p.id, k)
                                         .filter { !it.hidden && !(s.parentalOn && it.parentalLock) }
-                                        .sortedByDescending { it.name.contains("popular", true) || it.name.contains("trending", true) }
-                                        .take(4).flatMap { cat ->
-                                            if (k == Kind.MOVIE) c.db.movieDao().inCategory(cat.id, 4, "ADDED").map { it.item() }
-                                            else c.db.seriesDao().inCategory(cat.id, 4, "ADDED").map { it.item() }
-                                        }.take(8)
-                                }.take(16)
-                            }.distinctBy { it.detailKey }.take(16).shuffled()
+                                        .map { cat ->
+                                            val tier = when {
+                                                p.type != ProviderType.XTREAM -> 2
+                                                languagePattern?.containsMatchIn(cat.name) == true -> 0
+                                                else -> 1
+                                            }
+                                            tier to cat
+                                        }
+                                }
+                            }
+                            val selected = linkedMapOf<Pair<Kind, Long>, VodItem>()
+                            for (tier in 0..2) {
+                                if (selected.size == 16) break
+                                val queues = categories.filter { it.first == tier }.map { it.second }
+                                    .sortedByDescending { it.name.contains("popular", true) || it.name.contains("trending", true) }
+                                val iterators = mutableMapOf<Long, Iterator<VodItem>>()
+                                var added: Boolean
+                                do {
+                                    added = false
+                                    for (cat in queues) {
+                                        if (selected.size == 16) break
+                                        // Load each category only when its first turn is reached.
+                                        val items = iterators.getOrPut(cat.id) {
+                                            if (cat.kind == Kind.MOVIE) c.db.movieDao().inCategory(cat.id, 24, "ADDED").map { it.item() }.filter { validImageUrl(it.poster) != null }.iterator()
+                                            else c.db.seriesDao().inCategory(cat.id, 24, "ADDED").map { it.item() }.filter { validImageUrl(it.poster) != null }.iterator()
+                                        }
+                                        while (items.hasNext()) {
+                                            val item = items.next()
+                                            if (item.detailKey !in selected) {
+                                                selected[item.detailKey] = item
+                                                added = true
+                                                break
+                                            }
+                                        }
+                                    }
+                                } while (added && selected.size < 16)
+                            }
+                            selected.values.toList().shuffled()
                         }
                         heroes.value = picks
                         lastHeroInputs = inputs

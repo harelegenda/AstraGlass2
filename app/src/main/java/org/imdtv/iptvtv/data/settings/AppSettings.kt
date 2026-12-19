@@ -29,11 +29,12 @@ enum class ThemeId(val label: String, @StringRes val labelRes: Int) {
     CELESTIAL_RETRO("Celestial Retro", R.string.set_a_theme_celestial_retro), LIQUID_GLASS("Liquid Glass", R.string.set_a_theme_liquid_glass),
     XCUBE_180("Xcube 360", R.string.set_a_theme_xcube), GAMESTATION("Gamestation", R.string.set_a_theme_gamestation),
     ASTRA_AUTUMN("Astra Autumn", R.string.set_a_theme_astra_autumn),
-    ASTRA_SAGE("Astra Sage", R.string.set_a_theme_astra_sage)
+    ASTRA_SAGE("Astra Sage", R.string.set_a_theme_astra_sage),
+    ASTRA_OBSIDIAN("Astra Obsidian", R.string.set_a_theme_astra_obsidian)
 }
 
 /** A stored theme name this build doesn't know (old SKY_GLASS/MIDNIGHT…, or a newer build's theme) reads as the default. */
-val APPEARANCE_THEMES = listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE)
+val APPEARANCE_THEMES = listOf(ThemeId.ASTRA_SAGE, ThemeId.ASTRA_OBSIDIAN, ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN)
 
 fun themeIdOf(stored: String?): ThemeId =
     if (stored == null) ThemeId.ASTRA_SAGE else ThemeId.entries.find { it.name == stored } ?: ThemeId.CELESTIAL_GLASS
@@ -365,7 +366,7 @@ data class AppSettings(
         val d = AppSettings()
         return copy(theme = t, themeLooks = looks - t.name,
             themeColour = ThemeColour.entries.find { it.name == v.getOrNull(0) } ?: d.themeColour,
-            themeDark = v.getOrNull(1)?.toBooleanStrictOrNull() ?: d.themeDark,
+            themeDark = v.getOrNull(1)?.toBooleanStrictOrNull() ?: (t == ThemeId.ASTRA_OBSIDIAN || d.themeDark),
             guideRows = v.getOrNull(2)?.toIntOrNull() ?: d.guideRows,
             headerSize = HeaderSize.entries.find { it.name == v.getOrNull(3) } ?: d.headerSize,
             previewFade = v.getOrNull(4)?.toBooleanStrictOrNull() ?: d.previewFade,

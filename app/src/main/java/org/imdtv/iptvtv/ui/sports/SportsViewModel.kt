@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import org.imdtv.iptvtv.data.catalogue.channelStrip
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.imdtv.iptvtv.IptvApp
@@ -62,6 +64,11 @@ internal fun remindable(g: Game, keys: Set<String>) = g.state == GameState.PRE &
 
 class SportsViewModel(app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
+    val providerStrips: StateFlow<Map<Long, List<String>>> = combine(
+        c.db.providerDao().observeAll(), c.settings.settings,
+    ) { providers, settings ->
+        providers.associate { it.id to channelStrip(it.nameStrip, settings.removeNameSymbols) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
     private val sports get() = c.sports
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 

@@ -589,7 +589,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     if (p.type != ProviderType.XTREAM && !p.type.mediaServer) return@await ProviderDetailResult.Empty
                     source(p).movieDetail(item.remoteId).let {
                         VodDetail(it.backdrop, it.plot, it.genre, it.director, it.cast, it.durationSecs, height = it.height, year = it.movie.year,
-                            tmdbId = it.tmdbId, imdbId = it.imdbId, metadataTitle = it.metadataTitle ?: it.movie.name)
+                            poster = validImageUrl(it.movie.poster), tmdbId = it.tmdbId, imdbId = it.imdbId, metadataTitle = it.metadataTitle ?: it.movie.name)
                     }
                 } else source(p).seriesDetail(item.remoteId).let {
                     VodDetail(it.backdrop, it.plot, it.genre, null, null, null, it.episodes, poster = it.series.poster,

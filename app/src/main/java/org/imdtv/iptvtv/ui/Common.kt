@@ -116,7 +116,12 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
             } else false
         }.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup()
             // Liquid Glass: the nav sits in a glass pill (no-op in other themes).
-            .glass(RoundedCornerShape(22.dp)).padding(if (LocalGlassBackdrop.current != null) 5.dp else 0.dp),
+            .glass(RoundedCornerShape(18.dp)).padding(
+                start = if (LocalGlassBackdrop.current != null) 4.dp else 3.dp,
+                top = 3.dp,
+                end = if (LocalGlassBackdrop.current != null) 17.dp else 14.dp,
+                bottom = 3.dp,
+            ),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -124,13 +129,13 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
             val compact = t == Tab.SEARCH || t == Tab.SETTINGS
             val label = stringResource(t.labelRes)
             FocusBox(onClick = { onSelect(t) }, modifier = (if (t == selected && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier)
-                .then(if (compact) Modifier.defaultMinSize(48.dp, 48.dp).semantics { contentDescription = label } else Modifier)) { f ->
+                .then(if (compact) Modifier.defaultMinSize(minWidth = 40.dp, minHeight = 34.dp).semantics { contentDescription = label } else Modifier)) { f ->
                 val active = (LocalTheme.current.colors.opaque || LocalTheme.current.colors.contrastAware) && t == selected
                 val fg = when { LocalTheme.current.colors.contrastAware && (f || active) -> LocalTheme.current.colors.onFocus; LocalTheme.current.colors.contrastAware && t == selected -> LocalTheme.current.colors.text; f || active -> Color.Black; t == selected -> Color.White; !colors.contrastAware -> Color.White.copy(alpha = 0.92f); else -> colors.muted }
                 Row(
-                    Modifier.then(if (compact) Modifier.defaultMinSize(48.dp, 48.dp) else Modifier).then(if (compact && f) Modifier.border(2.dp, colors.focusBorder, RoundedCornerShape(15.dp)) else Modifier).clip(RoundedCornerShape(15.dp))
+                    Modifier.then(if (compact) Modifier.defaultMinSize(minWidth = 40.dp, minHeight = 34.dp) else Modifier.defaultMinSize(minHeight = 34.dp)).then(if (compact && f) Modifier.border(2.dp, colors.focusBorder, RoundedCornerShape(15.dp)) else Modifier).clip(RoundedCornerShape(15.dp))
                         .background(when { LocalTheme.current.colors.contrastAware && (f || active) -> LocalTheme.current.colors.focus; f || active -> Color.White; t == selected -> Color(0x1FFFFFFF); else -> Color.Transparent })
-                        .padding(horizontal = 13.dp, vertical = 5.dp),
+                        .padding(horizontal = 13.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,
                 ) {
@@ -143,9 +148,9 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
                 FocusBox(onClick = onOpenApps, modifier = if (appsFocus != null) Modifier.focusRequester(appsFocus) else Modifier) { focused ->
                     val colors = LocalTheme.current.colors
                     val fg = if (focused) colors.onFocus else colors.text
-                    Row(Modifier.clip(RoundedCornerShape(15.dp))
+                    Row(Modifier.defaultMinSize(minHeight = 34.dp).clip(RoundedCornerShape(15.dp))
                         .background(if (focused) colors.focus else Color.Transparent)
-                        .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        .padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Apps, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
                         Text(stringResource(R.string.apps_nav_button), color = fg, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     }

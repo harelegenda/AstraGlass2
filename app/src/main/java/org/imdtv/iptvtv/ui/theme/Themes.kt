@@ -16,6 +16,7 @@ data class ThemeColors(
     val autumn: Boolean = false,
     val sage: Boolean = false,
     val contrastAware: Boolean = false,
+    val obsidian: Boolean = false,
 )
 
 /** How far Theme mode › Dark pulls each gradient stop towards black (still reads as the colour). */
@@ -33,6 +34,7 @@ fun themeStop(argb: Long, dark: Boolean, pull: Float = DARK_PULL): Color = Color
 fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false): ThemeColors {
     if (id == ThemeId.ASTRA_AUTUMN) return autumnColors(colour, dark)
     if (id == ThemeId.ASTRA_SAGE) return sageColors(colour, dark)
+    if (id == ThemeId.ASTRA_OBSIDIAN) return obsidianColors(colour)
     val base = baseColors(id)
     if (colour == ThemeColour.DEFAULT && !dark) return base
     return when (id) {
@@ -70,6 +72,7 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
 }
 
 private fun baseColors(id: ThemeId): ThemeColors = when (id) {
+    ThemeId.ASTRA_OBSIDIAN -> obsidianColors(ThemeColour.DEFAULT)
     ThemeId.ASTRA_AUTUMN -> autumnColors(ThemeColour.DEFAULT, false)
     ThemeId.ASTRA_SAGE -> sageColors(ThemeColour.DEFAULT, false)
     ThemeId.ASTRA_CINEMA -> ThemeColors(
@@ -131,7 +134,7 @@ val LocalTheme = staticCompositionLocalOf { themeOf(ThemeId.ASTRA_SAGE) }
 
 /** Cinema, Autumn, Sage and the glass themes share Inter; the legacy layouts keep the TV's default font. */
 fun usesInter(id: ThemeId) = id == ThemeId.ASTRA_CINEMA || id == ThemeId.ASTRA_AUTUMN ||
-    id == ThemeId.ASTRA_SAGE || id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
+    id == ThemeId.ASTRA_SAGE || id == ThemeId.ASTRA_OBSIDIAN || id == ThemeId.CELESTIAL_GLASS || id == ThemeId.LIQUID_GLASS
 
 /** Inter, one variable font file at the weights the app uses. */
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
@@ -141,7 +144,27 @@ val Inter = androidx.compose.ui.text.font.FontFamily(listOf(400, 500, 600, 700, 
 })
 
 /** Themes whose solid surfaces keep text contrast independent of the backdrop. */
-val ThemeColors.opaque: Boolean get() = cinema || autumn
+val ThemeColors.opaque: Boolean get() = cinema || autumn || obsidian
+
+/** Fixed neutral OLED surfaces; colour choices affect only accents and focus. */
+private fun obsidianColors(colour: ThemeColour): ThemeColors {
+    val accent = Color(when (colour) {
+        ThemeColour.DEFAULT -> 0xFFDCE3EC
+        ThemeColour.PURPLE -> 0xFFC9A9E8
+        ThemeColour.TEAL -> 0xFF8AD8D0
+        ThemeColour.GREEN -> 0xFFAED88E
+        ThemeColour.RED -> 0xFFF0AAA2
+        ThemeColour.GRAPHITE -> 0xFFC5D0CA
+    })
+    return ThemeColors(
+        bg = listOf(Color(0xFF07080A), Color(0xFF07080A)),
+        vodBg = Color(0xFF07080A), panel = Color(0xFF101318),
+        vodCard = Color(0xFF101318), cellDim = Color(0xFF101318), cell = Color(0xFF151921),
+        outline = Color(0xFF1E242E), text = Color(0xFFEDF1F7), muted = Color(0xFFA3AEBE),
+        accent = accent, focus = accent, focusBorder = accent, onFocus = Color(0xFF07080A),
+        contrastAware = true, obsidian = true,
+    )
+}
 
 private fun autumnColors(colour: ThemeColour, dark: Boolean): ThemeColors {
     val base = if (dark) ThemeColors(

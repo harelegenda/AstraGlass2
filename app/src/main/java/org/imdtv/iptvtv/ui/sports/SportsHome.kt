@@ -79,6 +79,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     val pane = vm.pane.collectAsState().value.let { p -> if (s.spoilerFree && p != null) p.copy(game = p.game.spoilerFree()) else p }
     val lineups by vm.lineupsOut.collectAsState()
     val strip by live.strip.collectAsState()
+    val providerStrips by vm.providerStrips.collectAsState()
     val colors = LocalTheme.current.colors
     LaunchedEffect(sportFilter, s.sports, offset, leagueFilter, s.sportsTeams, s.sportsLeagues, mode == SportsHomeMode.TV_NOW) {
         if (mode != SportsHomeMode.TV_NOW) vm.poll(sportFilter, offset, strip)
@@ -165,7 +166,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     @Composable fun Card(g: Game, width: androidx.compose.ui.unit.Dp = 206.dp, origin: String = "hero:${g.id}", onFocused: () -> Unit = { dwell = g }) =
         SportsEventCard(g, favTeams, returnFocus.modifier(origin)
             .then(if (origin == cameFrom) Modifier.focusRequester(fromCard) else Modifier).onLongOk { menuGame = g }, vm.day(), width,
-            onFocused = { vm.lastFocusedGame = origin; onFocused() }, tv = pane?.takeIf { it.game.id == g.id }?.tv, hideScores = s.spoilerFree) {
+            onFocused = { vm.lastFocusedGame = origin; onFocused() }, tv = pane?.takeIf { it.game.id == g.id }?.tv, hideScores = s.spoilerFree,
+            strip = providerStrips[pane?.takeIf { it.game.id == g.id }?.tv?.ch?.providerId].orEmpty()) {
             // No followed games: OK puts the game in the top card and moves to Watch full screen (Stats beside it; Down comes back).
             vm.preview(g, strip); toPane = g.id; cameFrom = origin
         }
@@ -192,7 +194,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
                                 dwell = null
                                 if (s.sportsFocusPreview) vm.focusHero(g, strip)
                             }
-                        }, favoriteLeague = g.league.id in s.sportsLeagues) { onMatch(g) }
+                        }, favoriteLeague = g.league.id in s.sportsLeagues,
+                        strip = providerStrips[pane?.takeIf { it.game.id == g.id }?.tv?.ch?.providerId].orEmpty()) { onMatch(g) }
                 } ?: Text(stringResource(R.string.sports_no_favourites), fontSize = 12.sp, color = colors.muted,
                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 20.dp))
             }
