@@ -69,7 +69,7 @@ import org.imdtv.iptvtv.ui.theme.LocalGlassBackdrop
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 @Composable
-internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sport: Sport, screen: Size, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
+internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sport: Sport, screen: Size, onFull: (ChannelEntity, SportsRowContext?) -> Unit, onMatch: (Game) -> Unit) {
     val offset by vm.dayOffset.collectAsState()
     val mode by vm.homeMode.collectAsState()
     val leagueFilter by vm.leagueFilter.collectAsState()
@@ -77,6 +77,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     val fetched = vm.games.collectAsState().value.let { f -> if (s.spoilerFree && f != null) f.copy(value = f.value.map { it.spoilerFree() }) else f }
     val failed by vm.failed.collectAsState()
     val pane = vm.pane.collectAsState().value.let { p -> if (s.spoilerFree && p != null) p.copy(game = p.game.spoilerFree()) else p }
+    val playbackChannel by live.playbackChannel.collectAsState()
     val lineups by vm.lineupsOut.collectAsState()
     val strip by live.strip.collectAsState()
     val providerStrips by vm.providerStrips.collectAsState()
@@ -143,6 +144,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     // The card OK was pressed on (no followed games): Down from Watch full screen returns to it.
     val fromCard = remember { FocusRequester() }
     var cameFrom by remember { mutableStateOf<String?>(null) }
+    var selectedRow by remember { mutableStateOf<SportsRowContext?>(null) }
     // A card held in focus for a moment previews its game if a channel shows it now (no Preview buttons).
     var dwell by remember { mutableStateOf<Game?>(null) }
     // Off (Settings › SportsHub › Preview on focus): only the hold-OK menu's Preview changes the preview.
@@ -169,7 +171,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
             onFocused = { vm.lastFocusedGame = origin; onFocused() }, tv = pane?.takeIf { it.game.id == g.id }?.tv, hideScores = s.spoilerFree,
             strip = providerStrips[pane?.takeIf { it.game.id == g.id }?.tv?.ch?.providerId].orEmpty()) {
             // No followed games: OK puts the game in the top card and moves to Watch full screen (Stats beside it; Down comes back).
-            vm.preview(g, strip); toPane = g.id; cameFrom = origin
+            selectedRow = sections.firstOrNull { it.first == origin.substringBefore("|") }?.let { SportsRowContext(it.first, it.second.toList(), g.id) }; vm.preview(g, strip); toPane = g.id; cameFrom = origin
         }
 
     // Favourites box: the whole width, the preview inside it on the right.
@@ -202,19 +204,24 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
         }
         // Preview pane: the channel showing the game, else its score card. OK = full screen.
         val tv = pane?.tv?.takeIf { it.liveAt(System.currentTimeMillis()) }
-        LaunchedEffect(tv?.ch?.id) { if (tv != null) live.preview(tv.ch, ask = false) else live.player.stop() }
+        val resolving = pane?.resolving == true || (pane == null && fetched == null && !failed)
+        LaunchedEffect(tv?.ch?.id, resolving) {
+            if (!resolving) {
+                if (tv != null) live.previewSportsChannel(tv.ch) else live.player.stop()
+            }
+        }
         val fade = s.sportsPreviewFade && LocalGlassBackdrop.current == null // Liquid: framed, like its guide
         LaunchedEffect(toPane, pane?.game?.id) { if (toPane != null && pane?.game?.id == toPane) { toPane = null; runCatching { paneFocus.requestFocus() } } }
         FocusBox(onClick = { tv?.let {
             live.setExplicitSportsGame(it.ch.id, pane?.game)
-            onFull(it.ch)
+            onFull(it.ch, selectedRow?.takeIf { row -> row.selectedId == pane?.game?.id } ?: pane?.game?.let { game -> sections.firstOrNull { row -> row.second.any { g -> g.id == game.id } }?.let { row -> SportsRowContext(row.first, row.second.toList(), game.id) } })
         } ?: pane?.game?.let(onMatch) },
             modifier = Modifier.align(Alignment.CenterEnd).padding(end = 10.dp).size(previewW, previewH).focusRequester(paneFocus)
                 .focusProperties { canFocus = pane != null }
                 // Unhandled (card scrolled away): the usual Down.
                 .onPreviewKeyEvent { e -> e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown && cameFrom != null && runCatching { fromCard.requestFocus() }.isSuccess }) { f ->
             Box(Modifier.fillMaxSize()) {
-                if (tv != null) {
+                if (tv != null || resolving && playbackChannel != null) {
                     Preview(live, visible = true, screen = screen, edge = if (fade) PreviewEdge.NONE else PreviewEdge.RIM, modifier = Modifier.fillMaxSize())
                     if (fade) PanelFade(screen)
                 } else pane?.game?.let { ScoreCard(it, Modifier.fillMaxSize()) }

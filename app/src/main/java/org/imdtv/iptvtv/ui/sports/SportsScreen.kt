@@ -228,7 +228,7 @@ internal fun liveFirst(games: List<Game>) = games.sortedWith(compareBy({ when (i
 
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -> Unit, onFull: (ChannelEntity) -> Unit, onMatch: (Game) -> Unit) {
+fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -> Unit, onFull: (ChannelEntity, SportsRowContext?) -> Unit, onMatch: (Game) -> Unit) {
     val s by vm.settings.collectAsState()
     val page by vm.page.collectAsState()
     val mode by vm.homeMode.collectAsState()

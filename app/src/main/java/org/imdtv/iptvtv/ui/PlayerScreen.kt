@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
+import org.imdtv.iptvtv.ui.live.SportsZapInfo
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
@@ -418,6 +419,13 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
 
     var overlayMode by remember { mutableStateOf(LiveOverlayMode.HIDDEN) }
+    DisposableEffect(liveVm) { onDispose { liveVm?.clearSportsRow() } }
+    val sportsZapGame = liveVm?.sportsZapInfo?.collectAsState()?.value
+    var sportsInfoVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(sportsZapGame) {
+        sportsInfoVisible = sportsZapGame != null
+        if (sportsInfoVisible) { delay(3000); sportsInfoVisible = false }
+    }
     var lastKey by remember { mutableLongStateOf(0L) }
     val timeshift by player.timeshiftUiState.collectAsState()
     var autoHidePaused by remember { mutableStateOf(false) }
@@ -944,9 +952,11 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             // Key target while the overlay is closed. OK opens on key-up, so the same press can't also click the TV guide card.
             // An arrow's action (#21): zaps repeat while held; the others act once, on the first press.
             fun arrow(k: org.imdtv.iptvtv.data.settings.Dpad, first: Boolean) {
+                if (k == org.imdtv.iptvtv.data.settings.Dpad.UP && liveVm.zapSportsRow(-1)) return
+                if (k == org.imdtv.iptvtv.data.settings.Dpad.DOWN && liveVm.zapSportsRow(1)) return
                 when (org.imdtv.iptvtv.data.settings.dpadAction(k, zapLeftRight, dpad)) {
-                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_PREV -> liveVm.zapBy(-1)
-                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_NEXT -> liveVm.zapBy(1)
+                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_PREV -> { liveVm.clearSportsRow(); liveVm.zapBy(-1) }
+                    org.imdtv.iptvtv.data.settings.DpadAction.CHANNEL_NEXT -> { liveVm.clearSportsRow(); liveVm.zapBy(1) }
                     org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_BACK -> liveVm.toPreviousChannel(1)
                     org.imdtv.iptvtv.data.settings.DpadAction.WATCHED_FORWARD -> liveVm.toPreviousChannel(-1)
                     org.imdtv.iptvtv.data.settings.DpadAction.GUIDE -> if (first) onGuide()
@@ -1021,7 +1031,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         true
                     }
                     // The remote's Channel Up/Down zap whatever the arrow setting (Up = next channel).
-                    e.key == Key.ChannelUp || e.key == Key.ChannelDown -> { if (e.type == KeyEventType.KeyDown) liveVm.zapBy(if (e.key == Key.ChannelUp) 1 else -1); true }
+                    e.key == Key.ChannelUp || e.key == Key.ChannelDown -> { if (e.type == KeyEventType.KeyDown) { val direction = if (e.key == Key.ChannelUp) -1 else 1; if (!liveVm.zapSportsRow(direction)) liveVm.zapBy(-direction) }; true }
                     else -> false
                 }
             })
@@ -1059,6 +1069,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 )
             }
         }
+        if (sportsInfoVisible && overlayMode == LiveOverlayMode.HIDDEN) sportsZapGame?.let { SportsZapInfo(it, liveVm?.settings?.collectAsState()?.value?.spoilerFree == true) }
         if (buffering && delayedSpinner && error == null && lockedChannel == null) Spinner(Modifier.align(Alignment.Center), size = 40.dp)
         if (showClock) PlayerClock(Modifier.align(Alignment.TopEnd).padding(top = 27.dp, end = 48.dp))
         error?.let {

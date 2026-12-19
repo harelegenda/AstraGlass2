@@ -280,6 +280,71 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         _explicitSportsGame.value = game?.let { channelId to it }
     }
 
+    private var sportsRow: org.imdtv.iptvtv.ui.sports.SportsRowContext? = null
+    private var sportsRowGeneration = 0L
+    private var sportsZapJob: kotlinx.coroutines.Job? = null
+    private var sportsWarmJob: kotlinx.coroutines.Job? = null
+    private val _sportsZapInfo = MutableStateFlow<Game?>(null)
+    val sportsZapInfo = _sportsZapInfo.asStateFlow()
+
+    fun clearSportsRow() {
+        sportsRowGeneration++
+        sportsRow = null
+        if (sportsZapJob?.isActive == true) previewJob?.cancel()
+        sportsZapJob?.cancel()
+        sportsWarmJob?.cancel()
+        _sportsZapInfo.value = null
+    }
+
+    fun activateSportsRow(row: org.imdtv.iptvtv.ui.sports.SportsRowContext?) {
+        clearSportsRow()
+        sportsRow = row?.takeIf { r -> r.games.any { it.id == r.selectedId } }
+        warmSportsNeighbours()
+    }
+
+    private fun warmSportsNeighbours() {
+        sportsWarmJob?.cancel()
+        val row = sportsRow ?: return
+        sportsWarmJob = viewModelScope.launch {
+            val index = row.games.indexOfFirst { it.id == row.selectedId }
+            for (i in listOf(index - 1, index + 1).filter { it in row.games.indices }) {
+                try { c.liveSportsMatches.whereToWatch(row.games[i], strip.value) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (_: Exception) { }
+            }
+        }
+    }
+
+    /** Consume directions even when this row has no playable neighbour. */
+    fun zapSportsRow(delta: Int): Boolean {
+        val row = sportsRow ?: return false
+        if (sportsZapJob?.isActive == true) return true
+        val generation = sportsRowGeneration
+        sportsZapJob = viewModelScope.launch {
+            try {
+                var next = row.games.indexOfFirst { it.id == row.selectedId } + delta
+                while (next in row.games.indices) {
+                    val game = row.games[next]
+                    val tv = c.liveSportsMatches.whereToWatch(game, strip.value).firstOrNull { it.liveAt(System.currentTimeMillis()) }
+                    if (generation != sportsRowGeneration) return@launch
+                    if (tv != null) {
+                        startSportsChannel(tv.ch, game) {
+                            if (generation == sportsRowGeneration) {
+                                sportsRow = row.copy(selectedId = game.id)
+                                _sportsZapInfo.value = game
+                                warmSportsNeighbours()
+                            }
+                        }
+                        return@launch
+                    }
+                    next += delta
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { }
+        }
+        return true
+    }
+
     suspend fun loadLiveMatchDetails(game: Game): Fetched<Match> = c.sports.match(game)
     val multiWatch = kotlinx.coroutines.flow.MutableSharedFlow<ChannelEntity>(extraBufferCapacity = 1)
 
@@ -324,6 +389,17 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings().logoOrder)
 
     private val previewed = MutableStateFlow<ChannelEntity?>(null)
+    val playbackChannel: StateFlow<ChannelEntity?> = previewed.asStateFlow()
+    val playbackProgrammes: StateFlow<Pair<Long?, List<GuideProgramme>>> = combine(
+        playbackChannel, now, c.db.epgDao().observeGuideVersion(),
+        c.settings.settings.map { it.epgTimeOffsetMinutes to it.epgTimeOffsetSeconds }.distinctUntilChanged(),
+    ) { channel, time, _, offset -> Triple(channel, time, offset) }
+        .mapLatest { (channel, time, offset) ->
+            channel?.let { ch ->
+                ch.id to guide.programmes(ch.providerId, listOf(ch), time, time + 12 * 3_600_000L,
+                    offset.first, offset.second)[ch.id].orEmpty()
+            } ?: (null to emptyList())
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null to emptyList())
     /** The link [previewed] plays: its own, or one of the channels merged into it. */
     private val previewedUrl = MutableStateFlow<String?>(null)
 
@@ -826,6 +902,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             if (ch == null) { typed.value = getApplication<Application>().getString(R.string.live_no_channel, n); delay(1_500); typed.value = ""; return@launch }
             typed.value = ""
             if (typedFullScreen) {
+                clearSportsRow()
                 if (ch.id != focused.value?.id) if (ch.id in channels.value.map { it.id }) zapTo(ch) else switchTo(ch)
             } else {
                 selectCategoryOf(ch)
@@ -842,6 +919,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A Recents card: play it and select its category, so Up/Down then zaps there and Back lands on it in the guide. */
     fun switchTo(ch: ChannelEntity, userInitiated: Boolean = true) {
+        if (userInitiated) clearSportsRow()
         selectionRevision++ // explicit selection also invalidates pending startup restoration
         // Picked from the custom category or Favourites already open: stay in it (#63).
         if (ownListKey(ch) == null) rail.value?.map { it.entry }?.find { it is RailEntry.Provider && it.category.id == ch.categoryId }?.let { select(it) }
@@ -1158,8 +1236,84 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun reminderChannel(channelId: Long) = channels.value.find { it.id == channelId } ?: c.db.channelDao().get(channelId)
 
+    /** Sports focus changes may resolve another game to the same live session. */
+    suspend fun previewSportsChannel(ch: ChannelEntity) {
+        val existing = previewed.value
+        val job = previewJob
+        val revision = selectionRevision
+        val generation = sleepStopGeneration
+        if (existing != null && existing.providerId == ch.providerId &&
+            (existing.id == ch.id || existing.streamUrl == ch.streamUrl)) {
+            job?.join()
+            if (previewJob !== job || previewed.value != existing || selectionRevision != revision ||
+                sleepStopGeneration != generation || sleepTimerStopped.value) return
+            val on = if (settings.value.parentalOn) onNow(ch) else null
+            if (isActivelyPlayingChannel(existing) && c.parental.allow(lockedNow(ch, on), "c${ch.id}",
+                    on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = false)) {
+                previewed.value = ch
+                return
+            }
+        }
+        preview(ch, ask = false)
+    }
+
+    /** Provider restoration clears sports info; restore it after the selected channel starts. */
+    suspend fun startSportsChannel(ch: ChannelEntity, game: Game?, onReady: (ChannelEntity) -> Unit) {
+        // Finish the existing request, including PIN/source resolution, rather than cancelling
+        // and starting it again when OK arrives during preview startup.
+        val existing = previewed.value
+        val existingJob = previewJob
+        val revision = selectionRevision
+        val stopGeneration = sleepStopGeneration
+        fun sameSportsStream(): Boolean = existing != null && existing.providerId == ch.providerId &&
+            (existing.id == ch.id || existing.streamUrl == ch.streamUrl ||
+                // TVG IDs can be shared by different quality/region variants. Require the
+                // resolved preview URL as well before adopting a different channel record.
+                (!ch.tvgId.isNullOrBlank() && existing.tvgId == ch.tvgId && previewedUrl.value == ch.streamUrl))
+        if (sameSportsStream() && existingJob?.isActive == true) {
+            existingJob.join()
+            if (existingJob.isCancelled || previewJob !== existingJob || previewed.value != existing ||
+                selectionRevision != revision || sleepStopGeneration != stopGeneration || sleepTimerStopped.value) {
+                android.util.Log.i("SportsHub", "Full-screen adoption skipped: preview superseded or stopped")
+                return
+            }
+        }
+        // READY and BUFFERING both retain the same live session and its surface.
+        if (provider.value?.id == ch.providerId && c.providerRepository.activeProviderId.first() == ch.providerId &&
+            sameSportsStream() && existing != null && previewed.value == existing && isActivelyPlayingChannel(existing)) {
+            resumeAfterUserAction()
+            selectionRevision++
+            selectCategoryOf(ch)
+            leavePast()
+            previewed.value = ch
+            focused.value = ch
+            watched(ch)
+            setExplicitSportsGame(ch.id, game)
+            player.setVolume(1f)
+            player.player.playWhenReady = true
+            onReady(ch)
+            return
+        }
+        val reason = when {
+            provider.value?.id != ch.providerId -> "provider changed"
+            existing == null -> "no preview"
+            !sameSportsStream() -> "different channel"
+            previewed.value != existing -> "preview changed"
+            previewJob?.isActive == true -> "preview pending"
+            lockedChannel.value != null || c.parental.request.value != null -> "parental check"
+            !player.isLiveStreamHealthy() -> "player not ready or buffering"
+            else -> "session or permission mismatch"
+        }
+        android.util.Log.i("SportsHub", "Full-screen adoption fallback: $reason")
+        switchToReminderChannel(ch.id, leavePlayer = {}, preserveSportsRow = true, onReady = { ready ->
+            setExplicitSportsGame(ready.id, game)
+            onReady(ready)
+        })
+    }
+
     /** Explicit user selection; leaves recording playback before reusing the foreground player. */
-    suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, onReady: (ChannelEntity) -> Unit) {
+    suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, preserveSportsRow: Boolean = false, onReady: (ChannelEntity) -> Unit) {
+        if (!preserveSportsRow) clearSportsRow()
         resumeAfterUserAction()
         val generation = sleepStopGeneration
         val ch = reminderChannel(channelId) ?: return

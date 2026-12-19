@@ -122,6 +122,8 @@ fun LiveOverlay(
     val entry by vm.entry.collectAsState()
     val now by vm.now.collectAsState()
     val focused by vm.focused.collectAsState()
+    val playbackChannel by vm.playbackChannel.collectAsState()
+    val playbackProgrammes by vm.playbackProgrammes.collectAsState()
     val channels by vm.channels.collectAsState()
     val programmes by vm.programmes.collectAsState()
     val recents by vm.recents.collectAsState()
@@ -140,7 +142,7 @@ fun LiveOverlay(
     var returnMatchInfoFocus by remember { mutableStateOf(false) }
     LaunchedEffect(vm) { vm.refreshLiveMatchesIfStale() }
     BackHandler(enabled = quickSwitcherOpen) { quickSwitcherOpen = false }
-    val channel = channels.find { it.id == focused?.id } ?: focused
+    val channel = playbackChannel ?: channels.find { it.id == focused?.id } ?: focused
     val currentLiveGame = remember(liveSports, explicitGame, channel?.id, channel?.mergedInto) {
         channel?.let { ch ->
             explicitGame?.takeIf { it.first == ch.id || it.first == ch.mergedInto }?.second
@@ -162,7 +164,8 @@ fun LiveOverlay(
         }
     }
     val ch = channel ?: return
-    val progs = programmes[ch.id] ?: recentProgs[ch.id].orEmpty()
+    val progs = if (playbackProgrammes.first == ch.id) playbackProgrammes.second
+        else programmes[ch.id] ?: recentProgs[ch.id].orEmpty()
     val cur = progs.firstOrNull { it.start <= now && now < it.stop }
     val restartProgramme = cur?.takeIf { it.start > 0 }
     val showRestart = settings.catchUpOn && ch.hasCatchUp && restartProgramme != null
@@ -859,4 +862,12 @@ private fun TimeshiftButton(label: String, modifier: Modifier, icon: ImageVector
                 modifier = Modifier.padding(horizontal = horizontalPadding))
         }
     }
+}
+
+/** Passive game OSD without focus or key handlers. */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.SportsZapInfo(game: Game, hideScores: Boolean) {
+    val shown = if (hideScores) game.spoilerFree() else game
+    Text(text = listOf("${shown.home.short} / ${shown.away.short}", shown.detail).filter { it.isNotBlank() }.joinToString("  |  "), color = Color.White,
+        modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp).background(Color.Black.copy(alpha = .8f)).padding(16.dp))
 }

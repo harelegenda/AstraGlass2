@@ -20,5 +20,6 @@
     <string name="series_skip_intro_action">Skip intro</string>
     <string name="series_next_episode_action">Next episode</string>
     <string name="series_cancel_next_action">Cancel next episode</string>
+    <string name="sports_channel_save_failed">Could not save channel assignment. Please try again.</string>
 </resources>
 

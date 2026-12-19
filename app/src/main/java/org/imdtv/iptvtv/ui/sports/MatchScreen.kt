@@ -97,7 +97,17 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
     val fetched = vm.match.collectAsState().value.let { f -> if (spoilerFree && f != null) f.copy(value = f.value.spoilerFree()) else f }
     val failed by vm.matchFailed.collectAsState()
     val strip by live.strip.collectAsState()
-    val watch by produceState(emptyList<OnTv>(), game.id, settings.sportsEventChannelsJson) { value = vm.whereToWatch(game, strip) }
+    val picked = remember(game.id, settings.sportsEventChannelsJson) {
+        parsePickedEventChannels(settings.sportsEventChannelsJson)[game.id]
+    }
+    val manualWatch by androidx.compose.runtime.key(game.id, picked) {
+        produceState<OnTv?>(null) { value = vm.pickedOnTv(game, picked) }
+    }
+    val automaticWatch by androidx.compose.runtime.key(game.id, settings.sportsEventChannelsJson, strip) {
+        produceState(emptyList<OnTv>()) { value = vm.whereToWatch(game, strip) }
+    }
+    val watch = (listOfNotNull(manualWatch) + automaticWatch)
+        .distinctBy { it.ch.providerId to it.ch.remoteId }
     val firstWatch = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val assignChannel = remember { FocusRequester() }
     val eventsFocus = remember { FocusRequester() }
@@ -106,11 +116,33 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
     var standingsOpen by remember(game.id) { mutableStateOf(false) }
     var restoreTableFocus by remember(game.id) { mutableStateOf(false) }
     val tableButton = remember(game.id) { FocusRequester() }
-    val picked = vm.pickedChannelFor(game.id)
+    val saveScope = androidx.compose.runtime.rememberCoroutineScope()
+    var saving by remember(game.id) { mutableStateOf(false) }
+    var saveError by remember(game.id) { mutableStateOf(false) }
+    fun saveChannel(channel: ChannelEntity?) {
+        if (saving) return
+        saving = true
+        saveError = false
+        saveScope.launch {
+            try {
+                vm.setPickedChannel(game.id, channel)
+                pickerOpen = false
+                restoreFocus = true
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.e("SportsHub", "Cannot save event channel assignment", e)
+                saveError = true
+            } finally {
+                saving = false
+            }
+        }
+    }
     val enabledChannels by produceState<List<PickableChannel>?>(null, game.id, settings.sportsEventChannelsJson, pickerOpen) {
         value = vm.allEnabledLiveChannels()
     }
-    val resolvedPicked = picked?.resolve(enabledChannels.orEmpty().map { it.channel })
+    val resolvedPicked = manualWatch?.ch
+        ?: picked?.resolve(enabledChannels.orEmpty().map { it.channel })
     val m = fetched?.value
     val g = m?.game ?: if (spoilerFree) game.spoilerFree() else game
     val hasEvents = g.league.sport == Sport.FOOTBALL && g.race == null && g.tennis == null && !m?.events.isNullOrEmpty()
@@ -126,11 +158,9 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
             restoreTableFocus = false
         }
     }
-    if (pickerOpen) EventChannelPicker(vm, onDismiss = { pickerOpen = false; restoreFocus = true }) { channel ->
-        vm.setPickedChannel(game.id, channel)
-        pickerOpen = false
-        restoreFocus = true
-    }
+    if (pickerOpen) EventChannelPicker(vm, saveError, onDismiss = {
+        if (!saving) { pickerOpen = false; restoreFocus = true }
+    }) { channel -> saveChannel(channel) }
     if (standingsOpen) MatchStandingsDialog(vm, g) {
         standingsOpen = false
         restoreTableFocus = true
@@ -161,10 +191,11 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                     if (row.canScrollForward) Text("▸", fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(start = 6.dp)
                         .clip(RoundedCornerShape(8.dp)).background(Color(0x33FFFFFF)).padding(horizontal = 8.dp))
                 }
+                if (saveError) Text(stringResource(R.string.sports_channel_save_failed), color = colors.muted, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (g.league.table) ChannelAction(stringResource(R.string.sports_table_jump),
                         Modifier.focusRequester(tableButton).then(actionNavigation)) { standingsOpen = true }
-                    if (picked != null && enabledChannels != null) Text(
+                    if (picked != null && (resolvedPicked != null || enabledChannels != null)) Text(
                         if (resolvedPicked != null) stringResource(R.string.sports_channel_fixed, resolvedPicked.name)
                         else stringResource(R.string.sports_channel_missing),
                         color = colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -172,7 +203,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                     ChannelAction(stringResource(R.string.sports_fix_channel), Modifier.focusRequester(assignChannel).then(actionNavigation)) { pickerOpen = true }
                     if (picked != null) ChannelAction(stringResource(R.string.sports_channel_automatic), actionNavigation) {
                         assignChannel.requestFocus()
-                        vm.setPickedChannel(game.id, null)
+                        saveChannel(null)
                     }
                 }
                 if (g.schedule != null) {
@@ -229,7 +260,7 @@ private fun ChannelAction(label: String, modifier: Modifier = Modifier, onClick:
 }
 
 @Composable
-private fun EventChannelPicker(vm: SportsViewModel, onDismiss: () -> Unit, onPick: (ChannelEntity) -> Unit) {
+private fun EventChannelPicker(vm: SportsViewModel, saveError: Boolean, onDismiss: () -> Unit, onPick: (ChannelEntity) -> Unit) {
     TrackModalPrompt()
     DisposableEffect(vm) {
         vm.setManualSearchPaused(true)
@@ -254,6 +285,7 @@ private fun EventChannelPicker(vm: SportsViewModel, onDismiss: () -> Unit, onPic
         Column(Modifier.width(680.dp).heightIn(max = 480.dp)
             .background(colors.vodBg, RoundedCornerShape(16.dp)).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (saveError) Text(stringResource(R.string.sports_channel_save_failed), color = colors.muted, fontSize = 14.sp)
             Text(stringResource(R.string.sports_select_channel), color = colors.text, fontSize = 20.sp)
             SearchBar(query, { query = it }, stringResource(R.string.live_picker_search),
                 Modifier.fillMaxWidth().focusRequester(field).focusProperties {

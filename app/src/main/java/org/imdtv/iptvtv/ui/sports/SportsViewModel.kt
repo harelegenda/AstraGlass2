@@ -34,6 +34,8 @@ import org.imdtv.iptvtv.data.sports.favouritesFirst
 import org.imdtv.iptvtv.data.sports.fetchDaily
 import java.time.LocalDate
 
+data class SportsRowContext(val key: String, val games: List<Game>, val selectedId: String)
+
 enum class SportsPage { GAMES, TEAMS, LEAGUES, STANDINGS, SETTINGS }
 
 data class PickableChannel(val channel: ChannelEntity, val categoryName: String, val providerName: String)
@@ -55,7 +57,7 @@ data class OnTv(val ch: ChannelEntity, val p: GuideProgramme) { fun liveAt(t: Lo
 internal fun sameCountry(a: String?, b: String?) = a == null || b == null || a == b
 
 /** The preview pane: a game, and the channel playing it (null = the score card). */
-data class Pane(val game: Game, val tv: OnTv?, val looked: Boolean)
+data class Pane(val game: Game, val tv: OnTv?, val looked: Boolean, val resolving: Boolean = !looked)
 
 const val REMIND_BEFORE_GAME = 5 * 60_000L
 
@@ -267,19 +269,25 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         // The first favourite's card at once; a channel lookup only for games on now or about to start (one per game, in turn:
         // every favourite took ~30 s with cups followed, and the preview switched game when one turned up).
         if (shown == null) pane.value = favs.firstOrNull()?.let { Pane(it, null, false) }
+        val pending = pane.value
         val live = favs.filter { it.state == GameState.IN || it.state == GameState.PRE && it.start - now < 15 * 60_000 }
         for (g in live) {
             val tv = onTv(g, strip)
+            if (pane.value !== pending) return
             if (tv != null && tv.liveAt(now)) { pane.value = Pane(g, tv, true); return }
         }
-        pane.value = favs.firstOrNull()?.let { Pane(it, null, false) }
+        pane.value = favs.firstOrNull()?.let { Pane(it, null, true) }
     }
 
     /** Preview button: that game in the pane (playing if a channel shows it now). */
     fun preview(g: Game, strip: List<String>) {
         paneManual = true
         pane.value = Pane(g, null, false)
-        viewModelScope.launch { pane.value = Pane(g, onTv(g, strip), true) }
+        val pending = pane.value
+        viewModelScope.launch {
+            val tv = onTv(g, strip)
+            if (pane.value === pending) pane.value = Pane(g, tv, true)
+        }
     }
 
     /** SportsHub retains its Where to watch API; matching and its five-minute cache are shared with Live TV. */
@@ -289,16 +297,17 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     fun pickedChannelFor(gameId: String): PickedEventChannel? =
         parsePickedEventChannels(settings.value.sportsEventChannelsJson)[gameId]
 
-    fun setPickedChannel(gameId: String, channel: ChannelEntity?) {
-        viewModelScope.launch {
-            c.settings.update { current ->
-                val picked = parsePickedEventChannels(current.sportsEventChannelsJson).toMutableMap()
-                if (channel == null) picked.remove(gameId)
-                else picked[gameId] = PickedEventChannel(channel.providerId, channel.remoteId, channel.id, channel.tvgId, channel.name)
-                current.copy(sportsEventChannelsJson = encodePickedEventChannels(picked))
-            }
-            c.liveSportsMatches.invalidate()
+    suspend fun pickedOnTv(game: Game, selection: PickedEventChannel?): OnTv? =
+        c.liveSportsMatches.pickedOnTv(game, selection)
+
+    suspend fun setPickedChannel(gameId: String, channel: ChannelEntity?) {
+        c.settings.update { current ->
+            val picked = parsePickedEventChannels(current.sportsEventChannelsJson).toMutableMap()
+            if (channel == null) picked.remove(gameId)
+            else picked[gameId] = PickedEventChannel(channel.providerId, channel.remoteId, channel.id, channel.tvgId, channel.name)
+            current.copy(sportsEventChannelsJson = encodePickedEventChannels(picked))
         }
+        c.liveSportsMatches.invalidate()
     }
 
     fun setManualSearchPaused(paused: Boolean) = c.liveSportsMatches.setManualSearchPaused(paused)
@@ -331,7 +340,8 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         if (pane.value?.game?.id == g.id) return
         paneManual = false
         pane.value = Pane(g, null, false)
-        viewModelScope.launch { onTv(g, strip).let { if (pane.value?.game?.id == g.id) pane.value = Pane(g, it, true) } }
+        val pending = pane.value
+        viewModelScope.launch { onTv(g, strip).let { if (pane.value === pending) pane.value = Pane(g, it, true) } }
     }
 
     /** A card held in focus: its score card in the preview at once, then its channel if one shows it now. */
@@ -339,8 +349,9 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         paneManual = true
         if (pane.value?.game?.id == g.id) return
         pane.value = Pane(g, null, false)
+        val pending = pane.value
         val tv = onTv(g, strip)
-        if (pane.value?.game?.id == g.id) pane.value = Pane(g, tv, true)
+        if (pane.value === pending) pane.value = Pane(g, tv, true)
     }
 
     /** Favourite team's game: whether ESPN has its lineups yet (checked from 90 min before kick-off). */

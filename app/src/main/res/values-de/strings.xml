@@ -19,5 +19,6 @@
     <string name="series_skip_intro_action">Vorspann überspringen</string>
     <string name="series_next_episode_action">Nächste Episode</string>
     <string name="series_cancel_next_action">Nächste Episode abbrechen</string>
+    <string name="sports_channel_save_failed">Senderzuweisung konnte nicht gespeichert werden. Bitte erneut versuchen.</string>
 </resources>
 

@@ -88,7 +88,7 @@ internal fun matchTvProgramme(p: GuideProgramme, games: List<Game>): Game? {
 
 @Composable
 internal fun BoxScope.SportsTvNow(vm: SportsViewModel, live: LiveViewModel, hideScores: Boolean,
-    screen: Size, onFull: (ChannelEntity) -> Unit) {
+    screen: Size, onFull: (ChannelEntity, SportsRowContext?) -> Unit) {
     val colors = LocalTheme.current.colors
     val settings by vm.settings.collectAsState()
     val entries by vm.tvNow.collectAsState()
@@ -116,7 +116,7 @@ internal fun BoxScope.SportsTvNow(vm: SportsViewModel, live: LiveViewModel, hide
         select(entry)
         val game = entry.game?.takeUnless { broadcastState(it, entry.tv, now) == BroadcastState.REPLAY }
         live.setExplicitSportsGame(entry.tv.ch.id, if (hideScores) game?.spoilerFree() else game)
-        onFull(entry.tv.ch)
+        onFull(entry.tv.ch, game?.let { SportsRowContext("tv-now", current.mapNotNull { item -> item.game?.takeUnless { broadcastState(it, item.tv, now) == BroadcastState.REPLAY } }.distinctBy { it.id }, it.id) })
     }
     LaunchedEffect(selected?.tv?.ch?.id, selected?.tv?.p?.start) {
         if (selected != null) live.preview(selected.tv.ch, ask = false) else live.player.stop()

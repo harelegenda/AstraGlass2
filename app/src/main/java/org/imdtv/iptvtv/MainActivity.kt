@@ -208,7 +208,8 @@ class MainActivity : ComponentActivity() {
                 val catchUpPlaying = frameSession?.let { it.kind == PlaybackContentKind.CATCH_UP && !it.ended } == true
                 val sharedFullScreen = top is Screen.Player && (top.live || top.catchUp) &&
                     top.recordingId == null && top.webRadioStation == null
-                val sharedVideo = top == Screen.Live || sharedFullScreen
+                val sharedPreview = top == Screen.Live || top == Screen.Sports
+                val sharedVideo = sharedPreview || sharedFullScreen
                 val videoLayout = remember { SharedVideoLayout() }
                 // Pings run only while shown and the app is in the foreground (collection stops below STARTED).
                 val lastPing by remember(settings.showPing) { if (settings.showPing) org.imdtv.iptvtv.data.net.pings() else kotlinx.coroutines.flow.emptyFlow() }
@@ -358,6 +359,7 @@ class MainActivity : ComponentActivity() {
                 val themeId = LocalTheme.current.id
                 // A channel from search: its category becomes the guide's, so zapping and Back behave as from the guide.
                 val searchChannel = { ch: org.imdtv.iptvtv.data.db.ChannelEntity ->
+                        live.clearSportsRow()
                     reminderSwitchJob?.cancel()
                     reminderSwitchJob = reminderScope.launch {
                         live.switchToReminderChannel(ch.id, leavePlayer = {
@@ -403,6 +405,8 @@ class MainActivity : ComponentActivity() {
                     app.resumeLive = { live.focused.value?.let(live::preview) }
                     val liveNavigationScope = androidx.compose.runtime.rememberCoroutineScope()
                     val full: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
+                        reminderSwitchJob?.cancel()
+                        live.clearSportsRow()
                         if (!app.takeMultiPick(ch)) {
                             if (live.activeCatchUpChannel?.id == ch.id) {
                                 app.playFullScreen(live.catchUpTitle, live = false)
@@ -411,6 +415,18 @@ class MainActivity : ComponentActivity() {
                                     if (!live.isActivelyPlayingChannel(ch)) live.preview(ch, userInitiated = true)
                                     live.watched(ch)
                                     app.playFullScreen(ch.displayName(live.strip.value), live = true)
+                                }
+                            }
+                        }
+                    }
+                    val sportsFull: (org.imdtv.iptvtv.data.db.ChannelEntity, org.imdtv.iptvtv.data.sports.Game?, org.imdtv.iptvtv.ui.sports.SportsRowContext?) -> Unit = { ch, game, row ->
+                        live.clearSportsRow()
+                        if (!app.takeMultiPick(ch)) {
+                            reminderSwitchJob?.cancel()
+                            reminderSwitchJob = reminderScope.launch {
+                                live.startSportsChannel(ch, game) { ready ->
+                                    live.activateSportsRow(row)
+                                    app.playFullScreen(ready.displayName(live.strip.value), live = true)
                                 }
                             }
                         }
@@ -426,6 +442,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     val homeLive: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
+                        reminderSwitchJob?.cancel()
+                        live.clearSportsRow()
                         live.preview(ch, userInitiated = true, onStarted = {
                             live.watched(ch)
                             app.playFullScreen(ch.displayName(live.strip.value), live = true)
@@ -469,10 +487,9 @@ class MainActivity : ComponentActivity() {
                             else -> org.imdtv.iptvtv.recording.RecordingsScreen(nav, app::playRecording)
                         }
                         // SportsHub (#26): one Glass layout for every theme for now; full size where the theme has no top nav.
-                        Screen.Sports -> org.imdtv.iptvtv.ui.sports.SportsScreen(sportsVm, live, nav, { ch -> sportsVm.returning = true; full(ch) }, { g -> sportsVm.returning = true; app.openMatch(g) })
+                        Screen.Sports -> org.imdtv.iptvtv.ui.sports.SportsScreen(sportsVm, live, nav, { ch, row -> sportsVm.returning = true; sportsFull(ch, live.explicitSportsGame.value?.takeIf { it.first == ch.id || it.first == ch.mergedInto }?.second, row) }, { g -> sportsVm.returning = true; app.openMatch(g) })
                         is Screen.SportsMatch -> org.imdtv.iptvtv.ui.sports.MatchScreen(sportsVm, live, top.game) { ch, game ->
-                            live.setExplicitSportsGame(ch.id, game)
-                            full(ch)
+                            sportsFull(ch, game, null)
                         }
                         Screen.MultiWatch -> multiWatchHost()
                         is Screen.Detail -> VodDetailScreen(vod, top.item, onPlay = { url, title, episode, startMs ->
@@ -508,7 +525,7 @@ class MainActivity : ComponentActivity() {
                     CompositionLocalProvider(LocalSharedVideoLayout provides videoLayout.takeIf { sharedVideo }) {
                     Box(Modifier.fillMaxSize().focusRequester(screenFocus).focusGroup().graphicsLayer {
                         // Preview clears its rectangle in this UI layer; masks, text and menus stay above video.
-                        compositingStrategy = if (top == Screen.Live) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+                        compositingStrategy = if (sharedPreview) CompositingStrategy.Offscreen else CompositingStrategy.Auto
                     }) {
                     if (themeId == ThemeId.XCUBE_180 && (top == Screen.Live || top == Screen.Vod || top == Screen.Search || top == Screen.Recordings || top is Screen.Settings)) {
                         XcubeFrame(if (top is Screen.Settings) Tab.SETTINGS else tab, onBlade = selectTab, cardFocus = menuFocus,

@@ -60,10 +60,11 @@ data class PickedEventChannel(
 private val pickedChannelsJson = Json { ignoreUnknownKeys = true }
 
 fun parsePickedEventChannels(raw: String): Map<String, PickedEventChannel> =
-    runCatching { pickedChannelsJson.decodeFromString<Map<String, PickedEventChannel>>(raw) }.getOrDefault(emptyMap())
+    runCatching { pickedChannelsJson.decodeFromString<Map<String, PickedEventChannel>>(raw) }.onFailure { android.util.Log.e("SportsHub", "Cannot decode event channel assignments", it) }.getOrDefault(emptyMap())
 
 fun encodePickedEventChannels(channels: Map<String, PickedEventChannel>): String =
-    runCatching { pickedChannelsJson.encodeToString(channels) }.getOrDefault("{}")
+    runCatching { pickedChannelsJson.encodeToString(channels) }
+        .onFailure { android.util.Log.e("SportsHub", "Cannot encode event channel assignments", it) }.getOrThrow()
 
 /** Stable playlist identity first; every fallback stays within that playlist. */
 internal fun PickedEventChannel.resolve(channels: List<ChannelEntity>): ChannelEntity? {
@@ -174,6 +175,17 @@ class LiveSportsMatchService(
         awaitAutomaticSearch()
         if (over(game) && game.id !in parsePickedEventChannels(settings.settings.first().sportsEventChannelsJson)) return emptyList()
         return whereToWatchDetailed(game, searchContext(strip, settings.settings.first())).map { it.onTv }
+    }
+
+    /** Local-only selection; independent of automatic matching and its pause gate. */
+    suspend fun pickedOnTv(game: Game, selection: PickedEventChannel?): OnTv? {
+        selection ?: return null
+        val provider = db.providerDao().get(selection.providerId) ?: return null
+        if (!provider.enabled || provider.type.mediaServer || !provider.loads(Kind.LIVE)) return null
+        val direct = selection.channelId.takeIf { it != 0L }?.let { db.channelDao().get(it) }
+        val channel = direct?.takeIf { it.providerId == selection.providerId && it.remoteId == selection.remoteId }
+            ?: selection.resolve(db.channelDao().byProvider(selection.providerId)) ?: return null
+        return OnTv(channel, GuideProgramme(channel.name, null, null, game.start, usualEnd(game)))
     }
 
     private suspend fun whereToWatchDetailed(game: Game, context: SearchContext, refresh: RefreshLookup? = null): List<MatchedChannel> {
