@@ -14,8 +14,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import kotlinx.coroutines.withTimeoutOrNull
-import org.imdtv.iptvtv.ui.theme.glass
-import org.imdtv.iptvtv.ui.theme.LocalGlassBackdrop
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 import androidx.compose.ui.focus.focusRequester
@@ -114,14 +112,7 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
                 event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
                 onDown(); true
             } else false
-        }.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup()
-            // Liquid Glass: the nav sits in a glass pill (no-op in other themes).
-            .glass(RoundedCornerShape(18.dp)).padding(
-                start = if (LocalGlassBackdrop.current != null) 4.dp else 3.dp,
-                top = 3.dp,
-                end = if (LocalGlassBackdrop.current != null) 17.dp else 14.dp,
-                bottom = 3.dp,
-            ),
+        }.focusProperties { enter = { selectedFocus ?: FocusRequester.Default } }.focusGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

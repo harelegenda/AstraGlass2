@@ -184,6 +184,16 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                         }
                         val picks = withContext(Dispatchers.IO) {
                             val languagePattern = heroLanguagePatterns[inputs.language]
+                            val currentYear = LocalDate.now().year
+                            val qualityPatterns = listOf(
+                                listOf("neu", "new", "latest", "novi", "novo", "nouveau", "nuevo", "nuovi", "nieuw", "nowe", "nou", "nytt", "yeni", "νεα", "νέα", currentYear.toString(), (currentYear - 1).toString()),
+                                listOf("kino", "cinema", "premiere", "premieres", "blockbuster"),
+                                listOf("netflix", "prime", "amazon", "hbo", "max", "disney+", "disney", "apple tv", "apple+"),
+                                listOf("popular", "trending", "top"),
+                            ).map { terms ->
+                                Regex("(?<![\\p{L}\\p{N}])(?:${terms.joinToString("|") { Regex.escape(it) }})(?![\\p{L}\\p{N}])",
+                                    RegexOption.IGNORE_CASE)
+                            }
                             val categories = providers.filter { it.enabled }.flatMap { p ->
                                 listOf(Kind.MOVIE, Kind.SERIES).filter { p.loads(it) }.flatMap { k ->
                                     c.db.categoryDao().all(p.id, k)
@@ -202,12 +212,18 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                             for (tier in 0..2) {
                                 if (selected.size == 16) break
                                 val queues = categories.filter { it.first == tier }.map { it.second }
-                                    .sortedByDescending { it.name.contains("popular", true) || it.name.contains("trending", true) }
+                                    .sortedBy { cat ->
+                                        qualityPatterns.indexOfFirst { it.containsMatchIn(cat.name) }
+                                            .let { if (it < 0) qualityPatterns.size else it }
+                                    }
                                 val iterators = mutableMapOf<Long, Iterator<VodItem>>()
+                                // Exhaust the best eight before expanding within this language/provider tier.
+                                for (batch in queues.chunked(8)) {
+                                    if (selected.size == 16) break
                                 var added: Boolean
                                 do {
                                     added = false
-                                    for (cat in queues) {
+                                    for (cat in batch) {
                                         if (selected.size == 16) break
                                         // Load each category only when its first turn is reached.
                                         val items = iterators.getOrPut(cat.id) {
@@ -224,6 +240,7 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                                         }
                                     }
                                 } while (added && selected.size < 16)
+                                }
                             }
                             selected.values.toList().shuffled()
                         }
