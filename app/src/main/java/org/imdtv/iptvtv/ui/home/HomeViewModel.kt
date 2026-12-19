@@ -12,7 +12,6 @@ import org.imdtv.iptvtv.data.db.ChannelEntity
 import org.imdtv.iptvtv.data.catalogue.channelStrip
 import org.imdtv.iptvtv.data.catalogue.displayName
 import org.imdtv.iptvtv.data.db.ProviderEntity
-import org.imdtv.iptvtv.data.db.ProviderType
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.data.source.validImageUrl
@@ -21,28 +20,16 @@ import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.sports.*
 import org.imdtv.iptvtv.ui.vod.*
 import org.imdtv.iptvtv.ui.sports.OnTv
+import org.imdtv.iptvtv.ui.PlaylistLanguages
 import org.imdtv.iptvtv.ui.AppLanguage
 import java.time.LocalDate
 import java.util.Locale
-
-private val heroLanguagePatterns = mapOf(
-    "bs" to "BS BA BOS EXYU EX-YU BALKAN HR RS SR BIH",
-    "de" to "DE GE GER", "en" to "EN ENG US UK GB", "el" to "EL GR GRE",
-    "es" to "ES ESP SPA", "fr" to "FR FRA FRE", "it" to "IT ITA",
-    "nl" to "NL NLD DUT", "pl" to "PL POL", "pt" to "PT PRT POR BR",
-    "ro" to "RO ROU ROM", "sq" to "SQ SQI AL ALB", "sv" to "SV SE SWE",
-    "tr" to "TR TUR",
-).mapValues { (_, aliases) ->
-    Regex("(?<![\\p{L}\\p{N}])(?:${aliases.split(' ').joinToString("|") { Regex.escape(it) }})(?![\\p{L}\\p{N}])",
-        RegexOption.IGNORE_CASE)
-}
 
 private data class HeroInputs(
     val version: Long,
     val settings: AppSettings,
     val providers: List<ProviderEntity>,
     val language: String,
-    val languageRevision: Long,
 )
 
 data class HomeResume(val item: VodItem, val rows: List<ProgressEntity>) {
@@ -135,20 +122,22 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
         c.providerRepository.activeProviderId,
     ) { rows, _, settings, providers, active ->
         withContext(Dispatchers.IO) {
+            if (!HomeContentFilter.allows(settings.homeContentType, kind)) return@withContext emptyList<HomeResume>()
             val allowed = providers.filter { (it.enabled || it.id == active) && it.loads(kind) }.map { it.id }.toSet()
             val cutoff = System.currentTimeMillis() - 30L * 24 * 3_600_000
             val newest = rows.filter { it.kind == kind && it.providerId in allowed }
                 .distinctBy { it.itemId }
                 .filter { !it.completed || kind == Kind.SERIES && it.updatedAt > cutoff }
             val items = newest.map { it.itemId }.chunked(200).flatMap { chunk ->
-                if (kind == Kind.MOVIE) c.db.movieDao().byIds(chunk).map { it.item() }
-                else c.db.seriesDao().byIds(chunk).map { it.item() }
-            }.associateBy { it.id }
+                if (kind == Kind.MOVIE) c.db.movieDao().byIds(chunk).map { it.item() to it.genre }
+                else c.db.seriesDao().byIds(chunk).map { it.item() to it.genre }
+            }.associateBy { it.first.id }
             val categories = allowed.flatMap { c.db.categoryDao().all(it, kind) }.associateBy { it.id }
             newest.mapNotNull { latest ->
-                val item = items[latest.itemId] ?: return@mapNotNull null
+                val (item, genre) = items[latest.itemId] ?: return@mapNotNull null
                 val category = item.categoryId?.let(categories::get)
-                if (category?.hidden == true || settings.parentalOn && category?.parentalLock == true) null
+                if (category?.hidden == true || settings.parentalOn && category?.parentalLock == true ||
+                    !HomeContentFilter.matches(settings.homeGenres, genre, category?.name)) null
                 else HomeResume(item, rows.filter { it.kind == kind && it.itemId == item.id && it.providerId == item.providerId })
             }.take(12)
         }
@@ -170,11 +159,15 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
             }
         }
         launch {
-            combine(c.search.version, c.settings.settings, c.db.providerDao().observeAll(), AppLanguage.changes) { version, s, providers, revision ->
-                HeroInputs(version, s, providers,
-                    AppLanguage.wrap(app).resources.configuration.locales[0].language.lowercase(Locale.ROOT), revision)
+            combine(c.search.version, c.settings.settings, c.db.providerDao().observeAll(), AppLanguage.effectiveLanguage) { version, s, providers, language ->
+                HeroInputs(version, s, providers, language)
             }
                 .collectLatest { inputs ->
+                    if (lastHeroInputs?.language != inputs.language) {
+                        heroes.value = emptyList()
+                        lastHeroInputs = null
+                        lastHeroRefresh = null
+                    }
                     val (_, s, providers) = inputs
                     while (true) {
                         val elapsed = lastHeroRefresh?.let { SystemClock.elapsedRealtime() - it }
@@ -183,7 +176,6 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                             continue
                         }
                         val picks = withContext(Dispatchers.IO) {
-                            val languagePattern = heroLanguagePatterns[inputs.language]
                             val currentYear = LocalDate.now().year
                             val qualityPatterns = listOf(
                                 listOf("neu", "new", "latest", "novi", "novo", "nouveau", "nuevo", "nuovi", "nieuw", "nowe", "nou", "nytt", "yeni", "νεα", "νέα", currentYear.toString(), (currentYear - 1).toString()),
@@ -195,54 +187,76 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                                     RegexOption.IGNORE_CASE)
                             }
                             val categories = providers.filter { it.enabled }.flatMap { p ->
-                                listOf(Kind.MOVIE, Kind.SERIES).filter { p.loads(it) }.flatMap { k ->
+                                listOf(Kind.MOVIE, Kind.SERIES).filter { p.loads(it) && HomeContentFilter.allows(s.homeContentType, it) }.flatMap { k ->
                                     c.db.categoryDao().all(p.id, k)
                                         .filter { !it.hidden && !(s.parentalOn && it.parentalLock) }
-                                        .map { cat ->
-                                            val tier = when {
-                                                p.type != ProviderType.XTREAM -> 2
-                                                languagePattern?.containsMatchIn(cat.name) == true -> 0
-                                                else -> 1
-                                            }
-                                            tier to cat
-                                        }
                                 }
                             }
-                            val selected = linkedMapOf<Pair<Kind, Long>, VodItem>()
-                            for (tier in 0..2) {
-                                if (selected.size == 16) break
-                                val queues = categories.filter { it.first == tier }.map { it.second }
-                                    .sortedBy { cat ->
-                                        qualityPatterns.indexOfFirst { it.containsMatchIn(cat.name) }
-                                            .let { if (it < 0) qualityPatterns.size else it }
-                                    }
+                            val candidateCache = mutableMapOf<Long, List<Pair<VodItem, String?>>>()
+                            val queues = categories.filter { cat ->
+                                // Unmarked categories may contain explicitly marked titles.
+                                PlaylistLanguages.categoryLanguages(cat.name).isEmpty() ||
+                                    PlaylistLanguages.heroTier(inputs.language, "", cat.name) != null
+                            }.sortedBy { cat ->
+                                qualityPatterns.indexOfFirst { it.containsMatchIn(cat.name) }
+                                    .let { if (it < 0) qualityPatterns.size else it }
+                            }
+                            suspend fun select(
+                                genres: Set<String>, tier: Int, initial: List<VodItem> = emptyList(),
+                            ): List<VodItem> {
+                                val selected = linkedMapOf<Pair<Kind, Long>, VodItem>()
+                                initial.forEach { selected[it.detailKey] = it }
+                                val limit = 16
+                                if (selected.size >= limit) return initial
                                 val iterators = mutableMapOf<Long, Iterator<VodItem>>()
-                                // Exhaust the best eight before expanding within this language/provider tier.
+                                // Exhaust the best eight before expanding within this language tier.
                                 for (batch in queues.chunked(8)) {
-                                    if (selected.size == 16) break
-                                var added: Boolean
-                                do {
-                                    added = false
-                                    for (cat in batch) {
-                                        if (selected.size == 16) break
-                                        // Load each category only when its first turn is reached.
-                                        val items = iterators.getOrPut(cat.id) {
-                                            if (cat.kind == Kind.MOVIE) c.db.movieDao().inCategory(cat.id, 24, "ADDED").map { it.item() }.filter { validImageUrl(it.poster) != null }.iterator()
-                                            else c.db.seriesDao().inCategory(cat.id, 24, "ADDED").map { it.item() }.filter { validImageUrl(it.poster) != null }.iterator()
-                                        }
-                                        while (items.hasNext()) {
-                                            val item = items.next()
-                                            if (item.detailKey !in selected) {
-                                                selected[item.detailKey] = item
-                                                added = true
-                                                break
+                                    if (selected.size == limit) break
+                                    var added: Boolean
+                                    do {
+                                        added = false
+                                        for (cat in batch) {
+                                            if (selected.size == limit) break
+                                            val items = iterators.getOrPut(cat.id) {
+                                                candidateCache.getOrPut(cat.id) {
+                                                    if (cat.kind == Kind.MOVIE) c.db.movieDao().inCategory(cat.id, 24, "ADDED").map { it.item() to it.genre }
+                                                    else c.db.seriesDao().inCategory(cat.id, 24, "ADDED").map { it.item() to it.genre }
+                                                }.filter { (item, genre) ->
+                                                    PlaylistLanguages.heroTier(inputs.language, item.name, cat.name) == tier &&
+                                                        validImageUrl(item.poster) != null &&
+                                                        HomeContentFilter.matches(genres, genre, cat.name)
+                                                }.map { it.first }.iterator()
+                                            }
+                                            while (items.hasNext()) {
+                                                val item = items.next()
+                                                if (item.detailKey !in selected) {
+                                                    selected[item.detailKey] = item
+                                                    added = true
+                                                    break
+                                                }
                                             }
                                         }
-                                    }
-                                } while (added && selected.size < 16)
+                                    } while (added && selected.size < limit)
                                 }
+                                return selected.values.toList()
                             }
-                            selected.values.toList().shuffled()
+                            // Exhaust the app language before falling back to MULTI/subtitles or English.
+                            // No regional-language or unmarked-content fallback is permitted.
+                            var picks = select(s.homeGenres, 0)
+                            val genreMatches = picks.size
+                            if (picks.size < 16 && s.homeGenres.isNotEmpty())
+                                picks = select(emptySet(), 0, picks)
+                            val appLanguageCount = picks.size
+                            for (tier in 1..2) {
+                                if (picks.size >= 16) break
+                                picks = select(s.homeGenres, tier, picks)
+                                if (picks.size < 16 && s.homeGenres.isNotEmpty())
+                                    picks = select(emptySet(), tier, picks)
+                            }
+                            android.util.Log.i("HomeHero", "language=${inputs.language} genres=${s.homeGenres.sorted()} " +
+                                "genreMatches=$genreMatches appLanguage=$appLanguageCount " +
+                                "fallback=${picks.size - appLanguageCount} total=${picks.size}")
+                            picks.shuffled()
                         }
                         heroes.value = picks
                         lastHeroInputs = inputs

@@ -1,0 +1,19 @@
+<resources>
+    <string name="set_home_title">Page d’accueil</string>
+    <string name="set_home_type">Type de contenu</string>
+    <string name="set_home_type_help">Choisissez le contenu de la page d’accueil.</string>
+    <string name="set_home_both">Les deux</string>
+    <string name="set_home_movies">Films uniquement</string>
+    <string name="set_home_series">Séries uniquement</string>
+    <string name="set_home_genres_help">Tous les interrupteurs désactivés signifie tous les genres. Sans titre correspondant pour le bandeau, tous les genres sont utilisés.</string>
+    <string name="set_home_reset">Réinitialiser les genres</string>
+    <string name="set_home_genre_action">Action</string>
+    <string name="set_home_genre_comedy">Comédie</string>
+    <string name="set_home_genre_thriller">Thriller</string>
+    <string name="set_home_genre_scifi_fantasy">Science-fiction et fantastique</string>
+    <string name="set_home_genre_drama">Drame</string>
+    <string name="set_home_genre_horror">Horreur</string>
+    <string name="set_home_genre_documentary">Documentaire</string>
+    <string name="set_home_genre_animation_family">Animation et famille</string>
+    <string name="set_home_genre_crime">Policier</string>
+</resources>

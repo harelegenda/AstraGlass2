@@ -1,0 +1,19 @@
+<resources>
+    <string name="set_home_title">Home page</string>
+    <string name="set_home_type">Content type</string>
+    <string name="set_home_type_help">Choose the content on the home page.</string>
+    <string name="set_home_both">Both</string>
+    <string name="set_home_movies">Movies only</string>
+    <string name="set_home_series">Series only</string>
+    <string name="set_home_genres_help">All switches off means all genres. If no hero titles match, all genres are used.</string>
+    <string name="set_home_reset">Reset genres</string>
+    <string name="set_home_genre_action">Action</string>
+    <string name="set_home_genre_comedy">Comedy</string>
+    <string name="set_home_genre_thriller">Thriller</string>
+    <string name="set_home_genre_scifi_fantasy">Science fiction &amp; fantasy</string>
+    <string name="set_home_genre_drama">Drama</string>
+    <string name="set_home_genre_horror">Horror</string>
+    <string name="set_home_genre_documentary">Documentary</string>
+    <string name="set_home_genre_animation_family">Animation &amp; family</string>
+    <string name="set_home_genre_crime">Crime</string>
+</resources>

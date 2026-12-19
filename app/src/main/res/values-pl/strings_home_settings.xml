@@ -1,0 +1,19 @@
+<resources>
+    <string name="set_home_title">Strona główna</string>
+    <string name="set_home_type">Typ treści</string>
+    <string name="set_home_type_help">Wybierz treści na stronie głównej.</string>
+    <string name="set_home_both">Oba</string>
+    <string name="set_home_movies">Tylko filmy</string>
+    <string name="set_home_series">Tylko seriale</string>
+    <string name="set_home_genres_help">Wszystkie przełączniki wyłączone oznaczają wszystkie gatunki. Jeśli brak pasujących tytułów do banera, używane są wszystkie gatunki.</string>
+    <string name="set_home_reset">Resetuj gatunki</string>
+    <string name="set_home_genre_action">Akcja</string>
+    <string name="set_home_genre_comedy">Komedia</string>
+    <string name="set_home_genre_thriller">Thriller</string>
+    <string name="set_home_genre_scifi_fantasy">Science fiction i fantasy</string>
+    <string name="set_home_genre_drama">Dramat</string>
+    <string name="set_home_genre_horror">Horror</string>
+    <string name="set_home_genre_documentary">Dokumentalny</string>
+    <string name="set_home_genre_animation_family">Animacja i familijne</string>
+    <string name="set_home_genre_crime">Kryminał</string>
+</resources>

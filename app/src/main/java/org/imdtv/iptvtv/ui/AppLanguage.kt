@@ -18,6 +18,21 @@ object AppLanguage {
     private val revision = kotlinx.coroutines.flow.MutableStateFlow(0L)
     val changes: kotlinx.coroutines.flow.StateFlow<Long> = revision.asStateFlow()
 
+    private val language = kotlinx.coroutines.flow.MutableStateFlow(systemLocale(null).language.lowercase(Locale.ROOT))
+    val effectiveLanguage: kotlinx.coroutines.flow.StateFlow<String> = language.asStateFlow()
+
+    private fun systemLocale(ctx: Context?): Locale =
+        if (Build.VERSION.SDK_INT >= 33 && ctx != null)
+            ctx.getSystemService(LocaleManager::class.java).systemLocales[0]
+        else android.content.res.Resources.getSystem().configuration.locales[0]
+
+    /** Resolve the stored choice independently of Application resource updates. */
+    fun refresh(ctx: Context) {
+        val tag = get(ctx).substringBefore(',')
+        language.value = (if (tag.isEmpty()) systemLocale(ctx) else Locale.forLanguageTag(tag))
+            .language.lowercase(Locale.ROOT)
+    }
+
     /** Offered in Settings, after "System default". Each is shown in its own language. */
     val TAGS = listOf("bs", "en", "fr", "es", "pl", "nl", "de", "it", "pt", "tr", "ro", "el", "sv", "sq")
 
@@ -34,6 +49,7 @@ object AppLanguage {
             // The system stores it and recreates the activity.
             activity.getSystemService(LocaleManager::class.java).applicationLocales =
                 if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+            refresh(activity)
             revision.value++
             return
         }
@@ -41,6 +57,7 @@ object AppLanguage {
         // Strings made outside the screen (notices, errors) come from the app's context: switch it too.
         val app = activity.applicationContext
         @Suppress("DEPRECATION") app.resources.updateConfiguration(localized(app, tag).resources.configuration, app.resources.displayMetrics)
+        refresh(activity)
         revision.value++
         activity.recreate()
     }
@@ -49,7 +66,7 @@ object AppLanguage {
     fun wrap(base: Context): Context = if (Build.VERSION.SDK_INT >= 33) base else localized(base, get(base))
 
     private fun localized(base: Context, tag: String): Context {
-        val locale = if (tag.isEmpty()) LocaleList.getDefault()[0] ?: Locale.getDefault() else Locale.forLanguageTag(tag)
+        val locale = if (tag.isEmpty()) systemLocale(base) else Locale.forLanguageTag(tag)
         return base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(locale) })
     }
 

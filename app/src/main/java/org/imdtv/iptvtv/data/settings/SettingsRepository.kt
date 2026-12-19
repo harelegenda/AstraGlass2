@@ -21,6 +21,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val whatsNewVersion = stringPreferencesKey("whats_new_version")
     val lastWhatsNewVersion: Flow<String?> = prefs.data.map { it[whatsNewVersion] }
     suspend fun markWhatsNewShown(version: String) { prefs.edit { it[whatsNewVersion] = version } }
+    private val homeContentType = stringPreferencesKey("home_content_type")
+    private val homeGenres = stringSetPreferencesKey("home_genres")
     private val theme = stringPreferencesKey("theme")
     private val pinnedAppPackages = stringPreferencesKey("pinned_app_packages")
     private val favoriteWebRadios = stringPreferencesKey("favorite_web_radios")
@@ -199,6 +201,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
         return AppSettings(
+            homeContentType = HomeContentType.entries.find { it.name == this[homeContentType] } ?: HomeContentType.BOTH,
+            homeGenres = this[homeGenres].orEmpty().intersect(org.imdtv.iptvtv.ui.home.HomeGenre.entries.map { it.name }.toSet()),
             favoriteWebRadiosJson = this[favoriteWebRadios].orEmpty(),
             hiddenWebRadioCountries = this[hiddenWebRadioCountriesKey]?.map { it.trim().uppercase() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet(),
             pinnedAppPackages = this[pinnedAppPackages]?.split('\n')?.filter { it.isNotEmpty() }.orEmpty(),
@@ -320,6 +324,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     }
 
     private fun MutablePreferences.write(s: AppSettings) {
+        this[homeContentType] = s.homeContentType.name
+        this[homeGenres] = s.homeGenres
         this[pinnedAppPackages] = s.pinnedAppPackages.joinToString("\n")
         this[favoriteWebRadios] = s.favoriteWebRadiosJson
         this[hiddenWebRadioCountriesKey] = s.hiddenWebRadioCountries

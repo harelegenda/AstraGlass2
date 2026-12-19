@@ -94,6 +94,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         c.settings.update { it.copy(openSubtitlesApiKey = key) }
     }
 
+    fun setHomeContentType(value: org.imdtv.iptvtv.data.settings.HomeContentType) = update { it.copy(homeContentType = value) }
+    fun toggleHomeGenre(id: String) = update { it.copy(homeGenres = if (id in it.homeGenres) it.homeGenres - id else it.homeGenres + id) }
+    fun resetHomeGenres() = update { it.copy(homeGenres = emptySet()) }
+
     fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch {
         c.settings.update(change)
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {

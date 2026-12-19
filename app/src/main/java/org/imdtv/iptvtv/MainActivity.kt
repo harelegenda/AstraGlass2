@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        org.imdtv.iptvtv.ui.AppLanguage.refresh(this)
         app.beforeSleepTimerStop = {
             live.suppressPreviewAfterSleepTimer()
             reminderSwitchJob?.cancel()

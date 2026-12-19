@@ -150,22 +150,23 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     var tvFocusControl: String? = null
     var selectedTvKey: String? = null
 
+    private var tvCandidatesKey: Pair<String, Long>? = null
+    private var tvCandidates: SportsTvCandidates? = null
+
     /** Local EPG + cache-only snapshots. No provider API calls or channel-assignment writes. */
-    suspend fun pollTvNow() {
+    suspend fun pollTvNow(language: String = sportsTvEffectiveLanguage(getApplication())) {
         val guide = org.imdtv.iptvtv.data.repo.GuideRepository(c.db)
         while (true) {
             try {
                 val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val preferences = settings.value
                     val now = System.currentTimeMillis()
-                    val channels = allEnabledLiveChannels()
-                    val programmes = channels.groupBy { it.channel.providerId }.flatMap { (provider, list) ->
-                        val current = guide.programmes(provider, list.map { it.channel }, now, now + 1,
-                            preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds)
-                        list.mapNotNull { channel ->
-                            current[channel.channel.id]?.lastOrNull { it.start <= now && now < it.stop }?.let { channel to it }
+                    val candidateKey = language to tvGuideRevision.value
+                    val candidates = tvCandidates?.takeIf { tvCandidatesKey == candidateKey }
+                        ?: sportsTvCandidates(allEnabledLiveChannels(), language).also {
+                            tvCandidates = it
+                            tvCandidatesKey = candidateKey
                         }
-                    }
                     val leagues = LEAGUES.filter { it.fetchDaily(preferences.sportsLeagues, leagueFilter.value) }
                     val today = LocalDate.now()
                     val cached = listOf(today, today.minusDays(1)).flatMap { date ->
@@ -175,12 +176,25 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     val known = (cached + games.value?.value.orEmpty()).distinctBy { it.league.id to it.id }
                     val matcher = SportsTvMatcher(known)
-                    programmes.mapNotNull { (channel, programme) ->
-                        val game = matcher.match(programme)
-                        if (game == null && !isSportsCategoryOrChannel(channel.categoryName, channel.channel.name) &&
-                            !isSportsCategoryOrChannel("", programme.title)) null
-                        else SportsTvProgramme(OnTv(channel.channel, programme), game)
-                    }.distinctBy { it.key }
+                    suspend fun load(batch: List<PickableChannel>): List<SportsTvProgramme> {
+                        val current = batch.groupBy { it.channel.providerId }.flatMap { (provider, list) ->
+                            guide.programmes(provider, list.map { it.channel }, now, now + 1,
+                                preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds).entries
+                        }.associate { it.key to it.value }
+                        // Iterate the batch, not provider groups, to retain the existing order.
+                        return batch.mapNotNull { channel ->
+                            val programme = current[channel.channel.id]
+                                ?.lastOrNull { it.start <= now && now < it.stop } ?: return@mapNotNull null
+                            val game = matcher.match(programme)
+                            if (game == null && !isSportsCategoryOrChannel(channel.categoryName, channel.channel.name) &&
+                                !isSportsCategoryOrChannel("", programme.title)) null
+                            else SportsTvProgramme(OnTv(channel.channel, programme), game)
+                        }.distinctBy { it.key }
+                    }
+                    val preferred = load(candidates.preferred)
+                    val fallback = if (preferred.size < 12) load(candidates.fallback) else emptyList()
+                    val general = if (preferred.size + fallback.size < 6) load(candidates.general) else emptyList()
+                    (preferred + fallback + general).distinctBy { it.key }
                 }
                 tvNow.value = loaded
                 tvNowFailed.value = false

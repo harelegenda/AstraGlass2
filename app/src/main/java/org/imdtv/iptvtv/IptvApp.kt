@@ -20,6 +20,7 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        org.imdtv.iptvtv.ui.AppLanguage.refresh(this)
         container = AppContainer(this)
         container.providerRepository.removeLogoPack = { id -> container.logoPack.remove(id) }
         startup.launch { container.updater.cleanupInstalledApk() }
@@ -37,6 +38,11 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
             runCatching { container.providerRepository.sealOldRows() }.onFailure { android.util.Log.e("IptvApp", "Sealing logins failed", it) }
 
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        org.imdtv.iptvtv.ui.AppLanguage.refresh(this)
     }
 
     /** Android emulators/Robolectric terminate an Application before resetting SQLite. Join our jobs

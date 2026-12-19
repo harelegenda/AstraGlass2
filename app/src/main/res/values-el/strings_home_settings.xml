@@ -1,0 +1,19 @@
+<resources>
+    <string name="set_home_title">Αρχική σελίδα</string>
+    <string name="set_home_type">Τύπος περιεχομένου</string>
+    <string name="set_home_type_help">Επιλέξτε το περιεχόμενο της αρχικής σελίδας.</string>
+    <string name="set_home_both">Και τα δύο</string>
+    <string name="set_home_movies">Μόνο ταινίες</string>
+    <string name="set_home_series">Μόνο σειρές</string>
+    <string name="set_home_genres_help">Όλοι οι διακόπτες κλειστοί σημαίνει όλα τα είδη. Αν δεν υπάρχουν αντίστοιχοι τίτλοι στο μπάνερ, χρησιμοποιούνται όλα τα είδη.</string>
+    <string name="set_home_reset">Επαναφορά ειδών</string>
+    <string name="set_home_genre_action">Δράση</string>
+    <string name="set_home_genre_comedy">Κωμωδία</string>
+    <string name="set_home_genre_thriller">Θρίλερ</string>
+    <string name="set_home_genre_scifi_fantasy">Επιστημονική φαντασία και φαντασία</string>
+    <string name="set_home_genre_drama">Δράμα</string>
+    <string name="set_home_genre_horror">Τρόμου</string>
+    <string name="set_home_genre_documentary">Ντοκιμαντέρ</string>
+    <string name="set_home_genre_animation_family">Κινούμενα σχέδια και οικογενειακά</string>
+    <string name="set_home_genre_crime">Αστυνομικά</string>
+</resources>

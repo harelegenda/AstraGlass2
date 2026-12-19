@@ -1,0 +1,19 @@
+<resources>
+    <string name="set_home_title">Ana sayfa</string>
+    <string name="set_home_type">İçerik türü</string>
+    <string name="set_home_type_help">Ana sayfada gösterilecek içeriği seçin.</string>
+    <string name="set_home_both">Her ikisi</string>
+    <string name="set_home_movies">Yalnızca filmler</string>
+    <string name="set_home_series">Yalnızca diziler</string>
+    <string name="set_home_genres_help">Tüm anahtarlar kapalıysa tüm türler kullanılır. Öne çıkanlar için eşleşen başlık yoksa tüm türler kullanılır.</string>
+    <string name="set_home_reset">Türleri sıfırla</string>
+    <string name="set_home_genre_action">Aksiyon</string>
+    <string name="set_home_genre_comedy">Komedi</string>
+    <string name="set_home_genre_thriller">Gerilim</string>
+    <string name="set_home_genre_scifi_fantasy">Bilim kurgu ve fantastik</string>
+    <string name="set_home_genre_drama">Dram</string>
+    <string name="set_home_genre_horror">Korku</string>
+    <string name="set_home_genre_documentary">Belgesel</string>
+    <string name="set_home_genre_animation_family">Animasyon ve aile</string>
+    <string name="set_home_genre_crime">Suç</string>
+</resources>

@@ -190,7 +190,11 @@ enum class VodPreviewMode { OFF, MUTED, SOUND }
 
 enum class SeriesAutoNextMode { OFF, COUNTDOWN, AT_END }
 
+enum class HomeContentType { BOTH, MOVIES_ONLY, SERIES_ONLY }
+
 data class AppSettings(
+    val homeContentType: HomeContentType = HomeContentType.BOTH,
+    val homeGenres: Set<String> = emptySet(),
     val pinnedAppPackages: List<String> = emptyList(),
     val favoriteWebRadiosJson: String = "",
     val hiddenWebRadioCountries: Set<String> = emptySet(),

@@ -97,7 +97,13 @@ internal fun BoxScope.SportsTvNow(vm: SportsViewModel, live: LiveViewModel, hide
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(5_000) }
     }
-    LaunchedEffect(revision, settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds) { vm.pollTvNow() }
+    val languageRevision by org.imdtv.iptvtv.ui.AppLanguage.changes.collectAsState()
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val language = remember(languageRevision, configuration) { sportsTvEffectiveLanguage(context) }
+    LaunchedEffect(revision, language, languageRevision, settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds) {
+        vm.pollTvNow(language)
+    }
     val current = entries.orEmpty().filter { it.tv.liveAt(now) }
     var selectedKey by remember { mutableStateOf(vm.selectedTvKey) }
     val selected = current.find { it.key == selectedKey }
