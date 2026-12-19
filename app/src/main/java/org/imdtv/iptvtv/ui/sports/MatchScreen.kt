@@ -125,7 +125,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
         saveError = false
         saveScope.launch {
             try {
-                vm.setPickedChannel(game.id, channel)
+                vm.setPickedChannel(game.id, channel, strip)
                 pickerOpen = false
                 restoreFocus = true
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -158,7 +158,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
             restoreTableFocus = false
         }
     }
-    if (pickerOpen) EventChannelPicker(vm, saveError, onDismiss = {
+    if (pickerOpen) EventChannelPicker(vm, game, saveError, onDismiss = {
         if (!saving) { pickerOpen = false; restoreFocus = true }
     }) { channel -> saveChannel(channel) }
     if (standingsOpen) MatchStandingsDialog(vm, g) {
@@ -257,63 +257,6 @@ private fun ChannelAction(label: String, modifier: Modifier = Modifier, onClick:
         modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (focused) colors.focus else colors.cell)
             .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.muted.copy(alpha = .2f), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 7.dp))
-}
-
-@Composable
-private fun EventChannelPicker(vm: SportsViewModel, saveError: Boolean, onDismiss: () -> Unit, onPick: (ChannelEntity) -> Unit) {
-    TrackModalPrompt()
-    DisposableEffect(vm) {
-        vm.setManualSearchPaused(true)
-        onDispose { vm.setManualSearchPaused(false) }
-    }
-    val colors = LocalTheme.current.colors
-    var query by remember { mutableStateOf("") }
-    val channels by produceState<List<PickableChannel>?>(null) { value = vm.allEnabledLiveChannels() }
-    val visible by produceState(emptyList<PickableChannel>(), channels, query) {
-        value = withContext(Dispatchers.Default) { channels.orEmpty().filter { item ->
-        ensureActive()
-        item.channel.name.contains(query, ignoreCase = true) ||
-            item.categoryName.contains(query, ignoreCase = true) || item.providerName.contains(query, ignoreCase = true)
-        } }
-    }
-    val field = remember { FocusRequester() }
-    val first = remember { FocusRequester() }
-    val cancel = remember { FocusRequester() }
-    var attachedFirst by remember { mutableStateOf<Long?>(null) }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        LaunchedEffect(Unit) { withFrameNanos { }; runCatching { field.requestFocus() } }
-        Column(Modifier.width(680.dp).heightIn(max = 480.dp)
-            .background(colors.vodBg, RoundedCornerShape(16.dp)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (saveError) Text(stringResource(R.string.sports_channel_save_failed), color = colors.muted, fontSize = 14.sp)
-            Text(stringResource(R.string.sports_select_channel), color = colors.text, fontSize = 20.sp)
-            SearchBar(query, { query = it }, stringResource(R.string.live_picker_search),
-                Modifier.fillMaxWidth().focusRequester(field).focusProperties {
-                    down = if (attachedFirst != null && attachedFirst == visible.firstOrNull()?.channel?.id) first else cancel
-                },
-                color = colors.text, background = colors.cell)
-            if (channels == null) Spinner(Modifier.size(24.dp), 24.dp, colors.muted)
-            else if (visible.isEmpty()) Text(stringResource(R.string.sports_no_channels), color = colors.muted, fontSize = 14.sp)
-            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                itemsIndexed(visible, key = { _, item -> item.channel.id }) { index, item ->
-                    if (index == 0) DisposableEffect(item.channel.id) {
-                        onDispose { if (attachedFirst == item.channel.id) attachedFirst = null }
-                    }
-                    FocusBox({ onPick(item.channel) }, Modifier.fillMaxWidth()
-                        .then(if (index == 0) Modifier.focusRequester(first)
-                            .onGloballyPositioned { attachedFirst = item.channel.id }.focusProperties { up = field } else Modifier)) { focused ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .background(if (focused) Color.White else colors.cell).padding(10.dp)) {
-                            Text(item.channel.name, color = if (focused) colors.vodBg else colors.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(listOf(item.categoryName, item.providerName).filter { it.isNotBlank() }.joinToString(" · "),
-                                color = if (focused) colors.vodBg else colors.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-            ChannelAction(stringResource(R.string.live_cancel), Modifier.focusRequester(cancel), onClick = onDismiss)
-        }
-    }
 }
 
 /** Left panel: competition badge and the game's state at the top, then each team (badge, name, score, recent form) level with its pitch. */

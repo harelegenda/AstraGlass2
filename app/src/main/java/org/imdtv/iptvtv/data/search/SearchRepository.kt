@@ -51,7 +51,8 @@ class SearchRepository(private val db: AppDatabase) {
 
     /** Refresh-local metadata; never retains programme candidates between refreshes. */
     internal suspend fun sportsContext(providerId: Long, strip: List<String>, globalOffsetMinutes: Int, globalOffsetSeconds: Int = 0): SportsContext {
-        val entries = index(providerId, Kind.LIVE, strip)
+        val visibleCategories = db.categoryDao().all(providerId, Kind.LIVE).filter { !it.hidden }.map { it.id }.toSet()
+        val entries = index(providerId, Kind.LIVE, strip).filter { it.categoryId in visibleCategories }
         val channels = entries.map { it.id }.chunked(SQL_CHUNK)
             .flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
         val order = entries.withIndex().associate { (i, e) -> e.id to i }

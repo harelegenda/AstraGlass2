@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
@@ -92,6 +94,15 @@ import org.imdtv.iptvtv.data.sports.Fetched
 import org.imdtv.iptvtv.data.sports.Game
 import org.imdtv.iptvtv.data.sports.GameState
 import org.imdtv.iptvtv.data.sports.Match
+import org.imdtv.iptvtv.data.sports.Side
+import org.imdtv.iptvtv.data.sports.TeamColors
+import org.imdtv.iptvtv.ui.sports.Badge
+import org.imdtv.iptvtv.ui.sports.OnTv
+import org.imdtv.iptvtv.ui.sports.SportsStatusBadge
+import org.imdtv.iptvtv.ui.sports.SportsScoreStyle
+import org.imdtv.iptvtv.ui.sports.gameCompetitionName
+import org.imdtv.iptvtv.ui.sports.teamBand
+import org.imdtv.iptvtv.ui.sports.teamInk
 import org.imdtv.iptvtv.data.sports.spoilerFree
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.settings.LogoKind
@@ -466,7 +477,11 @@ fun LiveOverlay(
             )
         }
         if (matchPanelOpen && currentLiveGame != null) {
-            LiveMatchDetailPanel(currentLiveGame, vm, settings.spoilerFree) {
+            LiveMatchDetailPanel(currentLiveGame, vm, settings.spoilerFree,
+                liveSports.matches.firstOrNull { it.game.id == currentLiveGame.id && it.onTv.ch.id == channel?.id }?.onTv,
+                maxPanelHeight = with(LocalDensity.current) { overlayHeightPx.toDp() } - 24.dp -
+                    (ROW_BOTTOM + ACTION_HEIGHT + (if (recentRowVisible) ROW_HEIGHT + ACTION_SPACING else 0.dp) + 28.dp),
+            ) {
                 returnMatchInfoFocus = true
                 matchPanelOpen = false
             }
@@ -475,7 +490,7 @@ fun LiveOverlay(
 }
 
 @Composable
-private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boolean, onClose: () -> Unit) {
+private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boolean, tv: OnTv?, maxPanelHeight: Dp, onClose: () -> Unit) {
     val colors = LocalTheme.current.colors
     var loaded by remember(game.id, game.league.id) { mutableStateOf<Fetched<Match>?>(null) }
     var loading by remember(game.id, game.league.id) { mutableStateOf(true) }
@@ -495,31 +510,49 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
     }
     val shownMatch = if (spoilerFree) loaded?.value?.spoilerFree() else loaded?.value
     val shownGame = shownMatch?.game ?: if (spoilerFree) game.spoilerFree() else game
+    val home = TeamColors.resolve(shownGame.league.sport, shownGame.home)
+    val away = TeamColors.resolve(shownGame.league.sport, shownGame.away)
+    val homeBand = teamBand(home, colors.cell.copy(alpha = 1f), colors.accent)
+    val awayBand = teamBand(away, colors.cell.copy(alpha = 1f), colors.accent)
+    fun marker(teamId: String?): Color = when (teamId) {
+        home.id -> homeBand
+        away.id -> awayBand
+        else -> colors.outline
+    }
     val listState = rememberLazyListState()
     val listFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
-    Popup(alignment = Alignment.CenterEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
+    Popup(alignment = Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         BackHandler(onBack = onClose)
         LaunchedEffect(Unit) {
             withFrameNanos { }
             listFocus.requestFocus()
         }
         Column(
-            Modifier.width(440.dp).fillMaxHeight().background(colors.vodCard.copy(alpha = 0.85f)).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(top = 24.dp, end = 24.dp).width(400.dp)
+                .heightIn(max = maxPanelHeight.coerceAtLeast(0.dp)).wrapContentHeight()
+                .clip(RoundedCornerShape(16.dp)).background(colors.panel.copy(alpha = 1f))
+                .border(1.dp, colors.outline, RoundedCornerShape(16.dp)).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(stringResource(R.string.sports_live_match_info), color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(shownGame.home.name, modifier = Modifier.weight(1f), color = colors.text, fontSize = 17.sp)
-                val score = if (!spoilerFree && !shownGame.home.score.isNullOrBlank() && !shownGame.away.score.isNullOrBlank())
-                    "${shownGame.home.score} : ${shownGame.away.score}" else "VS"
-                Text(score, color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text(shownGame.away.name, modifier = Modifier.weight(1f), color = colors.text, fontSize = 17.sp, textAlign = TextAlign.End)
+            Text(stringResource(R.string.sports_live_match_info), color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(gameCompetitionName(shownGame), color = colors.muted, fontSize = 12.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                SportsStatusBadge(shownGame, tv)
             }
-            Text(shownGame.detail, color = colors.text.copy(alpha = .75f), fontSize = 14.sp)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val showScore = !spoilerFree && !home.score.isNullOrBlank() && !away.score.isNullOrBlank()
+                MatchPanelTeam(home, homeBand, showScore, Modifier.weight(1f))
+                MatchPanelTeam(away, awayBand, showScore, Modifier.weight(1f))
+            }
+            val meta = listOfNotNull(shownGame.detail.takeIf { it.isNotBlank() }, shownMatch?.venue)
+                .map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ? ")
+            if (meta.isNotEmpty()) Text(meta, color = colors.muted, fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
             LazyColumn(
                 state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth().focusRequester(listFocus)
+                modifier = Modifier.weight(1f, fill = false).fillMaxWidth().focusRequester(listFocus)
                     .onPreviewKeyEvent { event ->
                         when (event.key) {
                             Key.DirectionUp, Key.DirectionDown -> {
@@ -531,29 +564,40 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
                             else -> false
                         }
                     }.focusable(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (spoilerFree) item {
-                    Text(stringResource(R.string.sports_live_spoiler_hidden), color = colors.text.copy(alpha = .75f), fontSize = 13.sp)
-                }
-                shownMatch?.venue?.takeIf { it.isNotBlank() }?.let { venue ->
-                    item { Text(venue, color = colors.text.copy(alpha = .75f), fontSize = 13.sp) }
+                    Text(stringResource(R.string.sports_live_spoiler_hidden), color = colors.text.copy(alpha = .75f), fontSize = 12.sp)
                 }
                 val events = shownMatch?.events.orEmpty()
                 if (events.isNotEmpty()) {
                     item { MatchPanelHeading(stringResource(R.string.sports_live_events)) }
                     itemsIndexed(events) { _, ev ->
-                        Text("${ev.minute}  ${ev.kind}  ${ev.who.joinToString(", ")}", color = colors.text, fontSize = 14.sp)
+                        Row(Modifier.matchPanelCard().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(Modifier.width(4.dp).height(16.dp).clip(RoundedCornerShape(2.dp)).background(marker(ev.teamId)))
+                            Text(ev.minute, color = colors.muted, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+                            Text(listOf(ev.kind.toString(), ev.who.map { it.trim() }.filter { it.isNotEmpty() }.joinToString(", ")).filter { it.isNotBlank() }.joinToString("  "), color = colors.text, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                        }
                     }
                 }
                 val stats = shownMatch?.stats.orEmpty()
                 if (stats.isNotEmpty()) {
-                    item { MatchPanelHeading(stringResource(R.string.sports_live_stats)) }
+                    item {
+                        MatchPanelHeading(stringResource(R.string.sports_live_stats))
+                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(home.short, color = teamInk(homeBand), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(homeBand).padding(6.dp))
+                            Text(away.short, color = teamInk(awayBand), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End,
+                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(awayBand).padding(6.dp))
+                        }
+                    }
                     itemsIndexed(stats) { _, stat ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stat.away, color = colors.text, fontSize = 14.sp)
-                            Text(stat.label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = colors.text, fontSize = 14.sp)
-                            Text(stat.home, color = colors.text, fontSize = 14.sp)
+                        Row(Modifier.matchPanelCard().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stat.home, color = teamInk(homeBand), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(homeBand).padding(6.dp))
+                            Text(stat.label, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = colors.text, fontSize = 12.sp)
+                            Text(stat.away, color = teamInk(awayBand), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.clip(RoundedCornerShape(5.dp)).background(awayBand).padding(6.dp))
                         }
                     }
                 }
@@ -561,15 +605,22 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
                 if (teams.isNotEmpty()) {
                     item { MatchPanelHeading(stringResource(R.string.sports_live_lineups)) }
                     teams.forEach { team ->
-                        item { Text(team.side.name, color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+                        item {
+                            Row(Modifier.matchPanelCard().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Box(Modifier.width(4.dp).height(16.dp).background(marker(team.side.id)))
+                                Badge(team.side.logo, 20.dp)
+                                Text(team.side.name, color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            }
+                        }
                         itemsIndexed(team.starters + team.subs) { _, player ->
-                            Text(listOf(player.jersey, player.name, player.position).filter { it.isNotBlank() }.joinToString("  "), color = colors.text, fontSize = 14.sp)
+                            Text(listOf(player.jersey, player.name, player.position).filter { it.isNotBlank() }.joinToString("  "), color = colors.text, fontSize = 12.sp,
+                                modifier = Modifier.matchPanelCard().padding(horizontal = 8.dp, vertical = 6.dp))
                         }
                     }
                 }
                 if (events.isEmpty() && stats.isEmpty() && teams.isEmpty()) item {
-                    if (loading) Text("…", color = colors.text, fontSize = 20.sp)
-                    else Text(stringResource(R.string.sports_live_no_details), color = colors.text.copy(alpha = .75f), fontSize = 14.sp)
+                    if (loading) Text("…", color = colors.text, fontSize = 16.sp)
+                    else Text(stringResource(R.string.sports_live_no_details), color = colors.text.copy(alpha = .75f), fontSize = 12.sp)
                 }
             }
         }
@@ -577,8 +628,27 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
 }
 
 @Composable
+private fun Modifier.matchPanelCard(): Modifier {
+    val colors = LocalTheme.current.colors
+    val shape = RoundedCornerShape(10.dp)
+    return fillMaxWidth().clip(shape).background(colors.cell.copy(alpha = 1f)).border(1.dp, colors.outline, shape)
+}
+
+@Composable
+private fun MatchPanelTeam(side: Side, surface: Color, showScore: Boolean, modifier: Modifier) {
+    val ink = teamInk(surface)
+    Row(modifier.clip(RoundedCornerShape(8.dp)).background(surface).padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Badge(side.logo, 22.dp)
+        Text(side.name, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (showScore) Text(side.score.orEmpty(), color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold, style = SportsScoreStyle)
+    }
+}
+
+@Composable
 private fun MatchPanelHeading(text: String) {
-    Text(text, color = LocalTheme.current.colors.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    Text(text, color = LocalTheme.current.colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable

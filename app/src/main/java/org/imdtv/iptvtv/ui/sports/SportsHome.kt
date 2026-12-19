@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -152,11 +153,51 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
 
     // Hold OK on a card: Preview, Stats, and each team in or out of the favourites.
     var menuGame by remember { mutableStateOf<Game?>(null) }
+    var pickerGame by remember { mutableStateOf<Game?>(null) }
+    var savingChannel by remember { mutableStateOf(false) }
+    var channelSaveError by remember { mutableStateOf(false) }
+    var restoreCard by remember { mutableStateOf(false) }
+    val channelScope = androidx.compose.runtime.rememberCoroutineScope()
+    val assignmentOrigin = remember { FocusRequester() }
+    var assignmentOriginKey by remember { mutableStateOf<String?>(null) }
+    fun saveChannel(g: Game, channel: ChannelEntity?) {
+        if (savingChannel) return
+        savingChannel = true
+        channelSaveError = false
+        channelScope.launch {
+            try {
+                vm.setPickedChannel(g.id, channel, strip)
+                pickerGame = null
+                restoreCard = true
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                android.util.Log.e("SportsHub", "Cannot save event channel assignment", e)
+                channelSaveError = true
+                pickerGame = g
+            } finally { savingChannel = false }
+        }
+    }
+    LaunchedEffect(restoreCard, pickerGame) {
+        if (restoreCard && pickerGame == null) {
+            androidx.compose.runtime.withFrameNanos { }
+            runCatching { assignmentOrigin.requestFocus() }
+            restoreCard = false
+        }
+    }
+    pickerGame?.let { g ->
+        EventChannelPicker(vm, g, channelSaveError, onDismiss = {
+            if (!savingChannel) { pickerGame = null; restoreCard = true }
+        }) { saveChannel(g, it) }
+    }
     menuGame?.let { g ->
         val close = { menuGame = null }
         org.imdtv.iptvtv.ui.ContextMenu(if (g.schedule != null) g.schedule.title else if (g.race != null) raceTitle(g) else "${g.home.short} v ${g.away.short}", buildList {
             add(stringResource(R.string.sports_preview) to { close(); vm.preview(g, strip) })
             add(stringResource(R.string.sports_stats) to { close(); onMatch(g) })
+            add(stringResource(R.string.sports_fix_channel) to { close(); channelSaveError = false; pickerGame = g })
+            if (vm.pickedChannelFor(g.id) != null) add(stringResource(R.string.sports_channel_automatic) to {
+                close(); saveChannel(g, null)
+            })
             // F1: both "sides" are the Grand Prix; teams are followed on Favourite teams.
             if (g.race == null && g.schedule == null) for (side in listOf(g.home, g.away)) {
                 val key = teamKey(g.league.sport, side.id)
@@ -167,7 +208,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     }
     @Composable fun Card(g: Game, width: androidx.compose.ui.unit.Dp = 206.dp, origin: String = "hero:${g.id}", onFocused: () -> Unit = { dwell = g }) =
         SportsEventCard(g, favTeams, returnFocus.modifier(origin)
-            .then(if (origin == cameFrom) Modifier.focusRequester(fromCard) else Modifier).onLongOk { menuGame = g }, vm.day(), width,
+            .then(if (origin == cameFrom) Modifier.focusRequester(fromCard) else Modifier).then(if (origin == assignmentOriginKey) Modifier.focusRequester(assignmentOrigin) else Modifier).onLongOk { assignmentOriginKey = origin; menuGame = g }, vm.day(), width,
             onFocused = { vm.lastFocusedGame = origin; onFocused() }, tv = pane?.takeIf { it.game.id == g.id }?.tv, hideScores = s.spoilerFree,
             strip = providerStrips[pane?.takeIf { it.game.id == g.id }?.tv?.ch?.providerId].orEmpty()) {
             // No followed games: OK puts the game in the top card and moves to Watch full screen (Stats beside it; Down comes back).

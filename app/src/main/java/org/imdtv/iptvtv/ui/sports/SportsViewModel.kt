@@ -300,7 +300,7 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun pickedOnTv(game: Game, selection: PickedEventChannel?): OnTv? =
         c.liveSportsMatches.pickedOnTv(game, selection)
 
-    suspend fun setPickedChannel(gameId: String, channel: ChannelEntity?) {
+    suspend fun setPickedChannel(gameId: String, channel: ChannelEntity?, strip: List<String> = emptyList()) {
         c.settings.update { current ->
             val picked = parsePickedEventChannels(current.sportsEventChannelsJson).toMutableMap()
             if (channel == null) picked.remove(gameId)
@@ -308,7 +308,32 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
             current.copy(sportsEventChannelsJson = encodePickedEventChannels(picked))
         }
         c.liveSportsMatches.invalidate()
+        val currentPane = pane.value
+        if (currentPane?.game?.id == gameId) {
+            val pending = currentPane.copy(tv = null, looked = false, resolving = true)
+            pane.value = pending
+            viewModelScope.launch {
+                val tv = if (channel != null) pickedOnTv(pending.game, pickedChannelFor(gameId))
+                    else whereToWatch(pending.game, strip).firstOrNull()
+                if (pane.value === pending) pane.value = pending.copy(tv = tv, looked = true, resolving = false)
+            }
+        }
     }
+
+    fun cachedMatchChannels(gameId: String): Set<Pair<Long, String>> = c.liveSportsMatches.cachedMatchChannels(gameId)
+
+    suspend fun currentPickerProgrammes(channels: List<ChannelEntity>): Map<Long, GuideProgramme> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val preferences = settings.value
+            val now = System.currentTimeMillis()
+            val guide = org.imdtv.iptvtv.data.repo.GuideRepository(c.db)
+            channels.groupBy { it.providerId }.flatMap { (provider, batch) ->
+                guide.programmes(provider, batch, now, now + 1,
+                    preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds).mapNotNull { (id, programmes) ->
+                    programmes.lastOrNull { it.start <= now && now < it.stop }?.let { id to it }
+                }
+            }.toMap()
+        }
 
     fun setManualSearchPaused(paused: Boolean) = c.liveSportsMatches.setManualSearchPaused(paused)
 

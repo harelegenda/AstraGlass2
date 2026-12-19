@@ -150,6 +150,14 @@ class LiveSportsMatchService(
         }
     }
 
+    /** Reads completed current-generation matches without starting or awaiting a search. */
+    fun cachedMatchChannels(gameId: String): Set<Pair<Long, String>> = synchronized(cacheLock) {
+        val now = System.currentTimeMillis()
+        tvCache.entries.filter { (key, value) ->
+            key.gameId == gameId && key.context.generation == generation && now - value.loadedAt < CACHE_MS
+        }.flatMap { it.value.matches }.map { it.onTv.ch.providerId to it.onTv.ch.remoteId }.toSet()
+    }
+
     fun invalidate() = synchronized(cacheLock) {
         generation++
         tvCache.clear()
@@ -182,9 +190,11 @@ class LiveSportsMatchService(
         selection ?: return null
         val provider = db.providerDao().get(selection.providerId) ?: return null
         if (!provider.enabled || provider.type.mediaServer || !provider.loads(Kind.LIVE)) return null
-        val direct = selection.channelId.takeIf { it != 0L }?.let { db.channelDao().get(it) }
-        val channel = direct?.takeIf { it.providerId == selection.providerId && it.remoteId == selection.remoteId }
-            ?: selection.resolve(db.channelDao().byProvider(selection.providerId)) ?: return null
+        val visibleCategories = db.categoryDao().all(selection.providerId, Kind.LIVE)
+            .filter { !it.hidden }.map { it.id }.toSet()
+        val channels = db.channelDao().byProvider(selection.providerId)
+            .filter { !it.hidden && it.mergedInto == null && it.categoryId in visibleCategories }
+        val channel = selection.resolve(channels) ?: return null
         return OnTv(channel, GuideProgramme(channel.name, null, null, game.start, usualEnd(game)))
     }
 
@@ -200,11 +210,7 @@ class LiveSportsMatchService(
                     val picked = loaded.picked[game.id]?.let { selection ->
                         if (context.playlists.none { it.id == selection.providerId }) null
                         else {
-                            val direct = selection.channelId.takeIf { it != 0L }?.let { db.channelDao().get(it) }
-                            direct?.takeIf { it.providerId == selection.providerId && it.remoteId == selection.remoteId }
-                                ?: selection.resolve(loaded.fallbackChannels.getOrPut(selection.providerId) {
-                                    db.channelDao().byProvider(selection.providerId)
-                                })
+                            selection.resolve(loaded.playlists.getValue(selection.providerId).context.channels.values.toList())
                         }
                     }?.let { channel ->
                         val programme = searchOrEmpty {
