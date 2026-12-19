@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Pagina iniziale</string>
-    <string name="set_home_type">Tipo di contenuto</string>
-    <string name="set_home_type_help">Scegli i contenuti della pagina iniziale.</string>
+    <string name="set_home_type">Hero: Tipo di contenuto</string>
+    <string name="set_home_type_help">Scegli film e serie solo per la sezione hero. Continua a guardare non cambia.</string>
     <string name="set_home_both">Entrambi</string>
     <string name="set_home_movies">Solo film</string>
     <string name="set_home_series">Solo serie</string>
-    <string name="set_home_genres_help">Tutti gli interruttori disattivati significa tutti i generi. Se nessun titolo corrisponde per il banner, vengono usati tutti i generi.</string>
-    <string name="set_home_reset">Reimposta generi</string>
+    <string name="set_home_genres_help">Hero: Tutti gli interruttori disattivati significa tutti i generi. Se nessun titolo corrisponde per il banner, vengono usati tutti i generi.</string>
+    <string name="set_home_reset">Hero: Reimposta generi</string>
     <string name="set_home_genre_action">Azione</string>
     <string name="set_home_genre_comedy">Commedia</string>
     <string name="set_home_genre_thriller">Thriller</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Documentario</string>
     <string name="set_home_genre_animation_family">Animazione e famiglia</string>
     <string name="set_home_genre_crime">Poliziesco</string>
+    <string name="set_home_sports_help">Tutti gli interruttori disattivati significa tutti gli sport. Scegli gli sport in diretta nella pagina iniziale. SportsHub non cambia.</string>
+    <string name="set_home_sports_reset">Mostra tutti gli sport</string>
 </resources>

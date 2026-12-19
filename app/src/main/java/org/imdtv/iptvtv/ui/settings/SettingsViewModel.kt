@@ -97,6 +97,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun setHomeContentType(value: org.imdtv.iptvtv.data.settings.HomeContentType) = update { it.copy(homeContentType = value) }
     fun toggleHomeGenre(id: String) = update { it.copy(homeGenres = if (id in it.homeGenres) it.homeGenres - id else it.homeGenres + id) }
     fun resetHomeGenres() = update { it.copy(homeGenres = emptySet()) }
+    fun toggleHomeSport(key: String) = update { it.copy(homeSports = if (key in it.homeSports) it.homeSports - key else it.homeSports + key) }
+    fun resetHomeSports() = update { it.copy(homeSports = emptySet()) }
 
     fun update(change: (AppSettings) -> AppSettings) { viewModelScope.launch {
         c.settings.update(change)

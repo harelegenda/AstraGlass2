@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Startpagina</string>
-    <string name="set_home_type">Inhoudstype</string>
-    <string name="set_home_type_help">Kies de inhoud van de startpagina.</string>
+    <string name="set_home_type">Hero: Inhoudstype</string>
+    <string name="set_home_type_help">Kies films en series alleen voor de heroheader. Verder kijken blijft ongewijzigd.</string>
     <string name="set_home_both">Beide</string>
     <string name="set_home_movies">Alleen films</string>
     <string name="set_home_series">Alleen series</string>
-    <string name="set_home_genres_help">Alle schakelaars uit betekent alle genres. Zonder passende titels voor de banner worden alle genres gebruikt.</string>
-    <string name="set_home_reset">Genres resetten</string>
+    <string name="set_home_genres_help">Hero: Alle schakelaars uit betekent alle genres. Zonder passende titels voor de banner worden alle genres gebruikt.</string>
+    <string name="set_home_reset">Hero: Genres resetten</string>
     <string name="set_home_genre_action">Actie</string>
     <string name="set_home_genre_comedy">Komedie</string>
     <string name="set_home_genre_thriller">Thriller</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Documentaire</string>
     <string name="set_home_genre_animation_family">Animatie en familie</string>
     <string name="set_home_genre_crime">Misdaad</string>
+    <string name="set_home_sports_help">Alle schakelaars uit betekent alle sporten. Kies sporten voor live sport op de startpagina. SportsHub blijft ongewijzigd.</string>
+    <string name="set_home_sports_reset">Alle sporten tonen</string>
 </resources>

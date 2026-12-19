@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Startsida</string>
-    <string name="set_home_type">Innehållstyp</string>
-    <string name="set_home_type_help">Välj innehåll på startsidan.</string>
+    <string name="set_home_type">Hero: Innehållstyp</string>
+    <string name="set_home_type_help">Välj filmer och serier enbart för hero-rubriken. Fortsätt titta påverkas inte.</string>
     <string name="set_home_both">Båda</string>
     <string name="set_home_movies">Endast filmer</string>
     <string name="set_home_series">Endast serier</string>
-    <string name="set_home_genres_help">Alla reglage av betyder alla genrer. Om inga titlar matchar för bannern används alla genrer.</string>
-    <string name="set_home_reset">Återställ genrer</string>
+    <string name="set_home_genres_help">Hero: Alla reglage av betyder alla genrer. Om inga titlar matchar för bannern används alla genrer.</string>
+    <string name="set_home_reset">Hero: Återställ genrer</string>
     <string name="set_home_genre_action">Action</string>
     <string name="set_home_genre_comedy">Komedi</string>
     <string name="set_home_genre_thriller">Thriller</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Dokumentär</string>
     <string name="set_home_genre_animation_family">Animerat och familj</string>
     <string name="set_home_genre_crime">Kriminalare</string>
+    <string name="set_home_sports_help">Alla reglage av betyder alla sporter. Välj sporter för livesport på startsidan. SportsHub påverkas inte.</string>
+    <string name="set_home_sports_reset">Visa alla sporter</string>
 </resources>

@@ -213,6 +213,7 @@ data class BSettings(
     val hiddenWebRadioCountries: Set<String> = emptySet(),
     val epgTimeOffsetMinutes: Int = 0,
     val epgTimeOffsetSeconds: Int = 0,
+    val homeSports: List<String> = emptyList(),
 ) {
     fun toAppSettings(lastLiveChannelId: Long?): AppSettings {
         val d = AppSettings()
@@ -275,6 +276,7 @@ data class BSettings(
             keepAwake = keepAwake,
             smbServer = smbServer, smbShare = smbShare, smbFolder = smbFolder, smbUser = smbUser,
             playlistUpdateHours = playlistUpdateHours,
+            homeSports = homeSports.toSet().intersect(org.imdtv.iptvtv.data.sports.Sport.entries.map { it.key }.toSet()),
             sportsTab = sportsTab, spoilerFree = spoilerFree, sportsReminders = sportsReminders, sports = sports.toSet(), sportsSport = sportsSport, sportsLeagues = sportsLeagues.toSet(),
             sportsTeams = sportsTeams.toSet(), sportsPreviewFade = sportsPreviewFade, sportsTeamResults = sportsTeamResults, sportsFocusPreview = sportsFocusPreview,
             sportsRowOrder = sportsRowOrder.distinct(),
@@ -297,6 +299,7 @@ data class BSettings(
             removeNameSymbols = s.removeNameSymbols, mergeChannels = s.mergeChannels, mergeAcross = s.mergeAcross, mergeBy = s.mergeBy.name,
             recordingOn = s.recordingOn, recordTo = s.recordTo.name, startEarlyMin = s.startEarlyMin, endLateMin = s.endLateMin,
             keepAwake = s.keepAwake, smbServer = s.smbServer, smbShare = s.smbShare, smbFolder = s.smbFolder, smbUser = s.smbUser, playlistUpdateHours = s.playlistUpdateHours,
+            homeSports = s.homeSports.toList(),
             sportsTab = s.sportsTab, spoilerFree = s.spoilerFree, sportsReminders = s.sportsReminders, sports = s.sports.toList(), sportsSport = s.sportsSport, sportsLeagues = s.sportsLeagues.toList(),
             sportsTeams = s.sportsTeams.toList(), sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,
             sportsRowOrder = s.sportsRowOrder,

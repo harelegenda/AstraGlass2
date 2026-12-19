@@ -36,6 +36,17 @@ import org.imdtv.iptvtv.data.settings.ThemeId
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(sdk = [25])
 class BackupTest {
+    @Test fun homeSportsRoundTripAndOlderBackupsDefaultToAll() {
+        val settings = org.imdtv.iptvtv.data.settings.AppSettings(homeSports = setOf("tennis", "basketball"), sports = setOf("soccer"))
+        val json = encodeBackup(Backup(playlists = emptyList(), settings = BSettings.of(settings)))
+        val restored = decodeBackup(json).settings.toAppSettings(null)
+        assertEquals(settings.homeSports, restored.homeSports)
+        assertEquals(settings.sports, restored.sports)
+        val old = decodeBackup("""{"version":1,"playlists":[],"settings":{}}""").settings.toAppSettings(null)
+        assertTrue(old.homeSports.isEmpty())
+        assertEquals(setOf("tennis"), BSettings(homeSports = listOf("tennis", "removed")).toAppSettings(null).homeSports)
+    }
+
     @Test fun localStorageRoundTripCollisionAndMissingUsb() = runTest {
         val folder = tmp.newFolder("backups")
         val store = LocalBackupStorage(folder)

@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Početna stranica</string>
-    <string name="set_home_type">Vrsta sadržaja</string>
-    <string name="set_home_type_help">Odaberite sadržaj početne stranice.</string>
+    <string name="set_home_type">Hero: Vrsta sadržaja</string>
+    <string name="set_home_type_help">Odaberi filmove i serije samo za hero zaglavlje. Nastavi gledati ostaje nepromijenjeno.</string>
     <string name="set_home_both">Oboje</string>
     <string name="set_home_movies">Samo filmovi</string>
     <string name="set_home_series">Samo serije</string>
-    <string name="set_home_genres_help">Svi prekidači isključeni znače sve žanrove. Ako nema odgovarajućih naslova u baneru, koriste se svi žanrovi.</string>
-    <string name="set_home_reset">Poništi žanrove</string>
+    <string name="set_home_genres_help">Hero: Svi prekidači isključeni znače sve žanrove. Ako nema odgovarajućih naslova u baneru, koriste se svi žanrovi.</string>
+    <string name="set_home_reset">Hero: Poništi žanrove</string>
     <string name="set_home_genre_action">Akcija</string>
     <string name="set_home_genre_comedy">Komedija</string>
     <string name="set_home_genre_thriller">Triler</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Dokumentarni</string>
     <string name="set_home_genre_animation_family">Animacija i porodični</string>
     <string name="set_home_genre_crime">Kriminalistički</string>
+    <string name="set_home_sports_help">Svi prekidači isključeni znači svi sportovi. Odaberi sportove za sport uživo na početnoj stranici. SportsHub ostaje nepromijenjen.</string>
+    <string name="set_home_sports_reset">Prikaži sve sportove</string>
 </resources>

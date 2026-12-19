@@ -63,6 +63,6 @@
     <string name="guide_f17_what">Home vereint bis zu 16 kuratierte Film- und Serienempfehlungen im Hero-Bereich sowie die Reihen Weiterschauen, Live-TV und Live-Sport.</string>
     <string name="guide_f17_how">Mit dem Steuerkreuz durch Hero-Empfehlungen und Reihen navigieren. Mit OK einen Titel oder Live-Inhalt öffnen; zum Fortsetzen einen Titel unter Weiterschauen wählen. Bei der Rückkehr stellt Home Fokus und Scrollposition wieder her. Bei aktivierten Vorschauen bietet der Hero-Bereich eine 35-sekündige VOD-Vorschau.</string>
     <string name="guide_f18_title">Home-Seite: Inhalts- und Genrefilter</string>
-    <string name="guide_f18_what">Home-Empfehlungen und Weiterschauen nach Filmen oder Serien und neun Genres filtern: Action, Komödie, Thriller, Science-Fiction &amp; Fantasy, Drama, Horror, Dokumentation, Animation &amp; Familie, Krimi.</string>
-    <string name="guide_f18_how">Einstellungen → Home-Seite öffnen. Beides, Nur Filme oder Nur Serien wählen und gewünschte Genres ein- oder ausschalten. Sind alle Genres ausgeschaltet, gelten alle Genres; Genres zurücksetzen löscht die Auswahl. Ohne passende Hero-Titel werden alle Genres verwendet.</string>
+    <string name="guide_f18_what">Wähle Filme und Serien ausschließlich für den Hero-Header. Weiterschauen bleibt davon unabhängig.</string>
+    <string name="guide_f18_how">Einstellungen → Home-Seite öffnen. Beides, Nur Filme oder Nur Serien wählen und gewünschte Genres ein- oder ausschalten. Sind alle Genres ausgeschaltet, gelten alle Genres; Genres zurücksetzen löscht die Auswahl. Ohne passende Hero-Titel werden alle Genres verwendet. Alle Schalter aus bedeutet alle Sportarten. Wähle Sportarten für Live-Sport auf der Home-Seite. Der SportsHub bleibt unabhängig.</string>
 </resources>

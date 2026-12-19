@@ -107,6 +107,21 @@ class SettingsRepositoryTest {
     }
     @Test fun defaultsMatchSpec() = runTest { assertEquals(AppSettings(), repo.settings.first()) }
 
+    @Test fun homeSportsDefaultToAllAndPersistIndependentlyOfSportsHubAndHero() = runTest {
+        assertTrue(repo.settings.first().homeSports.isEmpty())
+        repo.update { it.copy(homeSports = setOf("tennis", "basketball"), sports = setOf("soccer"),
+            homeContentType = HomeContentType.MOVIES_ONLY, homeGenres = setOf("HORROR")) }
+        val loaded = SettingsRepository(prefs).settings.first()
+        assertEquals(setOf("tennis", "basketball"), loaded.homeSports)
+        assertEquals(setOf("soccer"), loaded.sports)
+        assertEquals(HomeContentType.MOVIES_ONLY, loaded.homeContentType)
+        assertEquals(setOf("HORROR"), loaded.homeGenres)
+        prefs.edit { it[androidx.datastore.preferences.core.stringSetPreferencesKey("home_sports")] = setOf("tennis", "removed") }
+        assertEquals(setOf("tennis"), repo.settings.first().homeSports)
+        repo.update { it.copy(homeSports = emptySet()) }
+        assertTrue(SettingsRepository(prefs).settings.first().homeSports.isEmpty())
+    }
+
     @Test fun tvmazeDefaultsOnAndCanBePersistentlyDisabled() = runTest {
         assertEquals(true, repo.settings.first().tvmazeImages)
         repo.update { it.copy(tvmazeImages = false) }

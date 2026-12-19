@@ -22,7 +22,7 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 Current release: **v1.1.0**, Android **versionCode 30**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
 
 - **New Home screen:** Up to 16 curated movie and series hero recommendations, Live TV, Live Sports and Continue Watching rows, restored focus and scroll position, and a 35-second VOD preview.
-- **Home Page Settings:** Filter Home recommendations and Continue Watching by content type (**Both**, **Movies only**, **Series only**) and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime.
+- **Home Page Settings:** Filter only the hero recommendations by content type (**Both**, **Movies only**, **Series only**) and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime. Continue Watching is independent. Choose the sports shown in the Home Live Sports row separately; all sports are shown by default.
 - **Smart language and playlist prefix recognition:** Recognizes all 14 app languages and prefixes such as `DE |`, `GE |`, `BIH |` and `EXYU |`, with instant language switching for the Home hero and SportsHub **On TV Now**.
 - **Redesigned SportsHub:** Streamlined **My Sports**, **All Games** and **On TV Now** navigation with language/country prioritization; favourite teams and competitions with custom ordering and backup support; synchronized match preview, consistent team colours and league standings with the match teams highlighted. Expanded coverage includes Golf, Rugby Union and Rugby League, Cycling, Snooker, MotoGP, additional second divisions, women's competitions, Eredivisie, Primeira Liga, Süper Lig, MLS, Saudi Pro League, WNBA and NBL.
 - **Movies, collections & playback:** Cross-category and Stremio collection matching by title, year, IMDb and TMDB identifiers; availability re-checks, resilient poster/backdrop fallbacks and automatic playback retry for mislabeled AVI-in-MP4 streams.
@@ -56,7 +56,7 @@ The following sections cover the complete feature set, including features introd
 
 - Up to 16 curated movie and series hero recommendations, with a 35-second VOD preview, plus Live TV, Live Sports and Continue Watching rows.
 - Focus and scroll restoration when returning to Home; compact, borderless top navigation pills (`34dp`).
-- **Settings → Home page** filters recommendations and Continue Watching by **Both**, **Movies only** or **Series only**, and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime.
+- **Settings → Home page** filters only the hero recommendations by **Both**, **Movies only** or **Series only**, and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime. Continue Watching is unaffected. A separate Live Sports selection filters Home events and their matched channels, independently of SportsHub; all switches off means all sports. Additional competitions still require following them in SportsHub.
 - Recognition of 14 languages and playlist prefixes such as `DE |`, `GE |`, `BIH |` and `EXYU |`; Home hero and SportsHub **On TV Now** respond immediately to language changes.
 
 ### Web radio and TV app launcher

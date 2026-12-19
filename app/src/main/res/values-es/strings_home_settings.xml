@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Página de inicio</string>
-    <string name="set_home_type">Tipo de contenido</string>
-    <string name="set_home_type_help">Elige el contenido de la página de inicio.</string>
+    <string name="set_home_type">Hero: Tipo de contenido</string>
+    <string name="set_home_type_help">Elige películas y series solo para la cabecera hero. Seguir viendo no cambia.</string>
     <string name="set_home_both">Ambos</string>
     <string name="set_home_movies">Solo películas</string>
     <string name="set_home_series">Solo series</string>
-    <string name="set_home_genres_help">Todos los interruptores desactivados significa todos los géneros. Si no hay títulos para el banner, se usan todos los géneros.</string>
-    <string name="set_home_reset">Restablecer géneros</string>
+    <string name="set_home_genres_help">Hero: Todos los interruptores desactivados significa todos los géneros. Si no hay títulos para el banner, se usan todos los géneros.</string>
+    <string name="set_home_reset">Hero: Restablecer géneros</string>
     <string name="set_home_genre_action">Acción</string>
     <string name="set_home_genre_comedy">Comedia</string>
     <string name="set_home_genre_thriller">Suspense</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Documental</string>
     <string name="set_home_genre_animation_family">Animación y familia</string>
     <string name="set_home_genre_crime">Crimen</string>
+    <string name="set_home_sports_help">Todos los interruptores desactivados significa todos los deportes. Elige deportes en directo en la página de inicio. SportsHub no cambia.</string>
+    <string name="set_home_sports_reset">Mostrar todos los deportes</string>
 </resources>

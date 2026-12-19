@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Faqja kryesore</string>
-    <string name="set_home_type">Lloji i përmbajtjes</string>
-    <string name="set_home_type_help">Zgjidhni përmbajtjen e faqes kryesore.</string>
+    <string name="set_home_type">Hero: Lloji i përmbajtjes</string>
+    <string name="set_home_type_help">Zgjidh filma dhe seriale vetëm për kreun hero. Vazhdo shikimin nuk ndryshon.</string>
     <string name="set_home_both">Të dyja</string>
     <string name="set_home_movies">Vetëm filma</string>
     <string name="set_home_series">Vetëm seriale</string>
-    <string name="set_home_genres_help">Të gjithë çelësat e fikur do të thotë të gjitha zhanret. Nëse nuk ka tituj përkatës për banerin, përdoren të gjitha zhanret.</string>
-    <string name="set_home_reset">Rivendos zhanret</string>
+    <string name="set_home_genres_help">Hero: Të gjithë çelësat e fikur do të thotë të gjitha zhanret. Nëse nuk ka tituj përkatës për banerin, përdoren të gjitha zhanret.</string>
+    <string name="set_home_reset">Hero: Rivendos zhanret</string>
     <string name="set_home_genre_action">Aksion</string>
     <string name="set_home_genre_comedy">Komedi</string>
     <string name="set_home_genre_thriller">Triler</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Dokumentar</string>
     <string name="set_home_genre_animation_family">Animacion dhe familjar</string>
     <string name="set_home_genre_crime">Krim</string>
+    <string name="set_home_sports_help">Të gjithë çelësat të fikur do të thotë të gjitha sportet. Zgjidh sportet drejtpërdrejt në faqen kryesore. SportsHub nuk ndryshon.</string>
+    <string name="set_home_sports_reset">Shfaq të gjitha sportet</string>
 </resources>

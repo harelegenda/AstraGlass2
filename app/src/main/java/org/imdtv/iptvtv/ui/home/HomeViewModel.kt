@@ -122,22 +122,20 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
         c.providerRepository.activeProviderId,
     ) { rows, _, settings, providers, active ->
         withContext(Dispatchers.IO) {
-            if (!HomeContentFilter.allows(settings.homeContentType, kind)) return@withContext emptyList<HomeResume>()
             val allowed = providers.filter { (it.enabled || it.id == active) && it.loads(kind) }.map { it.id }.toSet()
             val cutoff = System.currentTimeMillis() - 30L * 24 * 3_600_000
             val newest = rows.filter { it.kind == kind && it.providerId in allowed }
                 .distinctBy { it.itemId }
                 .filter { !it.completed || kind == Kind.SERIES && it.updatedAt > cutoff }
             val items = newest.map { it.itemId }.chunked(200).flatMap { chunk ->
-                if (kind == Kind.MOVIE) c.db.movieDao().byIds(chunk).map { it.item() to it.genre }
-                else c.db.seriesDao().byIds(chunk).map { it.item() to it.genre }
-            }.associateBy { it.first.id }
+                if (kind == Kind.MOVIE) c.db.movieDao().byIds(chunk).map { it.item() }
+                else c.db.seriesDao().byIds(chunk).map { it.item() }
+            }.associateBy { it.id }
             val categories = allowed.flatMap { c.db.categoryDao().all(it, kind) }.associateBy { it.id }
             newest.mapNotNull { latest ->
-                val (item, genre) = items[latest.itemId] ?: return@mapNotNull null
+                val item = items[latest.itemId] ?: return@mapNotNull null
                 val category = item.categoryId?.let(categories::get)
-                if (category?.hidden == true || settings.parentalOn && category?.parentalLock == true ||
-                    !HomeContentFilter.matches(settings.homeGenres, genre, category?.name)) null
+                if (category?.hidden == true || settings.parentalOn && category?.parentalLock == true) null
                 else HomeResume(item, rows.filter { it.kind == kind && it.itemId == item.id && it.providerId == item.providerId })
             }.take(12)
         }
@@ -303,11 +301,13 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
             c.settings.settings.collectLatest { s ->
                 spoilerFree.value = s.spoilerFree
                 if (!s.sportsTab) { games.value = emptyList(); return@collectLatest }
-                val leagues = LEAGUES.filter { it.sport in activeSports(s.sports) && it.fetchDaily(s.sportsLeagues) }
+                val leagues = HomeSportsFilter.leagues(s.homeSports, s.sportsLeagues)
+                val leagueIds = leagues.map { it.id }.toSet()
+                // Remove excluded cards before waiting for cached data or the network.
+                games.update { current -> current.filter { it.first.league.id in leagueIds } }
                 suspend fun publish(only: Boolean) {
                     val fetched = c.sports.day(leagues, LocalDate.now(), cacheOnly = only) ?: return
-                    games.value = fetched.value.filter { it.state == GameState.IN || it.state == GameState.PRE }
-                        .sortedWith(compareBy<Game> { it.state != GameState.IN }.thenBy { it.start }).take(12)
+                    games.value = HomeSportsFilter.games(fetched.value, leagues)
                         .map { g -> g to c.liveSportsMatches.whereToWatch(g, emptyList()).firstOrNull() }
                 }
                 try { publish(true) } catch (e: CancellationException) { throw e } catch (_: Exception) { }

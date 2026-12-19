@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Αρχική σελίδα</string>
-    <string name="set_home_type">Τύπος περιεχομένου</string>
-    <string name="set_home_type_help">Επιλέξτε το περιεχόμενο της αρχικής σελίδας.</string>
+    <string name="set_home_type">Hero: Τύπος περιεχομένου</string>
+    <string name="set_home_type_help">Επίλεξε ταινίες και σειρές μόνο για την κεφαλίδα hero. Η συνέχιση προβολής δεν επηρεάζεται.</string>
     <string name="set_home_both">Και τα δύο</string>
     <string name="set_home_movies">Μόνο ταινίες</string>
     <string name="set_home_series">Μόνο σειρές</string>
-    <string name="set_home_genres_help">Όλοι οι διακόπτες κλειστοί σημαίνει όλα τα είδη. Αν δεν υπάρχουν αντίστοιχοι τίτλοι στο μπάνερ, χρησιμοποιούνται όλα τα είδη.</string>
-    <string name="set_home_reset">Επαναφορά ειδών</string>
+    <string name="set_home_genres_help">Hero: Όλοι οι διακόπτες κλειστοί σημαίνει όλα τα είδη. Αν δεν υπάρχουν αντίστοιχοι τίτλοι στο μπάνερ, χρησιμοποιούνται όλα τα είδη.</string>
+    <string name="set_home_reset">Hero: Επαναφορά ειδών</string>
     <string name="set_home_genre_action">Δράση</string>
     <string name="set_home_genre_comedy">Κωμωδία</string>
     <string name="set_home_genre_thriller">Θρίλερ</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Ντοκιμαντέρ</string>
     <string name="set_home_genre_animation_family">Κινούμενα σχέδια και οικογενειακά</string>
     <string name="set_home_genre_crime">Αστυνομικά</string>
+    <string name="set_home_sports_help">Όλοι οι διακόπτες κλειστοί σημαίνει όλα τα αθλήματα. Επίλεξε αθλήματα για ζωντανά αθλητικά στην αρχική σελίδα. Το SportsHub δεν επηρεάζεται.</string>
+    <string name="set_home_sports_reset">Εμφάνιση όλων των αθλημάτων</string>
 </resources>

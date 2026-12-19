@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Ana sayfa</string>
-    <string name="set_home_type">İçerik türü</string>
-    <string name="set_home_type_help">Ana sayfada gösterilecek içeriği seçin.</string>
+    <string name="set_home_type">Hero: İçerik türü</string>
+    <string name="set_home_type_help">Yalnızca hero başlığı için film ve dizi seçin. İzlemeye devam et etkilenmez.</string>
     <string name="set_home_both">Her ikisi</string>
     <string name="set_home_movies">Yalnızca filmler</string>
     <string name="set_home_series">Yalnızca diziler</string>
-    <string name="set_home_genres_help">Tüm anahtarlar kapalıysa tüm türler kullanılır. Öne çıkanlar için eşleşen başlık yoksa tüm türler kullanılır.</string>
-    <string name="set_home_reset">Türleri sıfırla</string>
+    <string name="set_home_genres_help">Hero: Tüm anahtarlar kapalıysa tüm türler kullanılır. Öne çıkanlar için eşleşen başlık yoksa tüm türler kullanılır.</string>
+    <string name="set_home_reset">Hero: Türleri sıfırla</string>
     <string name="set_home_genre_action">Aksiyon</string>
     <string name="set_home_genre_comedy">Komedi</string>
     <string name="set_home_genre_thriller">Gerilim</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Belgesel</string>
     <string name="set_home_genre_animation_family">Animasyon ve aile</string>
     <string name="set_home_genre_crime">Suç</string>
+    <string name="set_home_sports_help">Tüm düğmeler kapalıysa tüm sporlar gösterilir. Ana sayfadaki canlı sporlar için spor dalları seçin. SportsHub etkilenmez.</string>
+    <string name="set_home_sports_reset">Tüm sporları göster</string>
 </resources>

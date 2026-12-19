@@ -1,12 +1,12 @@
 <resources>
     <string name="set_home_title">Pagina principală</string>
-    <string name="set_home_type">Tip de conținut</string>
-    <string name="set_home_type_help">Alege conținutul paginii principale.</string>
+    <string name="set_home_type">Hero: Tip de conținut</string>
+    <string name="set_home_type_help">Alege filme și seriale numai pentru antetul hero. Continuarea vizionării nu este afectată.</string>
     <string name="set_home_both">Ambele</string>
     <string name="set_home_movies">Doar filme</string>
     <string name="set_home_series">Doar seriale</string>
-    <string name="set_home_genres_help">Toate comutatoarele oprite înseamnă toate genurile. Dacă nu există titluri potrivite pentru banner, se folosesc toate genurile.</string>
-    <string name="set_home_reset">Resetează genurile</string>
+    <string name="set_home_genres_help">Hero: Toate comutatoarele oprite înseamnă toate genurile. Dacă nu există titluri potrivite pentru banner, se folosesc toate genurile.</string>
+    <string name="set_home_reset">Hero: Resetează genurile</string>
     <string name="set_home_genre_action">Acțiune</string>
     <string name="set_home_genre_comedy">Comedie</string>
     <string name="set_home_genre_thriller">Thriller</string>
@@ -16,4 +16,6 @@
     <string name="set_home_genre_documentary">Documentar</string>
     <string name="set_home_genre_animation_family">Animație și familie</string>
     <string name="set_home_genre_crime">Crimă</string>
+    <string name="set_home_sports_help">Toate comutatoarele oprite înseamnă toate sporturile. Alege sporturile în direct pe pagina principală. SportsHub nu este afectat.</string>
+    <string name="set_home_sports_reset">Arată toate sporturile</string>
 </resources>
