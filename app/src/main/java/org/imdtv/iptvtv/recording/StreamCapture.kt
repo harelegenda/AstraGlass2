@@ -81,14 +81,18 @@ class StreamCapture(
     private val sharedTsIngest: SharedTsIngest? = null,
 ) {
     internal var pvrSpoolManager: PvrSpoolManager? = null
+    internal var durableSmbSpool = false
+    internal var confirmedOffset = 0L
 
     private class WriteFailed(val end: CaptureEnd) : Exception()
     private class Ended(val end: CaptureEnd) : Exception()
     private class CaptureIOException(val failure: CaptureFailure) : IOException(failure.safeMessage)
 
+    internal fun quarantineSpool(recordingId: Long) { pvrSpoolManager?.quarantine(recordingId) }
+
     internal suspend fun cleanupSpool(recordingId: Long) {
         val manager = pvrSpoolManager
-        withContext(Dispatchers.IO) { manager?.cleanupRecording(recordingId) }
+        withContext(Dispatchers.IO) { manager?.cleanupRecording(recordingId, preservePending = durableSmbSpool) }
     }
 
     suspend fun capture(
@@ -123,9 +127,9 @@ class StreamCapture(
         withContext(Dispatchers.IO) {
             val spoolManager = pvrSpoolManager
             val spool = try {
-                if (!wholeFile && shareDirectTs && recordingId != null && isDirectTsUrl(req.url) &&
-                    sharedTsIngest != null && spoolManager != null) {
-                    spoolManager.create(recordingId)
+                if (!wholeFile && recordingId != null && spoolManager != null && (durableSmbSpool ||
+                    shareDirectTs && isDirectTsUrl(req.url) && sharedTsIngest != null)) {
+                    spoolManager.create(recordingId, durableSmbSpool, confirmedOffset)
                 } else null
             } catch (e: CancellationException) {
                 throw e
@@ -136,7 +140,7 @@ class StreamCapture(
             }
             val activeCall = AtomicReference<Call?>()
             val activeSubscription = AtomicReference<SharedTsIngest.Subscription?>()
-            val w = Writer(out, freeBytes, onBytes, null,
+            val w = Writer(out, freeBytes, onBytes, if (durableSmbSpool) spool else null,
                 cancelCall = {
                     activeCall.get()?.cancel()
                     activeSubscription.get()?.close()
@@ -169,7 +173,7 @@ class StreamCapture(
                                     subscription.close()
                                 }
                                 try {
-                                    val input = spool?.newInput()
+                                    val input = if (durableSmbSpool) null else spool?.newInput()
                                     if (input == null) {
                                         copy(subscription.inputStream(), w, deadline, CapturePhase.DIRECT_STREAM, null)
                                     } else {
@@ -293,6 +297,7 @@ class StreamCapture(
                         val since = failingSince ?: clock().also { failingSince = it }
                         if (clock() - since >= retryForMs) throw Ended(CaptureEnd.StreamLost(failure))
                         Log.i(TAG, "stream dropped: ${failure.summary()}")
+                        PvrDiagnostics.event("phase=stream_reconnect ${failure.summary()}")
                         sleep(backoff)
                         backoff = (backoff * 2).coerceAtMost(10_000)
                     }
@@ -525,7 +530,7 @@ class StreamCapture(
 
         suspend fun finish(): CaptureEnd? {
             queue.close()
-            val drained = withTimeoutOrNull(WRITER_FINISH_TIMEOUT_MS) {
+            val drained = withTimeoutOrNull(if (durableSmbSpool) 240_000L else WRITER_FINISH_TIMEOUT_MS) {
                 worker.join()
                 true
             } ?: false
@@ -609,7 +614,7 @@ class StreamCapture(
         ), full = true)
         is CaptureEnd.WriteError -> CaptureEnd.StorageError(CaptureFailure(
             CapturePhase.STORAGE, exceptionType = "StorageFailure", safeMessage = "Storage write failed",
-            retryCategory = RetryCategory.NEVER,
+            retryCategory = if (end.message == "SMB recovery required") RetryCategory.TRANSIENT else RetryCategory.NEVER,
         ))
         is CaptureEnd.StorageError -> end
         else -> CaptureEnd.StorageError(CaptureFailure(

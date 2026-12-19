@@ -78,6 +78,7 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
     private val window = TimeshiftWindow(storage, preset.durationMs, preset.maxBytes)
     private var sharedTsIngest: SharedTsIngest? = null
     private var sharedTsProviderId: Long? = null
+    @Volatile private var activeSubscription: SharedTsIngest.Subscription? = null
     private var job: Job? = null
     private var staging: TimeshiftSpool? = null
     @Volatile private var phase = TimeshiftFailurePhase.STORAGE
@@ -106,74 +107,84 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
                 var startMs = 0L
                 var discontinuitySequence = 0L
                 var announced = false
+                val recovery = StreamRecovery()
                 while (isActive) {
-                    phase = TimeshiftFailurePhase.PLAYLIST
-                    val fetched = fetch(media) { it.body!!.string() to it.request.url }
-                    val text = fetched.first
-                    media = fetched.second
-                    val parsed = parseHls(text, media)
-                    if (parsed is Hls.Master) {
-                        require(!text.contains("#EXT-X-MEDIA:"))
-                        media = parsed.variants.minBy { it.bandwidth }.url
-                        continue
-                    }
-                    val list = mediaSegments(text, media)
-                    val reset = lastSequence?.let { last -> list.lastOrNull()?.sequence?.let { it < last } } == true
-                    if (reset) lastSequence = null
-                    for (s in list) {
-                        if (lastSequence?.let { s.sequence <= it } == true) continue
-                        val name = "$id.ts"
-                        // Reserve the entire bounded segment before downloading. Unknown lengths are
-                        // capped at 16 MiB; this also bounds temporary and in-flight disk usage.
-                        phase = TimeshiftFailurePhase.SEGMENT
-                        fetch(s.url) { response ->
-                            val length = response.body!!.contentLength()
-                            val cap = if (length >= 0) length else minOf(16L shl 20, preset.maxBytes)
-                            require(cap in 1..preset.maxBytes)
-                            storageOperation {
-                                window.makeRoom(cap, s.durationMs)
-                                check(storage.freeBytes() >= RESERVE_BYTES + cap)
-                            }
-                            var bytes = 0L
-                            // Four 64 KiB blocks maximum queued between provider and SMB writer.
-                            coroutineScope {
-                                val queue = Channel<ByteArray>(4)
-                                val writer = async(Dispatchers.IO) {
+                    try {
+                        phase = TimeshiftFailurePhase.PLAYLIST
+                        val fetched = fetch(media) { it.body!!.string() to it.request.url }
+                        val text = fetched.first
+                        media = fetched.second
+                        val parsed = parseHls(text, media)
+                        if (parsed is Hls.Master) {
+                            require(!text.contains("#EXT-X-MEDIA:"))
+                            media = parsed.variants.minBy { it.bandwidth }.url
+                            continue
+                        }
+                        val list = mediaSegments(text, media)
+                        val reset = lastSequence?.let { last -> list.lastOrNull()?.sequence?.let { it < last } } == true
+                        if (reset) lastSequence = null
+                        for (s in list) {
+                            if (lastSequence?.let { s.sequence <= it } == true) continue
+                            val name = "$id.ts"
+                            // Reserve the entire bounded segment before downloading. Unknown lengths are
+                            // capped at 16 MiB; this also bounds temporary and in-flight disk usage.
+                            phase = TimeshiftFailurePhase.SEGMENT
+                            var published = false
+                            try { fetch(s.url) { response ->
+                                val length = response.body!!.contentLength()
+                                val cap = if (length >= 0) length else minOf(16L shl 20, preset.maxBytes)
+                                require(cap in 1..preset.maxBytes)
+                                storageOperation {
+                                    window.makeRoom(cap, s.durationMs)
+                                    check(storage.freeBytes() >= RESERVE_BYTES + cap)
+                                }
+                                var bytes = 0L
+                                // Four 64 KiB blocks maximum queued between provider and SMB writer.
+                                coroutineScope {
+                                    val queue = Channel<ByteArray>(4)
+                                    val writer = async(Dispatchers.IO) {
+                                        try {
+                                            storageOperation {
+                                                storage.output(name).buffered(256 * 1024).use { out ->
+                                                    for (block in queue) out.write(block)
+                                                }
+                                            }
+                                        } finally { queue.cancel() }
+                                    }
                                     try {
-                                        storageOperation {
-                                            storage.output(name).buffered(256 * 1024).use { out ->
-                                                for (block in queue) out.write(block)
+                                        response.body!!.byteStream().use { input ->
+                                            while (true) {
+                                                ensureActive()
+                                                val block = ByteArray(64 * 1024)
+                                                val n = input.read(block)
+                                                if (n < 0) break
+                                                bytes += n
+                                                check(bytes <= cap)
+                                                if (bytes == n.toLong()) check(n >= 1 && block[0] == 0x47.toByte())
+                                                queue.send(if (n == block.size) block else block.copyOf(n))
                                             }
                                         }
+                                        queue.close(); writer.await()
                                     } finally { queue.cancel() }
                                 }
-                                try {
-                                    response.body!!.byteStream().use { input ->
-                                        while (true) {
-                                            ensureActive()
-                                            val block = ByteArray(64 * 1024)
-                                            val n = input.read(block)
-                                            if (n < 0) break
-                                            bytes += n
-                                            check(bytes <= cap)
-                                            if (bytes == n.toLong()) check(n >= 1 && block[0] == 0x47.toByte())
-                                            queue.send(if (n == block.size) block else block.copyOf(n))
-                                        }
-                                    }
-                                    queue.close(); writer.await()
-                                } finally { queue.cancel() }
+                                if (bytes == 0L || (length >= 0 && bytes != length)) throw EOFException("Incomplete HLS segment")
+                                val discontinuity = s.discontinuity || (reset && lastSequence == null) || lastSequence?.let { s.sequence != it + 1 } == true
+                                if (discontinuity) discontinuitySequence++
+                                storageOperation { window.publish(Segment(id++, s.durationMs, bytes, startMs, discontinuity, discontinuitySequence)) }
+                                startMs += s.durationMs
+                                published = true
+                            } } finally {
+                                if (!published) storageOperation { storage.delete(name) }
                             }
-                            check(bytes > 0 && (length < 0 || bytes == length))
-                            val discontinuity = s.discontinuity || (reset && lastSequence == null) || lastSequence?.let { s.sequence != it + 1 } == true
-                            if (discontinuity) discontinuitySequence++
-                            storageOperation { window.publish(Segment(id++, s.durationMs, bytes, startMs, discontinuity, discontinuitySequence)) }
-                            startMs += s.durationMs
+                            recovery.reset()
+                            lastSequence = s.sequence
+                            if (!announced && timeshiftReady(segments)) { announced = true; withContext(Dispatchers.Main) { ready() } }
                         }
-                        lastSequence = s.sequence
-                        if (!announced && timeshiftReady(segments)) { announced = true; withContext(Dispatchers.Main) { ready() } }
+                        check(!text.contains("#EXT-X-ENDLIST"))
+                        delay(1500)
+                    } catch (e: IOException) {
+                        recovery.retry(e)
                     }
-                    check(!text.contains("#EXT-X-ENDLIST"))
-                    delay(1500)
                 }
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
@@ -212,7 +223,7 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
             } finally { queue.cancel() }
         }
         try {
-            var failures = 0
+            val recovery = StreamRecovery()
             while (isActive) {
                 var first = true
                 try {
@@ -220,6 +231,7 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
                     val ingest = sharedTsIngest?.takeIf { directTsUrl(req.url) }
                     if (ingest != null) {
                         val subscription = ingest.subscribe(req, TsIngestConsumer.TIMESHIFT, sharedTsProviderId)
+                        activeSubscription = subscription
                         val input = stage.newInput()
                         val cancellation = currentCoroutineContext()[Job]?.invokeOnCompletion(onCancelling = true) {
                             subscription.close()
@@ -250,7 +262,7 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
                                     ensureActive()
                                     val staged = stage.stage(chunk.bytes)
                                     queue.send(Pending(staged, chunk.durationMs, first))
-                                    first = false; failures = 0
+                                    first = false; recovery.reset()
                                 }
                             } finally {
                                 spoolInput.close()
@@ -259,6 +271,7 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
                             producer.join()
                         } finally {
                             cancellation?.dispose()
+                            activeSubscription = null
                             subscription.close()
                             producer.cancel()
                             producer.join()
@@ -268,23 +281,38 @@ internal class HlsTimeshiftEngine(private val storage: TimeshiftStorage, val tar
                             ensureActive()
                             val staged = stage.stage(chunk.bytes)
                             queue.send(Pending(staged, chunk.durationMs, first))
-                            first = false; failures = 0
+                            first = false; recovery.reset()
                         }
                     }
                     throw IOException("TS connection ended")
                 } catch (e: CancellationException) { throw e }
                 catch (e: IOException) {
-                    if (e is TimeshiftStorageException || e is TimeshiftSpoolException)
-                        throw TimeshiftStorageException(e)
-                    if (e is SharedTsIngestException && e.failure.phase == CapturePhase.STORAGE)
-                        throw TimeshiftStorageException(e)
-                    if (e is TimeshiftHttpException || ++failures > 3) throw e
-                    delay(failures * 500L)
+                    recovery.retry(e)
                 }
             }
         } finally { queue.close(); writer.cancelAndJoin() }
     }
-    fun cancelNow() { scope.cancel(); http.dispatcher.cancelAll() }
+    // Release the old provider subscription before starting a replacement session.
+    fun cancelNow() { activeSubscription?.close(); scope.cancel(); http.dispatcher.cancelAll() }
+
+    private class StreamRecovery {
+        private var since: Long? = null
+        private var attempt = 0
+        fun reset() { since = null; attempt = 0 }
+        suspend fun retry(error: IOException) {
+            if (error is TimeshiftStorageException || error is TimeshiftSpoolException) throw error
+            if (error is SharedTsIngestException &&
+                (error.failure.phase == CapturePhase.STORAGE || error.failure.retryCategory == RetryCategory.NEVER)) throw error
+            if (error is TimeshiftHttpException && error.status !in setOf(408, 425, 429) && error.status !in 500..599) throw error
+            val now = System.nanoTime() / 1_000_000
+            val started = since ?: now.also { since = it }
+            val remaining = 20_000L - (now - started)
+            if (remaining <= 0) throw error
+            delay(minOf(longArrayOf(500, 1_000, 2_000, 3_000)[attempt.coerceAtMost(3)], remaining))
+            attempt++
+            currentCoroutineContext().ensureActive()
+        }
+    }
     suspend fun close() {
         cancelNow()
         withContext(NonCancellable + Dispatchers.IO) {

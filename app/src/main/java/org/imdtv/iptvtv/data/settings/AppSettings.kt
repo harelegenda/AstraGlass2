@@ -194,6 +194,7 @@ enum class HomeContentType { BOTH, MOVIES_ONLY, SERIES_ONLY }
 
 data class AppSettings(
     val homeContentType: HomeContentType = HomeContentType.BOTH,
+    val excludedHomeLiveChannels: Set<String> = emptySet(),
     val homeGenres: Set<String> = emptySet(),
     /** Empty means every sport, independently of the SportsHub selection. */
     val homeSports: Set<String> = emptySet(),

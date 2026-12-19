@@ -154,8 +154,8 @@ private fun buildSmbClient(multiProtocol: Boolean, network: Network?): SMBClient
     SMBClient(
         SmbConfig.builder()
             .withMultiProtocolNegotiate(multiProtocol)
-            .withTimeout(30, TimeUnit.SECONDS)
-            .withSoTimeout(60, TimeUnit.SECONDS)
+            .withTimeout(60, TimeUnit.SECONDS)
+            .withSoTimeout(90, TimeUnit.SECONDS)
             .withSocketFactory(if (network != null) LocalNetworkSocketFactory(network, 15_000)
                 else com.hierynomus.protocol.commons.socket.ProxySocketFactory(15_000))
             .build()
@@ -270,6 +270,7 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
             val file = c.share.create(path)
             val out = object : FilterOutputStream(file.outputStream) {
                 override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun flush() { out.flush(); file.flush() }
                 override fun close() { try { file.use { out.close() } } finally { c.close() } }
             }
             return smbLocation(s.server, s.share, path.replace('\\', '/')) to out
@@ -277,6 +278,52 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
             c.close()
             throw e
         }
+    }
+
+    internal fun resumeChecked(location: String, expected: Long): OutputStream {
+        val (server, share, path) = parseSmbLocation(location) ?: throw IOException("Invalid SMB location")
+        connectShare(s, server, share).use { c ->
+            c.share.openFile(path.replace('/', '\\'), setOf(AccessMask.GENERIC_READ), null,
+                SMB2ShareAccess.ALL, SMB2CreateDisposition.FILE_OPEN, null).use { f ->
+                val actual = f.fileInformation.standardInformation.endOfFile
+                PvrDiagnostics.event("phase=offset expected=$expected actual=$actual")
+                if (actual != expected) throw SmbOffsetMismatch()
+            }
+        }
+        return append(location)
+    }
+    internal fun resilient(location: String, initial: OutputStream, offset: Long, checkpoint: (Long) -> Unit): OutputStream = object : OutputStream() {
+        private var sink: OutputStream? = initial
+        private var confirmed = offset
+        override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            var start = off
+            while (start < off + len) {
+                val count = minOf(256 * 1024, off + len - start)
+                val deadline = android.os.SystemClock.elapsedRealtime() + 90_000L
+                var pause = 1_000L
+                while (true) {
+                    try {
+                        val output = sink ?: resumeChecked(location, confirmed).also { sink = it }
+                        output.write(b, start, count); output.flush()
+                        confirmed += count
+                        break
+                    } catch (e: Exception) {
+                        PvrDiagnostics.failure(e)
+                        runCatching { sink?.close() }; sink = null
+                        if (e is SmbOffsetMismatch || storageFailure(e) == CaptureEnd.StorageFull ||
+                            android.os.SystemClock.elapsedRealtime() >= deadline) throw SmbRecoveryRequired(e)
+                        Thread.sleep(minOf(pause, (deadline - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(1)))
+                        pause = (pause * 2).coerceAtMost(8_000)
+                        PvrDiagnostics.event("phase=smb_reconnect offset=$confirmed")
+                    }
+                }
+                checkpoint(confirmed)
+                start += count
+            }
+        }
+        override fun flush() { sink?.flush() }
+        override fun close() { val old = sink; sink = null; old?.close() }
     }
 
     fun listBackups(): List<org.imdtv.iptvtv.data.files.SharedFile> = connectShare(s).use { c ->
@@ -334,6 +381,7 @@ class SmbStore(private val s: SmbSettings) : RecordingStore {
                 SMB2CreateDisposition.FILE_OPEN, setOf(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE))
             return object : FilterOutputStream(file.getOutputStream(true)) {
                 override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun flush() { out.flush(); file.flush() }
                 override fun close() { try { super.close() } finally { runCatching { file.close() }; c.close() } }
             }
         } catch (e: Exception) {
@@ -583,3 +631,7 @@ internal class TimeshiftSmbSession(settings: SmbSettings, sessionId: String) : T
         try { connection.share.rmdir(directory, true) } finally { connection.close() }
     }
 }
+
+internal class SmbOffsetMismatch : IOException("SMB offset mismatch")
+
+internal class SmbRecoveryRequired(cause: Throwable) : IOException("SMB recovery required", cause)

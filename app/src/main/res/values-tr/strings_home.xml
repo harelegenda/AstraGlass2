@@ -11,4 +11,5 @@
     <string name="home_no_programme">Program bilgisi yok</string>
     <string name="home_empty">Henüz içerik yok</string>
     <string name="home_hero_position">Öneri %1$d / %2$d</string>
+    <string name="home_live_remove_from_row">Bu satırdan kaldır</string>
 </resources>

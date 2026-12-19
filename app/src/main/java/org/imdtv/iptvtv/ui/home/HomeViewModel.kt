@@ -20,6 +20,7 @@ import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.sports.*
 import org.imdtv.iptvtv.ui.vod.*
 import org.imdtv.iptvtv.ui.sports.OnTv
+import org.imdtv.iptvtv.ui.sports.isSportsCategoryOrChannel
 import org.imdtv.iptvtv.ui.PlaylistLanguages
 import org.imdtv.iptvtv.ui.AppLanguage
 import java.time.LocalDate
@@ -53,6 +54,12 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
         // Retain the final title with the local gradient when all remote images fail.
         heroes.update { current -> if (current.size > 1) current.filterNot { it.detailKey == item.detailKey } else current }
     }
+    fun removeFromLiveRow(ch: ChannelEntity) {
+        viewModelScope.launch {
+            c.settings.update { it.copy(excludedHomeLiveChannels = it.excludedHomeLiveChannels + "${ch.providerId}|${ch.remoteId}") }
+        }
+    }
+
     val channels = MutableStateFlow<List<ChannelEntity>>(emptyList())
     val programmes = MutableStateFlow<Map<Long, List<GuideProgramme>>>(emptyMap())
     val games = MutableStateFlow<List<Pair<Game, OnTv?>>>(emptyList())
@@ -267,19 +274,19 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                 .collectLatest { (recent, fav, s) ->
                     val selected = withContext(Dispatchers.IO) {
                         val eligible = c.db.providerDao().all().filter { it.enabled && it.loads(Kind.LIVE) }.flatMap { p ->
-                            val cats = c.db.categoryDao().all(p.id, Kind.LIVE).filter { !it.hidden }.map { it.id }.toSet()
-                            c.db.channelDao().searchable(p.id).filter { it.categoryId in cats }
+                            val cats = c.db.categoryDao().all(p.id, Kind.LIVE).filter { !it.hidden }.associateBy { it.id }
+                            c.db.channelDao().searchable(p.id).filter { ch ->
+                                val category = cats[ch.categoryId]
+                                category != null && !isSportsCategoryOrChannel(category.name, ch.name)
+                            }.map { it.id }.chunked(200).flatMap { c.db.channelDao().byIds(it) }
+                                .filterNot { "${it.providerId}|${it.remoteId}" in s.excludedHomeLiveChannels }
                         }
                         val ids = eligible.map { it.id }.toSet()
                         val personal = (recent + fav).filter { it.id in ids }.distinctBy { it.id }
-                        val picks = if (personal.isNotEmpty()) personal.take(12) else {
-                            val random = kotlin.random.Random(sessionSeed)
-                            val groups = eligible.groupBy { it.categoryId }.values.shuffled(random)
-                            val selectedIds = groups.mapNotNull { it.randomOrNull(random)?.id }.take(12).toMutableList()
-                            selectedIds += eligible.shuffled(random).map { it.id }.filter { it !in selectedIds }.take(12 - selectedIds.size)
-                            val byId = c.db.channelDao().byIds(selectedIds).associateBy { it.id }
-                            selectedIds.mapNotNull(byId::get)
-                        }
+                        val random = kotlin.random.Random(sessionSeed)
+                        val groups = eligible.groupBy { it.categoryId }.values.shuffled(random)
+                        val fallback = (groups.mapNotNull { it.randomOrNull(random) } + eligible.shuffled(random)).distinctBy { it.id }
+                        val picks = (personal + fallback).distinctBy { it.id }.take(12)
                         // watched() updates recents before returning. Keep eligible cards in
                         // the clicked row's order so the saved offsets still match.
                         val savedIds = savedLiveOrder.filter { it in ids }

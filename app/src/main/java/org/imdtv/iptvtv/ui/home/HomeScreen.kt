@@ -39,6 +39,10 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import androidx.compose.ui.platform.LocalContext
 import org.imdtv.iptvtv.R
+import org.imdtv.iptvtv.ui.ContextMenu
+import org.imdtv.iptvtv.ui.onLongOk
+import org.imdtv.iptvtv.ui.LongOkPress
+import org.imdtv.iptvtv.ui.consumeLongOk
 import org.imdtv.iptvtv.ui.FocusBox
 import org.imdtv.iptvtv.ui.theme.LocalTheme
 import org.imdtv.iptvtv.ui.vod.*
@@ -67,7 +71,12 @@ private data class HomeTarget(val row: Int, val section: String, val column: Int
 fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit,
                entry: HomeFocusEntry, menu: FocusRequester, navHasFocus: Boolean, logoSources: List<LogoKind>, onOpen: (VodItem) -> Unit,
                 onLive: (ChannelEntity) -> Unit,
+                favouriteIds: Set<Long>, onToggleFavourite: (ChannelEntity) -> Unit,
                 onSportLive: (ChannelEntity, Game) -> Unit, onMatch: (Game) -> Unit) {
+    val livePress = remember { LongOkPress() }
+    var liveMenu by remember { mutableStateOf<ChannelEntity?>(null) }
+    var removedLiveId by remember { mutableStateOf<Long?>(null) }
+    var removedLiveColumn by remember { mutableIntStateOf(0) }
     val colors = LocalTheme.current.colors
     val heroes by vm.heroes.collectAsState()
     val channels by vm.channels.collectAsState()
@@ -252,7 +261,30 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
             } else false
         }
     }
-    Column(Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp)) {
+    LaunchedEffect(channels, removedLiveId) {
+        val removed = removedLiveId
+        if (removed != null && channels.none { it.id == removed }) {
+            val neighbour = channels.getOrNull(removedLiveColumn.coerceAtMost(channels.lastIndex))
+            restore(neighbour?.let { "live:${it.id}" } ?: "hero:poster")
+            removedLiveId = null
+        }
+    }
+    liveMenu?.let { ch ->
+        val close = { liveMenu = null; restore("live:${ch.id}"); Unit }
+        ContextMenu(vm.displayNameFor(ch), listOf(
+            stringResource(if (ch.id in favouriteIds) R.string.live_menu_fav_remove else R.string.live_menu_fav_add) to {
+                onToggleFavourite(ch); close()
+            },
+            stringResource(R.string.home_live_remove_from_row) to {
+                removedLiveColumn = channels.indexOfFirst { it.id == ch.id }.coerceAtLeast(0)
+                removedLiveId = ch.id
+                liveMenu = null
+                vm.removeFromLiveRow(ch)
+            },
+            stringResource(R.string.live_cancel) to close,
+        ), onDismiss = close)
+    }
+    Column(Modifier.fillMaxSize().consumeLongOk(livePress).background(colors.vodBg).padding(24.dp)) {
         nav()
         LazyColumn(state = vertical, modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -305,7 +337,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                     LazyRow(state = liveRow, contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(channels, key = { it.id }) { ch ->
                             FocusBox(onClick = { rememberReturn("live:${ch.id}"); onLive(ch) }, showFocusBorder = false,
-                                modifier = target("live:${ch.id}").focusProperties { if (hero == null) up = menu }) { focused ->
+                                modifier = target("live:${ch.id}").onLongOk(livePress) { liveMenu = ch }.focusProperties { if (hero == null) up = menu }) { focused ->
                                 val scale by animateFloatAsState(if (focused) 1.025f else 1f, tween(140), label = "homeLiveFocus")
                                 Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.width(190.dp).height(110.dp)
                                     .background(colors.vodCard, RoundedCornerShape(10.dp))

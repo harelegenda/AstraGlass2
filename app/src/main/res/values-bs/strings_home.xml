@@ -11,4 +11,5 @@
     <string name="home_no_programme">Nema informacija o programu</string>
     <string name="home_empty">Još nema dostupnog sadržaja</string>
     <string name="home_hero_position">Preporuka %1$d od %2$d</string>
+    <string name="home_live_remove_from_row">Ukloni iz ovog reda</string>
 </resources>

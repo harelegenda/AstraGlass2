@@ -31,7 +31,7 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         // The row may have been deleted meanwhile; then there's nothing to write.
         val finished = db.withTransaction {
             val current = dao.get(id) ?: return@withTransaction null
-            val finished = current.copy(status = status, statusReason = reason, actualEnd = now(), location = location, bytes = bytes)
+            val finished = current.copy(status = status, statusReason = reason, actualEnd = now(), location = location, bytes = if (store is SmbStore && !current.fromCatchUp && location == current.location) current.bytes else bytes)
             dao.update(finished)
             if (status == RecStatus.DONE && location != null && bytes > 0)
                 db.seriesRuleDao().mark(id, EpisodeStatus.RECORDED, now())
@@ -86,19 +86,22 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         return finish(RecStatus.FAILED, "Failed \u2014 invalid stream request", null, 0)
     }
     val others = otherStreams()
-    val resume = past && row.location != null && row.bytes > 0
+    val resume = row.location != null && row.bytes > 0 && (past || store is SmbStore)
     if (resume && row.storage != store.kind)
         return finish(RecStatus.STOPPED, "Stopped — original recording storage unavailable", row.location, row.bytes)
     val from = if (resume) row.bytes else 0L
     val (location, raw) = try {
-        if (resume) row.location!! to store.append(row.location!!) else store.create(recordingFileName(row.channelName, row.title, now()))
+        if (resume) row.location!! to (if (store is SmbStore && !past) store.resumeChecked(row.location!!, row.bytes) else store.append(row.location!!)) else store.create(recordingFileName(row.channelName, row.title, now()))
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        if (e is SmbOffsetMismatch && !past) { capture.quarantineSpool(id); prepareRecordingPart(id, db, now()); onRetryCategory(RetryCategory.TRANSIENT); return RecStatus.STOPPED }
         if (storageFailure(e) == CaptureEnd.StorageFull) return finish(RecStatus.FAILED, "Stopped — storage full", row.location, row.bytes)
         onRetryCategory(RetryCategory.TRANSIENT)
         Log.w(TAG, "id=$id status=storage_create_failed")
         return finish(RecStatus.FAILED, "Failed \u2014 recording storage unavailable", row.location, row.bytes)
     }
-    val out = Counting(raw)
+    capture.durableSmbSpool = store is SmbStore && !past
+    capture.confirmedOffset = from
+    val out = Counting(if (store is SmbStore && !past) store.resilient(location, raw, from) { confirmed -> runBlocking { dao.setBytes(id, confirmed) } } else raw)
     try {
         dao.update(row.copy(status = RecStatus.RECORDING, actualStart = row.actualStart ?: now(), actualEnd = null,
             statusReason = null, storage = store.kind, location = location))
@@ -114,7 +117,7 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
         val closeFailure = if (past) finishRecordingOutput(out) else null
         val finalStatus = if (closeFailure != null) RecStatus.STOPPED else status
         val finalReason = if (reason == "Stopped — storage full") reason else closeFailure?.storageReason() ?: reason
-        if (from + out.count == 0L) { runCatching { store.delete(location) }; return finish(finalStatus, finalReason, null, 0) }
+        if (from + out.count == 0L && !(store is SmbStore && (dao.get(id)?.bytes ?: 0L) > 0L)) { runCatching { store.delete(location) }; return finish(finalStatus, finalReason, null, 0) }
         return finish(finalStatus, finalReason, location, from + out.count)
     }
     return try {
@@ -137,7 +140,7 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
                         captureStarted = true
                         Log.i(TAG, "id=$id status=capture_started")
                     }
-                    runBlocking { dao.setBytes(id, from + b) }
+                    if (store !is SmbStore || past) runBlocking { dao.setBytes(id, from + b) }
                 },
                 onWriterFinalized = { failure -> writerFinalized = true; writerFailure = failure })
             var result = run(link)
@@ -148,6 +151,7 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
             withContext(NonCancellable) { capture.cleanupSpool(id) }
         }
         Log.i(TAG, "id=$id status=capture_finished category=${end.retryCategory.name}")
+        PvrDiagnostics.event("id=$id phase=end result=${end.javaClass.simpleName} category=${end.retryCategory}")
         onRetryCategory(end.retryCategory)
         when (end) {
             CaptureEnd.Finished -> done(RecStatus.DONE, null)

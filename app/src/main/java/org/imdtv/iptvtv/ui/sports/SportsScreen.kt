@@ -230,6 +230,15 @@ internal fun liveFirst(games: List<Game>) = games.sortedWith(compareBy({ when (i
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -> Unit, onFull: (ChannelEntity, SportsRowContext?) -> Unit, onMatch: (Game) -> Unit) {
     val s by vm.settings.collectAsState()
+    val tvRevision by vm.tvGuideRevision.collectAsState()
+    val languageRevision by org.imdtv.iptvtv.ui.AppLanguage.changes.collectAsState()
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val tvLanguage = remember(languageRevision, configuration) { sportsTvEffectiveLanguage(context) }
+    DisposableEffect(vm) { onDispose { vm.stopTvNow() } }
+    LaunchedEffect(vm, tvLanguage, tvRevision, s.epgTimeOffsetMinutes, s.epgTimeOffsetSeconds) {
+        vm.startTvNow(tvLanguage)
+    }
     val page by vm.page.collectAsState()
     val mode by vm.homeMode.collectAsState()
     val sportFilter by vm.sportFilter.collectAsState()

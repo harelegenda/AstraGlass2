@@ -11,4 +11,5 @@
     <string name="home_no_programme">Sem informação do programa</string>
     <string name="home_empty">Ainda não há conteúdo disponível</string>
     <string name="home_hero_position">Recomendação %1$d de %2$d</string>
+    <string name="home_live_remove_from_row">Remover desta linha</string>
 </resources>

@@ -547,7 +547,7 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
                 MatchPanelTeam(away, awayBand, showScore, Modifier.weight(1f))
             }
             val meta = listOfNotNull(shownGame.detail.takeIf { it.isNotBlank() }, shownMatch?.venue)
-                .map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ? ")
+                .map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" \u2022 ")
             if (meta.isNotEmpty()) Text(meta, color = colors.muted, fontSize = 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             LazyColumn(

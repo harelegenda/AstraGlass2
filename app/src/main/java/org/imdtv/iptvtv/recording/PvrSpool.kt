@@ -78,20 +78,27 @@ internal class PvrSpoolManager(
     private val lock = localSpoolLock(cacheDir.canonicalPath)
     private val activeRecordings = mutableSetOf<Long>()
 
-    fun create(recordingId: Long): PvrSpool = synchronized(lock) {
+    fun create(recordingId: Long, durable: Boolean = false, confirmedOffset: Long = 0): PvrSpool = synchronized(lock) {
         require(recordingId >= 0)
         check(recordingId !in activeRecordings) { "PVR spool already active for recording $recordingId" }
         check(root.mkdirs() || root.isDirectory) { "Could not create PVR spool root" }
         val directory = File(root, recordingId.toString())
-        check(directory.mkdir()) { "Could not create PVR spool for recording $recordingId" }
+        check(directory.mkdir() || durable && directory.isDirectory) { "Could not create PVR spool for recording $recordingId" }
         activeRecordings += recordingId
-        PvrSpool(cacheDir, directory, lock, availableBytes)
+        PvrSpool(cacheDir, directory, lock, availableBytes, durable, confirmedOffset)
     }
 
-    fun cleanupRecording(recordingId: Long) = synchronized(lock) {
+    fun cleanupRecording(recordingId: Long, preservePending: Boolean = false) = synchronized(lock) {
         val directory = File(root, recordingId.toString())
-        deleteOwnedDirectory(directory, root)
+        if (!preservePending || directory.listFiles().orEmpty().none { it.extension == "spool" }) deleteOwnedDirectory(directory, root)
         activeRecordings -= recordingId
+    }
+
+    fun quarantine(recordingId: Long) = synchronized(lock) {
+        val dir = File(root, recordingId.toString())
+        if (dir.exists()) check(dir.renameTo(File(root, "$recordingId-held-${System.currentTimeMillis()}")))
+        activeRecordings -= recordingId
+        PvrDiagnostics.event("id=$recordingId phase=spool_quarantined")
     }
 
     fun cleanupOrphans() = synchronized(lock) {
@@ -100,7 +107,7 @@ internal class PvrSpoolManager(
         val children = root.listFiles() ?: throw IOException("Could not list PVR spool root")
         children.forEach { child ->
             val id = child.name.toLongOrNull()
-            if (id == null || id !in activeRecordings) deleteOwnedDirectory(child, root)
+            if (!File(child, "durable").exists() && (id == null || id !in activeRecordings)) deleteOwnedDirectory(child, root)
         }
     }
 
@@ -116,6 +123,8 @@ internal class PvrSpool internal constructor(
     private val directory: File,
     private val lock: Any,
     private val availableBytes: (File) -> Long,
+    private val durable: Boolean = false,
+    private val confirmedOffset: Long = 0,
 ) {
     private val readyFiles = Channel<File>(Channel.UNLIMITED)
     private var currentFile: File? = null
@@ -124,6 +133,16 @@ internal class PvrSpool internal constructor(
     private var pendingBytes = 0L
     private var fileSequence = 0L
     private var producerFinished = false
+    init {
+        if (durable) {
+            File(directory, "durable").writeText("1")
+            val pending = directory.listFiles().orEmpty().filter { it.extension == "spool" }.sortedBy { it.name }
+            pending.forEach { file -> pendingBytes += file.length(); readyFiles.trySend(file) }
+            fileSequence = (pending.mapNotNull { it.nameWithoutExtension.toLongOrNull() }.maxOrNull() ?: -1) + 1
+            PvrDiagnostics.event("phase=spool_recover pending=$pendingBytes offset=$confirmedOffset")
+        }
+    }
+
 
     internal inner class Input {
         private val files = Channel<File>(Channel.UNLIMITED)
@@ -212,6 +231,7 @@ internal class PvrSpool internal constructor(
                         currentOutput = FileOutputStream(currentFile!!)
                     }
                     currentOutput!!.write(bytes, offset, count)
+                    if (durable) currentOutput!!.flush()
                 } catch (e: IOException) {
                     throw PvrSpoolStorageException("Could not write PVR spool", e)
                 }
@@ -242,11 +262,17 @@ internal class PvrSpool internal constructor(
     ) {
         var total = 0L
         var checkedBlock = -1L
+        var destinationOffset = confirmedOffset
         val output = BufferedOutputStream(destination, OUTPUT_BUFFER_BYTES)
         try {
             for (file in readyFiles) {
                 var fileBytes = 0L
+                val marker = File(directory, file.name + ".offset")
+                val segmentStart = if (marker.exists()) marker.readText().toLong() else destinationOffset.also { marker.writeText(it.toString()) }
+                val skip = (confirmedOffset - segmentStart).coerceIn(0, file.length())
                 FileInputStream(file).use { input ->
+                    input.channel.position(skip)
+                    fileBytes = skip
                     val buffer = ByteArray(COPY_BUFFER_BYTES)
                     while (true) {
                         val count = input.read(buffer)
@@ -270,6 +296,9 @@ internal class PvrSpool internal constructor(
                 synchronized(lock) {
                     check(file.delete()) { "Could not remove transferred PVR spool file" }
                     pendingBytes -= fileBytes
+                    marker.delete()
+                    destinationOffset += fileBytes - skip
+                    PvrDiagnostics.event("phase=spool_commit pending=$pendingBytes")
                 }
             }
             onBytes(total)
@@ -285,6 +314,7 @@ internal class PvrSpool internal constructor(
     private fun finishCurrentFile() {
         val output = currentOutput ?: return
         try {
+            if (durable) (output as? FileOutputStream)?.fd?.sync()
             output.close()
             val file = currentFile!!
             check(readyFiles.trySend(file).isSuccess) { "PVR spool writer is not available" }

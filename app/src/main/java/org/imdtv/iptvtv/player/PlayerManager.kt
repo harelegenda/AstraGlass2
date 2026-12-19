@@ -563,28 +563,51 @@ class PlayerManager(private val context: Context) {
         val liveUrl = url ?: return
         val playback = playbackGeneration
         val local = timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT
-        val cleanup = disposeTimeshift()
+        disposeTimeshift()
         val generation = timeshiftGeneration
         if (local) {
             player.stop(); player.clearMediaItems()
             loadDirect(address)
         }
-        val request = currentStreamRequest() ?: return
         fun valid() = playback == playbackGeneration && generation == timeshiftGeneration &&
-            currentContentKind == PlaybackContentKind.LIVE && !vod && drm == null && timeshiftEnabled &&
-            url == liveUrl && resolvedAddress == address && currentStreamRequest() == request
-        if (!valid() || timeshiftRecoveryAttempts >= 3) return
-        val delayMs = longArrayOf(3_000, 8_000, 15_000)[timeshiftRecoveryAttempts++]
+            currentContentKind == PlaybackContentKind.LIVE && purpose == PlaybackPurpose.NORMAL &&
+            !vod && drm == null && timeshiftEnabled && url == liveUrl && resolvedAddress == address
+        if (!valid()) return
+        val coolingDown = timeshiftRecoveryAttempts >= 3
+        val delayMs = if (coolingDown) 0L else longArrayOf(1_000, 3_000, 6_000)[timeshiftRecoveryAttempts++]
         timeshiftRecovery = scope.launch {
-            if (!valid()) return@launch
-            kotlinx.coroutines.delay(delayMs)
-            if (!valid()) return@launch
-            cleanup?.join()
-            if (!valid()) return@launch
-            // Release single flight before startup callbacks can request the next attempt.
-            timeshiftRecovery = null
-            loadTimeshift(address, backgroundRecovery = true)
+            try {
+                kotlinx.coroutines.delay(delayMs)
+                var stableSince: Long? = null
+                var revision = timeshiftStabilityRevision
+                while (valid()) {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (revision != timeshiftStabilityRevision) {
+                        stableSince = null
+                        revision = timeshiftStabilityRevision
+                    }
+                    if (player.playbackState == Player.STATE_READY && player.isPlaying && player.playerError == null) {
+                        val since = stableSince ?: now.also { stableSince = it }
+                        if (now - since >= if (coolingDown) 20_000L else 1_000L) {
+                            if (coolingDown) timeshiftRecoveryAttempts = 0
+                            timeshiftRecovery = null
+                            loadTimeshift(address, backgroundRecovery = true)
+                            return@launch
+                        }
+                    } else stableSince = null
+                    kotlinx.coroutines.delay(100L)
+                }
+            } finally {
+                if (timeshiftRecovery === kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job])
+                    timeshiftRecovery = null
+            }
         }
+    }
+
+    private fun resumeMissingTimeshift() {
+        if (mainLive && timeshiftEnabled && timeshift == null && timeshiftTransition?.isActive != true &&
+            delayedTimeshift?.isActive != true && timeshiftRecovery?.isActive != true &&
+            player.playbackState == Player.STATE_READY && player.isPlaying) recoverTimeshift()
     }
 
     private fun disposeTimeshift(): kotlinx.coroutines.Job? {
@@ -605,9 +628,7 @@ class PlayerManager(private val context: Context) {
         pendingLocalPause = false
         pendingLocalDelta = 0
         _timeshiftUiState.value = org.imdtv.iptvtv.player.timeshift.TimeshiftUiState()
-        val previousCleanup = timeshiftCleanup
         return scope.launch {
-            previousCleanup?.join()
             pendingTransition?.join()
             if (old != null) try { old.close() }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -790,6 +811,7 @@ class PlayerManager(private val context: Context) {
                 if (!isPlaying) resetFreezeWindow()
                 _isPlaying.value = isPlaying
                 onPlayingChanged(isPlaying)
+                if (isPlaying) resumeMissingTimeshift()
             }
 
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int) {
@@ -943,7 +965,10 @@ class PlayerManager(private val context: Context) {
     internal fun streamError(error: PlaybackException) {
         if (retryDirectFormatOrDecoder(error)) return
         if (retryAutomaticAgent(error)) return
-        if (delayedTimeshift != null) disposeTimeshift()
+        if (delayedTimeshift != null) {
+            disposeTimeshift()
+            recoverTimeshift()
+        }
         if (purpose == PlaybackPurpose.VOD_PREVIEW) { finishPreview(PreviewPlaybackState.Failed); return }
         if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL && error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
             _timeshiftUiState.value = _timeshiftUiState.value.copy(bufferTrimmedNotice = true)
@@ -1315,7 +1340,7 @@ class PlayerManager(private val context: Context) {
     private fun loadTimeshift(address: String, forceSingle: Boolean = false, backgroundRecovery: Boolean = false) {
         if (!backgroundRecovery) { timeshiftRecovery?.cancel(); timeshiftRecovery = null }
         resolvedAddress = address
-        val cleanup = disposeTimeshift()
+        disposeTimeshift()
         if (vod || drm != null || timeshiftSettings.timeshiftPreset == org.imdtv.iptvtv.data.settings.TimeshiftPreset.OFF) {
             loadDirect(address); return
         }
@@ -1378,9 +1403,7 @@ class PlayerManager(private val context: Context) {
         }
         val beginTimeshift: () -> Unit = {
             timeshiftTransition = scope.launch {
-                // A single connection must release the old provider request before opening its replacement.
-                // Dual playback has already started; slow NAS cleanup cannot delay the picture.
-                if (!dual) cleanup?.join()
+                // Old sessions are cancelled synchronously; their isolated directories are cleaned in the background.
                 timeshiftStartupCleanup?.join()
                 if (generation != timeshiftGeneration || playback != playbackGeneration || url == null) return@launch
                 if (delayBackgroundStart && !awaitStablePlayback()) return@launch

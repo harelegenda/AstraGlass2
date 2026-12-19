@@ -11,4 +11,5 @@
     <string name="home_no_programme">Informazioni sul programma non disponibili</string>
     <string name="home_empty">Nessun contenuto ancora disponibile</string>
     <string name="home_hero_position">Suggerimento %1$d di %2$d</string>
+    <string name="home_live_remove_from_row">Rimuovi da questa riga</string>
 </resources>

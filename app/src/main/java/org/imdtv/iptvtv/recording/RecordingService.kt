@@ -41,6 +41,8 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        PvrDiagnostics.init(filesDir)
+        PvrDiagnostics.event("phase=service_start")
         notify(emptyList()) // Foreground before container initialization, Room or network I/O.
         holdLocks(true)
         latestStartId = startId
@@ -94,7 +96,7 @@ class RecordingService : Service() {
                 }
                 container.db.recordingDao().get(id)?.let { r ->
                     repo.running.update { it + (id to r) }
-                    if (!r.fromCatchUp && r.status == RecStatus.RECORDING && r.location != null)
+                    if (!r.fromCatchUp && store !is SmbStore && r.status == RecStatus.RECORDING && r.location != null)
                         prepareRecordingPart(id, container.db, System.currentTimeMillis())
                 }
                 withContext(Dispatchers.Main) { notify(repo.running.value.values.map { it.title }) }
@@ -122,7 +124,7 @@ class RecordingService : Service() {
                         kotlinx.coroutines.delay(minOf(remaining, 1_000L shl retries.coerceAtMost(3)))
                         retries++
                         if (SystemClock.elapsedRealtime() < retryDeadline && System.currentTimeMillis() < row.scheduledEnd) {
-                            prepareRecordingPart(id, container.db, System.currentTimeMillis())
+                            if (store !is SmbStore) prepareRecordingPart(id, container.db, System.currentTimeMillis())
                             continue
                         }
                         container.db.recordingDao().get(id)?.let {
@@ -214,9 +216,11 @@ class RecordingService : Service() {
         val mode = WifiManager.WIFI_MODE_FULL_HIGH_PERF
         wifi = runCatching { applicationContext.getSystemService(WifiManager::class.java).createWifiLock(mode, "imdtv:recording").apply { acquire() } }
             .onFailure { Log.w("IptvRecord", "status=wifi_lock_unavailable") }.getOrNull()
+        PvrDiagnostics.event("phase=locks wake=${wake?.isHeld} wifi=${wifi?.isHeld}")
     }
 
     private fun releaseLocks() {
+        PvrDiagnostics.event("phase=locks_release wake=${wake?.isHeld} wifi=${wifi?.isHeld}")
         wake?.let { if (it.isHeld) it.release() }; wake = null
         wifi?.let { if (it.isHeld) it.release() }; wifi = null
     }

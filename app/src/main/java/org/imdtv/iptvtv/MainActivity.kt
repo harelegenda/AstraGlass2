@@ -454,6 +454,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Home -> org.imdtv.iptvtv.ui.home.HomeScreen(homeVm, vod, nav, homeEntry, menuFocus, navHasFocus = menuFocused, logoSources = settings.logoOrder,
                             onOpen = app::open,
                             onLive = homeLive,
+                            favouriteIds = live.favouriteIds.collectAsState().value, onToggleFavourite = live::toggleFavourite,
                             onSportLive = { ch, game ->
                                 live.setExplicitSportsGame(ch.id, game)
                                 homeLive(ch)

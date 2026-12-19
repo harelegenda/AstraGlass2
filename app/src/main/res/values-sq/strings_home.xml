@@ -11,4 +11,5 @@
     <string name="home_no_programme">Nuk ka informacion për programin</string>
     <string name="home_empty">Ende nuk ka përmbajtje të disponueshme</string>
     <string name="home_hero_position">Rekomandimi %1$d nga %2$d</string>
+    <string name="home_live_remove_from_row">Hiqe nga ky rresht</string>
 </resources>

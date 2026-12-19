@@ -147,63 +147,123 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
 
     val tvNow = MutableStateFlow<List<SportsTvProgramme>?>(null)
     val tvNowFailed = MutableStateFlow(false)
-    val tvGuideRevision get() = c.search.version
+    val tvNowLoading = MutableStateFlow(false)
+    val tvGuideRevision = MutableStateFlow(0L)
+    private val tvObserver = object : androidx.room.InvalidationTracker.Observer(
+        arrayOf("provider", "category", "channel", "epg_source", "epg_link", "programme")
+    ) {
+        override fun onInvalidated(tables: Set<String>) {
+            synchronized(this) { tvGuideRevision.value += 1 }
+            tvNowLoading.value = true
+            tvNow.value = null
+        }
+    }
+    init { c.db.invalidationTracker.addObserver(tvObserver) }
+    override fun onCleared() {
+        c.db.invalidationTracker.removeObserver(tvObserver)
+        super.onCleared()
+    }
     var lastFocusedTvKey: String? = null
     var tvFocusControl: String? = null
     var selectedTvKey: String? = null
 
-    private var tvCandidatesKey: Pair<String, Long>? = null
-    private var tvCandidates: SportsTvCandidates? = null
+    private data class TvSnapshotKey(val language: String, val revision: Long, val minutes: Int, val seconds: Int)
+    private var tvSnapshotKey: TvSnapshotKey? = null
+    private var tvJob: kotlinx.coroutines.Job? = null
+    @Volatile private var tvGeneration = 0L
 
-    /** Local EPG + cache-only snapshots. No provider API calls or channel-assignment writes. */
-    suspend fun pollTvNow(language: String = sportsTvEffectiveLanguage(getApplication())) {
+    fun startTvNow(language: String) {
+        val preferences = settings.value
+        val key = TvSnapshotKey(language, tvGuideRevision.value,
+            preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds)
+        if (tvJob?.isActive == true && tvSnapshotKey == key) return
+        tvJob?.cancel()
+        val generation = ++tvGeneration
+        tvNowLoading.value = true
+        tvNowFailed.value = false
+        tvNow.value = if (tvSnapshotKey == key) tvNow.value?.filter { it.tv.liveAt(System.currentTimeMillis()) } else null
+        tvSnapshotKey = key
+        tvJob = viewModelScope.launch { pollTvNow(key, generation) }
+    }
+
+    fun stopTvNow() {
+        ++tvGeneration
+        tvJob?.cancel()
+        tvJob = null
+        tvNowLoading.value = false
+    }
+
+    /** Local EPG first; score caches enrich stable programme keys afterwards. */
+    private suspend fun pollTvNow(key: TvSnapshotKey, generation: Long) {
         val guide = org.imdtv.iptvtv.data.repo.GuideRepository(c.db)
         while (true) {
+            tvNowLoading.value = true
             try {
-                val loaded = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     val preferences = settings.value
                     val now = System.currentTimeMillis()
-                    val candidateKey = language to tvGuideRevision.value
-                    val candidates = tvCandidates?.takeIf { tvCandidatesKey == candidateKey }
-                        ?: sportsTvCandidates(allEnabledLiveChannels(), language).also {
-                            tvCandidates = it
-                            tvCandidatesKey = candidateKey
+                    val candidates = sportsTvCandidates(allEnabledLiveChannels(), key.language)
+                    val collected = mutableListOf<SportsTvProgramme>()
+                    var enriched = false
+                    suspend fun publish(final: Boolean = false) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main.immediate) {
+                        if (generation == tvGeneration && key.revision == tvGuideRevision.value) {
+                            val previous = tvNow.value.orEmpty().filter { it.tv.liveAt(System.currentTimeMillis()) }
+                            val fresh = collected.distinctBy { it.key }.map { entry ->
+                                if (enriched) entry else entry.copy(game = previous.find { it.key == entry.key }?.game)
+                            }.filter { it.tv.liveAt(System.currentTimeMillis()) }
+                            val byKey = fresh.associateBy { it.key }
+                            val retained = previous.mapNotNull { old -> byKey[old.key] ?: old.takeUnless { final } }
+                            val retainedKeys = retained.map { it.key }.toSet()
+                            tvNow.value = retained + fresh.filter { it.key !in retainedKeys }
                         }
-                    val leagues = LEAGUES.filter { it.fetchDaily(preferences.sportsLeagues, leagueFilter.value) }
-                    val today = LocalDate.now()
-                    val cached = listOf(today, today.minusDays(1)).flatMap { date ->
-                        try { sports.day(leagues, date, cacheOnly = true)?.value.orEmpty() }
-                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                        catch (_: Exception) { emptyList() } // EPG remains useful without a score cache.
                     }
-                    val known = (cached + games.value?.value.orEmpty()).distinctBy { it.league.id to it.id }
-                    val matcher = SportsTvMatcher(known)
-                    suspend fun load(batch: List<PickableChannel>): List<SportsTvProgramme> {
+                    suspend fun load(batch: List<PickableChannel>, matcher: SportsTvMatcher? = null): List<SportsTvProgramme> {
                         val current = batch.groupBy { it.channel.providerId }.flatMap { (provider, list) ->
                             guide.programmes(provider, list.map { it.channel }, now, now + 1,
-                                preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds).entries
+                                key.minutes, key.seconds).entries
                         }.associate { it.key to it.value }
-                        // Iterate the batch, not provider groups, to retain the existing order.
                         return batch.mapNotNull { channel ->
                             val programme = current[channel.channel.id]
                                 ?.lastOrNull { it.start <= now && now < it.stop } ?: return@mapNotNull null
-                            val game = matcher.match(programme)
+                            val game = matcher?.match(programme)
                             if (game == null && !isSportsCategoryOrChannel(channel.categoryName, channel.channel.name) &&
                                 !isSportsCategoryOrChannel("", programme.title)) null
                             else SportsTvProgramme(OnTv(channel.channel, programme), game)
                         }.distinctBy { it.key }
                     }
-                    val preferred = load(candidates.preferred)
-                    val fallback = if (preferred.size < 12) load(candidates.fallback) else emptyList()
-                    val general = if (preferred.size + fallback.size < 6) load(candidates.general) else emptyList()
-                    (preferred + fallback + general).distinctBy { it.key }
+                    for (batch in candidates.preferred.chunked(25)) {
+                        collected += load(batch)
+                        publish()
+                    }
+                    if (collected.size < 12) for (batch in candidates.fallback.chunked(25)) {
+                        collected += load(batch)
+                        publish()
+                    }
+                    // Cache clients cannot delay the first EPG results.
+                    val leagues = LEAGUES.filter { it.fetchDaily(preferences.sportsLeagues, leagueFilter.value) }
+                    val today = LocalDate.now()
+                    val cached = listOf(today, today.minusDays(1)).flatMap { date ->
+                        try { sports.day(leagues, date, cacheOnly = true)?.value.orEmpty() }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { emptyList() }
+                    }
+                    val matcher = SportsTvMatcher((cached + games.value?.value.orEmpty()).distinctBy { it.league.id to it.id })
+                    for (i in collected.indices) collected[i] = collected[i].let { it.copy(game = matcher.match(it.tv.p)) }
+                    enriched = true
+                    publish()
+                    if (collected.size < 6) for (batch in candidates.general.chunked(25)) {
+                        collected += load(batch, matcher)
+                        publish()
+                    }
+                    publish(final = true)
                 }
-                tvNow.value = loaded
-                tvNowFailed.value = false
+                if (generation == tvGeneration) tvNowFailed.value = false
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (_: Exception) {
-                tvNowFailed.value = true
+                if (generation == tvGeneration) tvNowFailed.value = true
+            } finally {
+                if (generation == tvGeneration && key.revision == tvGuideRevision.value) tvNowLoading.value = false
             }
             delay(60_000L)
         }

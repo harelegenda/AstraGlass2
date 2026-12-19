@@ -93,22 +93,18 @@ internal fun BoxScope.SportsTvNow(vm: SportsViewModel, live: LiveViewModel, hide
     val settings by vm.settings.collectAsState()
     val entries by vm.tvNow.collectAsState()
     val failed by vm.tvNowFailed.collectAsState()
-    val revision by vm.tvGuideRevision.collectAsState()
+    val loading by vm.tvNowLoading.collectAsState()
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(5_000) }
-    }
-    val languageRevision by org.imdtv.iptvtv.ui.AppLanguage.changes.collectAsState()
-    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val language = remember(languageRevision, configuration) { sportsTvEffectiveLanguage(context) }
-    LaunchedEffect(revision, language, languageRevision, settings.epgTimeOffsetMinutes, settings.epgTimeOffsetSeconds) {
-        vm.pollTvNow(language)
     }
     val current = entries.orEmpty().filter { it.tv.liveAt(now) }
     var selectedKey by remember { mutableStateOf(vm.selectedTvKey) }
     val selected = current.find { it.key == selectedKey }
     val list = rememberLazyListState()
-    val requests = remember(current.map { it.key }.toSet()) { current.associate { it.key to FocusRequester() } }
+    val requests = remember { mutableMapOf<String, FocusRequester>() }
+    val currentKeys = current.map { it.key }.toSet()
+    requests.keys.retainAll(currentKeys)
+    current.forEach { requests.getOrPut(it.key) { FocusRequester() } }
     val previewFocus = remember { FocusRequester() }
     val watchFocus = remember { FocusRequester() }
     fun select(entry: SportsTvProgramme) { selectedKey = entry.key; vm.selectedTvKey = entry.key }
@@ -121,7 +117,7 @@ internal fun BoxScope.SportsTvNow(vm: SportsViewModel, live: LiveViewModel, hide
     LaunchedEffect(selected?.tv?.ch?.id, selected?.tv?.p?.start) {
         if (selected != null) live.preview(selected.tv.ch, ask = false) else live.player.stop()
     }
-    LaunchedEffect(entries != null, current.map { it.key }) {
+    LaunchedEffect(entries != null, current.map { it.key }, loading) {
         if (!vm.returning || entries == null) return@LaunchedEffect
         if (selected != null && vm.tvFocusControl != null) {
             withFrameNanos { }
@@ -137,13 +133,13 @@ internal fun BoxScope.SportsTvNow(vm: SportsViewModel, live: LiveViewModel, hide
             val target = requests[current[index].key]
             runCatching { target?.requestFocus() }
         }
-        vm.returning = false
+        if (index >= 0 || !loading) vm.returning = false
     }
     Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 104.dp, bottom = 12.dp).fillMaxSize(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.weight(1f).fillMaxHeight().panel().padding(10.dp)) {
             when {
-                entries == null && !failed -> Spinner(Modifier.align(Alignment.Center), 22.dp, colors.muted)
+                current.isEmpty() && loading -> Spinner(Modifier.align(Alignment.Center), 22.dp, colors.muted)
                 current.isEmpty() -> Text(stringResource(if (failed) R.string.sports_tv_error else R.string.sports_tv_empty),
                     color = colors.muted, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center))
                 else -> LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(8.dp)) {
