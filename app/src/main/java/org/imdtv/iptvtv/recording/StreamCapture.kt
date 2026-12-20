@@ -106,13 +106,14 @@ class StreamCapture(
         onWriterFinalized: (CaptureEnd?) -> Unit = {},
         wholeFile: Boolean = false,
         from: Long = 0,
+        refreshRequest: (suspend () -> StreamRequest)? = null,
         onBytes: (Long) -> Unit,
     ): CaptureEnd = captureInternal(req, out, deadline, freeBytes, shareDirectTs, providerId, recordingId,
-        onWriterFinalized, wholeFile, from, onBytes)
+        onWriterFinalized, wholeFile, from, refreshRequest, onBytes)
 
     @OptIn(InternalCoroutinesApi::class)
     private suspend fun captureInternal(
-        req: StreamRequest,
+        initialRequest: StreamRequest,
         out: OutputStream,
         deadline: Long,
         freeBytes: () -> Long?,
@@ -122,9 +123,12 @@ class StreamCapture(
         onWriterFinalized: (CaptureEnd?) -> Unit,
         wholeFile: Boolean,
         from: Long,
+        refreshRequest: (suspend () -> StreamRequest)?,
         onBytes: (Long) -> Unit,
     ): CaptureEnd =
         withContext(Dispatchers.IO) {
+            var req = initialRequest
+            var forbiddenRetries = 0
             val spoolManager = pvrSpoolManager
             val spool = try {
                 if (!wholeFile && recordingId != null && spoolManager != null && (durableSmbSpool ||
@@ -235,7 +239,7 @@ class StreamCapture(
                                 identity = wholeFile,
                                 range = (from + w.accepted).takeIf { wholeFile && it > 0 && seq.last < 0 }) { r ->
                                 if (!r.isSuccessful) throw responseFailure(phase, r.code,
-                                    if (wholeFile) from + w.accepted > 0 else w.accepted == 0L)
+                                    if (wholeFile) from + w.accepted > 0 else w.accepted > 0L)
                                 // accepted includes queued writes: total may lag behind the HTTP reader.
                                 if (wholeFile && from + w.accepted > 0 && seq.last < 0 && r.code != 206)
                                     throw Ended(CaptureEnd.CantResume)
@@ -271,17 +275,17 @@ class StreamCapture(
                             }
                             when (val p = parsed?.first) {
                                 is Hls.Master -> { phase = CapturePhase.PLAYLIST; hls = p.variants.maxBy { it.bandwidth }.url }
-                                is Hls.Media -> { phase = CapturePhase.PLAYLIST; hls = parsed.second; appendMedia(p, req, w, seq, deadline, activeCall, wholeFile) { phase = it } }
+                                is Hls.Media -> { phase = CapturePhase.PLAYLIST; hls = parsed.second; appendMedia(p, req, w, seq, deadline, activeCall, wholeFile, refreshRequest != null) { phase = it } }
                                 null -> Unit
                             }
                         } else {
                             phase = CapturePhase.PLAYLIST
                             val media = fetch(req, playlist, phase, activeCall) { r ->
-                                if (!r.isSuccessful) throw responseFailure(phase, r.code, w.accepted == 0L)
+                                if (!r.isSuccessful) throw responseFailure(phase, r.code, w.accepted > 0L)
                                 parseHls(r.body!!.string(), r.request.url) as? Hls.Media
                                     ?: throw IOException("Invalid HLS media playlist")
                             }
-                            appendMedia(media, req, w, seq, deadline, activeCall, wholeFile) { phase = it }
+                            appendMedia(media, req, w, seq, deadline, activeCall, wholeFile, refreshRequest != null) { phase = it }
                             if (clock() < deadline) sleep((media.targetSec * 500L).coerceIn(1_000, 6_000))
                         }
                         if (w.total > before) { failingSince = null; backoff = 1_000 }
@@ -289,6 +293,25 @@ class StreamCapture(
                         w.throwIfFailed()
                         val failure = (e as? SharedTsIngestException)?.failure
                             ?: (e as? CaptureIOException)?.failure ?: ioFailure(phase, e)
+                        if (failure.httpCode == 403) {
+                            if (refreshRequest != null && forbiddenRetries < 2 && clock() < deadline) {
+                                forbiddenRetries++
+                                PvrDiagnostics.event("phase=http_403_refresh attempt=$forbiddenRetries")
+                                sleep(1_000L * forbiddenRetries)
+                                if (clock() >= deadline) throw Ended(CaptureEnd.Finished)
+                                val fresh = try {
+                                    withTimeoutOrNull(15_000L) { refreshRequest() }
+                                } catch (cancel: CancellationException) { throw cancel }
+                                catch (_: Exception) { null }
+                                if (fresh == null) throw Ended(if (w.accepted == 0L && from == 0L)
+                                    CaptureEnd.Refused(403, failure) else CaptureEnd.StreamLost(failure))
+                                req = fresh
+                                hls = null
+                                continue
+                            }
+                            throw Ended(if (w.accepted == 0L && from == 0L)
+                                CaptureEnd.Refused(403, failure) else CaptureEnd.StreamLost(failure))
+                        }
                         if (failure.phase == CapturePhase.STORAGE) {
                             throw Ended(CaptureEnd.StorageError(failure))
                         }
@@ -331,6 +354,7 @@ class StreamCapture(
         deadline: Long,
         activeCall: AtomicReference<Call?>,
         wholeFile: Boolean = false,
+        refreshForbidden: Boolean = false,
         setPhase: (CapturePhase) -> Unit,
     ) {
         m.unsupported?.let { throw Ended(CaptureEnd.Unsupported(it)) }
@@ -344,6 +368,8 @@ class StreamCapture(
             fetch(req, url, CapturePhase.SEGMENT, activeCall) { r ->
                 if (r.isSuccessful) copy(r.body!!.byteStream(), w, Long.MAX_VALUE, CapturePhase.SEGMENT,
                     r.body?.contentType()?.toString())
+                else if (r.code == 403 && refreshForbidden)
+                    throw responseFailure(CapturePhase.SEGMENT, r.code, w.accepted > 0L)
                 else Log.i(TAG, "segment skipped: HTTP ${r.code}")
             }
             seq.last = n
@@ -591,7 +617,7 @@ class StreamCapture(
             safeMessage = "HTTP $code",
             retryCategory = if (retryableHttp(code)) RetryCategory.TRANSIENT else RetryCategory.NEVER,
         )
-        return if (!hasData) Ended(CaptureEnd.Refused(code, failure)) else CaptureIOException(failure)
+        return if (code == 403) CaptureIOException(failure) else if (!hasData) Ended(CaptureEnd.Refused(code, failure)) else CaptureIOException(failure)
     }
 
     private fun ioFailure(phase: CapturePhase, error: IOException): CaptureFailure {
@@ -613,8 +639,8 @@ class StreamCapture(
             retryCategory = RetryCategory.NEVER,
         ), full = true)
         is CaptureEnd.WriteError -> CaptureEnd.StorageError(CaptureFailure(
-            CapturePhase.STORAGE, exceptionType = "StorageFailure", safeMessage = "Storage write failed",
-            retryCategory = if (end.message == "SMB recovery required") RetryCategory.TRANSIENT else RetryCategory.NEVER,
+            CapturePhase.STORAGE, exceptionType = "StorageFailure", safeMessage = end.message,
+            retryCategory = if (end.message.startsWith("SmbRecoveryRequired")) RetryCategory.TRANSIENT else RetryCategory.NEVER,
         ))
         is CaptureEnd.StorageError -> end
         else -> CaptureEnd.StorageError(CaptureFailure(
@@ -623,12 +649,16 @@ class StreamCapture(
         ))
     }
 
-    private fun storageExceptionEnd(error: Exception): CaptureEnd.StorageError = CaptureEnd.StorageError(CaptureFailure(
+    private fun storageExceptionEnd(error: Exception): CaptureEnd.StorageError {
+        PvrDiagnostics.failure(error)
+        return CaptureEnd.StorageError(CaptureFailure(
         phase = CapturePhase.STORAGE,
         exceptionType = error.javaClass.simpleName,
-        safeMessage = error.message ?: "Storage or spool failure",
+        safeMessage = PvrDiagnostics.describe(error),
         retryCategory = RetryCategory.NEVER,
     ))
+
+    }
 
     private fun chooseStorageFailure(old: CaptureEnd?, next: CaptureEnd.StorageError?): CaptureEnd? =
         if (next == null || old is CaptureEnd.StorageError && old.full) old else next

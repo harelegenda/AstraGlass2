@@ -230,11 +230,12 @@ private fun DiskShare.makeFolders(folder: String) {
 }
 internal fun storageFailure(error: Exception): CaptureEnd {
     if (error is kotlinx.coroutines.CancellationException) throw error
+    PvrDiagnostics.failure(error)
     val full = generateSequence<Throwable>(error) { it.cause }.take(16).any {
         (it is com.hierynomus.mssmb2.SMBApiException && it.statusCode == 0xC000007FL) ||
             it.message.orEmpty().let { m -> m.contains("ENOSPC", true) || m.contains("No space", true) }
     }
-    return if (full) CaptureEnd.StorageFull else CaptureEnd.WriteError(error.message ?: "write error")
+    return if (full) CaptureEnd.StorageFull else CaptureEnd.WriteError(PvrDiagnostics.describe(error))
 }
 internal inline fun storageIo(action: () -> Unit) {
     try { action() }

@@ -41,7 +41,7 @@ class RecordingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        PvrDiagnostics.init(filesDir)
+        PvrDiagnostics.init(filesDir, getExternalFilesDir(null))
         PvrDiagnostics.event("phase=service_start")
         notify(emptyList()) // Foreground before container initialization, Room or network I/O.
         holdLocks(true)

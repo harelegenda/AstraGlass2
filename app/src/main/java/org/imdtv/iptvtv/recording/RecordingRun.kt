@@ -132,6 +132,9 @@ suspend fun runRecording(id: Long, db: AppDatabase, store: RecordingStore, captu
             suspend fun run(url: String) = capture.capture(if (url == link) request else streamRequest(url, p.userAgent, p.login()),
                 sink, if (past) Long.MAX_VALUE else row.scheduledEnd, free,
                 wholeFile = past, from = from,
+                refreshRequest = if (past) null else ({
+                    streamRequest(resolve(ch.streamUrl), p.userAgent, p.login())
+                }),
                 shareDirectTs = !past && !isStalkerLink(ch.streamUrl),
                 providerId = p.id,
                 recordingId = id,
