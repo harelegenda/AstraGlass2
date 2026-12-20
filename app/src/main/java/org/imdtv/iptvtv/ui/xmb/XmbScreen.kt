@@ -88,6 +88,8 @@ import org.imdtv.iptvtv.ui.vod.VodViewModel
 
 private val CLOCK = DateTimeFormatter.ofPattern("d/M H:mm")
 private val CLOCK12 = DateTimeFormatter.ofPattern("d/M h.mma", Locale.UK)
+private val SETTINGS_GROUPS = SettingsGroup.entries
+
 private val ICONS = mapOf(XmbColumn.HOME to R.drawable.ic_tab_home, XmbColumn.SETTINGS to R.drawable.ic_tab_settings, XmbColumn.SEARCH to R.drawable.ic_tab_search, XmbColumn.LIVE to R.drawable.ic_tab_live,
     XmbColumn.MOVIES to R.drawable.ic_tab_movies, XmbColumn.SERIES to R.drawable.ic_tab_series, XmbColumn.RECORDINGS to R.drawable.ic_tab_recordings)
 private val LABELS = mapOf(XmbColumn.HOME to R.string.home_tab, XmbColumn.SETTINGS to R.string.vod_nav_settings, XmbColumn.SEARCH to R.string.vod_nav_search, XmbColumn.LIVE to R.string.vod_nav_live,
@@ -171,7 +173,7 @@ fun XmbScreen(
     }
     val items: List<String> = when (x.column) {
         XmbColumn.HOME -> listOf(stringResource(R.string.home_tab))
-        XmbColumn.SETTINGS -> SettingsGroup.entries.map { androidx.compose.ui.res.stringResource(it.labelRes) }
+        XmbColumn.SETTINGS -> SETTINGS_GROUPS.map { androidx.compose.ui.res.stringResource(it.labelRes) }
         XmbColumn.LIVE -> rail.orEmpty().map { it.entry.titleText() }
         XmbColumn.RECORDINGS -> recordings.map { r -> listOf(r.title, recordingStatus(app, r)).filter { it.isNotEmpty() }.joinToString(" · ") }
         XmbColumn.SEARCH -> listOf(if (query.isEmpty()) searchPlaceholder else searchLabel) + searchSections.mapIndexed { i, t ->
@@ -241,7 +243,7 @@ fun XmbScreen(
     val click = {
         when {
             !inFolder && x.column == XmbColumn.HOME -> onHome()
-            !inFolder && x.column == XmbColumn.SETTINGS -> SettingsGroup.entries.getOrNull(x.item)?.let(onSettings)
+            !inFolder && x.column == XmbColumn.SETTINGS -> SETTINGS_GROUPS.getOrNull(x.item)?.let(onSettings)
             !inFolder && x.column == XmbColumn.RECORDINGS -> recordingMenu = recordings.getOrNull(x.item)
             !inFolder && x.column == XmbColumn.SEARCH && x.item == 0 -> { editing = true }
             onVodBar -> { editing = true }

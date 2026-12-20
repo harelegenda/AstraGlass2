@@ -62,11 +62,18 @@ import org.imdtv.iptvtv.ui.FocusBox
 
 enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
     HOME("Home", R.string.set_home_title),
-    PLAYLISTS("Playlists", R.string.set_b_group_playlists), MEDIA_SERVERS("Media servers", R.string.set_b_group_media_servers), CHANNELS("Channels & categories", R.string.set_b_group_channels),
-    EPG("TV guide (EPG)", R.string.set_b_group_epg), VOD("Movies & Series", R.string.set_b_group_vod), PLAYBACK("Playback", R.string.set_b_group_playback),
-    APPEARANCE("Appearance", R.string.set_b_group_appearance), BEHAVIOUR("App behaviour", R.string.set_b_group_behaviour),
+    CHANNELS("Channels & categories", R.string.set_b_group_channels),
+    EPG("TV guide (EPG)", R.string.set_b_group_epg),
+    VOD("Movies & Series", R.string.set_b_group_vod),
     SPORTS("SportsHub", R.string.live_tab_sports),
-    BACKUP("Backup & sync", R.string.set_b_group_backup), ABOUT("About", R.string.set_b_group_about),
+    APPEARANCE("Appearance", R.string.set_b_group_appearance),
+    PLAYBACK("Playback", R.string.set_b_group_playback),
+    BEHAVIOUR("App behaviour", R.string.set_b_group_behaviour),
+    PLAYLISTS("Playlists", R.string.set_b_group_playlists),
+    MEDIA_SERVERS("Media servers", R.string.set_b_group_media_servers),
+    BACKUP("Backup & sync", R.string.set_b_group_backup),
+    ABOUT("About", R.string.set_b_group_about),
+
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
@@ -187,10 +194,16 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     }
     // Opened on a group (Gamestation XMB): focus its rows; otherwise the group list.
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { if (initialGroup != SettingsGroup.PLAYLISTS || editedPlaylist != null) rowsFocus.requestFocus() else groupFocus.requestFocus() } }
-    BackHandler(enabled = inRows) { runCatching { groupFocus.requestFocus() } }
 
     val topNav = LocalTopNavState.current
     val atRoot = page == null && playlist == null && !sourcesOpen && !recordingOpen && !syncOpen && !backupOpen && !guideOpen && server == null
+    BackHandler(enabled = inRows) {
+        if (atRoot && topNav != null) topNav.revealAndFocusTopNav()
+        else runCatching { groupFocus.requestFocus() }
+    }
+    BackHandler(enabled = atRoot && !inRows && topNav != null && !topNav.focused) {
+        topNav?.revealAndFocusTopNav()
+    }
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
         Column {
         TopNavSlot(collapseSpace = true) { if (nav != null) Box(Modifier.padding(start = 48.dp, top = 22.dp)) { nav() } }
@@ -206,7 +219,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         onFocused = { if (g != group) { page = null; playlist = null; sourcesOpen = false; recordingOpen = false; syncOpen = false; backupOpen = false; guideOpen = false; server = null }; group = g },
                     ) { f ->
                         Text(
-                            stringResource(g.labelRes), fontSize = 15.sp, color = if (f && !parked) Color.Black else if (g == group && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else if (g == group) Color.White else LocalTheme.current.colors.muted,
+                            stringResource(g.labelRes), fontSize = 18.sp, fontWeight = FontWeight.Medium, softWrap = true, color = if (f && !parked) Color.Black else if (g == group && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else if (g == group) Color.White else LocalTheme.current.colors.muted,
                             modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                 .background(if (f && !parked) Color.White else if (g == group) Color(0x1FFFFFFF) else Color.Transparent)
                                 .padding(horizontal = 14.dp, vertical = 9.dp),
@@ -259,7 +272,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                 syncNow.master?.takeIf { syncNow.role == org.imdtv.iptvtv.data.sync.SyncRole.FOLLOWER }?.let {
                     Text(stringResource(R.string.set_b_following, it.name), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
                 }
-                Text(stringResource(group.labelRes), fontSize = 20.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+                Text(stringResource(group.labelRes), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
                 // The first row of a group takes rowsFocus, so OK/Right on a group lands on it.
                 val first = Modifier.focusRequester(rowsFocus)
                 when (group) {
@@ -272,19 +285,63 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         val cacheBytes by vm.metadataCacheBytes.collectAsState()
                         val cacheStatus by vm.metadataCacheStatus.collectAsState()
                         LaunchedEffect(Unit) { vm.refreshMetadataCache() }
-                        SwitchRow(stringResource(R.string.tmdb_enable), "", s.tmdbEnabled, first) { on -> vm.update { it.copy(tmdbEnabled = on) } }
-                        EditRow(stringResource(R.string.tmdb_key), stringResource(R.string.tmdb_key_help), if (s.tmdbCredential.isBlank()) "BuildConfig" else "??????", "", secret = true, phoneQrPath = "tmdbkey") { key -> vm.update { it.copy(tmdbCredential = key.trim()) } }
+                        SettingsSection(R.string.set_b_vod_sort)
+                        ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), org.imdtv.iptvtv.data.settings.VodSort.entries, s.vodSort,
+                        { stringResource(it.labelRes) }, first, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }
+                        SettingsSection(R.string.settings_section_images)
+                        SwitchRow(stringResource(R.string.tmdb_enable), "", s.tmdbEnabled) { on -> vm.update { it.copy(tmdbEnabled = on) } }
+                        SwitchRow(stringResource(R.string.set_b_tvmaze), stringResource(R.string.set_b_tvmaze_expl), s.tvmazeImages) { on -> vm.update { it.copy(tvmazeImages = on) } }
                         SwitchRow(stringResource(R.string.metadata_translate), stringResource(R.string.metadata_translate_help), s.autoTranslateDescriptions) { on -> vm.update { it.copy(autoTranslateDescriptions = on) } }
+                        SettingsSection(R.string.settings_section_advanced)
+                        EditRow(stringResource(R.string.tmdb_key), stringResource(R.string.tmdb_key_help), if (s.tmdbCredential.isBlank()) "BuildConfig" else "??????", "", secret = true, phoneQrPath = "tmdbkey") { key -> vm.update { it.copy(tmdbCredential = key.trim()) } }
                         SwitchRow(stringResource(R.string.metadata_store), stringResource(R.string.metadata_store_help), s.cacheMetadataLocally) { on -> vm.update { it.copy(cacheMetadataLocally = on) } }
                         SettingRow(stringResource(R.string.metadata_cache_clear), cacheStatus?.let { stringResource(it) } ?: "",
                             stringResource(R.string.metadata_cache_size, if (cacheBytes < 1024 * 1024) String.format(java.util.Locale.getDefault(), "%.1f KB", cacheBytes / 1024.0) else String.format(java.util.Locale.getDefault(), "%.1f MB", cacheBytes / 1048576.0))) { vm.clearMetadataCache() }
-                        SwitchRow(stringResource(R.string.set_b_tvmaze), stringResource(R.string.set_b_tvmaze_expl), s.tvmazeImages) { on -> vm.update { it.copy(tvmazeImages = on) } }
-                        ChoiceRow(stringResource(R.string.set_b_vod_sort), stringResource(R.string.set_b_vod_sort_expl), org.imdtv.iptvtv.data.settings.VodSort.entries, s.vodSort,
-                        { stringResource(it.labelRes) }, default = AppSettings().vodSort) { v -> vm.update { it.copy(vodSort = v) } }
                     }
                     SettingsGroup.PLAYBACK -> {
+                        SettingsSection(R.string.settings_section_general)
                         SwitchRow(stringResource(R.string.set_b_autoplay_title), stringResource(R.string.set_b_autoplay_expl),
                             s.autoplayOnScroll, first) { on -> vm.update { it.copy(autoplayOnScroll = on) } }
+                        SwitchRow(stringResource(R.string.set_b_external_player), stringResource(R.string.set_b_external_player_expl), s.externalPlayer) { on -> vm.update { it.copy(externalPlayer = on) } }
+                        val subs = ChannelPage.SUBTITLES
+                        SettingRow(stringResource(subs.titleRes), stringResource(subs.explanationRes), "›", Modifier.focusRequester(openers.getValue(subs))) { park(); page = subs }
+                        SettingsSection(R.string.set_b_live_tv)
+                        SwitchRow(stringResource(R.string.set_b_catch_up), stringResource(R.string.set_b_catch_up_expl), s.catchUpOn) { on -> vm.update { it.copy(catchUpOn = on) } }
+                        ChoiceRow(stringResource(R.string.ts_size), stringResource(R.string.ts_help),
+                            org.imdtv.iptvtv.data.settings.TimeshiftPreset.entries, s.timeshiftPreset,
+                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftPreset = v) } }
+                        ChoiceRow(stringResource(R.string.ts_connection_mode), stringResource(R.string.ts_connection_help),
+                            org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.entries, s.timeshiftConnectionMode,
+                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftConnectionMode = v) } }
+                        ChoiceRow(stringResource(R.string.ts_location), stringResource(R.string.ts_location_help),
+                            org.imdtv.iptvtv.data.settings.TimeshiftTarget.entries, s.timeshiftTarget,
+                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftTarget = v) } }
+                        SettingRow(stringResource(R.string.set_b_recording), stringResource(R.string.set_b_recording_expl),
+                            if (s.recordingOn) stringResource(R.string.set_b_on_arrow) else stringResource(R.string.set_b_off_arrow), Modifier.focusRequester(recordingOpener)) { park(); recordingOpen = true }
+                        SettingsSection(R.string.settings_section_remote)
+                        // Each arrow's own action (#21). The old "Change channel with" pair is gone: a saved choice still shows
+                        // here as the arrow's action, and the default pair is tagged (Default).
+                        val dpad = org.imdtv.iptvtv.data.settings.parseDpadKeys(s.dpadKeys)
+                        listOf(org.imdtv.iptvtv.data.settings.Dpad.UP to R.string.set_b_dpad_up, org.imdtv.iptvtv.data.settings.Dpad.DOWN to R.string.set_b_dpad_down,
+                            org.imdtv.iptvtv.data.settings.Dpad.LEFT to R.string.set_b_dpad_left, org.imdtv.iptvtv.data.settings.Dpad.RIGHT to R.string.set_b_dpad_right).forEach { (k, title) ->
+                            ChoiceRow(stringResource(title), stringResource(R.string.set_b_dpad_expl), org.imdtv.iptvtv.data.settings.DPAD_CHOICES,
+                                org.imdtv.iptvtv.data.settings.dpadAction(k, s.zapLeftRight, dpad), { stringResource(it.labelRes) },
+                                default = org.imdtv.iptvtv.data.settings.dpadAction(k, AppSettings().zapLeftRight, emptyMap())) { a ->
+                                vm.update { it.copy(dpadKeys = (org.imdtv.iptvtv.data.settings.parseDpadKeys(it.dpadKeys) + (k to a)).encodeDpadKeys()) }
+                            }
+                        }
+                        SettingsSection(R.string.series_settings)
+                        ChoiceRow(stringResource(R.string.series_auto_next), stringResource(R.string.series_auto_next_help),
+                            org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.entries, s.seriesAutoNextMode,
+                            { stringResource(when (it) {
+                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.OFF -> R.string.series_auto_next_off
+                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.COUNTDOWN -> R.string.series_auto_next_countdown
+                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.AT_END -> R.string.series_auto_next_at_end
+                            }) }, default = AppSettings().seriesAutoNextMode) { mode -> vm.update { it.copy(seriesAutoNextMode = mode) } }
+                        SwitchRow(stringResource(R.string.series_intro_skip), stringResource(R.string.series_intro_skip_help), s.seriesIntroSkipButton) {
+                            on -> vm.update { it.copy(seriesIntroSkipButton = on) }
+                        }
+                        SettingsSection(R.string.settings_section_technology)
                         ChoiceRow(stringResource(R.string.set_b_audio_decoder), stringResource(R.string.set_b_audio_decoder_expl),
                             listOf(AudioDecoder.SOFTWARE, AudioDecoder.HARDWARE), s.audioDecoder,
                             { if (it == AudioDecoder.HARDWARE) stringResource(R.string.set_b_hardware) else stringResource(R.string.set_b_software) }, default = AppSettings().audioDecoder) { d -> vm.update { it.copy(audioDecoder = d) } }
@@ -302,43 +359,6 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         ChoiceRow(stringResource(R.string.set_b_buffer), stringResource(R.string.set_b_buffer_expl), listOf(0, 5, 10, 15, 30), s.bufferSeconds,
                             { if (it == 0) stringResource(R.string.set_b_buffer_default) else stringResource(R.string.set_b_buffer_s, it) },
                             ) { v -> vm.update { it.copy(bufferSeconds = v) } } // no "(Default)" tag: the option is already called Default
-                        ChoiceRow(stringResource(R.string.ts_size), stringResource(R.string.ts_help),
-                            org.imdtv.iptvtv.data.settings.TimeshiftPreset.entries, s.timeshiftPreset,
-                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftPreset = v) } }
-                        ChoiceRow(stringResource(R.string.ts_connection_mode), stringResource(R.string.ts_connection_help),
-                            org.imdtv.iptvtv.data.settings.TimeshiftConnectionMode.entries, s.timeshiftConnectionMode,
-                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftConnectionMode = v) } }
-                        ChoiceRow(stringResource(R.string.ts_location), stringResource(R.string.ts_location_help),
-                            org.imdtv.iptvtv.data.settings.TimeshiftTarget.entries, s.timeshiftTarget,
-                            { stringResource(it.labelRes) }) { v -> vm.update { it.copy(timeshiftTarget = v) } }
-                        // Each arrow's own action (#21). The old "Change channel with" pair is gone: a saved choice still shows
-                        // here as the arrow's action, and the default pair is tagged (Default).
-                        val dpad = org.imdtv.iptvtv.data.settings.parseDpadKeys(s.dpadKeys)
-                        listOf(org.imdtv.iptvtv.data.settings.Dpad.UP to R.string.set_b_dpad_up, org.imdtv.iptvtv.data.settings.Dpad.DOWN to R.string.set_b_dpad_down,
-                            org.imdtv.iptvtv.data.settings.Dpad.LEFT to R.string.set_b_dpad_left, org.imdtv.iptvtv.data.settings.Dpad.RIGHT to R.string.set_b_dpad_right).forEach { (k, title) ->
-                            ChoiceRow(stringResource(title), stringResource(R.string.set_b_dpad_expl), org.imdtv.iptvtv.data.settings.DPAD_CHOICES,
-                                org.imdtv.iptvtv.data.settings.dpadAction(k, s.zapLeftRight, dpad), { stringResource(it.labelRes) },
-                                default = org.imdtv.iptvtv.data.settings.dpadAction(k, AppSettings().zapLeftRight, emptyMap())) { a ->
-                                vm.update { it.copy(dpadKeys = (org.imdtv.iptvtv.data.settings.parseDpadKeys(it.dpadKeys) + (k to a)).encodeDpadKeys()) }
-                            }
-                        }
-                        SettingRow(stringResource(R.string.set_b_recording), stringResource(R.string.set_b_recording_expl),
-                            if (s.recordingOn) stringResource(R.string.set_b_on_arrow) else stringResource(R.string.set_b_off_arrow), Modifier.focusRequester(recordingOpener)) { park(); recordingOpen = true }
-                        SwitchRow(stringResource(R.string.set_b_catch_up), stringResource(R.string.set_b_catch_up_expl), s.catchUpOn) { on -> vm.update { it.copy(catchUpOn = on) } }
-                        SwitchRow(stringResource(R.string.set_b_external_player), stringResource(R.string.set_b_external_player_expl), s.externalPlayer) { on -> vm.update { it.copy(externalPlayer = on) } }
-                        val subs = ChannelPage.SUBTITLES
-                        SettingRow(stringResource(subs.titleRes), stringResource(subs.explanationRes), "›", Modifier.focusRequester(openers.getValue(subs))) { park(); page = subs }
-                        Text(stringResource(R.string.series_settings), fontSize = 16.sp, color = LocalTheme.current.colors.muted)
-                        ChoiceRow(stringResource(R.string.series_auto_next), stringResource(R.string.series_auto_next_help),
-                            org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.entries, s.seriesAutoNextMode,
-                            { stringResource(when (it) {
-                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.OFF -> R.string.series_auto_next_off
-                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.COUNTDOWN -> R.string.series_auto_next_countdown
-                                org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.AT_END -> R.string.series_auto_next_at_end
-                            }) }, default = AppSettings().seriesAutoNextMode) { mode -> vm.update { it.copy(seriesAutoNextMode = mode) } }
-                        SwitchRow(stringResource(R.string.series_intro_skip), stringResource(R.string.series_intro_skip_help), s.seriesIntroSkipButton) {
-                            on -> vm.update { it.copy(seriesIntroSkipButton = on) }
-                        }
                     }
                     SettingsGroup.APPEARANCE -> PageRows(listOf(ChannelPage.APPEARANCE_APP, ChannelPage.APPEARANCE_LIVE, ChannelPage.APPEARANCE_VOD), vm, rowsFocus, openers) { park(); page = it }
                     SettingsGroup.BEHAVIOUR -> {
@@ -461,7 +481,7 @@ fun SettingRow(
         ) {
             Column(Modifier.weight(1f)) {
                 Text(title, fontSize = 16.sp, color = if (LocalTheme.current.colors.contrastAware) { if (f) LocalTheme.current.colors.onFocus else LocalTheme.current.colors.text } else if (f) Color.Black else Color.White)
-                Text(explanation, fontSize = 12.sp, color = if (f && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.onFocus else if (f) Color(0xFF555555) else LocalTheme.current.colors.muted)
+                Text(explanation, fontSize = 13.sp, color = if (f && LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.onFocus else if (f) Color(0xFF555555) else LocalTheme.current.colors.muted)
             }
             if (value != null) {
                 Spacer(Modifier.width(16.dp))
@@ -575,4 +595,11 @@ internal fun SmbFolderPicker(settings: org.imdtv.iptvtv.recording.SmbSettings, h
         }
         if (!busy && error != null) org.imdtv.iptvtv.ui.MenuItem(stringResource(R.string.rec_smb_parent), Modifier) { path = path.substringBeforeLast('\\', ""); revision++ }
     }
+}
+
+/** Visual grouping only; headings do not participate in D-pad focus. */
+@Composable
+fun SettingsSection(@StringRes title: Int) {
+    Text(stringResource(title), fontSize = 18.sp, fontWeight = FontWeight.Medium,
+        color = LocalTheme.current.colors.text, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Bilder och beskrivningar</string>
+    <string name="settings_section_advanced">API och metadatacache</string>
+    <string name="settings_section_remote">Fjärrkontroll</string>
+    <string name="settings_section_technology">Teknik</string>
+    <string name="settings_section_general">Allmänt</string>
+    <string name="settings_section_updates">Uppdateringar och automatik</string>
+    <string name="settings_section_retention">Påminnelser och lagring</string>
+</resources>

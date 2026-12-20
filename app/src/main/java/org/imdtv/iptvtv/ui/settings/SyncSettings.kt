@@ -84,7 +84,7 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
     val m = state.master
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.set_b_sync_title), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+        Text(stringResource(R.string.set_b_sync_title), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         ChoiceRow(stringResource(R.string.set_b_role), stringResource(when (state.role) {
                 SyncRole.OFF -> R.string.set_b_role_off_expl
                 SyncRole.MASTER -> R.string.set_b_role_master_expl
@@ -94,7 +94,7 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
             if (r == SyncRole.OFF) { listing = false; chosen = null; scope.launch { sync.setRole(r) } } else limits = r
         }
         if (state.role == SyncRole.MASTER) {
-            Text(stringResource(R.string.set_b_followers), fontSize = 16.sp, color = Color.White, modifier = Modifier.padding(top = 8.dp))
+            SettingsSection(R.string.set_b_followers)
             state.followers.forEach { f ->
                 SettingRow(f.name, f.lastSynced?.let { stringResource(R.string.set_b_last_synced, whenText(it)) } ?: stringResource(R.string.set_b_not_synced), stringResource(R.string.set_b_remove)) { removing = f }
             }

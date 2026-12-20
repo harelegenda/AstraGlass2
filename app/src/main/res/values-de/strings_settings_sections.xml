@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Bilder und Beschreibungen</string>
+    <string name="settings_section_advanced">API und Metadaten-Cache</string>
+    <string name="settings_section_remote">Fernbedienung</string>
+    <string name="settings_section_technology">Technik</string>
+    <string name="settings_section_general">Allgemein</string>
+    <string name="settings_section_updates">Aktualisierung und Automatik</string>
+    <string name="settings_section_retention">Erinnerungen und Aufbewahrung</string>
+</resources>

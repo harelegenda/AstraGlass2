@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Εικόνες και περιγραφές</string>
+    <string name="settings_section_advanced">API και κρυφή μνήμη μεταδεδομένων</string>
+    <string name="settings_section_remote">Τηλεχειριστήριο</string>
+    <string name="settings_section_technology">Τεχνικές ρυθμίσεις</string>
+    <string name="settings_section_general">Γενικά</string>
+    <string name="settings_section_updates">Ενημερώσεις και αυτοματισμός</string>
+    <string name="settings_section_retention">Υπενθυμίσεις και διατήρηση</string>
+</resources>

@@ -382,11 +382,11 @@ fun MediaServerPage(vm: SettingsViewModel, type: ProviderType, modifier: Modifie
     val step by flow.step.collectAsState()
     androidx.compose.runtime.LaunchedEffect(type) { if (focusFirst) { withFrameNanos { }; runCatching { first.requestFocus() } } }
     androidx.compose.foundation.layout.Column(modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-        androidx.tv.material3.Text(type.serverName(), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+        androidx.tv.material3.Text(type.serverName(), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         ServerFlowRows(flow, first, stringResource(type.addRes()), stringResource(type.addExplRes()))
         if (type == ProviderType.STREMIO && step == null && providers.none { it.url == STREMIO_ADDONS_URL && it.password != null })
             SettingRow(stringResource(R.string.set_b_stremio_addon_add), stringResource(R.string.set_b_stremio_addon_add_expl), null) { runCatching { first.requestFocus() }; vm.stremio.startAddons() }
-        if (type == ProviderType.STREMIO && step == null) androidx.tv.material3.Text(stringResource(R.string.set_b_stremio_limit), fontSize = 12.sp,
+        if (type == ProviderType.STREMIO && step == null) androidx.tv.material3.Text(stringResource(R.string.set_b_stremio_limit), fontSize = 13.sp,
             color = org.imdtv.iptvtv.ui.theme.LocalTheme.current.colors.muted, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
         if (step == null || step is ServerStep.Done || step is ServerStep.Failed) providers.filter { it.type == type }.forEach { p ->
             SettingRow(p.name, updatedLabel(p.lastSync), "›", Modifier.focusRequester(openers.getOrPut(p.id) { FocusRequester() })) { onOpen(p.id) }

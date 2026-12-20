@@ -321,7 +321,7 @@ fun SportsSettingsRows(s: AppSettings, update: ((AppSettings) -> AppSettings) ->
     SwitchRow(stringResource(R.string.sports_preview_fade), stringResource(R.string.sports_preview_fade_expl), s.sportsPreviewFade) { on -> update { it.copy(sportsPreviewFade = on) } }
     SwitchRow(stringResource(R.string.sports_team_results), stringResource(R.string.sports_team_results_expl), s.sportsTeamResults) { on -> update { it.copy(sportsTeamResults = on) } }
     SwitchRow(stringResource(R.string.sports_focus_preview), stringResource(R.string.sports_focus_preview_expl), s.sportsFocusPreview) { on -> update { it.copy(sportsFocusPreview = on) } }
-    Text(stringResource(R.string.sports_sports_title), fontSize = 14.sp, color = LocalTheme.current.colors.muted, modifier = Modifier.padding(top = 10.dp, start = 4.dp))
+    org.imdtv.iptvtv.ui.settings.SettingsSection(R.string.sports_sports_title)
     for (sp in Sport.entries) {
         val on = sp.key in s.sports
         // The last sport can't be switched off: Change sport needs one.

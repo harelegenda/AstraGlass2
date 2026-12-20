@@ -58,7 +58,7 @@ fun RecordingPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequest
     }
 
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.vod_rec_title), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+        Text(stringResource(R.string.vod_rec_title), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         SwitchRow(stringResource(R.string.vod_rec_title), stringResource(R.string.vod_rec_switch_expl), s.recordingOn, Modifier.focusRequester(first)) { on ->
             if (on) info = true else confirmOff = true
         }

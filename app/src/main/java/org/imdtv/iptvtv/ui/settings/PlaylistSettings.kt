@@ -106,7 +106,7 @@ fun PlaylistPage(
     }
     if (p == null) return
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(p.name, fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+        Text(p.name, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         val plex = p.type.mediaServer // Plex, Jellyfin: no form to edit (signed in under Media servers), no live
         if (!plex) SettingRow(stringResource(R.string.set_a_edit), stringResource(R.string.set_a_edit_expl), null, Modifier.focusRequester(first)) { onEdit(id) }
         // Media servers: edited here, not deleted and added again (user, 26 Nov). Plex/Jellyfin/Emby/Stremio sign-ins stay as they are.
@@ -158,7 +158,7 @@ private fun XtreamAccountInfoSection(state: XtreamAccountState) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(colors.cell).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.set_a_xtream_account), fontSize = 16.sp, color = colors.text)
+        SettingsSection(R.string.set_a_xtream_account)
         when {
             state.loading -> Text(stringResource(R.string.set_a_xtream_account_loading), fontSize = 13.sp, color = colors.muted)
             state.unavailable || state.info == null ->

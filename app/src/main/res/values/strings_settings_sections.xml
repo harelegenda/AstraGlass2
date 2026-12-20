@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Images and descriptions</string>
+    <string name="settings_section_advanced">API and metadata cache</string>
+    <string name="settings_section_remote">Remote control</string>
+    <string name="settings_section_technology">Technology</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_section_updates">Updates and automation</string>
+    <string name="settings_section_retention">Reminders and retention</string>
+</resources>

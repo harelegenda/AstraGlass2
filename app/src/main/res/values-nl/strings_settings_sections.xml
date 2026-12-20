@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Afbeeldingen en beschrijvingen</string>
+    <string name="settings_section_advanced">API en metadatacache</string>
+    <string name="settings_section_remote">Afstandsbediening</string>
+    <string name="settings_section_technology">Techniek</string>
+    <string name="settings_section_general">Algemeen</string>
+    <string name="settings_section_updates">Updates en automatisering</string>
+    <string name="settings_section_retention">Herinneringen en bewaartermijn</string>
+</resources>

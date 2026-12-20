@@ -18,6 +18,7 @@ import org.imdtv.iptvtv.ui.home.HomeGenre
 @Composable
 fun HomeSettingsRows(vm: SettingsViewModel, first: Modifier) {
     val settings by vm.settings.collectAsState()
+    SettingsSection(R.string.set_home_type)
     ChoiceRow(stringResource(R.string.set_home_type), stringResource(R.string.set_home_type_help),
         HomeContentType.entries, settings.homeContentType, { stringResource(when (it) {
             HomeContentType.BOTH -> R.string.set_home_both
@@ -30,8 +31,7 @@ fun HomeSettingsRows(vm: SettingsViewModel, first: Modifier) {
         }
     }
     SettingRow(stringResource(R.string.set_home_reset), stringResource(R.string.set_home_genres_help), null) { vm.resetHomeGenres() }
-    Text(stringResource(R.string.home_live_sports), color = LocalTheme.current.colors.text,
-        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp))
+    SettingsSection(R.string.home_live_sports)
     Sport.entries.forEach { sport ->
         SwitchRow(sportName(sport), stringResource(R.string.set_home_sports_help), sport.key in settings.homeSports) {
             vm.toggleHomeSport(sport.key)

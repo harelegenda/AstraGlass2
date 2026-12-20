@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Imagini și descrieri</string>
+    <string name="settings_section_advanced">API și cache de metadate</string>
+    <string name="settings_section_remote">Telecomandă</string>
+    <string name="settings_section_technology">Opțiuni tehnice</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_section_updates">Actualizări și automatizare</string>
+    <string name="settings_section_retention">Mementouri și păstrare</string>
+</resources>

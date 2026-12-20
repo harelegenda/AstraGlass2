@@ -89,9 +89,40 @@ fun EpgGroupRows(vm: SettingsViewModel, first: Modifier, sourcesOpener: Modifier
     val sources by vm.activeSources.collectAsState()
     var confirmClear by remember { mutableStateOf(false) }
     val updating by vm.guideUpdating.collectAsState()
+    SettingsSection(R.string.settings_section_updates)
     SettingRow(stringResource(R.string.set_a_update_now), if (updating) stringResource(R.string.set_a_updating_guide) else guideStatus(sources) ?: stringResource(R.string.set_a_download_guide),
         null, first, busy = updating) { vm.refreshGuide() }
+    ChoiceRow(stringResource(R.string.set_a_update_every), stringResource(R.string.set_a_update_every_expl), EPG_INTERVALS, s.epgUpdateIntervalHours, { pluralStringResource(R.plurals.set_a_hours, it, it) }, default = AppSettings().epgUpdateIntervalHours) { h ->
+        vm.update { it.copy(epgUpdateIntervalHours = h) }
+    }
+    SwitchRow(stringResource(R.string.set_a_update_on_start), stringResource(R.string.set_a_update_on_start_expl), s.epgUpdateOnStart) { on ->
+        vm.update { it.copy(epgUpdateOnStart = on) }
+    }
+    SwitchRow(stringResource(R.string.set_a_update_on_playlist), stringResource(R.string.set_a_update_on_playlist_expl), s.epgUpdateOnPlaylistChange) { on ->
+        vm.update { it.copy(epgUpdateOnPlaylistChange = on) }
+    }
+    SettingsSection(R.string.settings_section_retention)
+    ChoiceRow(stringResource(R.string.set_a_reminder_lead), stringResource(R.string.set_a_reminder_lead_expl),
+        listOf(0, 2, 5, 10), s.reminderLeadMinutes, { minutes ->
+            stringResource(when (minutes) {
+                2 -> R.string.set_a_reminder_lead_2
+                5 -> R.string.set_a_reminder_lead_5
+                10 -> R.string.set_a_reminder_lead_10
+                else -> R.string.set_a_reminder_lead_0
+            })
+        }, default = 0) { minutes -> vm.update { it.copy(reminderLeadMinutes = minutes) } }
+    StepperRow(stringResource(R.string.set_a_days_keep), stringResource(R.string.set_a_days_keep_expl), (1..14).toList(), s.epgDaysToKeep, { "$it" }) { n ->
+        vm.update { it.copy(epgDaysToKeep = n) }
+    }
+    StepperRow(stringResource(R.string.set_a_past_days_keep), stringResource(R.string.set_a_past_days_keep_expl), (0..7).toList(), s.epgPastDays, { "$it" }) { n ->
+        vm.update { it.copy(epgPastDays = n) }
+    }
+    SettingsSection(R.string.set_a_epg_sources)
     SettingRow(stringResource(R.string.set_a_epg_sources), stringResource(R.string.set_a_epg_sources_expl), "${sources.size} ›", sourcesOpener) { onOpenSources() }
+    PriorityRows(R.string.set_a_priority_where_guides, s.guideOrder, GuideKind.entries, 3, { stringResource(it.labelRes) }, defaults = DEFAULT_GUIDE_ORDER) { vm.setGuideOrder(it) }
+    SwitchRow(stringResource(R.string.set_a_borrow_guide), stringResource(R.string.set_a_borrow_guide_expl),
+        s.borrowSiblingGuide) { on -> vm.setBorrowSiblingGuide(on) }
+    SettingsSection(R.string.set_a_global_time_offset)
     StepperRow(
         stringResource(R.string.set_a_global_time_offset),
         stringResource(R.string.set_a_global_time_offset_expl),
@@ -106,38 +137,12 @@ fun EpgGroupRows(vm: SettingsViewModel, first: Modifier, sourcesOpener: Modifier
         s.epgTimeOffsetSeconds,
         ::formatOffsetSeconds,
     ) { seconds -> vm.updateEpgOffset { it.copy(epgTimeOffsetSeconds = seconds) } }
-    PriorityRows(R.string.set_a_priority_where_guides, s.guideOrder, GuideKind.entries, 3, { stringResource(it.labelRes) }, defaults = DEFAULT_GUIDE_ORDER) { vm.setGuideOrder(it) }
-    SwitchRow(stringResource(R.string.set_a_borrow_guide), stringResource(R.string.set_a_borrow_guide_expl),
-        s.borrowSiblingGuide) { on -> vm.setBorrowSiblingGuide(on) }
+    SettingsSection(R.string.set_a_clear_guide)
     SettingRow(
         stringResource(R.string.set_a_clear_guide),
         if (confirmClear) stringResource(R.string.set_a_clear_guide_confirm) else stringResource(R.string.set_a_clear_guide_expl),
         null,
     ) { if (confirmClear) { vm.clearGuideData(); confirmClear = false } else confirmClear = true }
-    ChoiceRow(stringResource(R.string.set_a_update_every), stringResource(R.string.set_a_update_every_expl), EPG_INTERVALS, s.epgUpdateIntervalHours, { pluralStringResource(R.plurals.set_a_hours, it, it) }, default = AppSettings().epgUpdateIntervalHours) { h ->
-        vm.update { it.copy(epgUpdateIntervalHours = h) }
-    }
-    ChoiceRow(stringResource(R.string.set_a_reminder_lead), stringResource(R.string.set_a_reminder_lead_expl),
-        listOf(0, 2, 5, 10), s.reminderLeadMinutes, { minutes ->
-            stringResource(when (minutes) {
-                2 -> R.string.set_a_reminder_lead_2
-                5 -> R.string.set_a_reminder_lead_5
-                10 -> R.string.set_a_reminder_lead_10
-                else -> R.string.set_a_reminder_lead_0
-            })
-        }, default = 0) { minutes -> vm.update { it.copy(reminderLeadMinutes = minutes) } }
-    SwitchRow(stringResource(R.string.set_a_update_on_start), stringResource(R.string.set_a_update_on_start_expl), s.epgUpdateOnStart) { on ->
-        vm.update { it.copy(epgUpdateOnStart = on) }
-    }
-    SwitchRow(stringResource(R.string.set_a_update_on_playlist), stringResource(R.string.set_a_update_on_playlist_expl), s.epgUpdateOnPlaylistChange) { on ->
-        vm.update { it.copy(epgUpdateOnPlaylistChange = on) }
-    }
-    StepperRow(stringResource(R.string.set_a_days_keep), stringResource(R.string.set_a_days_keep_expl), (1..14).toList(), s.epgDaysToKeep, { "$it" }) { n ->
-        vm.update { it.copy(epgDaysToKeep = n) }
-    }
-    StepperRow(stringResource(R.string.set_a_past_days_keep), stringResource(R.string.set_a_past_days_keep_expl), (0..7).toList(), s.epgPastDays, { "$it" }) { n ->
-        vm.update { it.copy(epgPastDays = n) }
-    }
 }
 
 /** EPG sources: one row per playlist, each opening its sources (add, rename, time offset, remove, open-source on/off). */
@@ -156,7 +161,7 @@ fun EpgSourcesPage(vm: SettingsViewModel, modifier: Modifier, first: FocusReques
     BackHandler { if (open != null && single == null) { park(); refocus = open; open = null } else onClose() }
     LaunchedEffect(open) { withFrameNanos { }; runCatching { (refocus?.let(rows::get) ?: first).requestFocus() }; refocus = null }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(if (shown != null && single == null) stringResource(R.string.set_a_epg_sources_of, shown.name) else stringResource(R.string.set_a_epg_sources), fontSize = 20.sp, color = Color.White,
+        Text(if (shown != null && single == null) stringResource(R.string.set_a_epg_sources_of, shown.name) else stringResource(R.string.set_a_epg_sources), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Color.White,
             modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         if (shown == null) providers.forEachIndexed { i, p ->
             key(p.id) {

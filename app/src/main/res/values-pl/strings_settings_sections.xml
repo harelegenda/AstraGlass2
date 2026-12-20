@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Obrazy i opisy</string>
+    <string name="settings_section_advanced">API i pamięć metadanych</string>
+    <string name="settings_section_remote">Pilot</string>
+    <string name="settings_section_technology">Ustawienia techniczne</string>
+    <string name="settings_section_general">Ogólne</string>
+    <string name="settings_section_updates">Aktualizacje i automatyzacja</string>
+    <string name="settings_section_retention">Przypomnienia i przechowywanie</string>
+</resources>

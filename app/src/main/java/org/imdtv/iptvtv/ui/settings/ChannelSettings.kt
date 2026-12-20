@@ -159,7 +159,7 @@ fun ChannelPageView(
     // Coming back from a sub-page, the screen puts focus on the row that opened it instead.
     LaunchedEffect(page) { if (!restoring) { withFrameNanos { }; runCatching { first.requestFocus() } } }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(page.titleRes), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+        Text(stringResource(page.titleRes), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         when (page) {
             ChannelPage.CHANNEL_LOGOS -> { BackHandler(onBack = onClose); ChannelLogosPage(vm, first) }
             ChannelPage.CATEGORIES -> {
@@ -202,7 +202,7 @@ private fun ChannelLogosPage(vm: SettingsViewModel, first: FocusRequester) {
             busy = { it == LogoKind.OPEN_SOURCE && matching }, defaults = DEFAULT_LOGO_ORDER) { vm.setLogoOrder(it) }
         if (matching) Text(stringResource(R.string.set_a_matching_logos), fontSize = 13.sp, color = LocalTheme.current.colors.muted)
         if (LogoKind.PACK in s.logoOrder) {
-            Text(stringResource(R.string.set_a_my_logo_pack), fontSize = 15.sp, color = Color.White, modifier = Modifier.padding(top = 14.dp, bottom = 2.dp))
+            SettingsSection(R.string.set_a_my_logo_pack)
             LogoPackSection(vm)
         }
     }
@@ -340,7 +340,7 @@ private fun CategoryListContent(vm: SettingsViewModel, provider: Long, kind: Kin
                         val fg = if (f || isMoving) Color.Black else Color.White
                         Text((if (isMoving) "↕ " else "") + cat.name.ifEmpty { stringResource(R.string.set_a_uncategorised) }, fontSize = 16.sp, color = fg, maxLines = 1)
                         Text(if (isMoving) stringResource(R.string.set_a_move_hint) else pluralStringResource(countHint, r.count, r.count),
-                            fontSize = 12.sp, color = if (f || isMoving) Color(0xFF555555) else LocalTheme.current.colors.muted)
+                            fontSize = 13.sp, color = if (f || isMoving) Color(0xFF555555) else LocalTheme.current.colors.muted)
                     }
                     if (!isMoving) Toggle(!hidden, f) // hidden while moving: the gold track would vanish into the gold row
                 }
@@ -561,7 +561,7 @@ private fun ManageChannelsContent(vm: SettingsViewModel, provider: Long, first: 
                         Text((if (isMoving) "↕ " else "") + ch.displayName(strip), fontSize = 16.sp, color = if (dark) Color.Black else Color.White, maxLines = 1)
                         Text(when { isMoving -> stringResource(R.string.set_a_move_hint); selecting -> if (hidden) stringResource(R.string.set_a_hidden) else stringResource(R.string.set_a_shown)
                             (counts[ch.id] ?: 0) > 0 -> counts.getValue(ch.id).let { n -> stringResource(R.string.set_a_merged_row_hint, pluralStringResource(R.plurals.set_a_n_merged, n, n)) }
-                            else -> stringResource(R.string.set_a_channel_row_hint) }, fontSize = 12.sp, color = if (dark) Color(0xFF555555) else muted)
+                            else -> stringResource(R.string.set_a_channel_row_hint) }, fontSize = 13.sp, color = if (dark) Color(0xFF555555) else muted)
                     }
                     // Select mode: the switch becomes a tick box. Moving: neither (the gold track would vanish into the gold row).
                     if (selecting) Box(Modifier.size(22.dp).clip(RoundedCornerShape(4.dp))
@@ -618,7 +618,7 @@ private fun NameCleanupPage(vm: SettingsViewModel, first: FocusRequester, catego
             Modifier.focusRequester(first), onDraft = { d -> draft.value = d?.let { join(renames, it) } }) { save(join(renames, it)) }
         EditRow(stringResource(R.string.set_a_strip_rename), stringResource(R.string.set_a_strip_rename_expl), renameText.ifBlank { stringResource(R.string.set_a_none) }, renameText,
             onDraft = { d -> draft.value = d?.let { join(removes, it) } }) { save(join(removes, it)) }
-        Text(stringResource(R.string.set_a_preview), fontSize = 15.sp, color = Color.White, modifier = Modifier.padding(top = 12.dp))
+        SettingsSection(R.string.set_a_preview)
         if (preview.isEmpty()) Text(if (category) stringResource(R.string.set_a_no_category_names_change) else stringResource(R.string.set_a_no_channel_names_change), fontSize = 14.sp, color = LocalTheme.current.colors.muted)
         preview.forEach { (before, after) -> Text("$before  →  $after", fontSize = 14.sp, color = Color.White, maxLines = 1) }
     }
@@ -686,7 +686,7 @@ private fun YourCategoriesPage(vm: SettingsViewModel, first: FocusRequester) {
         EditRow(stringResource(R.string.set_a_add_category), stringResource(R.string.set_a_add_category_expl), null, "", Modifier.focusRequester(first)) {
             if (it.isNotBlank()) vm.createGroup(it)
         }
-        Text(stringResource(R.string.set_a_add_channels_hint), fontSize = 12.sp, color = LocalTheme.current.colors.muted,
+        Text(stringResource(R.string.set_a_add_channels_hint), fontSize = 13.sp, color = LocalTheme.current.colors.muted,
             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         SettingRow(stringResource(R.string.set_a_favourites_star), stringResource(R.string.set_a_favourites_expl), "›") { showOrder(null to favouritesTitle) }
         groups.forEach { g ->
@@ -763,7 +763,7 @@ private fun ChannelOrderPage(vm: SettingsViewModel, entry: RailEntry, title: Str
     toManual?.let { ch -> org.imdtv.iptvtv.ui.live.ToManualConfirm({ vm.setSort(entry, org.imdtv.iptvtv.data.db.SortBy.MANUAL); order = channels; picked = ch.id; toManual = null }) { toManual = null } }
     LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
-            Text(stringResource(R.string.set_a_order_hint, title), fontSize = 12.sp, color = LocalTheme.current.colors.muted,
+            Text(stringResource(R.string.set_a_order_hint, title), fontSize = 13.sp, color = LocalTheme.current.colors.muted,
                 modifier = Modifier.padding(bottom = 8.dp))
         }
         item { SortByRow(by, Modifier.focusRequester(first).focusProperties { canFocus = picked == null }) { sortOpen = true } }

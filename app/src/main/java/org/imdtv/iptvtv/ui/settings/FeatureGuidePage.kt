@@ -84,7 +84,7 @@ fun FeatureGuidePage(modifier: Modifier, first: FocusRequester, onClose: () -> U
     LaunchedEffect(category) { listState.scrollToItem(0) }
 
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(R.string.guide_page_title), fontSize = 20.sp, color = colors.text,
+        Text(stringResource(R.string.guide_page_title), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = colors.text,
             modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -112,7 +112,7 @@ fun FeatureGuidePage(modifier: Modifier, first: FocusRequester, onClose: () -> U
                         .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(feature.title), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = textColor)
-                        Text(stringResource(feature.category.label), fontSize = 12.sp,
+                        Text(stringResource(feature.category.label), fontSize = 13.sp,
                             color = colors.muted)
                         Text(stringResource(R.string.guide_label_what) + ":", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textColor)
                         Text(stringResource(feature.what), fontSize = 14.sp, color = textColor)

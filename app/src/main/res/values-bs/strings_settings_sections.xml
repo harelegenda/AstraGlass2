@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Slike i opisi</string>
+    <string name="settings_section_advanced">API i keš metapodataka</string>
+    <string name="settings_section_remote">Daljinski upravljač</string>
+    <string name="settings_section_technology">Tehnika</string>
+    <string name="settings_section_general">Općenito</string>
+    <string name="settings_section_updates">Ažuriranje i automatika</string>
+    <string name="settings_section_retention">Podsjetnici i čuvanje</string>
+</resources>

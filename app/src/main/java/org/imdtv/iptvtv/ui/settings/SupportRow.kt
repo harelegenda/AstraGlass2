@@ -175,7 +175,7 @@ fun PhoneFormQr(path: String, title: String, types: List<String>, type: String, 
             img != null -> stringResource(R.string.set_b_phone_scan, server?.address ?: "")
             failed -> stringResource(R.string.set_b_log_no_net)
             else -> stringResource(R.string.set_b_log_preparing)
-        }, fontSize = 12.sp, color = org.imdtv.iptvtv.ui.theme.LocalTheme.current.colors.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+        }, fontSize = 13.sp, color = org.imdtv.iptvtv.ui.theme.LocalTheme.current.colors.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
 }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Imazhet dhe përshkrimet</string>
+    <string name="settings_section_advanced">API dhe memoria e metadatave</string>
+    <string name="settings_section_remote">Telekomanda</string>
+    <string name="settings_section_technology">Cilësimet teknike</string>
+    <string name="settings_section_general">Të përgjithshme</string>
+    <string name="settings_section_updates">Përditësimet dhe automatizimi</string>
+    <string name="settings_section_retention">Kujtesat dhe ruajtja</string>
+</resources>

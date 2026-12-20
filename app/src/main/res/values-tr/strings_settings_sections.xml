@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_images">Görseller ve açıklamalar</string>
+    <string name="settings_section_advanced">API ve meta veri önbelleği</string>
+    <string name="settings_section_remote">Uzaktan kumanda</string>
+    <string name="settings_section_technology">Teknik</string>
+    <string name="settings_section_general">Genel</string>
+    <string name="settings_section_updates">Güncelleme ve otomasyon</string>
+    <string name="settings_section_retention">Hatırlatmalar ve saklama</string>
+</resources>

@@ -186,7 +186,7 @@ fun BackupPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester,
     BackHandler(onBack = onClose)
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { first.requestFocus() } }
     Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.set_b_backup_restore_title), fontSize = 20.sp, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
+        Text(stringResource(R.string.set_b_backup_restore_title), fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, color = Color.White, modifier = Modifier.padding(top = 6.dp, bottom = 18.dp))
         BackupRows(vm, Modifier.focusRequester(first), onOpenMediaServers)
     }
 }
