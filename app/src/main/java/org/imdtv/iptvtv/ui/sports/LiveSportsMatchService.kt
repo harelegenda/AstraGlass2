@@ -92,6 +92,7 @@ class LiveSportsMatchService(
     private data class SearchContext(
         val playlists: List<Playlist>,
         val matchTvLanguage: Boolean,
+        val language: String,
         val epgOffsetMin: Int,
         val epgOffsetSeconds: Int,
         val generation: Long,
@@ -107,9 +108,10 @@ class LiveSportsMatchService(
         val now: Long,
         val playlists: Map<Long, PlaylistLookup>,
         val picked: Map<String, PickedEventChannel>,
-        val categories: MutableMap<Long, String?> = HashMap(),
+        val ranks: MutableMap<Long, ChannelRank> = HashMap(),
         val fallbackChannels: MutableMap<Long, List<ChannelEntity>> = HashMap(),
     )
+    private data class ChannelRank(val preferred: Boolean, val unknown: Boolean, val place: Int)
     private val tvCache = HashMap<LookupKey, TvCache>()
     private val inFlight = HashMap<LookupKey, Deferred<List<MatchedChannel>>>()
     private val cacheLock = Any()
@@ -154,7 +156,8 @@ class LiveSportsMatchService(
     fun cachedMatchChannels(gameId: String): Set<Pair<Long, String>> = synchronized(cacheLock) {
         val now = System.currentTimeMillis()
         tvCache.entries.filter { (key, value) ->
-            key.gameId == gameId && key.context.generation == generation && now - value.loadedAt < CACHE_MS
+            key.gameId == gameId && key.context.generation == generation &&
+                key.context.language == org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value && now - value.loadedAt < CACHE_MS
         }.flatMap { it.value.matches }.map { it.onTv.ch.providerId to it.onTv.ch.remoteId }.toSet()
     }
 
@@ -166,15 +169,19 @@ class LiveSportsMatchService(
     }
 
     private suspend fun searchContext(strip: List<String>, preferences: AppSettings): SearchContext {
+        val language = org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value
         val version = synchronized(cacheLock) { generation }
         val active = providers.activeProviderId.first()
         val playlists = db.providerDao().all().filter { it.enabled && !it.type.mediaServer && it.loads(Kind.LIVE) }
             .sortedWith(compareBy({ it.id != active }, { it.name }, { it.id }))
             .map { Playlist(it.id, if (it.id == active) strip.toList() else channelStrip(it.nameStrip, preferences.removeNameSymbols)) }
-        return SearchContext(playlists, preferences.matchTvLanguage, preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds, version, preferences.sportsEventChannelsJson)
+        return SearchContext(playlists, preferences.matchTvLanguage, language, preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds, version, preferences.sportsEventChannelsJson)
     }
 
-    private data class MatchedChannel(val onTv: OnTv, val isEpgProgramMatch: Boolean)
+    private data class MatchedChannel(
+        val onTv: OnTv, val isEpgProgramMatch: Boolean,
+        val strength: Int = 0, val preferred: Boolean = false, val place: Int = 2,
+    )
 
     suspend fun onTv(game: Game, strip: List<String>): OnTv? =
         whereToWatch(game, strip).firstOrNull()
@@ -222,9 +229,14 @@ class LiveSportsMatchService(
                         lookup(game, loaded.playlists.getValue(playlist.id), loaded, context, loaded.now)
                     }
                     awaitAutomaticSearch()
-                    val found = (listOfNotNull(picked) + automatic).distinctBy { it.onTv.ch.providerId to it.onTv.ch.remoteId }
+                    val playlistOrder = context.playlists.withIndex().associate { it.value.id to it.index }
+                    val ranked = automatic.sortedWith(compareBy<MatchedChannel>(
+                        { it.strength }, { it.onTv.p.start > loaded.now }, { !it.preferred },
+                        { it.place }, { playlistOrder[it.onTv.ch.providerId] }, { it.onTv.p.start },
+                    ))
+                    val found = (listOfNotNull(picked) + ranked).distinctBy { it.onTv.ch.providerId to it.onTv.ch.remoteId }
                     synchronized(cacheLock) {
-                        if (generation == context.generation) {
+                        if (generation == context.generation && context.language == org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value) {
                             tvCache.entries.removeAll { now - it.value.loadedAt >= CACHE_MS }
                             tvCache[key] = TvCache(now, found)
                         }
@@ -267,7 +279,7 @@ class LiveSportsMatchService(
             }
             awaitAutomaticSearch()
             synchronized(cacheLock) {
-                if (generation == context.generation) {
+                if (generation == context.generation && context.language == org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value) {
                     _liveMatches.value = LiveSportsSnapshot(loaded = true, matches = found)
                     refreshedContext = context
                     refreshedAt = now
@@ -385,39 +397,24 @@ class LiveSportsMatchService(
         }
         val lang = org.imdtv.iptvtv.data.catalogue.tvLanguage()
         val home = java.util.Locale.getDefault().country
-        val categoryNames = refresh.categories
-        suspend fun place(channel: ChannelEntity): Int {
-            val category = channel.categoryId?.let { id ->
-                if (categoryNames.containsKey(id)) categoryNames[id]
-                else db.categoryDao().get(id)?.name.also { categoryNames[id] = it }
-            }
+        fun rank(channel: ChannelEntity): ChannelRank = refresh.ranks.getOrPut(channel.id) {
+            val category = playlist.context.categoryNames[channel.categoryId].orEmpty()
+            val languages = sportsTvDetectedLanguages(channel.name, category)
             val country = org.imdtv.iptvtv.data.catalogue.detectCountry(channel.name)
-                ?: category?.let { org.imdtv.iptvtv.data.catalogue.detectCountry(it) }
-            return when {
+                ?: org.imdtv.iptvtv.data.catalogue.detectCountry(category)
+            val place = when {
                 country != null && country == home -> 0
                 org.imdtv.iptvtv.data.catalogue.languageOf(country) == lang -> 1
                 else -> 2
             }
+            ChannelRank(context.language in languages, languages.isEmpty(), place)
         }
-        return hits.values
-            .filter { (hit, _) ->
-                !context.matchTvLanguage || org.imdtv.iptvtv.data.catalogue.matchesLanguage(
-                    org.imdtv.iptvtv.data.catalogue.detectCountry(hit.ch.name), lang,
-                )
-            }
-            .map { (hit, match) -> Triple(hit, match, place(hit.ch)) }
-            .sortedWith(compareBy({ it.second }, { it.first.p.start > now }, { it.third }, { it.first.p.start }))
-            .also { ranked ->
-                android.util.Log.i(
-                    "SportsHub",
-                    "${game.home.name} v ${game.away.name}: " +
-                        ranked.joinToString { "${it.first.ch.name} (match ${it.second}, place ${it.third})" }
-                            .ifEmpty { "no channel" },
-                )
-            }
-            .map { (hit, _, _) ->
-                MatchedChannel(OnTv(hit.ch, hit.p), hit.ch.id !in syntheticChannels)
-            }
+        return hits.values.mapNotNull { (hit, match) ->
+            val rank = rank(hit.ch)
+            if (context.matchTvLanguage && !rank.preferred && !rank.unknown) null
+            else MatchedChannel(OnTv(hit.ch, hit.p), hit.ch.id !in syntheticChannels,
+                match, rank.preferred, rank.place)
+        }
     }
 
     private companion object {

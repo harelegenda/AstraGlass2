@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.recording
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import androidx.compose.foundation.background
 import android.content.Context
 import org.imdtv.iptvtv.R
@@ -197,10 +201,10 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
     }
     Box(if (nav != null) Modifier.fillMaxSize().themeBackground(colors.vodBg) else Modifier.fillMaxSize()) {
         Column(Modifier.padding(if (nav != null) androidx.compose.foundation.layout.PaddingValues(start = 50.dp, end = 50.dp, top = 22.dp) else androidx.compose.foundation.layout.PaddingValues(0.dp))) {
-            nav?.invoke()
+            TopNavSlot { nav?.invoke() }
             val list = rows
             Row(
-                Modifier.fillMaxWidth().padding(top = if (nav != null) 16.dp else 8.dp).focusGroup(),
+                Modifier.topNavContent().topNavBoundary().fillMaxWidth().padding(top = if (nav != null) 16.dp else 8.dp).focusGroup(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -250,7 +254,7 @@ fun RecordingsScreen(nav: (@Composable () -> Unit)?, onPlay: (RecordingEntity) -
                 active + sorted + other.sortedByDescending { it.actualStart ?: it.scheduledStart }
             }
             val enterRow = (lastRow?.takeIf { id -> ordered.any { it.id == id } } ?: ordered.firstOrNull()?.id)?.let { rowFocus[it] }
-            LazyColumn(Modifier.padding(top = if (nav != null) 24.dp else 8.dp)
+            LazyColumn(Modifier.topNavContent().padding(top = if (nav != null) 24.dp else 8.dp)
                 .focusProperties { enter = { enterRow ?: androidx.compose.ui.focus.FocusRequester.Default } }.focusGroup(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(ordered, key = { _, r -> r.id }) { i, r ->

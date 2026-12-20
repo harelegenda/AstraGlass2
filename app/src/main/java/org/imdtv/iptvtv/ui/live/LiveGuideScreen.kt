@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import org.imdtv.iptvtv.ui.theme.opaque
 import org.imdtv.iptvtv.ui.onTouchTap
 import androidx.compose.ui.res.stringResource
@@ -48,6 +52,7 @@ import androidx.compose.ui.platform.LocalDensity
 
 @Composable
 fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (ChannelEntity) -> Unit, menuFocus: androidx.compose.ui.focus.FocusRequester, onSearchWatch: (ChannelEntity) -> Unit) {
+    val navInset = org.imdtv.iptvtv.ui.topNavInset()
     val state = rememberGuideState(vm)
     val sleepTimerStopped by vm.sleepTimerStopped.collectAsState()
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -69,7 +74,7 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
     val backdrop = LocalGlassBackdrop.current // Liquid Glass: same layout, glass panels over its backdrop
     val inset = if (backdrop != null) 12.dp else 0.dp
     // Liquid's fixed hero panel ends at 312dp - shift (plus its 6dp shadow): the "◀ category" line sits below that.
-    val gridTop = (if (backdrop != null) 334.dp else 306.dp) - shift
+    val gridTop = -navInset + (if (backdrop != null) 334.dp else 306.dp) - shift
     val rows = settings.guideRows // already counts the header size (AppSettings.withHeader)
     // Liquid's framed preview, also Glass's when Preview fade is off: 16:9, as tall as the hero panel.
     val boxed = backdrop != null || !settings.previewFade
@@ -86,14 +91,14 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
             // Boxed: a smaller framed preview clear of the description panel; top and height match the hero panel,
             // so the nav pill never overlaps it. Fade: full corner preview, shrunk with the header.
             modifier = Modifier.align(Alignment.TopEnd).then(
-                if (boxed) Modifier.padding(top = 80.dp, end = 30.dp).size(boxH * 16 / 9, boxH)
+                if (boxed) Modifier.padding(top = 80.dp - navInset, end = 30.dp).size(boxH * 16 / 9, boxH)
                 else Modifier.size(fadeW, fadeH)))
         Box(Modifier.padding(start = 24.dp, top = 22.dp)) { nav() }
         // Medium/Small: the hero runs up to the preview, so the description fits beside the title.
         val previewW = if (boxed) boxH * 16 / 9 + 30.dp else fadeW
         // Celestial Glass with the faded preview: Sky Glass style, text across ~60% of the screen over the faded video.
         val sky = backdrop == null && !boxed
-        GuideHero(vm, Modifier.padding(start = 24.dp, top = 80.dp)
+        GuideHero(vm, Modifier.padding(start = 24.dp, top = 80.dp - navInset)
             .then(if (sky) Modifier.width(575.dp) else if (settings.headerSize == HeaderSize.LARGE) Modifier.width(450.dp) else Modifier.padding(end = previewW + 24.dp).fillMaxWidth())
             // Keep the hero's layout, but leave the video unobstructed in every theme.
             .then(if (backdrop != null) Modifier.height(232.dp - shift) else Modifier)
@@ -124,7 +129,7 @@ fun LiveGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         GuideGrid(vm, state, grid, onFullScreen, onLeftAtStart = { state.railOpen = true }, rows = rows,
             onSearch = { state.heldFocus = searchFocus; searching = true }, searchFocus = searchFocus,
             onUpAtTop = { state.heldFocus = searchFocus; searchFocus.requestFocus() },
-            modifier = Modifier.backOpensRail(vm, state).padding(start = 24.dp, top = gridTop, bottom = 12.dp).fillMaxSize().glass(blur = false).padding(inset)) // no backdrop patch on the grid: the performance gate (ledger)
+            modifier = Modifier.topNavContent().backOpensRail(vm, state).padding(start = 24.dp, top = gridTop, bottom = 12.dp).fillMaxSize().glass(blur = false).padding(inset)) // no backdrop patch on the grid: the performance gate (ledger)
         if (state.railOpen) CategoryRail(vm, state, menuFocus)
         GuideMenus(vm, state)
         if (searching) GuideSearchDialog(vm, onDismiss = {

@@ -41,6 +41,22 @@ data class HomeResume(val item: VodItem, val rows: List<ProgressEntity>) {
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
+    private val liveRevision = MutableStateFlow(0L)
+    private val liveObserver = object : androidx.room.InvalidationTracker.Observer(arrayOf("provider", "category", "channel")) {
+        override fun onInvalidated(tables: Set<String>) { liveRevision.update { it + 1 } }
+    }
+    init { c.db.invalidationTracker.addObserver(liveObserver) }
+    override fun onCleared() {
+        c.db.invalidationTracker.removeObserver(liveObserver)
+        super.onCleared()
+    }
+    private data class LivePreferences(val excluded: Set<String>, val epgTimeOffsetMinutes: Int, val epgTimeOffsetSeconds: Int)
+    private var cachedLiveRevision = -1L
+    private var cachedExcluded: Set<String>? = null
+    private var cachedLive = emptyList<ChannelEntity>()
+    private var cachedLiveById = emptyMap<Long, ChannelEntity>()
+    private var cachedLiveGroups = emptyList<List<ChannelEntity>>()
+
     val providerStrips: StateFlow<Map<Long, List<String>>> = combine(
         c.db.providerDao().observeAll(), c.settings.settings,
     ) { providers, settings ->
@@ -270,28 +286,56 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
         }
         launch {
-            combine(c.db.recentDao().observeRecent(), c.db.channelDao().observeFavourites(), c.search.version, c.settings.settings) { recent, fav, _, s -> Triple(recent, fav, s) }
-                .collectLatest { (recent, fav, s) ->
+            val preferences = c.settings.settings.map {
+                LivePreferences(it.excludedHomeLiveChannels, it.epgTimeOffsetMinutes, it.epgTimeOffsetSeconds)
+            }.distinctUntilChanged()
+            combine(c.db.recentDao().observeRecent(), c.db.channelDao().observeFavourites(), liveRevision, preferences) { recent, fav, revision, prefs ->
+                Triple(recent to fav, revision, prefs)
+            }.distinctUntilChanged().collectLatest { (personalRows, revision, s) ->
                     val selected = withContext(Dispatchers.IO) {
-                        val eligible = c.db.providerDao().all().filter { it.enabled && it.loads(Kind.LIVE) }.flatMap { p ->
-                            val cats = c.db.categoryDao().all(p.id, Kind.LIVE).filter { !it.hidden }.associateBy { it.id }
-                            c.db.channelDao().searchable(p.id).filter { ch ->
-                                val category = cats[ch.categoryId]
-                                category != null && !isSportsCategoryOrChannel(category.name, ch.name)
-                            }.map { it.id }.chunked(200).flatMap { c.db.channelDao().byIds(it) }
-                                .filterNot { "${it.providerId}|${it.remoteId}" in s.excludedHomeLiveChannels }
+                        if (cachedLiveRevision != revision || cachedExcluded != s.excluded) {
+                            val eligible = buildList {
+                                for (p in c.db.providerDao().all()) {
+                                    if (!p.enabled || !p.loads(Kind.LIVE)) continue
+                                    val cats = c.db.categoryDao().all(p.id, Kind.LIVE).filter { !it.hidden }.associateBy { it.id }
+                                    for (ch in c.db.channelDao().byProvider(p.id)) {
+                                        val cat = cats[ch.categoryId] ?: continue
+                                        if (!ch.hidden && ch.mergedInto == null &&
+                                            !isSportsCategoryOrChannel(cat.name, ch.name) &&
+                                            "${ch.providerId}|${ch.remoteId}" !in s.excluded) add(ch)
+                                    }
+                                }
+                            }
+                            val byId = eligible.associateBy { it.id }
+                            val groups = eligible.groupBy { it.categoryId }.values.toList()
+                            ensureActive()
+                            cachedLive = eligible
+                            cachedLiveById = byId
+                            cachedLiveGroups = groups
+                            cachedExcluded = s.excluded
+                            cachedLiveRevision = revision
                         }
-                        val ids = eligible.map { it.id }.toSet()
-                        val personal = (recent + fav).filter { it.id in ids }.distinctBy { it.id }
+                        val picks = LinkedHashMap<Long, ChannelEntity>(12)
+                        fun add(id: Long) {
+                            if (picks.size < 12) cachedLiveById[id]?.let { picks.putIfAbsent(id, it) }
+                        }
+                        savedLiveOrder.forEach(::add)
+                        personalRows.first.forEach { add(it.id) }
+                        personalRows.second.forEach { add(it.id) }
                         val random = kotlin.random.Random(sessionSeed)
-                        val groups = eligible.groupBy { it.categoryId }.values.shuffled(random)
-                        val fallback = (groups.mapNotNull { it.randomOrNull(random) } + eligible.shuffled(random)).distinctBy { it.id }
-                        val picks = (personal + fallback).distinctBy { it.id }.take(12)
-                        // watched() updates recents before returning. Keep eligible cards in
-                        // the clicked row's order so the saved offsets still match.
-                        val savedIds = savedLiveOrder.filter { it in ids }
-                        val savedById = c.db.channelDao().byIds(savedIds).associateBy { it.id }
-                        (savedIds.mapNotNull(savedById::get) + picks).distinctBy { it.id }.take(12)
+                        // Shuffle category indices only; never duplicate the full channel catalogue.
+                        for (index in cachedLiveGroups.indices.shuffled(random)) {
+                            if (picks.size == 12) break
+                            cachedLiveGroups[index].randomOrNull(random)?.let { add(it.id) }
+                        }
+                        if (picks.size < 12 && cachedLive.isNotEmpty()) {
+                            val start = random.nextInt(cachedLive.size)
+                            for (offset in cachedLive.indices) {
+                                add(cachedLive[(start + offset) % cachedLive.size].id)
+                                if (picks.size == 12) break
+                            }
+                        }
+                        picks.values.toList()
                     }
                     channels.value = selected
                     combine(c.db.epgDao().observeGuideVersion(), flow { while (true) { emit(System.currentTimeMillis()); delay(30_000) } }) { _, now -> now }

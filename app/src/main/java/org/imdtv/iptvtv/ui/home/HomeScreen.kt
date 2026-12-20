@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.ui.home
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
@@ -114,6 +118,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     }
     var manualStepTick by remember { mutableIntStateOf(0) }
     var heroFocused by remember { mutableStateOf(false) }
+    val topNav = LocalTopNavState.current
     val homeScreenId = remember { "home_hero:${java.util.UUID.randomUUID()}" }
     val owner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -208,7 +213,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                 if (savedPosition && vm.pendingReturnKey == key) vm.consumeReturnKey()
                 return@launch
             }
-            runCatching { menu.requestFocus() }
+            if (topNav != null) topNav.revealAndFocusTopNav() else runCatching { menu.requestFocus() }
         }
         return restoreJob!!
     }
@@ -257,7 +262,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
         .onFocusChanged { if (it.isFocused) vm.lastFocusedKey = key }
         .onPreviewKeyEvent { event ->
             if (event.type == KeyEventType.KeyDown && event.key == Key.DirectionUp && targets[key]?.row == 0) {
-                menu.requestFocus(); true
+                if (topNav != null) topNav.revealAndFocusTopNav() else menu.requestFocus(); true
             } else false
         }
     }
@@ -285,8 +290,8 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
         ), onDismiss = close)
     }
     Column(Modifier.fillMaxSize().consumeLongOk(livePress).background(colors.vodBg).padding(24.dp)) {
-        nav()
-        LazyColumn(state = vertical, modifier = Modifier.fillMaxSize(),
+        TopNavSlot { nav() }
+        LazyColumn(state = vertical, modifier = Modifier.fillMaxSize().topNavContent(),
             contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(key = "hero") {
                     if (hero != null) {

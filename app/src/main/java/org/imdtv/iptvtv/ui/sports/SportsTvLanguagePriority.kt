@@ -8,11 +8,14 @@ internal fun sportsTvEffectiveLanguage(context: Context): String =
     AppLanguage.run { refresh(context); effectiveLanguage.value }
 
 /** An unambiguous channel token overrides the category; ambiguous channel names use the category. */
-internal fun sportsTvMatchesLanguage(language: String, channelName: String, categoryName: String): Boolean {
+internal fun sportsTvDetectedLanguages(channelName: String, categoryName: String): Set<String> {
     val channelLanguages = PlaylistLanguages.languages(channelName)
-    if (channelLanguages.size == 1) return language in channelLanguages
-    return language in PlaylistLanguages.languages(categoryName)
+    if (channelLanguages.size == 1) return channelLanguages
+    return PlaylistLanguages.languages(categoryName)
 }
+
+internal fun sportsTvMatchesLanguage(language: String, channelName: String, categoryName: String): Boolean =
+    language in sportsTvDetectedLanguages(channelName, categoryName)
 
 internal data class SportsTvCandidates(
     val preferred: List<PickableChannel>,

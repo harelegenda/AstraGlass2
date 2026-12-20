@@ -48,6 +48,10 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Color
@@ -74,6 +78,45 @@ enum class Tab(val label: String, @androidx.annotation.DrawableRes val icon: Int
 fun visibleTabs(recordingOn: Boolean, sportsOn: Boolean = false): List<Tab> =
     listOf(Tab.HOME, Tab.LIVE, Tab.SPORTS, Tab.MOVIES, Tab.SERIES, Tab.RECORDINGS, Tab.SEARCH, Tab.SETTINGS)
         .filter { (it != Tab.RECORDINGS || recordingOn) && (it != Tab.SPORTS || sportsOn) }
+
+/** One coordinator per tab host. Dialogs are deliberately outside its content group. */
+class TopNavState {
+    var expanded by mutableStateOf(true)
+    var focused by mutableStateOf(false)
+    var placed by mutableStateOf(false)
+    var request by mutableStateOf(1)
+    var completed by mutableStateOf(0)
+    val selectedFocus = FocusRequester()
+    fun revealAndFocusTopNav() { expanded = true; request++ }
+    fun enteredContent() { if (!focused && request == completed && PromptVisibility.modalCount == 0) expanded = false }
+}
+val LocalTopNavState = androidx.compose.runtime.staticCompositionLocalOf<TopNavState?> { null }
+fun Modifier.topNavContent(): Modifier = composed {
+    val state = LocalTopNavState.current
+    this.onFocusChanged { if (it.hasFocus) state?.enteredContent() }
+}
+fun Modifier.topNavBoundary(): Modifier = composed {
+    val state = LocalTopNavState.current
+    this.onPreviewKeyEvent {
+        if (state != null && it.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
+            it.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+            state.revealAndFocusTopNav(); true
+        } else false
+    }
+}
+@Composable
+fun topNavInset(): androidx.compose.ui.unit.Dp {
+    val state = LocalTopNavState.current
+    val inset by androidx.compose.animation.core.animateDpAsState(
+        if (state?.expanded == false) 34.dp else 0.dp,
+        androidx.compose.animation.core.tween(180), label = "navInset")
+    return inset
+}
+@Composable
+fun TopNavSlot(content: @Composable () -> Unit) {
+    // Keep Home's content constraints constant; only TopNav's graphics layer animates.
+    Box { content() }
+}
 
 /** A D-pad focusable, OK-clickable box that tells its content whether it has focus. */
 @Composable
@@ -104,10 +147,33 @@ fun TopNav(selected: Tab, onSelect: (Tab) -> Unit, modifier: Modifier = Modifier
            showDate: Boolean = false, pingMs: Int? = null, tabs: List<Tab> = visibleTabs(false), onOpenApps: (() -> Unit)? = null,
            appsFocus: FocusRequester? = null, onDown: (() -> Unit)? = null) {
     val colors = LocalTheme.current.colors
+    val state = LocalTopNavState.current
+    val slide = androidx.compose.animation.core.animateFloatAsState(
+        if (state?.expanded != false) 1f else 0f,
+        androidx.compose.animation.core.tween(if (state?.expanded != false) 0 else 180), label = "navSlide")
+    androidx.compose.runtime.DisposableEffect(state) { onDispose { state?.placed = false } }
+    androidx.compose.runtime.LaunchedEffect(state, state?.request, state?.placed, selected, PromptVisibility.modalCount) {
+        if (state == null || !state.placed || state.request == state.completed) return@LaunchedEffect
+        val ticket = state.request
+        // Effects run after composition applies focus properties; placement is confirmed above.
+        repeat(12) {
+            if (PromptVisibility.modalCount == 0 && runCatching { selectedFocus?.requestFocus() == true }.getOrDefault(false)) {
+                state.completed = ticket
+                return@LaunchedEffect
+            }
+            androidx.compose.runtime.withFrameNanos { }
+        }
+        // Leave unsuccessful requests pending; a new placement/reveal can retry them.
+    }
     val textShadow = Shadow(Color.Black.copy(alpha = 0.65f), Offset(0f, 1.5f), blurRadius = 4f)
     // Entering the menu from below lands on the current tab, not the nearest one.
     Row(
-        modifier.onPreviewKeyEvent { event ->
+        modifier.onGloballyPositioned { state?.placed = it.isAttached }
+        .graphicsLayer { translationY = -(1f - slide.value) * (size.height + 80.dp.toPx()); alpha = slide.value }
+        .onFocusChanged {
+            state?.focused = it.hasFocus
+            if (it.hasFocus) state?.expanded = true
+        }.onPreviewKeyEvent { event ->
             if (onDown != null && event.nativeKeyEvent.action == android.view.KeyEvent.ACTION_DOWN &&
                 event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
                 onDown(); true

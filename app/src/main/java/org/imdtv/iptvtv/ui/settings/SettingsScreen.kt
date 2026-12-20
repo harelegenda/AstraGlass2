@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.ui.settings
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import org.imdtv.iptvtv.data.settings.encodeDpadKeys
 import androidx.compose.ui.draw.alpha
 import org.imdtv.iptvtv.R
@@ -71,7 +75,7 @@ enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
 /** Left: groups. Right: the focused group's rows. Back in the rows returns to the groups; Back there pops the screen. */
 @Composable
 fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlaylist: (Long) -> Unit, onDeletePlaylist: (Long) -> Unit, onUsePlaylist: (Long) -> Unit,
-                   initialGroup: SettingsGroup = SettingsGroup.PLAYLISTS) {
+                   initialGroup: SettingsGroup = SettingsGroup.PLAYLISTS, nav: (@Composable () -> Unit)? = null) {
     val s by vm.settings.collectAsState()
     // Back from Edit playlist (Settings left composition meanwhile): reopen that playlist's page.
     val editedPlaylist = remember { vm.playlistToReopen.also { vm.playlistToReopen = null } }
@@ -201,15 +205,19 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         }
     }
 
+    val topNav = LocalTopNavState.current
+    val atRoot = page == null && playlist == null && !sourcesOpen && !recordingOpen && !syncOpen && !backupOpen && !guideOpen && server == null
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
-        Row(Modifier.fillMaxSize().padding(48.dp).nestedScroll(scrollWatch), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        Column {
+        TopNavSlot { if (nav != null) Box(Modifier.padding(start = 48.dp, top = 22.dp)) { nav() } }
+        Row(Modifier.fillMaxSize().topNavContent().padding(48.dp).nestedScroll(scrollWatch), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             // Scrolls: Xcube's short frame clipped the last group (About).
             Column(Modifier.width(260.dp).glass().padding(if (LocalGlassBackdrop.current != null) 12.dp else 0.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.set_b_settings), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(bottom = 16.dp))
                 SettingsGroup.entries.forEach { g ->
                     FocusBox(
                         onClick = { runCatching { rowsFocus.requestFocus() } },
-                        modifier = if (g == group) Modifier.focusRequester(groupFocus) else Modifier,
+                        modifier = (if (g == group) Modifier.focusRequester(groupFocus) else Modifier).then(if (atRoot && g == SettingsGroup.entries.first()) Modifier.topNavBoundary() else Modifier),
                         onFocused = { if (g != group) { page = null; playlist = null; sourcesOpen = false; recordingOpen = false; syncOpen = false; backupOpen = false; guideOpen = false; server = null }; group = g },
                     ) { f ->
                         Text(
@@ -227,7 +235,11 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                         enter = { enterTarget.value ?: rowsFocus }
                         exit = {
                             when (it) {
-                                FocusDirection.Up, FocusDirection.Down -> FocusRequester.Cancel
+                                FocusDirection.Up -> {
+                                    if (atRoot) topNav?.revealAndFocusTopNav()
+                                    FocusRequester.Cancel
+                                }
+                                FocusDirection.Down -> FocusRequester.Cancel
                                 FocusDirection.Left -> groupFocus
                                 else -> FocusRequester.Default // Back's requestFocus must still leave
                             }
@@ -380,6 +392,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                     SettingsGroup.ABOUT -> AboutRows(first.focusRequester(guideOpener)) { park(); guideOpen = true }
                 }
             }
+        }
         }
         // In the view model: a reset can change the theme, which rebuilds this screen.
         val notice by vm.notice.collectAsState()

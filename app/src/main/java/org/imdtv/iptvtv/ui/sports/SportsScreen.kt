@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.ui.sports
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import org.imdtv.iptvtv.data.catalogue.displayName
 
 import androidx.compose.foundation.layout.heightIn
@@ -241,6 +245,7 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
     }
     val page by vm.page.collectAsState()
     val mode by vm.homeMode.collectAsState()
+    val navInset = org.imdtv.iptvtv.ui.topNavInset()
     val sportFilter by vm.sportFilter.collectAsState()
     val sport = vm.sport(s)
     var screen by remember { mutableStateOf(Size.Zero) }
@@ -253,8 +258,8 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
         // Down from the nav lands on the open page's pill, not on whichever pill is under the SportsHub tab.
         val pageFocus = remember { FocusRequester() }
         // Keep the drop-down outside the scrolling tabs so its overlay is not clipped.
-        Row(Modifier.zIndex(3f).padding(start = 24.dp, end = 24.dp, top = 62.dp).fillMaxWidth()
-            .focusProperties { enter = { pageFocus } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Row(Modifier.zIndex(3f).padding(start = 24.dp, end = 24.dp, top = 62.dp - navInset).fillMaxWidth()
+            .topNavContent().topNavBoundary().focusProperties { enter = { pageFocus } }.focusGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             val sports = org.imdtv.iptvtv.data.sports.activeSports(s.sports)
             val filterSport = if (page == SportsPage.GAMES) sportFilter else sport
@@ -300,7 +305,7 @@ fun SportsScreen(vm: SportsViewModel, live: LiveViewModel, nav: @Composable () -
             SportsPage.TEAMS -> TeamsPage(vm, s, sport)
             SportsPage.LEAGUES -> LeaguesPage(vm, s, sport)
             SportsPage.STANDINGS -> StandingsPage(vm, s, sport)
-            SportsPage.SETTINGS -> Column(Modifier.padding(start = 24.dp, top = 104.dp, bottom = 12.dp).width(620.dp).verticalScroll(rememberScrollState()),
+            SportsPage.SETTINGS -> Column(Modifier.padding(start = 24.dp, top = 104.dp - navInset, bottom = 12.dp).width(620.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) { SportsSettingsRows(s, vm::update) }
         }
     }

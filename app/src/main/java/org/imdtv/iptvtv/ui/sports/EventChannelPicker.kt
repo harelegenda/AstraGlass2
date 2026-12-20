@@ -65,7 +65,8 @@ internal fun EventChannelPicker(vm: SportsViewModel, game: Game, saveError: Bool
     val colors = LocalTheme.current.colors
     var query by remember { mutableStateOf("") }
     val revision by vm.tvGuideRevision.collectAsState()
-    val channels by produceState<List<PickableChannel>?>(null, revision) {
+    val channelRevision by vm.channelRevision.collectAsState()
+    val channels by produceState<List<PickableChannel>?>(null, channelRevision) {
         value = null
         value = vm.allEnabledLiveChannels()
     }

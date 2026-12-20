@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.ui.search
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import org.imdtv.iptvtv.ui.OpenOnTap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -130,10 +134,14 @@ fun SearchScreen(
         keyboard?.show()
     }
 
+    androidx.activity.compose.BackHandler(enabled = editing) {
+        editing = false
+        keyboard?.hide()
+    }
     val page = if (lists) Modifier.fillMaxSize() else Modifier.fillMaxSize().themeBackground(colors.vodBg).padding(start = 24.dp, end = 24.dp, top = 22.dp)
     val shape = RoundedCornerShape(if (lists) 4.dp else 24.dp)
     Column(page) {
-        nav()
+        TopNavSlot { nav() }
         Row(
             fieldModifier { editing }.padding(top = if (lists) 0.dp else 18.dp).fillMaxWidth().glass(shape).clip(shape)
                 .background(if (lists) colors.cell else Color(0x1FFFFFFF))
@@ -149,7 +157,7 @@ fun SearchScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     // Done/Search on the keyboard drops focus to the results.
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); runCatching { firstResult.requestFocus() } }),
-                    modifier = Modifier.fillMaxWidth().focusRequester(field).onFocusChanged { if (hadFocus.value && !it.isFocused) editing = false; hadFocus.value = it.isFocused }.onPreviewKeyEvent { e ->
+                    modifier = Modifier.topNavContent().topNavBoundary().fillMaxWidth().focusRequester(field).onFocusChanged { if (hadFocus.value && !it.isFocused) editing = false; hadFocus.value = it.isFocused }.onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (e.key) {
                             Key.DirectionDown -> { if (runCatching { firstResult.requestFocus() }.isFailure) focus.moveFocus(FocusDirection.Down); true }
@@ -167,7 +175,7 @@ fun SearchScreen(
             return@Column
         }
         // Up out of the top results goes to the field: the wide field's far-off centre made focus search pick the nav tab.
-        val resultsGroup = Modifier.focusProperties { exit = { if (it == FocusDirection.Up) field else FocusRequester.Default } }.focusGroup()
+        val resultsGroup = Modifier.topNavContent().focusProperties { exit = { if (it == FocusDirection.Up) field else FocusRequester.Default } }.focusGroup()
         val g = guide ?: GuideResults.EMPTY
         val firstSection = listOf(r.channels.items, r.movies.items, r.series.items, g.today.items, g.later.items).indexOfFirst { it.isNotEmpty() }
         if (lists) Row(resultsGroup.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {

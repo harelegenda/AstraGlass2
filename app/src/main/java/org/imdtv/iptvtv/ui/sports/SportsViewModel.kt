@@ -12,8 +12,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import org.imdtv.iptvtv.data.catalogue.channelStrip
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
 import org.imdtv.iptvtv.IptvApp
 import org.imdtv.iptvtv.data.db.CategoryEntity
@@ -149,16 +152,44 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     val tvNowFailed = MutableStateFlow(false)
     val tvNowLoading = MutableStateFlow(false)
     val tvGuideRevision = MutableStateFlow(0L)
+    val channelRevision = MutableStateFlow(0L)
+    private var pickerCacheRevision = -1L
+    private var pickerCache = emptyList<PickableChannel>()
+    private val pickerMutex = kotlinx.coroutines.sync.Mutex()
+    private var assignmentGeneration = 0L
+    private var assignmentJob: kotlinx.coroutines.Job? = null
     private val tvObserver = object : androidx.room.InvalidationTracker.Observer(
         arrayOf("provider", "category", "channel", "epg_source", "epg_link", "programme")
     ) {
         override fun onInvalidated(tables: Set<String>) {
-            synchronized(this) { tvGuideRevision.value += 1 }
+            synchronized(this) {
+                tvGuideRevision.value += 1
+                if (tables.any { it.equals("provider", true) || it.equals("category", true) || it.equals("channel", true) }) channelRevision.value += 1
+            }
             tvNowLoading.value = true
             tvNow.value = null
         }
     }
-    init { c.db.invalidationTracker.addObserver(tvObserver) }
+    val matchLanguage = org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage
+    private var matchStrip: List<String> = emptyList()
+    init {
+        c.db.invalidationTracker.addObserver(tvObserver)
+        viewModelScope.launch {
+            matchLanguage.drop(1).collectLatest {
+                val current = pane.value ?: return@collectLatest
+                val pending = current.copy(tv = null, looked = false, resolving = true)
+                pane.value = pending
+                try {
+                    val tv = onTv(pending.game, matchStrip)
+                    if (pane.value === pending) pane.value = pending.copy(tv = tv, looked = true, resolving = false)
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) {
+                    android.util.Log.e("SportsViewModel", "Cannot refresh channel language", e)
+                    if (pane.value === pending) pane.value = pending.copy(looked = true, resolving = false)
+                }
+            }
+        }
+    }
     override fun onCleared() {
         c.db.invalidationTracker.removeObserver(tvObserver)
         super.onCleared()
@@ -352,7 +383,10 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
 
     /** SportsHub retains its Where to watch API; matching and its five-minute cache are shared with Live TV. */
     suspend fun onTv(g: Game, strip: List<String>): OnTv? = whereToWatch(g, strip).firstOrNull()
-    suspend fun whereToWatch(g: Game, strip: List<String>): List<OnTv> = c.liveSportsMatches.whereToWatch(g, strip)
+    suspend fun whereToWatch(g: Game, strip: List<String>): List<OnTv> {
+        matchStrip = strip.toList()
+        return c.liveSportsMatches.whereToWatch(g, strip)
+    }
 
     fun pickedChannelFor(gameId: String): PickedEventChannel? =
         parsePickedEventChannels(settings.value.sportsEventChannelsJson)[gameId]
@@ -361,21 +395,33 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
         c.liveSportsMatches.pickedOnTv(game, selection)
 
     suspend fun setPickedChannel(gameId: String, channel: ChannelEntity?, strip: List<String> = emptyList()) {
+        val generation = ++assignmentGeneration
+        val selection = channel?.let { PickedEventChannel(it.providerId, it.remoteId, it.id, it.tvgId, it.name) }
         c.settings.update { current ->
             val picked = parsePickedEventChannels(current.sportsEventChannelsJson).toMutableMap()
             if (channel == null) picked.remove(gameId)
-            else picked[gameId] = PickedEventChannel(channel.providerId, channel.remoteId, channel.id, channel.tvgId, channel.name)
+            else picked[gameId] = selection!!
             current.copy(sportsEventChannelsJson = encodePickedEventChannels(picked))
         }
+        if (generation != assignmentGeneration) return
+        assignmentJob?.cancel()
         c.liveSportsMatches.invalidate()
         val currentPane = pane.value
         if (currentPane?.game?.id == gameId) {
             val pending = currentPane.copy(tv = null, looked = false, resolving = true)
             pane.value = pending
-            viewModelScope.launch {
-                val tv = if (channel != null) pickedOnTv(pending.game, pickedChannelFor(gameId))
-                    else whereToWatch(pending.game, strip).firstOrNull()
-                if (pane.value === pending) pane.value = pending.copy(tv = tv, looked = true, resolving = false)
+            assignmentJob = viewModelScope.launch {
+                try {
+                    val tv = if (selection != null) pickedOnTv(pending.game, selection)
+                        else whereToWatch(pending.game, strip).firstOrNull()
+                    if (generation == assignmentGeneration && pane.value === pending)
+                        pane.value = pending.copy(tv = tv, looked = true, resolving = false)
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) {
+                    android.util.Log.e("SportsViewModel", "Cannot resolve assigned channel", e)
+                    if (generation == assignmentGeneration && pane.value === pending)
+                        pane.value = pending.copy(looked = true, resolving = false)
+                }
             }
         }
     }
@@ -398,7 +444,10 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     fun setManualSearchPaused(paused: Boolean) = c.liveSportsMatches.setManualSearchPaused(paused)
 
     suspend fun allEnabledLiveChannels(): List<PickableChannel> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-        c.db.providerDao().all()
+        pickerMutex.withLock {
+        val revision = channelRevision.value
+        if (pickerCacheRevision == revision) return@withLock pickerCache
+        val loaded = c.db.providerDao().all()
             .filter { it.enabled && !it.type.mediaServer && it.loads(Kind.LIVE) }
             .sortedBy { it.name }
             .flatMap { provider ->
@@ -418,6 +467,10 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
                 .thenBy { it.first.channel.number ?: Int.MAX_VALUE }
                 .thenBy { it.first.channel.name.lowercase() })
             .map { it.first }
+        pickerCache = loaded
+        pickerCacheRevision = revision
+        loaded
+        }
     }
 
     /** The favourite team's card focused: its game in the preview (playing if on now, else its score card). */

@@ -217,7 +217,12 @@ class MainActivity : ComponentActivity() {
                 val pingMs = lastPing.takeIf { settings.showPing }
                 val startChannel by app.startChannel.collectAsState()
                 LaunchedEffect(startChannel) { startChannel?.let { live.startOn(it); app.startChannel.value = null } }
-                val menuFocus = remember { FocusRequester() }
+                val ordinaryNav = top == Screen.Home || top == Screen.Sports ||
+                    (settings.theme != ThemeId.XCUBE_180 && settings.theme != ThemeId.CELESTIAL_RETRO && settings.theme != ThemeId.GAMESTATION &&
+                        (top == Screen.Live || top == Screen.Vod || top == Screen.Search || top == Screen.Recordings || top is Screen.Settings))
+                val topNavState = remember(top, tab, ordinaryNav) { org.imdtv.iptvtv.ui.TopNavState() }
+                val alternativeMenuFocus = remember { FocusRequester() }
+                val menuFocus = if (ordinaryNav) topNavState.selectedFocus else alternativeMenuFocus
                 val homeEntry = remember { org.imdtv.iptvtv.ui.home.HomeFocusEntry() }
                 val screenFocus = remember { FocusRequester() }
                 val reminderScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -302,7 +307,7 @@ class MainActivity : ComponentActivity() {
                     }
                     Unit
                 }
-                val guideToMenu = { if (settings.theme == ThemeId.CELESTIAL_RETRO) live.retroGuideOpen = false else runCatching { menuFocus.requestFocus() }; Unit }
+                val guideToMenu = { if (settings.theme == ThemeId.CELESTIAL_RETRO) live.retroGuideOpen = false else if (ordinaryNav) topNavState.revealAndFocusTopNav() else runCatching { menuFocus.requestFocus() }; Unit }
                 // Uptime of the last key press, for the guide timeout; plain, so a key press doesn't recompose this screen.
                 val lastKey = remember { longArrayOf(0) }
                 // Hold Back: 1 = pressed, 2 = held (the other action done; its release must not also be a Back).
@@ -327,9 +332,10 @@ class MainActivity : ComponentActivity() {
                         inGuide && settings.backToFullScreen && !menuFocused -> guideToFull()
                         top == Screen.Vod && grid != null && settings.theme != ThemeId.XCUBE_180 && settings.theme != ThemeId.GAMESTATION -> vod.closeCategory()
                         top == Screen.Live && live.retroGuideOpen && settings.theme == ThemeId.CELESTIAL_RETRO -> live.retroGuideOpen = false
+                        ordinaryNav && !topNavState.expanded -> topNavState.revealAndFocusTopNav()
                         app.back() -> Unit
                         else -> when (rootBack(top, menuFocused, exitHint, settings.confirmExit)) {
-                            RootBack.FOCUS_MENU -> runCatching { menuFocus.requestFocus() }
+                            RootBack.FOCUS_MENU -> if (ordinaryNav) topNavState.revealAndFocusTopNav() else runCatching { menuFocus.requestFocus() }
                             RootBack.SHOW_HINT -> exitHint = true
                             RootBack.EXIT -> finish()
                         }
@@ -342,7 +348,7 @@ class MainActivity : ComponentActivity() {
                     app.selectTab(t)
                 }
                 val nav = @androidx.compose.runtime.Composable {
-                    TopNav(tab, onSelect = selectTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }, menuFocus,
+                    TopNav(if (top is Screen.Settings) Tab.SETTINGS else tab, onSelect = selectTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }, menuFocus,
                         onDown = if (top == Screen.Home) ({ homeEntry.requestFocus() }) else null,
                         showClock = settings.showDateTime,
                         showDate = settings.showDate, pingMs = pingMs,
@@ -463,7 +469,7 @@ class MainActivity : ComponentActivity() {
                         Screen.Loading -> Unit
                         is Screen.Setup -> Box(Modifier.fillMaxSize().background(LocalTheme.current.colors.vodBg)) { ProviderFormScreen(app, top.editId) }
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
-                            onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.group)
+                            onDeletePlaylist = app::deletePlaylist, onUsePlaylist = { live.resetForPlaylistSwitch(); app.usePlaylist(it) }, initialGroup = top.group, nav = if (ordinaryNav) nav else null)
                         Screen.Live, Screen.Vod -> if (themeId == ThemeId.GAMESTATION) {
                             XmbScreen(live, vod, full, app::open, app::openSettings, menuFocus, { menuFocused = it }, searchVm, searchChannel, app::playRecording, onHome = { selectTab(Tab.HOME) })
                         } else if (top == Screen.Live) when (themeId) {
@@ -523,7 +529,7 @@ class MainActivity : ComponentActivity() {
                     }
                     // Xcube 180: Live, Movies, Series and Settings are blades inside one frame (spec §6A.7).
                     if (sharedVideo) SharedVideoHost(app.player, videoLayout, sharedFullScreen, settings.videoAspect)
-                    CompositionLocalProvider(LocalSharedVideoLayout provides videoLayout.takeIf { sharedVideo }) {
+                    CompositionLocalProvider(org.imdtv.iptvtv.ui.LocalTopNavState provides topNavState.takeIf { ordinaryNav }, LocalSharedVideoLayout provides videoLayout.takeIf { sharedVideo }) {
                     Box(Modifier.fillMaxSize().focusRequester(screenFocus).focusGroup().graphicsLayer {
                         // Preview clears its rectangle in this UI layer; masks, text and menus stay above video.
                         compositingStrategy = if (sharedPreview) CompositingStrategy.Offscreen else CompositingStrategy.Auto

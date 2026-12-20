@@ -35,6 +35,7 @@ data class SearchResults(val channels: Section<ChannelEntity>, val movies: Secti
 class SearchRepository(private val db: AppDatabase) {
     internal class SportsContext(
         val channels: Map<Long, ChannelEntity>,
+        val categoryNames: Map<Long, String>,
         val names: List<Hit<ChannelEntity>>,
         val sportsNames: Map<Long, String>,
         val links: Map<String, org.imdtv.iptvtv.data.db.EpgLinkEntity>,
@@ -51,7 +52,8 @@ class SearchRepository(private val db: AppDatabase) {
 
     /** Refresh-local metadata; never retains programme candidates between refreshes. */
     internal suspend fun sportsContext(providerId: Long, strip: List<String>, globalOffsetMinutes: Int, globalOffsetSeconds: Int = 0): SportsContext {
-        val visibleCategories = db.categoryDao().all(providerId, Kind.LIVE).filter { !it.hidden }.map { it.id }.toSet()
+        val categories = db.categoryDao().all(providerId, Kind.LIVE).filter { !it.hidden }
+        val visibleCategories = categories.map { it.id }.toSet()
         val entries = index(providerId, Kind.LIVE, strip).filter { it.categoryId in visibleCategories }
         val channels = entries.map { it.id }.chunked(SQL_CHUNK)
             .flatMap { db.channelDao().byIds(it) }.associateBy { it.id }
@@ -68,7 +70,7 @@ class SearchRepository(private val db: AppDatabase) {
                 (effectiveOffsetMinutes(channels.getValue(link.channelId), source).toLong() + globalOffsetMinutes) * 60_000L + globalOffsetSeconds * 1_000L
             } ?: 0L
         }
-        return SportsContext(channels, entries.mapNotNull { e -> channels[e.id]?.let { Hit(it, e.folded, e.number) } },
+        return SportsContext(channels, categories.associate { it.id to it.name }, entries.mapNotNull { e -> channels[e.id]?.let { Hit(it, e.folded, e.number) } },
             entries.associate { it.id to foldForSports(it.folded) },
             links, channelLinks, sources, offsets, globalOffsetMinutes, globalOffsetSeconds,
             (maxOffset + kotlin.math.abs(globalOffsetMinutes)) * 60_000L + kotlin.math.abs(globalOffsetSeconds * 1_000L))

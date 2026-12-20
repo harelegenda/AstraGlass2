@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.ui.vod
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import org.imdtv.iptvtv.ui.theme.opaque
 import org.imdtv.iptvtv.ui.onTouchTap
 import org.imdtv.iptvtv.ui.live.railFocusTrap
@@ -287,6 +291,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && !railOpen)
             vm.previewController.focus(if (event.areaId.isEmpty()) event.copy(areaId = "$kind:${gridCat?.id}:$query") else event, screenInstance)
     }) {
+    val navInset = org.imdtv.iptvtv.ui.topNavInset()
     Box(Modifier.fillMaxSize().onPreviewKeyEvent {
         if (it.type == KeyEventType.KeyDown && it.key in listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight, Key.Back)) coordinator.cancel()
         false
@@ -295,7 +300,7 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
             fallbacks = focused?.let { listOfNotNull(details[it.detailKey]?.poster, posterOverrides[it.id], it.poster) }.orEmpty())
         Box(Modifier.padding(start = 50.dp, top = 22.dp).onFocusChanged { if (it.hasFocus) vm.cancelPreview() }) { nav() }
         // On the search bar's line: the nav's clock and ping take the top right.
-        Row(Modifier.align(Alignment.TopEnd).padding(top = 66.dp, end = 50.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 66.dp - navInset, end = 50.dp), verticalAlignment = Alignment.CenterVertically) {
             if (vm.updating.collectAsState().value) {
                 org.imdtv.iptvtv.ui.Spinner(size = 14.dp)
                 Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_updating_movies else R.string.vod_updating_series), fontSize = 11.sp, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White,
@@ -310,15 +315,15 @@ fun VodHomeScreen(vm: VodViewModel, nav: @Composable () -> Unit, onOpen: (VodIte
         LaunchedEffect(kind) { vm.warmSearch(); vm.refreshResume() }
         org.imdtv.iptvtv.ui.search.SearchBar(query, { vm.query.value = it },
             stringResource(R.string.vod_search_in, gridCat?.name ?: stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series)),
-            Modifier.padding(start = 50.dp, top = 62.dp).width(410.dp).onFocusChanged { if (it.hasFocus) vm.cancelPreview() },
+            Modifier.topNavContent().topNavBoundary().padding(start = 50.dp, top = 62.dp - navInset).width(410.dp).onFocusChanged { if (it.hasFocus) vm.cancelPreview() },
             // Right opens the category rail (#44): nothing to the bar's right takes focus, so Right went nowhere.
             onSide = { if (it > 0) railOpen = true else focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Left) })
         var contentHasFocus by remember { mutableStateOf(false) }
-        focused?.let { Hero(it, details[it.detailKey], Modifier.padding(start = 50.dp, top = 100.dp).width(410.dp), titleLines = 1, marqueeFocused = contentHasFocus) }
+        focused?.let { Hero(it, details[it.detailKey], Modifier.padding(start = 50.dp, top = 100.dp - navInset).width(410.dp), titleLines = 1, marqueeFocused = contentHasFocus) }
 
         val openRail = { vm.cancelPreview(); railOpen = true }
         val rowToTop = with(androidx.compose.ui.platform.LocalDensity.current) { remember { rowToTop(6.dp.toPx()) } }
-        Box(Modifier.padding(start = 50.dp, top = 260.dp).fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }.focusGroup()) {
+        Box(Modifier.topNavContent().padding(start = 50.dp, top = 260.dp - navInset).fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }.focusGroup()) {
             val found = matches
             if (found != null) {
                 if (found.isEmpty()) Text(stringResource(R.string.vod_no_matches), fontSize = 15.sp, color = LocalTheme.current.colors.muted)

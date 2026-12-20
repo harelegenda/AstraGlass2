@@ -1,6 +1,10 @@
 @file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import org.imdtv.iptvtv.ui.theme.opaque
 import org.imdtv.iptvtv.ui.onSwipe
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -222,7 +226,7 @@ fun GuideGrid(
         (showCatchUp && (state.heldFocus == allFocus || state.heldFocus == catchUpFocus)) ||
             (onSearch != null && state.heldFocus == searchButtonFocus))) { returnToGrid() }
     fun filterModifier(focus: FocusRequester, left: FocusRequester?, right: FocusRequester?) =
-        Modifier.focusRequester(focus).onPreviewKeyEvent { event ->
+        Modifier.topNavBoundary().focusRequester(focus).onPreviewKeyEvent { event ->
             when (event.key) {
                 Key.DirectionLeft, Key.DirectionRight -> {
                     if (event.key == Key.DirectionLeft && left == null) {

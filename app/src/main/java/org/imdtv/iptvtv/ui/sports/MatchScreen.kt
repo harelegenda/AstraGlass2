@@ -103,7 +103,8 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
     val manualWatch by androidx.compose.runtime.key(game.id, picked) {
         produceState<OnTv?>(null) { value = vm.pickedOnTv(game, picked) }
     }
-    val automaticWatch by androidx.compose.runtime.key(game.id, settings.sportsEventChannelsJson, strip) {
+    val matchLanguage by vm.matchLanguage.collectAsState()
+    val automaticWatch by androidx.compose.runtime.key(game.id, settings.sportsEventChannelsJson, strip, matchLanguage) {
         produceState(emptyList<OnTv>()) { value = vm.whereToWatch(game, strip) }
     }
     val watch = (listOfNotNull(manualWatch) + automaticWatch)

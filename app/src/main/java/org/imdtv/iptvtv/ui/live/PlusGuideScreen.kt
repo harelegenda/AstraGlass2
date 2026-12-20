@@ -1,5 +1,9 @@
 package org.imdtv.iptvtv.ui.live
 
+import org.imdtv.iptvtv.ui.topNavContent
+import org.imdtv.iptvtv.ui.topNavBoundary
+import org.imdtv.iptvtv.ui.LocalTopNavState
+import org.imdtv.iptvtv.ui.TopNavSlot
 import androidx.compose.ui.res.stringResource
 import org.imdtv.iptvtv.R
 
@@ -68,6 +72,7 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 /** Celestial Plus (spec §6A.4): title band, description + small preview, category tabs over a boxed grid. */
 @Composable
 fun PlusGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit, pingMs: Int? = null) {
+    val navInset = org.imdtv.iptvtv.ui.topNavInset()
     val state = rememberGuideState(vm)
     val rail by vm.rail.collectAsState()
     val entry by vm.entry.collectAsState()
@@ -85,6 +90,7 @@ fun PlusGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
     val focusManager = LocalFocusManager.current
     val tabsFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    val topNav = LocalTopNavState.current
     var navFocused by remember { mutableStateOf(false) }
     val toTabs = { state.heldFocus = tabsFocus; runCatching { tabsFocus.requestFocus() }; Unit }
     // A tab's menu closed (it may have moved): focus that tab, which is the selected one.
@@ -102,7 +108,7 @@ fun PlusGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
         Box(Modifier.padding(start = 40.dp, top = 14.dp)) {
             if (!navFocused) Text(stringResource(R.string.live_tv_guide), fontSize = 17.sp, color = Color.White, modifier = Modifier.padding(top = 4.dp))
             // Always composed (Back at the top level focuses it), only visible while focused.
-            Box(Modifier.graphicsLayer { alpha = if (navFocused) 1f else 0f }
+            Box(Modifier
                 .onFocusChanged { navFocused = it.hasFocus; if (it.hasFocus) state.heldFocus = tabsFocus }
                 .onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionDown) { toTabs(); true } else false }) { nav() }
         }
@@ -147,12 +153,12 @@ fun PlusGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
                 color = Color.White, modifier = Modifier.padding(start = 40.dp, top = 300.dp))
         }
         // The tabs and grid panel run to both sides and the bottom (user, 2026-11-12).
-        Column(Modifier.padding(top = 232.dp).fillMaxSize()) {
+        Column(Modifier.topNavContent().padding(top = 232.dp - navInset).fillMaxSize()) {
             CategoryTabs(
                 rail.orEmpty(), entry?.key, tabsFocus,
                 onPick = { vm.select(it) },
                 onDown = { scope.launch { state.enterFromTabs(channels.map { it.id }) } },
-                onUp = { focusManager.moveFocus(FocusDirection.Up) },
+                onUp = { topNav?.revealAndFocusTopNav() ?: focusManager.moveFocus(FocusDirection.Up); Unit },
                 onLongPress = { e -> railMenu(e, horizontal = true)?.let { state.menu = it } },
                 move = state.railMove,
                 onMove = { d -> state.railMove?.let { vm.moveRail(it.entry, d) } },
@@ -162,7 +168,7 @@ fun PlusGuideScreen(vm: LiveViewModel, nav: @Composable () -> Unit, onFullScreen
             // Panel full-bleed, content inside the TV-safe margin (overscan hides the outer edge).
             Column(Modifier.fillMaxSize().background(colors.panel).padding(start = 24.dp, end = 16.dp, top = 4.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                GuideGrid(vm, state, PLUS_GRID, onFullScreen, onLeftAtStart = toTabs, onUpAtTop = toTabs, modifier = Modifier.weight(1f))
+                GuideGrid(vm, state, PLUS_GRID, onFullScreen, onLeftAtStart = toTabs, onUpAtTop = toTabs, modifier = Modifier.weight(1f).topNavContent())
                 Text(stringResource(R.string.live_press_select), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             }
         }
