@@ -2,6 +2,8 @@ package org.imdtv.iptvtv.ui.sports
 
 import androidx.room.InvalidationTracker
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -91,8 +93,10 @@ class LiveSportsMatchService(
     private data class Playlist(val id: Long, val strip: List<String>)
     private data class SearchContext(
         val playlists: List<Playlist>,
+        val requestStrip: List<String>,
         val matchTvLanguage: Boolean,
         val language: String,
+        val languageRevision: Long,
         val epgOffsetMin: Int,
         val epgOffsetSeconds: Int,
         val generation: Long,
@@ -178,13 +182,14 @@ class LiveSportsMatchService(
     }
 
     private suspend fun searchContext(strip: List<String>, preferences: AppSettings): SearchContext {
+        val languageRevision = org.imdtv.iptvtv.ui.AppLanguage.changes.value
         val language = org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value
         val version = synchronized(cacheLock) { generation }
         val active = providers.activeProviderId.first()
         val playlists = db.providerDao().all().filter { it.enabled && !it.type.mediaServer && it.loads(Kind.LIVE) }
             .sortedWith(compareBy({ it.id != active }, { it.name }, { it.id }))
             .map { Playlist(it.id, if (it.id == active) strip.toList() else channelStrip(it.nameStrip, preferences.removeNameSymbols)) }
-        return SearchContext(playlists, preferences.matchTvLanguage, language, preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds, version, preferences.sportsEventChannelsJson)
+        return SearchContext(playlists, strip.toList(), preferences.matchTvLanguage, language, languageRevision, preferences.epgTimeOffsetMinutes, preferences.epgTimeOffsetSeconds, version, preferences.sportsEventChannelsJson)
     }
 
     private data class MatchedChannel(
@@ -206,10 +211,18 @@ class LiveSportsMatchService(
         awaitAutomaticSearch()
         val context = searchContext(strip, settings.settings.first())
         val loaded = refreshLookup(games, context, System.currentTimeMillis())
-        return games.associate { game ->
+        val result = games.associate { game ->
             game.id to if (over(game) && game.id !in loaded.picked) emptyList()
                 else whereToWatchDetailed(game, context, loaded).map { it.onTv }
         }
+        currentCoroutineContext().ensureActive()
+        return if (isCurrent(context)) result else whereToWatchBatch(games, strip)
+    }
+
+    private fun isCurrent(context: SearchContext): Boolean = synchronized(cacheLock) {
+        generation == context.generation &&
+            context.language == org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value &&
+            context.languageRevision == org.imdtv.iptvtv.ui.AppLanguage.changes.value
     }
 
     /** Local-only selection; independent of automatic matching and its pause gate. */
@@ -226,10 +239,11 @@ class LiveSportsMatchService(
     }
 
     private suspend fun whereToWatchDetailed(game: Game, context: SearchContext, refresh: RefreshLookup? = null): List<MatchedChannel> {
+        currentCoroutineContext().ensureActive()
         val key = LookupKey(game.id, context)
         val now = System.currentTimeMillis()
         val pending = synchronized(cacheLock) {
-            tvCache[key]?.takeIf { now - it.loadedAt < CACHE_MS }?.let { return it.matches }
+            tvCache[key]?.takeIf { now - it.loadedAt < CACHE_MS && isCurrent(context) }?.let { return it.matches }
             inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
                     awaitAutomaticSearch()
@@ -256,7 +270,7 @@ class LiveSportsMatchService(
                     ))
                     val found = (listOfNotNull(picked) + ranked).distinctBy { it.onTv.ch.providerId to it.onTv.ch.remoteId }
                     synchronized(cacheLock) {
-                        if (generation == context.generation && context.language == org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value) {
+                        if (isCurrent(context)) {
                             tvCache.entries.removeAll { now - it.value.loadedAt >= CACHE_MS }
                             tvCache[key] = TvCache(now, found)
                         }
@@ -267,7 +281,12 @@ class LiveSportsMatchService(
                 }
             }.also { inFlight[key] = it }
         }
-        return pending.await()
+        val result = pending.await()
+        currentCoroutineContext().ensureActive()
+        val current = isCurrent(context)
+        // A shared search can outlive the language context of its caller.
+        return if (current) result else whereToWatchDetailed(game,
+            searchContext(context.requestStrip, settings.settings.first()))
     }
 
     /**
@@ -299,7 +318,7 @@ class LiveSportsMatchService(
             }
             awaitAutomaticSearch()
             synchronized(cacheLock) {
-                if (generation == context.generation && context.language == org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value) {
+                if (isCurrent(context)) {
                     _switcherMatches.value = LiveSportsSnapshot(loaded = true, matches = found)
                     _liveMatches.value = LiveSportsSnapshot(loaded = true, matches = found.filter {
                         !context.matchTvLanguage || it.manuallyAssigned || it.languages.isEmpty() || context.language in it.languages

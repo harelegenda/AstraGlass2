@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -385,7 +386,13 @@ class SportsViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun onTv(g: Game, strip: List<String>): OnTv? = whereToWatch(g, strip).firstOrNull()
     suspend fun whereToWatch(g: Game, strip: List<String>): List<OnTv> {
         matchStrip = strip.toList()
-        return c.liveSportsMatches.whereToWatch(g, strip)
+        while (true) {
+            val language = matchLanguage.value
+            val revision = org.imdtv.iptvtv.ui.AppLanguage.changes.value
+            val result = c.liveSportsMatches.whereToWatch(g, strip)
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (language == matchLanguage.value && revision == org.imdtv.iptvtv.ui.AppLanguage.changes.value) return result
+        }
     }
 
     fun pickedChannelFor(gameId: String): PickedEventChannel? =

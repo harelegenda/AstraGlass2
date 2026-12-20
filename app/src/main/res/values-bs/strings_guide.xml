@@ -43,7 +43,7 @@
     <string name="guide_f10_how">Pratite timove u SportsHubu i uključite podsjetnike u SportsHub → Postavke. Tamo ih isključite da zaustavite obavijesti.</string>
     <string name="guide_f11_title">SportsHub: dodjela kanala i panel utakmice</string>
     <string name="guide_f11_what">Ručno ispravite dodjelu kanala i pogledajte podatke o utakmici preko slike na cijelom ekranu.</string>
-    <string name="guide_f11_how">U prikazu utakmice izaberite Dodijeli kanal i odredite kanal. Na cijelom ekranu pritisnite OK pa Informacije o utakmici u meniju plejera; Nazad zatvara panel.</string>
+    <string name="guide_f11_how">U prikazu utakmice izaberite Dodijeli kanal i odredite kanal. Na cijelom ekranu pritisnite OK pa Informacije o utakmici u meniju plejera; Nazad zatvara panel. Držite OK na kartici utakmice u SportsHubu da dodijelite kanal. Birač prikazuje trenutni EPG i poštuje zaštitu od spojlera. Na cijelom ekranu tipkama gore/dolje mijenjajte utakmice unutar istog reda SportsHuba.</string>
     <string name="guide_f12_title">Filmovi i serije: omiljene kategorije</string>
     <string name="guide_f12_what">Objedinite omiljene kategorije iz različitih izvora i slobodno ih rasporedite.</string>
     <string name="guide_f12_how">U Filmovi ili Serije držite OK na bilo kojoj kategoriji → Dodaj u omiljene. Kroz meni kategorije premjestite je ili uklonite iz omiljenih.</string>
@@ -55,13 +55,13 @@
     <string name="guide_f14_how">U odgovarajućem obrascu izaberite unos telefonom/QR kodom. Skenirajte kod telefonom na istoj mreži, popunite stranicu i pošaljite. Nazad zatvara QR stranicu.</string>
     <string name="guide_f15_title">Internetski radio i filter država</string>
     <string name="guide_f15_what">Slušajte stanice iz cijelog svijeta, sakrijte države i sačuvajte omiljene stanice.</string>
-    <string name="guide_f15_how">Otvorite Aplikacije i radio → Internetski radio i pritisnite OK za slušanje. Držite OK za dodavanje ili uklanjanje omiljenih. Države prikažite ili sakrijte u Postavke → Kanali i kategorije → Radio.</string>
+    <string name="guide_f15_how">Otvorite Aplikacije i radio → Internetski radio i pritisnite OK za slušanje. Držite OK za dodavanje ili uklanjanje omiljenih. Države prikažite ili sakrijte u Postavke → Kanali i kategorije → Radio. Otvorite zasebnu karticu Aplikacije za instalirane i zakačene aplikacije i web-radio.</string>
     <string name="guide_f16_title">Roditeljska zaštita, sigurnosna kopija i teme</string>
     <string name="guide_f16_what">Zaštitite sadržaj PIN-om, kopirajte ili sinhronizujte postavke bez pristupnih podataka i prilagodite AstraFlow teme.</string>
     <string name="guide_f16_how">PIN zaštitu podesite u Postavke → Ponašanje aplikacije → Roditeljska zaštita. Za izvoz, vraćanje ili sinhronizaciju koristite Postavke → Sigurnosna kopija i sinhronizacija; potom ponovo unesite pristupne podatke. Temu izaberite u Postavke → Izgled → Aplikacija. Pomični tekst za duge naslove uključite ili isključite u Postavke → Izgled → Aplikacija → Pomični tekst. Za OLED crnu pozadinu odaberite Astra Obsidian u Postavke → Izgled → Aplikacija.</string>
     <string name="guide_f17_title">Početna stranica: preporuke i sadržaj uživo</string>
     <string name="guide_f17_what">Početna stranica objedinjuje do 16 odabranih preporuka filmova i serija u istaknutom prikazu, nastavak gledanja, TV uživo i sport uživo.</string>
-    <string name="guide_f17_how">Tipkama za smjer pregledajte preporuke i redove. Pritisnite OK da otvorite naslov ili prijenos; za nastavak odaberite naslov u redu za nastavak gledanja. Pri povratku se vraćaju fokus i položaj pomicanja. Kada su pregledi uključeni, istaknuti naslov nudi VOD pregled od 35 sekundi.</string>
+    <string name="guide_f17_how">Tipkama za smjer pregledajte preporuke i redove. Pritisnite OK da otvorite naslov ili prijenos; za nastavak odaberite naslov u redu za nastavak gledanja. Pri povratku se vraćaju fokus i položaj pomicanja. Kada su pregledi uključeni, istaknuti naslov nudi VOD pregled od 35 sekundi. Držite OK na kartici TV kanala na početnoj stranici za favorite ili trajno uklanjanje iz reda. Gornja navigacija se sklapa tokom pregledanja, a sadržaj se automatski pomjera gore; vratite se na navigaciju da je prikažete.</string>
     <string name="guide_f18_title">Početna stranica: filteri sadržaja i žanrova</string>
     <string name="guide_f18_what">Odaberi filmove i serije samo za hero zaglavlje. Nastavi gledati ostaje nepromijenjeno.</string>
     <string name="guide_f18_how">Otvorite Postavke → Početna stranica. Odaberite Oboje, Samo filmovi ili Samo serije, pa uključite ili isključite željene žanrove. Ako su svi prekidači isključeni, prikazuju se svi žanrovi; Poništi žanrove briše odabir. Ako nema odgovarajućih istaknutih naslova, koriste se svi žanrovi. Svi prekidači isključeni znači svi sportovi. Odaberi sportove za sport uživo na početnoj stranici. SportsHub ostaje nepromijenjen.</string>

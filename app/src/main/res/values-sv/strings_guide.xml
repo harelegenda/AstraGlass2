@@ -43,7 +43,7 @@
     <string name="guide_f10_how">Följ dina lag i SportsHub och aktivera matchpåminnelser under SportsHub → Inställningar. Stäng av dem där för att stoppa rutorna.</string>
     <string name="guide_f11_title">SportsHub: tilldela kanal och matchpanel</string>
     <string name="guide_f11_what">Rätta kanalkopplingen manuellt och se matchinformation ovanpå tv i helskärm.</string>
-    <string name="guide_f11_how">Välj Tilldela kanal i matchvyn och välj kanalen. Tryck OK i helskärm och välj Matchinfo i spelarens kontroller; Bakåt stänger panelen.</string>
+    <string name="guide_f11_how">Välj Tilldela kanal i matchvyn och välj kanalen. Tryck OK i helskärm och välj Matchinfo i spelarens kontroller; Bakåt stänger panelen. Håll OK på ett matchkort i SportsHub för att tilldela en kanal. Väljaren visar aktuell EPG och följer spoilerskyddet. I helskärm använder du Upp/Ned för att växla mellan matcher i samma SportsHub-rad.</string>
     <string name="guide_f12_title">Filmer och serier: favoritkategorier</string>
     <string name="guide_f12_what">Samla favoritkategorier från flera källor och ordna dem fritt.</string>
     <string name="guide_f12_how">Håll OK på valfri kategori i Filmer eller Serier → Lägg till i favoriter. Använd kategorimenyn för att flytta eller ta bort den från favoriter.</string>
@@ -55,13 +55,13 @@
     <string name="guide_f14_how">Välj mobil-/QR-inmatning i rätt formulär. Skanna koden med en mobil i samma nätverk, fyll i sidan och skicka. Bakåt stänger QR-sidan.</string>
     <string name="guide_f15_title">Webbradio och landsfilter</string>
     <string name="guide_f15_what">Lyssna på radiostationer från hela världen, dölj länder och spara favoriter.</string>
-    <string name="guide_f15_how">Öppna Appar och webbradio → Webbradio och tryck OK för att lyssna. Håll OK för att lägga till eller ta bort favoriter. Visa eller dölj länder under Inställningar → Kanaler och kategorier → Radio.</string>
+    <string name="guide_f15_how">Öppna Appar och webbradio → Webbradio och tryck OK för att lyssna. Håll OK för att lägga till eller ta bort favoriter. Visa eller dölj länder under Inställningar → Kanaler och kategorier → Radio. Öppna den egna fliken Appar för installerade och fästa appar och webbradio.</string>
     <string name="guide_f16_title">Föräldrakontroll, säkerhetskopiering och teman</string>
     <string name="guide_f16_what">Skydda innehåll med PIN, spara eller synka inställningar utan inloggningsuppgifter och anpassa AstraFlow-teman.</string>
     <string name="guide_f16_how">Ställ in PIN-lås under Inställningar → Appbeteende → Föräldrakontroll. Använd Inställningar → Säkerhetskopiering och synkning för export, återställning eller synkning; ange sedan inloggningsuppgifterna igen. Välj tema under Inställningar → Utseende → App. Slå på eller av rullande text för långa titlar under Inställningar → Utseende → App → Rullande text. För OLED-svarta bakgrunder väljer du Astra Obsidian under Inställningar → Utseende → App.</string>
     <string name="guide_f17_title">Startsida: rekommendationer och direktsändningar</string>
     <string name="guide_f17_what">Startsidan samlar upp till 16 utvalda film- och serierekommendationer i huvudfältet samt rader för fortsatt tittande, direktsänd TV och direktsänd sport.</string>
-    <string name="guide_f17_how">Använd riktningsknapparna för att bläddra bland rekommendationerna och raderna. Tryck på OK för att öppna en titel eller direktsändning; välj en titel i raden för fortsatt tittande för att återuppta den. När du återvänder återställs fokus och rullningsposition. När förhandsvisningar är aktiverade erbjuder huvudfältet en VOD-förhandsvisning på 35 sekunder.</string>
+    <string name="guide_f17_how">Använd riktningsknapparna för att bläddra bland rekommendationerna och raderna. Tryck på OK för att öppna en titel eller direktsändning; välj en titel i raden för fortsatt tittande för att återuppta den. När du återvänder återställs fokus och rullningsposition. När förhandsvisningar är aktiverade erbjuder huvudfältet en VOD-förhandsvisning på 35 sekunder. Håll OK på ett Live TV-kort på startsidan för att hantera favoriter eller ta bort kanalen permanent från raden. Den övre navigeringen fälls ihop när du bläddrar och innehållet flyttas automatiskt upp; återgå till navigeringen för att visa den.</string>
     <string name="guide_f18_title">Startsida: filter för innehåll och genrer</string>
     <string name="guide_f18_what">Välj filmer och serier enbart för hero-rubriken. Fortsätt titta påverkas inte.</string>
     <string name="guide_f18_how">Öppna Inställningar → Startsida. Välj Båda, Endast filmer eller Endast serier och slå sedan på eller av önskade genrer. Om alla genrer är avstängda används alla genrer; återställning av genrer rensar valet. Om inga titlar i huvudfältet matchar används alla genrer. Alla reglage av betyder alla sporter. Välj sporter för livesport på startsidan. SportsHub påverkas inte.</string>

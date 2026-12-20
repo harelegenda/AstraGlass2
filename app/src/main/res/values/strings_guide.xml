@@ -43,7 +43,7 @@
     <string name="guide_f10_how">Follow your teams in SportsHub and enable Match reminders in SportsHub → Settings. Disable reminders there to stop the popups.</string>
     <string name="guide_f11_title">SportsHub: assign channel &amp; live match panel</string>
     <string name="guide_f11_what">Correct channel matching manually and view match information over fullscreen TV.</string>
-    <string name="guide_f11_how">In the match view, use Assign channel (Fix Channel) to pick your channel. During fullscreen playback, press OK and select Match info in the player overlay; Back closes the panel.</string>
+    <string name="guide_f11_how">In the match view, use Assign channel (Fix Channel) to pick your channel. During fullscreen playback, press OK and select Match info in the player overlay; Back closes the panel. Hold OK on a SportsHub match card to assign a channel. The picker shows current EPG and respects spoiler protection. In fullscreen, use Up/Down to switch matches within the same SportsHub row.</string>
     <string name="guide_f12_title">Movies &amp; series: favourite categories</string>
     <string name="guide_f12_what">Keep favourite categories from different sources together and arrange them freely.</string>
     <string name="guide_f12_how">In Movies or Series, hold OK on any category → Add to favourites. Use the category menu to move it or remove it from favourites.</string>
@@ -55,13 +55,13 @@
     <string name="guide_f14_how">In the relevant setup form, choose phone/QR input. Scan the code with a phone on the same network, fill in the page and send it. Back closes the QR page.</string>
     <string name="guide_f15_title">Webradio &amp; country filters</string>
     <string name="guide_f15_what">Listen to radio stations worldwide, hide countries and keep favourite stations.</string>
-    <string name="guide_f15_how">Open Apps &amp; Webradio → Webradio and press OK to play. Hold OK to add or remove a favourite. Show or hide countries in Settings → Channels &amp; categories → Radio.</string>
+    <string name="guide_f15_how">Open Apps &amp; Webradio → Webradio and press OK to play. Hold OK to add or remove a favourite. Show or hide countries in Settings → Channels &amp; categories → Radio. Open the dedicated Apps tab for installed and pinned apps and web radio.</string>
     <string name="guide_f16_title">Parental controls, backup &amp; themes</string>
     <string name="guide_f16_what">Protect content with a PIN, back up or sync settings without credentials, and customize AstraFlow themes.</string>
     <string name="guide_f16_how">Set PIN locks in Settings → App behaviour → Parental controls. Use Settings → Backup &amp; sync for export, restore or sync; re-enter credentials after restoring. Choose a theme in Settings → Appearance → App. Turn scrolling text for long titles on or off in Settings → Appearance → App → Scrolling text. For OLED-black backgrounds, select Astra Obsidian under Settings → Appearance → App.</string>
     <string name="guide_f17_title">Home: recommendations &amp; live rows</string>
     <string name="guide_f17_what">Home brings together up to 16 curated movie and series hero recommendations, Continue Watching, Live TV and Live Sports.</string>
-    <string name="guide_f17_how">Use the D-pad to browse the hero and rows. Press OK to open a title or live item; choose a title in Continue Watching to resume. Home restores your focus and scroll position when you return. The hero offers a 35-second VOD preview when previews are enabled.</string>
+    <string name="guide_f17_how">Use the D-pad to browse the hero and rows. Press OK to open a title or live item; choose a title in Continue Watching to resume. Home restores your focus and scroll position when you return. The hero offers a 35-second VOD preview when previews are enabled. Hold OK on a Home Live TV card to manage favourites or permanently remove it from the row. The top navigation collapses when browsing content, which moves up automatically; return to the top navigation to reveal it.</string>
     <string name="guide_f18_title">Home page: content &amp; genre filters</string>
     <string name="guide_f18_what">Choose movies and series for the hero header only. Continue watching is unaffected.</string>
     <string name="guide_f18_how">Open Settings → Home page. Choose Both, Movies only or Series only, then switch the desired genres on or off. All genre switches off means all genres; Reset genres clears the selection. If no hero titles match, all genres are used. All switches off means all sports. Select sports for live sport on the home page. SportsHub is unaffected.</string>

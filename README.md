@@ -2,14 +2,14 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v1.1.0</h1>
+<h1 align="center">AstraFlow v1.2.0</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.1.0](#new-in-v110-since-v102) · [Full v1.1.0 feature set](#full-v110-feature-set) · [New in v1.0.2](#new-in-v102-since-v101) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.2.0](#new-in-v120-since-v110) · [New in v1.1.0](#new-in-v110-since-v102) · [Full v1.1.0 feature set](#full-v110-feature-set) · [New in v1.0.2](#new-in-v102-since-v101) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,9 +17,17 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-## New in v1.1.0 (since v1.0.2)
+## New in v1.2.0 (since v1.1.0)
 
-Current release: **v1.1.0**, Android **versionCode 30**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+Current release: **v1.2.0**, Android **versionCode 31**, release asset **`app-release.apk`**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+
+- **Home screen:** Independent Continue Watching; a separate Home sports selection included in backup and restore; compact, consistent Live TV and Live Sports tiles. Hold OK on Home Live TV cards to manage favourites or permanently remove a channel from the row. Sports channels are excluded from the general Home Live TV row. Fixed a focus crash.
+- **Navigation, Apps & settings:** Collapsible top navigation (TopNav) across all tabs, with content automatically moving into the freed space; a dedicated, full Apps tab and screen with pinned apps and web radio. Settings categories and sections are reorganized with a consistent TV typography hierarchy.
+- **SportsHub & live player:** Assign channels directly by holding OK on match cards; a shared sports channel picker with current EPG and spoiler protection; consistent app-language prioritization across all 14 languages, with stale language-search results rejected. Manual assignments remain shared across languages. In fullscreen, zap through matches in the same SportsHub row with Up/Down. Streams transfer seamlessly from the SportsHub miniplayer to fullscreen. A compact match information panel and Live games now switcher use the SportsHub design; improved multilingual Darts/Pikado detection.
+- **PVR, SMB/NAS & timeshift:** Resume SMB recordings in the same `.ts` file using byte-offset verification and a resumable spool buffer; recover from HTTP 403 with a freshly resolved stream URL. A rotating, externally readable PVR diagnostic log (`pvr_diagnostics.log`) and tolerant HLS/TS timeshift reconnect provide automatic recovery.
+- **Performance & memory:** Progressive loading on Home and On TV Now; immediate first Live TV channel playback without a scrolling delay; a device-dependent Coil RAM budget; Liquid Glass bitmap memory usage halved; SportsHub previews shut down cleanly when the app enters the background.
+
+## New in v1.1.0 (since v1.0.2)
 
 - **New Home screen:** Up to 16 curated movie and series hero recommendations, Live TV, Live Sports and Continue Watching rows, restored focus and scroll position, and a 35-second VOD preview.
 - **Home Page Settings:** Filter only the hero recommendations by content type (**Both**, **Movies only**, **Series only**) and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime. Continue Watching is independent. Choose the sports shown in the Home Live Sports row separately; all sports are shown by default.
@@ -260,7 +268,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.1.0 uses versionCode 30.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.2.0 uses versionCode 31.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
