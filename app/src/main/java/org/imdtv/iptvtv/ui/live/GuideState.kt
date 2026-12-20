@@ -77,6 +77,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
     val channels by vm.channels.collectAsState()
     val focused by vm.focused.collectAsState()
     val sleepTimerStopped by vm.sleepTimerStopped.collectAsState()
+    val immediate by vm.immediateGuideStart.collectAsState()
     val autoplay = vm.restoreComplete.collectAsState().value && vm.settings.collectAsState().value.autoplayOnScroll
     // Back from full screen: restore the exact scroll position, else start on the watched row. Either way the
     // first frame is already in place instead of showing the top of the list and then jumping.
@@ -96,11 +97,12 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
         onDispose { vm.guidePos = GuidePos(vm.focused.value?.id, list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset) }
     }
     // Autoplay on: preview after focus has rested ~700ms (spec §4.1), so scrolling doesn't thrash the stream.
-    LaunchedEffect(focused?.id, autoplay, sleepTimerStopped) {
+    LaunchedEffect(focused?.id, autoplay, sleepTimerStopped, immediate) {
         if (sleepTimerStopped) state.previewing = false
         if (!autoplay || !previews || sleepTimerStopped) return@LaunchedEffect
         val ch = focused ?: return@LaunchedEffect
-        delay(700)
+        if (!immediate) delay(700)
+        vm.immediateGuideStart.value = false
         if (vm.activeCatchUpChannel?.id != ch.id && !vm.isActivelyPlayingChannel(ch)) vm.preview(ch, ask = false)
         state.previewing = !vm.sleepTimerStopped.value
     }

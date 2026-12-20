@@ -120,7 +120,7 @@ val LEAGUES = listOf(
     calendar(Sport.SNOOKER, "snooker", "Snooker"),
     calendar(Sport.F1, "motogp", "MotoGP"),
     sdb(Sport.BOXING, "4445", "Boxing", "boxing"),
-    sdb(Sport.DARTS, "4554", "PDC Darts", "darts"),
+    sdb(Sport.DARTS, "4554", "PDC Darts", "darts", "pikado", "\u043f\u0438\u043a\u0430\u0434\u043e"),
     sdb(Sport.HANDBALL, "4533", "Handball-Bundesliga", "handball"),
     sdb(Sport.HANDBALL, "4536", "French LNH Division 1", "handball"),
     sdb(Sport.HANDBALL, "4980", "EHF Champions League", "handball"),
@@ -457,7 +457,15 @@ fun parseSportsDb(root: JsonElement, league: League, now: Long = System.currentT
 private val DB_COMMON = setOf("final", "finals", "round", "championship", "world", "darts", "boxing")
 
 fun sdbMatch(text: String, game: Game): Int? {
-    val normalized = " ${normTeam(text)} "
+    val darts = game.league.sport == Sport.DARTS
+    val normalized = " ${normTeam(if (darts) org.imdtv.iptvtv.data.search.foldForDarts(text) else text)} "
+    if (darts) {
+        if (!normalized.contains(" darts ")) return null
+        val event = " ${normTeam(org.imdtv.iptvtv.data.search.foldForDarts(game.home.name))} "
+        val named = event.split(' ').any { it.length >= 4 && it.toIntOrNull() == null && it !in DB_COMMON && normalized.contains(" $it ") }
+        val championship = event.contains(" world ") && event.contains(" championship ") && normalized.contains(" world championship ")
+        return if (named || championship) 0 else null
+    }
     if (game.league.sdbWords.orEmpty().none { normalized.contains(" $it ") }) return null
     return if (normTeam(game.home.name).split(' ').any {
             it.length >= 4 && it.toIntOrNull() == null && it !in DB_COMMON && normalized.contains(" $it ")

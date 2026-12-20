@@ -252,6 +252,8 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                                                 val item = items.next()
                                                 if (item.detailKey !in selected) {
                                                     selected[item.detailKey] = item
+                                                    if (heroes.value.isEmpty() && tier == 0 && initial.isEmpty() && genres == s.homeGenres)
+                                                        heroes.value = selected.values.toList()
                                                     added = true
                                                     break
                                                 }
@@ -357,9 +359,16 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                 // Remove excluded cards before waiting for cached data or the network.
                 games.update { current -> current.filter { it.first.league.id in leagueIds } }
                 suspend fun publish(only: Boolean) {
-                    val fetched = c.sports.day(leagues, LocalDate.now(), cacheOnly = only) ?: return
-                    games.value = HomeSportsFilter.games(fetched.value, leagues)
-                        .map { g -> g to c.liveSportsMatches.whereToWatch(g, emptyList()).firstOrNull() }
+                    var cards = emptyList<Game>()
+                    c.sports.dayProgress(leagues, LocalDate.now(), cacheOnly = only).collect { fetched ->
+                        cards = HomeSportsFilter.games(fetched, leagues)
+                        val previous = games.value.associate { it.first.id to it.second }
+                        games.value = cards.map { it to previous[it.id] }
+                    }
+                    if (cards.isNotEmpty()) {
+                        val assigned = c.liveSportsMatches.whereToWatchBatch(cards, emptyList())
+                        games.value = cards.map { it to assigned[it.id]?.firstOrNull() }
+                    }
                 }
                 try { publish(true) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
                 while (true) {

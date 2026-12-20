@@ -113,9 +113,14 @@ fun topNavInset(): androidx.compose.ui.unit.Dp {
     return inset
 }
 @Composable
-fun TopNavSlot(content: @Composable () -> Unit) {
-    // Keep Home's content constraints constant; only TopNav's graphics layer animates.
-    Box { content() }
+fun TopNavSlot(collapseSpace: Boolean = false, content: @Composable () -> Unit) {
+    val expanded = !collapseSpace || LocalTopNavState.current?.expanded != false
+    androidx.compose.ui.layout.Layout(content = content) { measurables, constraints ->
+        val placeables = measurables.map { it.measure(constraints.copy(minHeight = 0)) }
+        val width = placeables.maxOfOrNull { it.width } ?: constraints.minWidth
+        val height = if (expanded) placeables.maxOfOrNull { it.height } ?: 0 else 0
+        layout(width, height) { placeables.forEach { it.placeRelative(0, 0) } }
+    }
 }
 
 /** A D-pad focusable, OK-clickable box that tells its content whether it has focus. */

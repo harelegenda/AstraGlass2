@@ -367,9 +367,17 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Called only when the Guide or live OSD opens; the shared service enforces its five-minute cache. */
+    val immediateGuideStart = MutableStateFlow(false)
+    fun requestImmediateGuideStart() { immediateGuideStart.value = true }
+    suspend fun awaitGuidePlayback() {
+        previewingId.filterNotNull().first()
+        delay(1_000)
+    }
+
     fun refreshLiveMatchesIfStale() {
         viewModelScope.launch {
             try {
+                awaitGuidePlayback()
                 val activeProvider = provider.filterNotNull().first()
                 val currentSettings = c.settings.settings.first()
                 val currentStrip = org.imdtv.iptvtv.data.catalogue.channelStrip(
@@ -431,7 +439,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val p = provider.filterNotNull().first()
-            kotlinx.coroutines.delay(4_000)
+            awaitGuidePlayback()
             c.search.warm(p.id, strip.value, listOf(org.imdtv.iptvtv.data.model.Kind.LIVE))
         }
     }

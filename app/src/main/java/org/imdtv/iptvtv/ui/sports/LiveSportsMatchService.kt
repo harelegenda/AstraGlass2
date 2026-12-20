@@ -192,6 +192,16 @@ class LiveSportsMatchService(
         return whereToWatchDetailed(game, searchContext(strip, settings.settings.first())).map { it.onTv }
     }
 
+    suspend fun whereToWatchBatch(games: List<Game>, strip: List<String>): Map<String, List<OnTv>> {
+        awaitAutomaticSearch()
+        val context = searchContext(strip, settings.settings.first())
+        val loaded = refreshLookup(games, context, System.currentTimeMillis())
+        return games.associate { game ->
+            game.id to if (over(game) && game.id !in loaded.picked) emptyList()
+                else whereToWatchDetailed(game, context, loaded).map { it.onTv }
+        }
+    }
+
     /** Local-only selection; independent of automatic matching and its pause gate. */
     suspend fun pickedOnTv(game: Game, selection: PickedEventChannel?): OnTv? {
         selection ?: return null

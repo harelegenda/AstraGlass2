@@ -289,8 +289,9 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
             stringResource(R.string.live_cancel) to close,
         ), onDismiss = close)
     }
-    Column(Modifier.fillMaxSize().consumeLongOk(livePress).background(colors.vodBg).padding(24.dp)) {
-        TopNavSlot { nav() }
+    Column(Modifier.fillMaxSize().consumeLongOk(livePress).background(colors.vodBg).padding(start = 24.dp, end = 24.dp, bottom = 24.dp,
+        top = if (topNav?.expanded == false) 0.dp else 24.dp)) {
+        TopNavSlot(collapseSpace = true) { nav() }
         LazyColumn(state = vertical, modifier = Modifier.fillMaxSize().topNavContent(),
             contentPadding = PaddingValues(top = 10.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item(key = "hero") {

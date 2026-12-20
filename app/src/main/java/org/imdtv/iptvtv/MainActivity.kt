@@ -345,6 +345,7 @@ class MainActivity : ComponentActivity() {
                     homeVm.resetFocusEntry()
                     if (t == Tab.MOVIES) vod.setKind(Kind.MOVIE)
                     if (t == Tab.SERIES) vod.setKind(Kind.SERIES)
+                    if (t == Tab.LIVE) live.requestImmediateGuideStart()
                     app.selectTab(t)
                 }
                 val nav = @androidx.compose.runtime.Composable {

@@ -71,10 +71,15 @@ internal fun EventChannelPicker(vm: SportsViewModel, game: Game, saveError: Bool
         value = vm.allEnabledLiveChannels()
     }
     val visible by produceState(emptyList<PickableChannel>(), channels, query, language, picked) {
-        value = withContext(Dispatchers.Default) { channels.orEmpty().filter { item ->
+        value = withContext(Dispatchers.Default) {
+        val manual = picked?.resolve(channels.orEmpty().map { it.channel })
+        channels.orEmpty().filter { item ->
         ensureActive()
-        item.channel.name.contains(query, ignoreCase = true) ||
-            item.categoryName.contains(query, ignoreCase = true) || item.providerName.contains(query, ignoreCase = true)
+        val allowed = item.channel.id == manual?.id ||
+            (item.channel.providerId to item.channel.remoteId) in hits ||
+            isSportsCategoryOrChannel(item.categoryName, item.channel.name)
+        allowed && (item.channel.name.contains(query, ignoreCase = true) ||
+            item.categoryName.contains(query, ignoreCase = true) || item.providerName.contains(query, ignoreCase = true))
         }.let { filtered ->
             val manual = picked?.resolve(channels.orEmpty().map { it.channel })
             filtered.map { item ->

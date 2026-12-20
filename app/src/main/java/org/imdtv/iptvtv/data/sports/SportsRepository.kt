@@ -1,6 +1,7 @@
 package org.imdtv.iptvtv.data.sports
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -24,6 +25,20 @@ class SportsRepository(private val espn: EspnClient, private val openLiga: OpenL
         val parts = listOfNotNull(a.await(), b.await()) + el.awaitAll().filterNotNull() + goals.awaitAll().filterNotNull() + bb.awaitAll().filterNotNull() + calendars.awaitAll().filterNotNull()
         if (parts.isEmpty()) null else Fetched(parts.flatMap { it.value }.map(::colored), parts.minOf { it.updatedAt },
             parts.any { it.stale } || parts.size < (if (original.isEmpty()) 0 else 1) + (if (requested) 1 else 0) + goals.size + el.size + bb.size + calendars.size)
+    }
+    fun dayProgress(leagues: List<League>, date: LocalDate, cacheOnly: Boolean = false) = kotlinx.coroutines.flow.channelFlow {
+        val results = kotlinx.coroutines.channels.Channel<List<Game>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val jobs = leagues.map { league -> launch {
+            try { day(listOf(league), date, cacheOnly)?.let { results.send(it.value) } }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { }
+        } }
+        launch { jobs.forEach { it.join() }; results.close() }
+        val accumulated = linkedMapOf<String, Game>()
+        for (part in results) {
+            part.forEach { accumulated[it.id] = it }
+            send(accumulated.values.toList())
+        }
     }
     private fun colored(g: Game) = g.copy(home = TeamColors.resolve(g.league.sport, g.home), away = TeamColors.resolve(g.league.sport, g.away))
     suspend fun match(g: Game): Fetched<Match> {
