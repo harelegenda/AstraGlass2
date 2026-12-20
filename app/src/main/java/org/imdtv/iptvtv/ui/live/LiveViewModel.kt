@@ -272,6 +272,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
 
     val settings: StateFlow<AppSettings> = c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+    val liveSportsSwitcherMatches = c.liveSportsMatches.switcherMatches
     val liveSportsMatches = c.liveSportsMatches.liveMatches
     private val _explicitSportsGame = MutableStateFlow<Pair<Long, Game>?>(null)
     val explicitSportsGame: StateFlow<Pair<Long, Game>?> = _explicitSportsGame.asStateFlow()

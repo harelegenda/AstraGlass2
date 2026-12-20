@@ -75,7 +75,7 @@ internal fun PickedEventChannel.resolve(channels: List<ChannelEntity>): ChannelE
         ?: name.takeIf { it.isNotBlank() }?.let { n -> candidates.filter { it.name.equals(n, ignoreCase = true) }.singleOrNull() }
 }
 
-data class MatchedLiveGame(val game: Game, val onTv: OnTv, val isEpgProgramMatch: Boolean)
+data class MatchedLiveGame(val game: Game, val onTv: OnTv, val isEpgProgramMatch: Boolean, val manuallyAssigned: Boolean = false, val languages: Set<String> = emptySet())
 
 data class LiveSportsSnapshot(val loaded: Boolean = false, val matches: List<MatchedLiveGame> = emptyList())
 
@@ -132,6 +132,14 @@ class LiveSportsMatchService(
     private val refreshMutex = Mutex()
     private var refreshedContext: SearchContext? = null
     private var refreshedAt = 0L
+    private val _switcherMatches = MutableStateFlow(LiveSportsSnapshot())
+    val switcherMatches: StateFlow<LiveSportsSnapshot> = combine(
+        _switcherMatches, settings.settings, org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage,
+    ) { snapshot, preferences, language ->
+        snapshot.copy(matches = snapshot.matches.sortedBy {
+            when { it.manuallyAssigned -> 0; language in it.languages -> 1; else -> 2 }
+        }.map { if (preferences.spoilerFree) it.copy(game = it.game.spoilerFree()) else it })
+    }.stateIn(scope, SharingStarted.Eagerly, LiveSportsSnapshot())
     private val _liveMatches = MutableStateFlow(LiveSportsSnapshot())
     val liveMatches: StateFlow<LiveSportsSnapshot> = combine(_liveMatches, settings.settings) { snapshot, preferences ->
         if (preferences.spoilerFree) snapshot.copy(matches = snapshot.matches.map { it.copy(game = it.game.spoilerFree()) })
@@ -166,6 +174,7 @@ class LiveSportsMatchService(
         tvCache.clear()
         refreshedContext = null
         _liveMatches.value = LiveSportsSnapshot()
+        _switcherMatches.value = LiveSportsSnapshot()
     }
 
     private suspend fun searchContext(strip: List<String>, preferences: AppSettings): SearchContext {
@@ -181,6 +190,7 @@ class LiveSportsMatchService(
     private data class MatchedChannel(
         val onTv: OnTv, val isEpgProgramMatch: Boolean,
         val strength: Int = 0, val preferred: Boolean = false, val place: Int = 2,
+        val languages: Set<String> = emptySet(), val manuallyAssigned: Boolean = false,
     )
 
     suspend fun onTv(game: Game, strip: List<String>): OnTv? =
@@ -233,7 +243,7 @@ class LiveSportsMatchService(
                         val programme = searchOrEmpty {
                             listOfNotNull(search.sportsProgramme(loaded.playlists.getValue(channel.providerId).context, channel, now))
                         }.firstOrNull() ?: GuideProgramme(channel.name, null, null, game.start, usualEnd(game))
-                        MatchedChannel(OnTv(channel, programme), false)
+                        MatchedChannel(OnTv(channel, programme), false, manuallyAssigned = true)
                     }
                     val automatic = if (over(game)) emptyList() else context.playlists.flatMap { playlist ->
                         lookup(game, loaded.playlists.getValue(playlist.id), loaded, context, loaded.now)
@@ -282,15 +292,18 @@ class LiveSportsMatchService(
             val loaded = refreshLookup(games, context, now)
             val found = buildList {
                 for (game in games) {
-                    for (match in whereToWatchDetailed(game, context, loaded)) {
-                        add(MatchedLiveGame(game, match.onTv, match.isEpgProgramMatch))
+                    for (match in whereToWatchDetailed(game, context.copy(matchTvLanguage = false), loaded)) {
+                        add(MatchedLiveGame(game, match.onTv, match.isEpgProgramMatch, match.manuallyAssigned, match.languages))
                     }
                 }
             }
             awaitAutomaticSearch()
             synchronized(cacheLock) {
                 if (generation == context.generation && context.language == org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value) {
-                    _liveMatches.value = LiveSportsSnapshot(loaded = true, matches = found)
+                    _switcherMatches.value = LiveSportsSnapshot(loaded = true, matches = found)
+                    _liveMatches.value = LiveSportsSnapshot(loaded = true, matches = found.filter {
+                        !context.matchTvLanguage || it.manuallyAssigned || it.languages.isEmpty() || context.language in it.languages
+                    })
                     refreshedContext = context
                     refreshedAt = now
                 }
@@ -423,7 +436,8 @@ class LiveSportsMatchService(
             val rank = rank(hit.ch)
             if (context.matchTvLanguage && !rank.preferred && !rank.unknown) null
             else MatchedChannel(OnTv(hit.ch, hit.p), hit.ch.id !in syntheticChannels,
-                match, rank.preferred, rank.place)
+                match, rank.preferred, rank.place,
+                sportsTvDetectedLanguages(hit.ch.name, playlist.context.categoryNames[hit.ch.categoryId].orEmpty()))
         }
     }
 
