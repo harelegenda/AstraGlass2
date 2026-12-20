@@ -36,6 +36,7 @@ sealed interface Screen {
     /** Add a playlist, or edit [editId]. */
     data class Setup(val editId: Long? = null) : Screen
     data class Settings(val group: org.imdtv.iptvtv.ui.settings.SettingsGroup = org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) : Screen
+    data object Apps : Screen
     data object Home : Screen
     data object Live : Screen
     data object Vod : Screen
@@ -61,7 +62,7 @@ enum class RootBack { FOCUS_MENU, SHOW_HINT, EXIT }
  * With [confirmExit] off, Back at a root exits at once.
  */
 fun rootBack(top: Screen, menuFocused: Boolean, hintShowing: Boolean, confirmExit: Boolean) = when {
-    !confirmExit || (top != Screen.Home && top != Screen.Live && top != Screen.Vod && top != Screen.Search && top != Screen.Recordings && top != Screen.Sports) -> RootBack.EXIT
+    !confirmExit || (top != Screen.Home && top != Screen.Live && top != Screen.Vod && top != Screen.Search && top != Screen.Recordings && top != Screen.Sports && top != Screen.Apps) -> RootBack.EXIT
     !menuFocused -> RootBack.FOCUS_MENU
     !hintShowing -> RootBack.SHOW_HINT
     else -> RootBack.EXIT
@@ -228,7 +229,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (t == Tab.SETTINGS) { push(Screen.Settings()); return }
         if (t != Tab.LIVE) player.stop() // the live preview shouldn't keep playing behind Movies/Series
         tab.value = t
-        setStack(listOf(when (t) { Tab.HOME -> Screen.Home; Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod }))
+        setStack(listOf(when (t) { Tab.APPS -> Screen.Apps; Tab.HOME -> Screen.Home; Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod }))
     }
 
     fun addPlaylist() { form.value = FormState(); push(Screen.Setup()) }

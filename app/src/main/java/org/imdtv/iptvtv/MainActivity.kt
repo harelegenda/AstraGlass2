@@ -217,13 +217,14 @@ class MainActivity : ComponentActivity() {
                 val pingMs = lastPing.takeIf { settings.showPing }
                 val startChannel by app.startChannel.collectAsState()
                 LaunchedEffect(startChannel) { startChannel?.let { live.startOn(it); app.startChannel.value = null } }
-                val ordinaryNav = top == Screen.Home || top == Screen.Sports ||
+                val ordinaryNav = top == Screen.Apps || top == Screen.Home || top == Screen.Sports ||
                     (settings.theme != ThemeId.XCUBE_180 && settings.theme != ThemeId.CELESTIAL_RETRO && settings.theme != ThemeId.GAMESTATION &&
                         (top == Screen.Live || top == Screen.Vod || top == Screen.Search || top == Screen.Recordings || top is Screen.Settings))
                 val topNavState = remember(top, tab, ordinaryNav) { org.imdtv.iptvtv.ui.TopNavState() }
                 val alternativeMenuFocus = remember { FocusRequester() }
                 val menuFocus = if (ordinaryNav) topNavState.selectedFocus else alternativeMenuFocus
                 val homeEntry = remember { org.imdtv.iptvtv.ui.home.HomeFocusEntry() }
+                val appsEntry = remember { org.imdtv.iptvtv.ui.AppsFocusEntry() }
                 val screenFocus = remember { FocusRequester() }
                 val reminderScope = androidx.compose.runtime.rememberCoroutineScope()
                 val rootView = androidx.compose.ui.platform.LocalView.current
@@ -232,6 +233,7 @@ class MainActivity : ComponentActivity() {
                 var appsFromPlayer by remember { mutableStateOf(false) }
                 var webRadioOpen by remember { mutableStateOf(false) }
                 var webRadioFromApps by remember { mutableStateOf(false) }
+                var webRadioFromAppsScreen by remember { mutableStateOf(false) }
                 var lastWebRadioStationId by remember { mutableStateOf<String?>(null) }
                 val webRadioLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0] ?: java.util.Locale.getDefault()
                 var webRadioCountry by remember {
@@ -253,6 +255,10 @@ class MainActivity : ComponentActivity() {
                     if (webRadioFromApps) {
                         appsLauncherOpen = true
                         webRadioFromApps = false
+                    }
+                    if (webRadioFromAppsScreen) {
+                        webRadioFromAppsScreen = false
+                        topNavState.revealAndFocusTopNav()
                     }
                     webRadioOpen = false
                 }
@@ -350,18 +356,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val nav = @androidx.compose.runtime.Composable {
                     TopNav(if (top is Screen.Settings) Tab.SETTINGS else tab, onSelect = selectTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }, menuFocus,
-                        onDown = if (top == Screen.Home) ({ homeEntry.requestFocus() }) else null,
+                        onDown = if (top == Screen.Home) ({ homeEntry.requestFocus() }) else if (top == Screen.Apps) ({ appsEntry.requestFocus() }) else null,
                         showClock = settings.showDateTime,
                         showDate = settings.showDate, pingMs = pingMs,
                         tabs = org.imdtv.iptvtv.ui.visibleTabs(settings.recordingOn, settings.sportsTab)
-                            .let { tabs -> listOf(Tab.SEARCH) + tabs.filterNot { it == Tab.SEARCH } },
-                        appsFocus = appsButtonFocus,
-                        onOpenApps = {
-                            appsNativeFocus[0] = rootView.findFocus()?.takeIf { it !== rootView }
-                            runCatching { screenFocus.saveFocusedChild() }
-                            appsRestorePending = true
-                            appsLauncherOpen = true
-                        })
+                            .let { tabs -> listOf(Tab.SEARCH) + tabs.filterNot { it == Tab.SEARCH } })
                 }
                 val themeId = LocalTheme.current.id
                 // A channel from search: its category becomes the guide's, so zapping and Back behave as from the guide.
@@ -467,6 +466,12 @@ class MainActivity : ComponentActivity() {
                                 homeLive(ch)
                             },
                             onMatch = app::openMatch)
+                        Screen.Apps -> org.imdtv.iptvtv.ui.AppsScreen(nav, appsEntry, settings.pinnedAppPackages,
+                            onTogglePin = { packageName -> settingsVm.update { current ->
+                                current.copy(pinnedAppPackages = if (packageName in current.pinnedAppPackages)
+                                    current.pinnedAppPackages - packageName else current.pinnedAppPackages + packageName)
+                            } },
+                            onOpenWebRadio = { webRadioFromAppsScreen = true; webRadioOpen = true })
                         Screen.Loading -> Unit
                         is Screen.Setup -> Box(Modifier.fillMaxSize().background(LocalTheme.current.colors.vodBg)) { ProviderFormScreen(app, top.editId) }
                         is Screen.Settings -> SettingsScreen(settingsVm, onAddPlaylist = app::addPlaylist, onEditPlaylist = app::editPlaylist,
@@ -699,6 +704,7 @@ class MainActivity : ComponentActivity() {
         requestDisplayMode(0)
         super.onStop()
         // Release only playback; RecordingService owns recording connections and locks independently.
+        live.onAppBackground()
         app.player.toBackground()
         (application as IptvApp).container.parental.relock() // "Until the app closes"
     }
@@ -706,14 +712,26 @@ class MainActivity : ComponentActivity() {
     // The app chooser only pauses us. Restore the stream immediately when it is cancelled.
     override fun onResume() {
         super.onResume()
-        if (app.stack.value.lastOrNull() != Screen.MultiWatch) app.player.toForeground()
+        if (app.stack.value.lastOrNull() != Screen.MultiWatch) {
+            val screens = app.stack.value
+            app.player.toForeground(
+                allowLive = screens.any { it == Screen.Live || it is Screen.Player },
+                allowVod = screens.any { it is Screen.Player })
+        }
         observeFrameRate()
     }
 
     override fun onStart() {
         super.onStart()
+        live.onAppForeground()
         (application as IptvApp).container.sync.onForeground()
         org.imdtv.iptvtv.work.EpgRefreshWorker.runOverdue(this)
+    }
+
+    override fun onDestroy() {
+        live.onAppBackground()
+        app.player.toBackground()
+        super.onDestroy()
     }
 }
 

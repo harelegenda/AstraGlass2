@@ -58,8 +58,6 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import org.imdtv.iptvtv.data.settings.AutoFrameRateMode
 import org.imdtv.iptvtv.data.settings.AudioDecoder
-import org.imdtv.iptvtv.ui.AppLogo
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import org.imdtv.iptvtv.ui.FocusBox
 
 enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
@@ -191,26 +189,13 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
     LaunchedEffect(Unit) { withFrameNanos { }; runCatching { if (initialGroup != SettingsGroup.PLAYLISTS || editedPlaylist != null) rowsFocus.requestFocus() else groupFocus.requestFocus() } }
     BackHandler(enabled = inRows) { runCatching { groupFocus.requestFocus() } }
 
-    // How far the open page has scrolled (px, <= 0): the logo shows only at the top, so rows never pass under it.
-    // Every page's list reports through nested scroll; a new page starts at the top.
-    val scrolled = remember { mutableStateOf(0f) }
-    LaunchedEffect(group, page, playlist, sourcesOpen, recordingOpen, syncOpen, backupOpen, guideOpen, server) { scrolled.value = 0f }
-    val scrollWatch = remember {
-        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset,
-                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                scrolled.value = (scrolled.value + consumed.y).coerceAtMost(0f)
-                return androidx.compose.ui.geometry.Offset.Zero
-            }
-        }
-    }
-
     val topNav = LocalTopNavState.current
     val atRoot = page == null && playlist == null && !sourcesOpen && !recordingOpen && !syncOpen && !backupOpen && !guideOpen && server == null
     Box(Modifier.fillMaxSize().themeBackground(LocalTheme.current.colors.vodBg)) {
         Column {
-        TopNavSlot { if (nav != null) Box(Modifier.padding(start = 48.dp, top = 22.dp)) { nav() } }
-        Row(Modifier.fillMaxSize().topNavContent().padding(48.dp).nestedScroll(scrollWatch), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+        TopNavSlot(collapseSpace = true) { if (nav != null) Box(Modifier.padding(start = 48.dp, top = 22.dp)) { nav() } }
+        Row(Modifier.fillMaxSize().topNavContent().padding(start = 48.dp, end = 48.dp, bottom = 48.dp,
+            top = if (nav != null && topNav?.expanded == false) 0.dp else 48.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             // Scrolls: Xcube's short frame clipped the last group (About).
             Column(Modifier.width(260.dp).glass().padding(if (LocalGlassBackdrop.current != null) 12.dp else 0.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.set_b_settings), fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, modifier = Modifier.padding(bottom = 16.dp))
@@ -399,8 +384,6 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
         LaunchedEffect(notice) { if (notice != null) { kotlinx.coroutines.delay(3_000); vm.notice.value = null } }
         // The same bar as Manage channels' "5 channels hidden"; not focusable, so it never takes focus from the rows.
         notice?.let { androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter) { org.imdtv.iptvtv.ui.InfoBar(it, Modifier.padding(bottom = 40.dp)) } }
-        // Drawn last so a glass pane (Liquid Glass) never covers it.
-        if (scrolled.value > -1f) AppLogo(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp).size(64.dp))
     }
 }
 

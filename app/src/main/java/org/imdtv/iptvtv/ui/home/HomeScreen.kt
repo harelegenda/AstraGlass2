@@ -249,10 +249,9 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
             restore(neighbour ?: "hero:poster")
         }
         previousTargets = targets
-        requesters.keys.retainAll(targets.keys)
     }
     fun target(key: String) = Modifier.composed {
-        val requester = requesters.getValue(key)
+        val requester = requesters.getOrPut(key) { FocusRequester() }
         DisposableEffect(key, requester) {
             onDispose { if (placedTargets[key] === requester) placedTargets.remove(key) }
         }
@@ -299,7 +298,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                         val detail = details[hero.detailKey]
                             FocusBox(onClick = { vod.previewController.cancelScreen(homeScreenId); rememberReturn("hero:poster"); onOpen(hero) }, showFocusBorder = false,
                                 modifier = target("hero:poster").focusProperties {
-                                    down = heroDownKey?.let { requesters.getValue(it) } ?: FocusRequester.Default
+                                    down = heroDownKey?.let { requesters[it] } ?: FocusRequester.Default
                                 }.onFocusChanged {
                                     heroFocused = it.hasFocus
                                     if (!it.hasFocus) vod.previewController.cancelScreen(homeScreenId)
@@ -345,19 +344,19 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                             FocusBox(onClick = { rememberReturn("live:${ch.id}"); onLive(ch) }, showFocusBorder = false,
                                 modifier = target("live:${ch.id}").onLongOk(livePress) { liveMenu = ch }.focusProperties { if (hero == null) up = menu }) { focused ->
                                 val scale by animateFloatAsState(if (focused) 1.025f else 1f, tween(140), label = "homeLiveFocus")
-                                Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.width(190.dp).height(110.dp)
-                                    .background(colors.vodCard, RoundedCornerShape(10.dp))
-                                    .background(if (focused) colors.focus.copy(alpha = .12f) else Color.Transparent, RoundedCornerShape(10.dp))
-                                    .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(10.dp)).padding(12.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        ChannelLogo(ch, logoSources, Modifier.size(32.dp), fontSize = 10.sp)
+                                Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.width(206.dp).height(72.dp)
+                                    .background(colors.vodCard, RoundedCornerShape(12.dp))
+                                    .background(if (focused) colors.focus.copy(alpha = .12f) else Color.Transparent, RoundedCornerShape(12.dp))
+                                    .border(if (focused) 2.dp else 1.dp, if (focused) colors.focusBorder else colors.outline, RoundedCornerShape(12.dp)).padding(7.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        ChannelLogo(ch, logoSources, Modifier.size(24.dp), fontSize = 8.sp)
                                         Text(ch.displayName(providerStrips[ch.providerId].orEmpty()), color = colors.muted,
-                                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                            fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     }
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(3.dp))
                                     Text(programmes[ch.id]?.firstOrNull()?.title ?: stringResource(R.string.home_no_programme),
-                                        color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
-                                        maxLines = if (focused) 1 else 2, softWrap = !focused, overflow = TextOverflow.Ellipsis,
+                                        color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.fillMaxWidth().safeMarquee(enabled = focused))
                                 }
                             }

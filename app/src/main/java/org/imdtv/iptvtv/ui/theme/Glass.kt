@@ -61,15 +61,12 @@ fun glassBackdrop(density: Density, size: Size, gradient: List<Color> = listOf(C
         drawCircle(blob(0xFF3D8BFF), radius = h * .28f, center = Offset(w * .55f, h * .95f))
         drawOval(blob(0xFF7FF0E0), topLeft = Offset(w * .3f, h * .05f), size = Size(w * .22f, h * .18f))
     }
-    // Frosted blur, done once: shrink to 1/8, box-blur that small copy three times (≈ gaussian), scale back up.
+    // Frosted blur, done once: retain the 1/8-size copy and upscale only when drawing a panel.
     val small = bitmap(density, Size(w / 8, h / 8)) {
         drawImage(sharp, dstSize = IntSize((w / 8).toInt().coerceAtLeast(1), (h / 8).toInt().coerceAtLeast(1)), filterQuality = FilterQuality.High)
     }
     boxBlur(small, radius = 3, passes = 3)
-    val blurred = bitmap(density, size) {
-        drawImage(small, dstSize = IntSize(w.toInt(), h.toInt()), filterQuality = FilterQuality.High)
-    }
-    return GlassBackdrop(sharp, blurred, dark)
+    return GlassBackdrop(sharp, small, dark)
 }
 
 /** In-place box blur of [img] (horizontal then vertical, [passes] times). Small bitmaps only: it runs on the CPU. */
@@ -153,10 +150,13 @@ fun Modifier.glass(shape: Shape = RoundedCornerShape(16.dp), smoked: Boolean = f
                 }
                 if (backdrop != null && !smoked) clipPath(path) {
                     val b = backdrop.blurred
-                    val w = this@drawWithCache.size.width.toInt().coerceIn(1, b.width)
-                    val h = this@drawWithCache.size.height.toInt().coerceIn(1, b.height)
-                    val src = IntOffset(at.x.toInt().coerceIn(0, b.width - w), at.y.toInt().coerceIn(0, b.height - h))
-                    drawImage(b, srcOffset = src, srcSize = IntSize(w, h), dstSize = IntSize(w, h))
+                    val fullSize = IntSize(backdrop.sharp.width, backdrop.sharp.height)
+                    val w = this@drawWithCache.size.width.toInt().coerceIn(1, fullSize.width)
+                    val h = this@drawWithCache.size.height.toInt().coerceIn(1, fullSize.height)
+                    // Keep crop coordinates in full-resolution backdrop pixels. Drawing the entire
+                    // small image offset under the clip avoids rounding its crop to coarse 1/8 pixels.
+                    val src = IntOffset(at.x.toInt().coerceIn(0, fullSize.width - w), at.y.toInt().coerceIn(0, fullSize.height - h))
+                    drawImage(b, dstOffset = IntOffset(-src.x, -src.y), dstSize = fullSize, filterQuality = FilterQuality.High)
                 }
                 drawPath(path, if (smoked) Color(0x8C0A0F1E) else backdrop?.tint ?: Color(0x2EFFFFFF))
                 drawPath(path, EDGE, style = Stroke(px))

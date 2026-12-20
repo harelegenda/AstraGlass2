@@ -74,6 +74,18 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
             val login = plexLogins(r.url.host)
             chain.proceed(r.newBuilder().url(org.imdtv.iptvtv.data.security.withLogin(r.url.toString(), login)).build())
         }.build()
+    }.memoryCache {
+        val activityManager = getSystemService(android.app.ActivityManager::class.java)
+        val mib = 1024L * 1024
+        val budgetBase = minOf(activityManager.memoryClass.toLong() * mib, Runtime.getRuntime().maxMemory())
+        val budget = when {
+            activityManager.isLowRamDevice || budgetBase <= 160 * mib ->
+                (budgetBase * 6 / 100).coerceIn(6 * mib, 10 * mib)
+            budgetBase <= 256 * mib ->
+                (budgetBase * 8 / 100).coerceIn(12 * mib, 20 * mib)
+            else -> (budgetBase / 10).coerceAtMost(40 * mib)
+        }
+        coil.memory.MemoryCache.Builder(this).maxSizeBytes(budget.toInt()).build()
     }.diskCache {
         coil.disk.DiskCache.Builder().directory(cacheDir.resolve("image_cache"))
             .maxSizeBytes(32L * 1024 * 1024).build()

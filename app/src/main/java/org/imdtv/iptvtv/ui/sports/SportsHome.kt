@@ -21,6 +21,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -71,6 +75,15 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsViewModel, live: LiveViewModel, s: AppSettings, sport: Sport, screen: Size, onFull: (ChannelEntity, SportsRowContext?) -> Unit, onMatch: (Game) -> Unit) {
+    val owner = LocalLifecycleOwner.current
+    var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
+    DisposableEffect(owner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            active = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     val offset by vm.dayOffset.collectAsState()
     val mode by vm.homeMode.collectAsState()
     val leagueFilter by vm.leagueFilter.collectAsState()
@@ -96,7 +109,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     }
     val driverTeams by vm.driverTeams.collectAsState()
     if (mode == SportsHomeMode.TV_NOW) {
-        SportsTvNow(vm, live, s.spoilerFree, screen, onFull)
+        SportsTvNow(vm, live, s.spoilerFree, screen, onFull, active)
         return
     }
     val all = fetched?.value.orEmpty().filter { g ->
@@ -149,7 +162,7 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
     // A card held in focus for a moment previews its game if a channel shows it now (no Preview buttons).
     var dwell by remember { mutableStateOf<Game?>(null) }
     // Off (Settings › SportsHub › Preview on focus): only the hold-OK menu's Preview changes the preview.
-    LaunchedEffect(dwell) { dwell?.takeIf { s.sportsFocusPreview }?.let { kotlinx.coroutines.delay(250); vm.focusPreview(it, strip) } } // long enough to scroll past a card
+    LaunchedEffect(dwell, active) { dwell?.takeIf { active && s.sportsFocusPreview }?.let { kotlinx.coroutines.delay(250); vm.focusPreview(it, strip) } } // long enough to scroll past a card
 
     // Hold OK on a card: Preview, Stats, and each team in or out of the favourites.
     var menuGame by remember { mutableStateOf<Game?>(null) }
@@ -246,8 +259,8 @@ internal fun androidx.compose.foundation.layout.BoxScope.SportsHome(vm: SportsVi
         // Preview pane: the channel showing the game, else its score card. OK = full screen.
         val tv = pane?.tv?.takeIf { it.liveAt(System.currentTimeMillis()) }
         val resolving = pane?.resolving == true || (pane == null && fetched == null && !failed)
-        LaunchedEffect(tv?.ch?.id, resolving) {
-            if (!resolving) {
+        LaunchedEffect(tv?.ch?.id, resolving, active) {
+            if (active && !resolving) {
                 if (tv != null) live.previewSportsChannel(tv.ch) else live.player.stop()
             }
         }

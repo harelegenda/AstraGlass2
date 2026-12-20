@@ -1093,7 +1093,7 @@ class PlayerManager(private val context: Context) {
              subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
              providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL,
              contentKind: PlaybackContentKind = if (vod) PlaybackContentKind.VOD else PlaybackContentKind.LIVE,
-             forceRestart: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null) {
+             forceRestart: Boolean = false, sportsPreview: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null) {
         if (!canStart()) return
         require(purpose == PlaybackPurpose.NORMAL) { "Use startVodPreview for preview playback" }
         previewSession?.let(::stopVodPreview)
@@ -1103,7 +1103,10 @@ class PlayerManager(private val context: Context) {
         fallback = fallbackUrl
         clipMs = lengthMs
         this.parallel = parallel
-        play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext, providerId, purpose, contentKind, forceRestart, canStart, onStarted)
+        play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext, providerId, purpose, contentKind, forceRestart, canStart, {
+            sportsPreviewPlayback = sportsPreview
+            onStarted?.invoke()
+        })
     }
     private var fallback: String? = null
     /** #47: a media server's external subtitle files for the title passed to [play]. */
@@ -1800,9 +1803,14 @@ class PlayerManager(private val context: Context) {
     private var login: Login? = null
     private var drm: Drm? = null
     private var resume: Resume? = null
+    private var sportsPreviewPlayback = false
+
+    fun promoteSportsPreview() { sportsPreviewPlayback = false }
+    fun markSportsPreview() { sportsPreviewPlayback = true; resume = null }
 
     /** Releases the provider connection (accounts allow only 1–2) when the app leaves the screen. */
     fun toBackground() {
+        if (sportsPreviewPlayback) { resume = null; stop(); return }
         if (previewSession != null) { previewSession?.let(::stopVodPreview); resume = null; return }
         val u = url ?: return
         val vod = this.vod && player.isCurrentMediaItemSeekable && player.duration != C.TIME_UNSET
@@ -1811,8 +1819,12 @@ class PlayerManager(private val context: Context) {
     }
 
     /** Live restarts at the live edge; VOD continues where it was. */
-    fun toForeground() {
+    fun toForeground(allowLive: Boolean = true, allowVod: Boolean = true) {
         val r = resume ?: return
+        if (sportsPreviewPlayback || (if (r.vod) !allowVod else !allowLive)) {
+            resume = null
+            return
+        }
         resume = null
         reload(r.url, r.userAgent, r.login, r.vod, r.drm, r.positionMs, r.providerId, r.contentKind)
     }
@@ -1836,6 +1848,7 @@ class PlayerManager(private val context: Context) {
     val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
+        sportsPreviewPlayback = false
         formatProbe?.cancel(); formatProbe = null
         cancelTimeshiftRecovery()
         onPlaybackStopped?.invoke()

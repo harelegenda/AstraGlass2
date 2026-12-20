@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Radio
 import androidx.tv.material3.Icon
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.imdtv.iptvtv.ui.theme.LocalGlassBackdrop
 import org.imdtv.iptvtv.ui.theme.LocalTheme
@@ -74,7 +75,21 @@ private fun launchApp(context: Context, packageName: String, onDismiss: () -> Un
 @Composable
 fun AppsLauncherDialog(pinnedAppPackages: List<String>, onTogglePin: (String) -> Unit, onDismiss: () -> Unit,
                        onOpenWebRadio: () -> Unit) {
-    TrackModalPrompt()
+    AppsLauncherContent(pinnedAppPackages, onTogglePin, onDismiss, onOpenWebRadio, dialog = true)
+}
+
+@Composable
+private fun AppsLauncherWindow(dialog: Boolean, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    if (dialog) Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false), content = content)
+    else content()
+}
+
+/** Shared app discovery, pinning, launch actions and Webradio entry for both hosts. */
+@Composable
+internal fun AppsLauncherContent(pinnedAppPackages: List<String>, onTogglePin: (String) -> Unit,
+    onDismiss: () -> Unit, onOpenWebRadio: () -> Unit, dialog: Boolean = false,
+    entry: AppsFocusEntry? = null, modifier: Modifier = Modifier) {
+    if (dialog) TrackModalPrompt()
     val context = LocalContext.current
     val colors = LocalTheme.current.colors
     val apps by produceState<List<LauncherApp>?>(null, context) {
@@ -85,28 +100,41 @@ fun AppsLauncherDialog(pinnedAppPackages: List<String>, onTogglePin: (String) ->
     val pinned = pinnedAppPackages.mapNotNull { byPackage[it] }
     val close = remember { FocusRequester() }
     val press = remember { LongOkPress() }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        LaunchedEffect(Unit) {
+    val first = remember { FocusRequester() }
+    val gridState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    DisposableEffect(entry) {
+        entry?.restore = { scope.launch {
+            gridState.scrollToItem(0)
+            withFrameNanos { }
+            first.requestFocus()
+        }; Unit }
+        onDispose { entry?.restore = null }
+    }
+    AppsLauncherWindow(dialog, onDismiss) {
+        LaunchedEffect(dialog) {
+            if (!dialog) return@LaunchedEffect
             withFrameNanos { }
             close.requestFocus()
         }
         val shape = RoundedCornerShape(22.dp)
-        Column(Modifier.fillMaxWidth(.9f).fillMaxHeight(.88f).clip(shape)
+        Column(modifier.then(if (dialog) Modifier.fillMaxWidth(.9f).fillMaxHeight(.88f).clip(shape)
             .then(if (LocalGlassBackdrop.current == null) Modifier.background(colors.vodBg) else Modifier)
-            .glass(shape).consumeLongOk(press).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            .glass(shape).padding(20.dp) else Modifier.fillMaxSize()).consumeLongOk(press), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.apps_title), color = colors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                FocusBox(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { focused ->
+                if (dialog) FocusBox(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { focused ->
                     Text(stringResource(R.string.apps_close), color = if (focused) colors.onFocus else colors.text,
                         modifier = Modifier.background(if (focused) colors.focus else colors.cell, RoundedCornerShape(10.dp)).padding(10.dp))
                 }
             }
             Text(stringResource(R.string.apps_hint), color = colors.muted, fontSize = 13.sp)
-            LazyVerticalGrid(columns = GridCells.Adaptive(130.dp), modifier = Modifier.weight(1f),
+            LazyVerticalGrid(columns = GridCells.Adaptive(130.dp), state = gridState, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 item(key = "webradio", span = { GridItemSpan(maxLineSpan) }) {
-                    FocusBox(onClick = onOpenWebRadio) { focused ->
+                    FocusBox(onClick = onOpenWebRadio, modifier = Modifier.focusRequester(first)
+                        .then(if (!dialog) Modifier.topNavBoundary() else Modifier)) { focused ->
                         Row(Modifier.fillMaxWidth().background(if (focused) colors.focus else colors.cell, RoundedCornerShape(14.dp))
                             .border(1.dp, colors.accent, RoundedCornerShape(14.dp)).padding(18.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

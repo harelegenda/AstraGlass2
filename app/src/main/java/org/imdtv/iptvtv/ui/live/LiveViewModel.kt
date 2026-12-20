@@ -682,6 +682,30 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private val _sleepTimerStopped = MutableStateFlow(false)
     val sleepTimerStopped: StateFlow<Boolean> = _sleepTimerStopped.asStateFlow()
     private var playbackGeneration = 0L
+    private var appForeground = true
+    private var sportsPreviewRequested = false
+
+    fun onAppForeground() { appForeground = true }
+
+    fun onAppBackground() {
+        appForeground = false
+        playbackGeneration++
+        sleepStopGeneration++
+        selectionRevision++
+        previewJob?.cancel()
+        startupJob?.cancel()
+        catchUpJob?.cancel()
+        jumpBackJob?.cancel()
+        sportsRowGeneration++
+        sportsZapJob?.cancel()
+        sportsWarmJob?.cancel()
+        if (sportsPreviewRequested) {
+            previewed.value = null
+            previewedUrl.value = null
+            sportsPreviewRequested = false
+        }
+        cancelNumber()
+    }
     private var sleepStopGeneration = 0L
     private var startupJob: kotlinx.coroutines.Job? = null
     private var catchUpJob: kotlinx.coroutines.Job? = null
@@ -699,6 +723,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        onAppBackground()
         playbackGeneration++ // Also retire retries retained by the player's connection guard.
         if (player.onPlaybackStopped === playbackStopped) player.onPlaybackStopped = null
         super.onCleared()
@@ -755,9 +780,11 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
-    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false, onStarted: (() -> Unit)? = null) {
+    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false, sportsPreview: Boolean = false, onStarted: (() -> Unit)? = null) {
+        if (!appForeground) return
         if (userInitiated) resumeAfterUserAction()
         if (sleepTimerStopped.value || (!ask && !restoreComplete.value)) return
+        sportsPreviewRequested = sportsPreview
         // Guide recreation schedules autoplay again; retain the archive session on its row.
         if (!userInitiated && activeCatchUpChannel?.id == ch.id) return
         _explicitSportsGame.value?.let { (channelId, _) ->
@@ -790,12 +817,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login()) else ch
-            if (!sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id) {
+            if (appForeground && !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id) {
                 previewedUrl.value = src.streamUrl
                 // Guide and full screen share the main live player's fast start and delayed ingest attach.
                 player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(),
                     channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId,
-                    canStart = { !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id })
+                    canStart = { appForeground && !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id },
+                    sportsPreview = sportsPreview)
                 onStarted?.invoke()
             }
             saveLast(ch, key)
@@ -816,7 +844,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 if (!settings.value.parentalOn || previewJob?.isActive == true) return@collect
                 val on = onNow(ch)
                 if (allowedOn == ch.id to on?.start) return@collect
-                if (lockedNow(ch, on)) preview(ch) else allowedOn = ch.id to on?.start
+                if (lockedNow(ch, on)) preview(ch, sportsPreview = sportsPreviewRequested) else allowedOn = ch.id to on?.start
             }
         }
     }
@@ -1246,6 +1274,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Sports focus changes may resolve another game to the same live session. */
     suspend fun previewSportsChannel(ch: ChannelEntity) {
+        if (!appForeground) return
         val existing = previewed.value
         val job = previewJob
         val revision = selectionRevision
@@ -1259,10 +1288,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             if (isActivelyPlayingChannel(existing) && c.parental.allow(lockedNow(ch, on), "c${ch.id}",
                     on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = false)) {
                 previewed.value = ch
+                sportsPreviewRequested = true
+                player.markSportsPreview()
                 return
             }
         }
-        preview(ch, ask = false)
+        preview(ch, ask = false, sportsPreview = true)
     }
 
     /** Provider restoration clears sports info; restore it after the selected channel starts. */
@@ -1297,6 +1328,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             focused.value = ch
             watched(ch)
             setExplicitSportsGame(ch.id, game)
+            player.promoteSportsPreview()
+            sportsPreviewRequested = false
             player.setVolume(1f)
             player.player.playWhenReady = true
             onReady(ch)
