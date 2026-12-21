@@ -12,4 +12,5 @@
     <string name="home_empty">Nog geen inhoud beschikbaar</string>
     <string name="home_hero_position">Aanbeveling %1$d van %2$d</string>
     <string name="home_live_remove_from_row">Uit deze rij verwijderen</string>
+    <string name="home_platforms">Streamingplatforms</string>
 </resources>

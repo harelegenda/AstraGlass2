@@ -37,6 +37,7 @@ sealed interface Screen {
     data class Setup(val editId: Long? = null) : Screen
     data class Settings(val group: org.imdtv.iptvtv.ui.settings.SettingsGroup = org.imdtv.iptvtv.ui.settings.SettingsGroup.PLAYLISTS) : Screen
     data object Apps : Screen
+    data class Platform(val platform: org.imdtv.iptvtv.data.repo.VodPlatform) : Screen
     data object Home : Screen
     data object Live : Screen
     data object Vod : Screen
@@ -238,6 +239,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun provider(id: Long): ProviderEntity? = c.db.providerDao().get(id)
 
+    fun openPlatform(platform: org.imdtv.iptvtv.data.repo.VodPlatform) = push(Screen.Platform(platform))
     fun open(item: VodItem) = push(Screen.Detail(item))
 
     /** Gamestation: an XMB Settings item opens Settings on that group. */

@@ -28,4 +28,6 @@
     <string name="set_home_resume_small">Mic</string>
     <string name="set_home_resume_standard">Standard</string>
     <string name="set_home_resume_large">Mare</string>
+    <string name="set_home_platforms">Platforme de streaming</string>
+    <string name="set_home_platforms_help">Afișează platformele disponibile, prioritizând limba aplicației.</string>
 </resources>

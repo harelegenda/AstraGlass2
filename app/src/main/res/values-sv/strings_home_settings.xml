@@ -28,4 +28,6 @@
     <string name="set_home_resume_small">Liten</string>
     <string name="set_home_resume_standard">Standard</string>
     <string name="set_home_resume_large">Stor</string>
+    <string name="set_home_platforms">Streamingplattformar</string>
+    <string name="set_home_platforms_help">Visa tillgängliga plattformar med innehåll på appens språk först.</string>
 </resources>

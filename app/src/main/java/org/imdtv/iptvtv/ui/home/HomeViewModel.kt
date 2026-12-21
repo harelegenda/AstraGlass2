@@ -69,6 +69,12 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun displayNameFor(ch: ChannelEntity): String = ch.displayName(providerStrips.value[ch.providerId].orEmpty())
 
+    val platforms = c.settings.settings.map { it.showHomePlatforms to it.parentalOn }.distinctUntilChanged()
+        .combine(AppLanguage.effectiveLanguage) { settings, language -> settings to language }
+        .flatMapLatest { (settings, language) ->
+            if (!settings.first) flowOf(emptyList()) else c.vodPlatforms.observe(settings.second, language)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), emptyList())
+
     val heroes = MutableStateFlow<List<VodItem>>(emptyList())
     fun removeFailedHero(item: VodItem) {
         // Retain the final title with the local gradient when all remote images fail.

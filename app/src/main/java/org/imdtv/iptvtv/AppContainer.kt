@@ -43,6 +43,7 @@ class AppContainer(context: Context) {
         org.imdtv.iptvtv.recording.SmbNetworkBinder.init(appContext)
     }
     val localPlaylists by lazy { org.imdtv.iptvtv.data.source.LocalPlaylistStore(appContext) }
+    val vodPlatforms by lazy { org.imdtv.iptvtv.data.repo.VodPlatformRepository(db) }
     val db: AppDatabase by lazy { AppDatabase.create(appContext) }
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()

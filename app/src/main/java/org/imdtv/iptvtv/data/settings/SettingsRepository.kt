@@ -23,6 +23,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     val lastWhatsNewVersion: Flow<String?> = prefs.data.map { it[whatsNewVersion] }
     suspend fun markWhatsNewShown(version: String) { editPreferences { it[whatsNewVersion] = version } }
     private val homeResumePosterSize = stringPreferencesKey("home_resume_poster_size")
+    private val showHomePlatforms = booleanPreferencesKey("show_home_platforms")
     private val homeHeaderSize = stringPreferencesKey("home_header_size")
     private val homeContentType = stringPreferencesKey("home_content_type")
     private val excludedHomeLiveChannels = stringSetPreferencesKey("excluded_home_live_channels")
@@ -215,6 +216,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         val d = AppSettings()
         return AppSettings(
             homeResumePosterSize = HomeResumePosterSize.entries.find { it.name == this[homeResumePosterSize] } ?: HomeResumePosterSize.STANDARD,
+            showHomePlatforms = this[showHomePlatforms] ?: true,
             homeHeaderSize = HomeHeaderSize.entries.find { it.name == this[homeHeaderSize] } ?: HomeHeaderSize.LARGE,
             homeContentType = HomeContentType.entries.find { it.name == this[homeContentType] } ?: HomeContentType.BOTH,
             excludedHomeLiveChannels = this[excludedHomeLiveChannels].orEmpty(),
@@ -342,6 +344,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
 
     private fun MutablePreferences.write(s: AppSettings) {
         this[homeResumePosterSize] = s.homeResumePosterSize.name
+        this[showHomePlatforms] = s.showHomePlatforms
         this[homeHeaderSize] = s.homeHeaderSize.name
         this[homeContentType] = s.homeContentType.name
         this[homeGenres] = s.homeGenres

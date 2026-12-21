@@ -77,7 +77,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                entry: HomeFocusEntry, menu: FocusRequester, navHasFocus: Boolean, logoSources: List<LogoKind>, onOpen: (VodItem) -> Unit,
                 onLive: (ChannelEntity) -> Unit,
                 favouriteIds: Set<Long>, onToggleFavourite: (ChannelEntity) -> Unit,
-                onSportLive: (ChannelEntity, Game) -> Unit, onMatch: (Game) -> Unit) {
+                onSportLive: (ChannelEntity, Game) -> Unit, onMatch: (Game) -> Unit, onPlatform: (org.imdtv.iptvtv.data.repo.VodPlatform) -> Unit) {
     val livePress = remember { LongOkPress() }
     var liveMenu by remember { mutableStateOf<ChannelEntity?>(null) }
     var removedLiveId by remember { mutableStateOf<Long?>(null) }
@@ -94,6 +94,8 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     val channels by vm.channels.collectAsState()
     val providerStrips by vm.providerStrips.collectAsState()
     val programmes by vm.programmes.collectAsState()
+    val platforms by vm.platforms.collectAsState()
+    val platformRow = rememberLazyListState(vm.savedRowOffsets["platforms"]?.first ?: 0, vm.savedRowOffsets["platforms"]?.second ?: 0)
     val games by vm.games.collectAsState()
     val hideScores by vm.spoilerFree.collectAsState()
     val details by vod.details.collectAsState()
@@ -105,7 +107,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     val sportsRow = rememberLazyListState(vm.savedRowOffsets["sport"]?.first ?: 0, vm.savedRowOffsets["sport"]?.second ?: 0)
     val moviesRow = rememberLazyListState(vm.savedRowOffsets["movies"]?.first ?: 0, vm.savedRowOffsets["movies"]?.second ?: 0)
     val seriesRow = rememberLazyListState(vm.savedRowOffsets["series"]?.first ?: 0, vm.savedRowOffsets["series"]?.second ?: 0)
-    val rowStates = mapOf("live" to liveRow, "sport" to sportsRow, "movies" to moviesRow, "series" to seriesRow)
+    val rowStates = mapOf("platforms" to platformRow, "live" to liveRow, "sport" to sportsRow, "movies" to moviesRow, "series" to seriesRow)
     val requesters = remember { mutableMapOf<String, FocusRequester>() }
     val placedTargets = remember { mutableStateMapOf<String, FocusRequester>() }
     val scope = rememberCoroutineScope()
@@ -174,6 +176,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     }
     addTargets("live", channels.map { "live:${it.id}" })
     addTargets("sport", games.map { "sport:${it.first.league.id}:${it.first.id}" })
+    addTargets("platforms", platforms.map { "platform:${it.platform.name}" })
     addTargets("movies", movies.map { it.key })
     addTargets("series", series.map { it.key })
     targets.keys.forEach { requesters.getOrPut(it) { FocusRequester() } }
@@ -387,11 +390,26 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                     }
                 }
             }
+            if (platforms.isNotEmpty()) item(key = "platforms") {
+                Column {
+                    Text(stringResource(R.string.home_platforms), color = colors.text, fontSize = 18.sp)
+                    LazyRow(state = platformRow, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(4.dp)) {
+                        items(platforms, key = { it.platform.name }) { scope ->
+                            val key = "platform:${scope.platform.name}"
+                            FocusBox(onClick = { rememberReturn(key); onPlatform(scope.platform) }, modifier = target(key)) { focused ->
+                                Box(Modifier.width(160.dp).height(72.dp).background(colors.vodBg).padding(12.dp), contentAlignment = Alignment.Center) {
+                                    Text(scope.platform.label, color = if (focused || colors.contrastAware) colors.text else Color(scope.platform.accent), fontSize = 19.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             if (movies.isNotEmpty()) item(key = "movies") {
                 ResumeRow(stringResource(R.string.home_continue_movies), movies, moviesRow, vod, resumePosterSize,
                     modifierFor = { card ->
                         target(card.key).focusProperties {
-                            if (hero == null && channels.isEmpty() && games.isEmpty()) up = menu
+                            if (hero == null && channels.isEmpty() && games.isEmpty() && platforms.isEmpty()) up = menu
                         }
                     },
                     onOpen = { item -> rememberReturn(movies.first { it.item == item }.key); onOpen(item) })

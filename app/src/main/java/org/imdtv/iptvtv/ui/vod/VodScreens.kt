@@ -1317,3 +1317,53 @@ private fun Chip(text: String, modifier: Modifier) {
     Text(text, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = if (colors.contrastAware) colors.onFocus else Color.White,
         modifier = modifier.padding(7.dp).clip(RoundedCornerShape(3.dp)).background(if (colors.contrastAware) colors.focus else Color(0x99000000)).padding(horizontal = 5.dp, vertical = 1.5.dp))
 }
+
+
+/** Independent cross-source scope; never changes the active playlist or the Movies/Series tabs. */
+@Composable
+fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.repo.VodPlatform, onOpen: (VodItem) -> Unit) {
+    LaunchedEffect(platform) { vm.select(platform) }
+    val sections by vm.sections.collectAsState()
+    val loading by vm.loading.collectAsState()
+    val colors = LocalTheme.current.colors
+    val list = rememberLazyListState()
+    LazyColumn(state = list, modifier = Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { Text(platform.label, color = colors.text, fontSize = 26.sp) }
+        if (sections.values.all { it.items.isEmpty() }) item { Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted) }
+        listOf(Kind.MOVIE, Kind.SERIES).forEach { kind ->
+            val section = sections[kind]
+            if (section != null && (section.items.isNotEmpty() || section.history.isNotEmpty())) item(key = kind.name) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series), color = colors.text, fontSize = 20.sp)
+                    val row = rememberLazyListState(vm.rowOffsets[kind]?.first ?: 0, vm.rowOffsets[kind]?.second ?: 0)
+                    val entryKey = remember(platform, section.cursor) { vm.returnKey ?: section.items.firstOrNull()
+                        ?.takeIf { kind == Kind.MOVIE || sections[Kind.MOVIE]?.items.isNullOrEmpty() }
+                        ?.let { "${it.providerId}:${it.kind}:${it.id}" } }
+                    DisposableEffect(row) { onDispose { vm.rowOffsets[kind] = row.firstVisibleItemIndex to row.firstVisibleItemScrollOffset } }
+                    LaunchedEffect(section.cursor) {
+                        val index = section.items.indexOfFirst { "${it.providerId}:${it.kind}:${it.id}" == entryKey }
+                        if (index >= 0) row.scrollToItem(index) else if (vm.returnKey == null) row.scrollToItem(0)
+                    }
+                    LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(section.items, key = { "${it.providerId}:${it.kind}:${it.id}" }) { item ->
+                            val key = "${item.providerId}:${item.kind}:${item.id}"
+                            val focus = remember { FocusRequester() }
+                            LaunchedEffect(key) { if (entryKey == key) { withFrameNanos { }; focus.requestFocus(); vm.returnKey = null } }
+                            FocusBox(onClick = { vm.returnKey = key; onOpen(item) }, modifier = Modifier.focusRequester(focus)) { focused ->
+                                Column(Modifier.width(132.dp).padding(6.dp)) {
+                                    coil.compose.AsyncImage(model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(item.poster).size(240, 360).build(),
+                                        contentDescription = null, modifier = Modifier.width(120.dp).height(180.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                    Text(item.name, color = colors.text, fontSize = 13.sp, maxLines = 2)
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        if (section.history.isNotEmpty()) FocusBox(onClick = { vm.page(kind, true) }) { Text("◀", color = colors.text, modifier = Modifier.padding(12.dp)) }
+                        if (!section.done) FocusBox(onClick = { vm.page(kind, false) }) { Text("▶", color = colors.text, modifier = Modifier.padding(12.dp)) }
+                    }
+                }
+            }
+        }
+    }
+}

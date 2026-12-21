@@ -202,6 +202,7 @@ enum class HomeContentType { BOTH, MOVIES_ONLY, SERIES_ONLY }
 
 data class AppSettings(
     val homeResumePosterSize: HomeResumePosterSize = HomeResumePosterSize.STANDARD,
+    val showHomePlatforms: Boolean = true,
     val homeHeaderSize: HomeHeaderSize = HomeHeaderSize.STANDARD,
     val homeContentType: HomeContentType = HomeContentType.BOTH,
     val excludedHomeLiveChannels: Set<String> = emptySet(),

@@ -28,4 +28,6 @@
     <string name="set_home_resume_small">Malo</string>
     <string name="set_home_resume_standard">Standardno</string>
     <string name="set_home_resume_large">Veliko</string>
+    <string name="set_home_platforms">Streaming platforme</string>
+    <string name="set_home_platforms_help">Prikaži dostupne platforme sa sadržajem prvo na jeziku aplikacije.</string>
 </resources>

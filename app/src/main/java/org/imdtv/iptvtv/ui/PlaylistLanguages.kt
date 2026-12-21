@@ -93,6 +93,9 @@ internal object PlaylistLanguages {
         }
     }
 
+    fun platformMatches(language: String, title: String, category: String): Boolean =
+        language in titleLanguages(title).ifEmpty { categoryLanguages(category) }
+
     fun languages(name: String): Set<String> {
         val text = normalized(name)
         return patterns.filterValues { it.containsMatchIn(text) }.keys

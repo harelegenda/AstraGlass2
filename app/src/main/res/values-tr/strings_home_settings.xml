@@ -28,4 +28,6 @@
     <string name="set_home_resume_small">Küçük</string>
     <string name="set_home_resume_standard">Standart</string>
     <string name="set_home_resume_large">Büyük</string>
+    <string name="set_home_platforms">Yayın platformları</string>
+    <string name="set_home_platforms_help">Kullanılabilir platformlarda önce uygulama dilindeki içerikleri göster.</string>
 </resources>

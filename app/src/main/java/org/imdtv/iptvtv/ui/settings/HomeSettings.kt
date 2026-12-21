@@ -26,6 +26,7 @@ fun HomeSettingsRows(vm: SettingsViewModel, first: Modifier) {
         org.imdtv.iptvtv.data.settings.HomeResumePosterSize.entries, settings.homeResumePosterSize,
         { stringResource(it.labelRes) }, default = org.imdtv.iptvtv.data.settings.HomeResumePosterSize.STANDARD,
         onPick = { size -> vm.update { it.copy(homeResumePosterSize = size) } })
+    SwitchRow(stringResource(R.string.set_home_platforms), stringResource(R.string.set_home_platforms_help), settings.showHomePlatforms) { vm.update { it.copy(showHomePlatforms = !it.showHomePlatforms) } }
     SettingsSection(R.string.set_home_type)
     ChoiceRow(stringResource(R.string.set_home_type), stringResource(R.string.set_home_type_help),
         HomeContentType.entries, settings.homeContentType, { stringResource(when (it) {

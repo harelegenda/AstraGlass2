@@ -28,4 +28,6 @@
     <string name="set_home_resume_small">Μικρό</string>
     <string name="set_home_resume_standard">Κανονικό</string>
     <string name="set_home_resume_large">Μεγάλο</string>
+    <string name="set_home_platforms">Πλατφόρμες streaming</string>
+    <string name="set_home_platforms_help">Εμφάνιση διαθέσιμων πλατφορμών με προτεραιότητα στη γλώσσα της εφαρμογής.</string>
 </resources>

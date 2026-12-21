@@ -17,6 +17,11 @@ import org.imdtv.iptvtv.data.model.Kind
 /** SQLite on older Android caps bound variables at 999; chunk id lists below that. */
 internal const val SQL_CHUNK = 900
 
+data class PlatformCategoryRow(val id: Long, val kind: Kind, val name: String)
+
+data class PlatformTitleRow(val id: Long, val providerId: Long, val remoteId: String, val name: String,
+    val poster: String?, val year: Int?, val rating: Double?, val categoryId: Long?, val streamUrl: String?)
+
 data class CategoryCount(val categoryId: Long?, val n: Int)
 data class GroupCount(val groupId: Long, val n: Int)
 data class RemoteRow(val id: Long, val remoteId: String)
@@ -68,6 +73,13 @@ private fun ProviderEntity.opened() = copy(url = Secrets.decrypt(url).orEmpty(),
 
 @Dao
 abstract class CategoryDao {
+    @Query("""SELECT c.id, c.kind, c.name FROM category c JOIN provider p ON p.id=c.providerId
+        WHERE p.enabled=1 AND c.hidden=0 AND (:parental=0 OR c.parentalLock=0)
+        AND instr(',' || p.contentOff || ',', ',' || c.kind || ',')=0
+        AND ((c.kind='MOVIE' AND EXISTS(SELECT 1 FROM movie m WHERE m.categoryId=c.id))
+          OR (c.kind='SERIES' AND EXISTS(SELECT 1 FROM series s WHERE s.categoryId=c.id)))""")
+    abstract suspend fun platformCategories(parental: Boolean): List<PlatformCategoryRow>
+
     @Query("SELECT * FROM category WHERE providerId = :providerId AND kind = :kind AND hidden = 0 ORDER BY sortOrder, name")
     abstract fun observeVisible(providerId: Long, kind: Kind): Flow<List<CategoryEntity>>
 
@@ -268,6 +280,9 @@ data class CollectionMovieCandidate(
 
 @Dao
 abstract class MovieDao {
+    @Query("SELECT id, providerId, remoteId, name, poster, year, rating, categoryId, streamUrl FROM movie WHERE categoryId=:category AND id>:after ORDER BY id LIMIT :limit")
+    abstract suspend fun platformPage(category: Long, after: Long, limit: Int): List<PlatformTitleRow>
+
     @Query("""SELECT m.id, m.providerId, m.remoteId, m.categoryId, m.name, m.poster, m.year,
         m.rating FROM movie m LEFT JOIN category c ON c.id = m.categoryId
         WHERE m.providerId IN (:providerIds) AND coalesce(c.hidden, 0) = 0 ORDER BY m.id""")
@@ -319,6 +334,9 @@ abstract class MovieDao {
 
 @Dao
 abstract class SeriesDao {
+    @Query("SELECT id, providerId, remoteId, name, poster, year, rating, categoryId, NULL AS streamUrl FROM series WHERE categoryId=:category AND id>:after ORDER BY id LIMIT :limit")
+    abstract suspend fun platformPage(category: Long, after: Long, limit: Int): List<PlatformTitleRow>
+
     @Update(entity = SeriesEntity::class) abstract suspend fun updateFromProvider(list: List<SeriesFromProvider>)
     @Query("SELECT * FROM series WHERE providerId = :providerId")
     abstract suspend fun byProvider(providerId: Long): List<SeriesEntity>

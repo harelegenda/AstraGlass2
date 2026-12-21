@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
     private val settingsVm: SettingsViewModel by viewModels()
     private val searchVm: org.imdtv.iptvtv.ui.search.SearchViewModel by viewModels()
     private val homeVm: org.imdtv.iptvtv.ui.home.HomeViewModel by viewModels()
+    private val platformVm: org.imdtv.iptvtv.ui.vod.VodPlatformViewModel by viewModels()
     private val sportsVm: org.imdtv.iptvtv.ui.sports.SportsViewModel by viewModels()
     private var reminderSwitchJob: Job? = null
 
@@ -465,7 +466,8 @@ class MainActivity : ComponentActivity() {
                                 live.setExplicitSportsGame(ch.id, game)
                                 homeLive(ch)
                             },
-                            onMatch = app::openMatch)
+                            onMatch = app::openMatch, onPlatform = app::openPlatform)
+                        is Screen.Platform -> org.imdtv.iptvtv.ui.vod.VodPlatformScreen(platformVm, top.platform, app::open)
                         Screen.Apps -> org.imdtv.iptvtv.ui.AppsScreen(nav, appsEntry, settings.pinnedAppPackages,
                             onTogglePin = { packageName -> settingsVm.update { current ->
                                 current.copy(pinnedAppPackages = if (packageName in current.pinnedAppPackages)

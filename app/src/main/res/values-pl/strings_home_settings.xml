@@ -28,4 +28,6 @@
     <string name="set_home_resume_small">Mały</string>
     <string name="set_home_resume_standard">Standardowy</string>
     <string name="set_home_resume_large">Duży</string>
+    <string name="set_home_platforms">Platformy streamingowe</string>
+    <string name="set_home_platforms_help">Pokaż dostępne platformy, preferując treści w języku aplikacji.</string>
 </resources>

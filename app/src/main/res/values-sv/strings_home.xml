@@ -12,4 +12,5 @@
     <string name="home_empty">Inget innehåll tillgängligt ännu</string>
     <string name="home_hero_position">Rekommendation %1$d av %2$d</string>
     <string name="home_live_remove_from_row">Ta bort från den här raden</string>
+    <string name="home_platforms">Streamingplattformar</string>
 </resources>

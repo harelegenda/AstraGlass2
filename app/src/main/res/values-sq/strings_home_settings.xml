@@ -28,4 +28,6 @@
     <string name="set_home_resume_small">E vogël</string>
     <string name="set_home_resume_standard">Standarde</string>
     <string name="set_home_resume_large">E madhe</string>
+    <string name="set_home_platforms">Platformat e transmetimit</string>
+    <string name="set_home_platforms_help">Shfaq platformat e disponueshme duke i dhënë përparësi gjuhës së aplikacionit.</string>
 </resources>
