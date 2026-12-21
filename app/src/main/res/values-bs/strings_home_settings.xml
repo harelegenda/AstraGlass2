@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Kriminalistički</string>
     <string name="set_home_sports_help">Svi prekidači isključeni znači svi sportovi. Odaberi sportove za sport uživo na početnoj stranici. SportsHub ostaje nepromijenjen.</string>
     <string name="set_home_sports_reset">Prikaži sve sportove</string>
+    <string name="set_home_header_size">Veličina zaglavlja</string>
+    <string name="set_home_header_help">Odaberite visinu zaglavlja početne stranice.</string>
+    <string name="set_home_header_small">Malo</string>
+    <string name="set_home_header_standard">Standardno</string>
+    <string name="set_home_header_large">Veliko</string>
+    <string name="set_home_resume_size">Nastavite gledati: Veličina postera</string>
+    <string name="set_home_resume_help">Odaberite veličinu postera filmova i serija u odjeljku Nastavite gledati.</string>
+    <string name="set_home_resume_small">Malo</string>
+    <string name="set_home_resume_standard">Standardno</string>
+    <string name="set_home_resume_large">Veliko</string>
 </resources>

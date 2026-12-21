@@ -15,6 +15,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import org.imdtv.iptvtv.ui.ChannelLogo
 import org.imdtv.iptvtv.ui.safeMarquee
+import org.imdtv.iptvtv.data.settings.HomeResumePosterSize
 import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.data.catalogue.displayName
 import androidx.compose.foundation.focusGroup
@@ -82,6 +83,13 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     var removedLiveId by remember { mutableStateOf<Long?>(null) }
     var removedLiveColumn by remember { mutableIntStateOf(0) }
     val colors = LocalTheme.current.colors
+    val resumePosterSize by vm.homeResumePosterSize.collectAsState()
+    val headerSize by vm.homeHeaderSize.collectAsState()
+    val largeHeader = headerSize == org.imdtv.iptvtv.data.settings.HomeHeaderSize.LARGE
+    val smallHeader = headerSize == org.imdtv.iptvtv.data.settings.HomeHeaderSize.SMALL
+    val headerHeight = if (largeHeader) 280.dp else if (smallHeader) 220.dp else 250.dp
+    val headerTop = if (largeHeader) 16.dp else if (smallHeader) 10.dp else 12.dp
+    val headerGap = if (largeHeader) 6.dp else if (smallHeader) 4.dp else 5.dp
     val heroes by vm.heroes.collectAsState()
     val channels by vm.channels.collectAsState()
     val providerStrips by vm.providerStrips.collectAsState()
@@ -315,7 +323,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                                         }
                                     } else false
                                 }) { focused ->
-                                Box(Modifier.fillMaxWidth().height(280.dp).background(colors.vodBg)) {
+                                Box(Modifier.fillMaxWidth().height(headerHeight).background(colors.vodBg)) {
                                     Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.68f).fillMaxHeight()) {
                                         key(hero.detailKey) {
                                         VodPreviewBackdrop(detail?.backdrop, vod, homeScreenId, embedded = true, homeHero = true,
@@ -323,18 +331,19 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                                             onAllImagesFailed = { vm.removeFailedHero(hero) })
                                         }
                                     }
-                            Column(Modifier.width(430.dp).padding(start = 16.dp, top = 16.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(Modifier.width(430.dp).then(if (largeHeader) Modifier else Modifier.fillMaxHeight()).padding(start = 16.dp, top = headerTop, end = 12.dp), verticalArrangement = Arrangement.spacedBy(headerGap)) {
                                 Text(stringResource(R.string.home_discover), color = colors.accent, fontSize = 18.sp)
                                 Text(hero.name, color = colors.text, fontSize = 28.sp, lineHeight = 30.sp,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(listOfNotNull(hero.year?.toString(), hero.rating?.toString()).joinToString(" · "), color = colors.muted)
                                 Text(detail?.plot.orEmpty(), color = colors.text, fontSize = 13.sp, lineHeight = 18.sp,
-                                    maxLines = 6, overflow = TextOverflow.Ellipsis)
+                                    maxLines = if (largeHeader) 6 else if (smallHeader) 4 else 5, overflow = TextOverflow.Ellipsis,
+                                    modifier = if (largeHeader) Modifier else Modifier.weight(1f, fill = false))
                             }
                                     if (focused) Box(Modifier.align(Alignment.CenterStart).width(2.dp).height(64.dp).background(colors.focusBorder))
                                 }
                         }
-                    } else Box(Modifier.fillMaxWidth().height(280.dp)) { Text(stringResource(R.string.home_empty), color = colors.muted) }
+                    } else Box(Modifier.fillMaxWidth().height(headerHeight)) { Text(stringResource(R.string.home_empty), color = colors.muted) }
             }
             if (channels.isNotEmpty()) item(key = "live") {
                 Column {
@@ -379,7 +388,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                 }
             }
             if (movies.isNotEmpty()) item(key = "movies") {
-                ResumeRow(stringResource(R.string.home_continue_movies), movies, moviesRow, vod,
+                ResumeRow(stringResource(R.string.home_continue_movies), movies, moviesRow, vod, resumePosterSize,
                     modifierFor = { card ->
                         target(card.key).focusProperties {
                             if (hero == null && channels.isEmpty() && games.isEmpty()) up = menu
@@ -388,7 +397,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                     onOpen = { item -> rememberReturn(movies.first { it.item == item }.key); onOpen(item) })
             }
             if (series.isNotEmpty()) item(key = "series") {
-                ResumeRow(stringResource(R.string.home_continue_series), series, seriesRow, vod,
+                ResumeRow(stringResource(R.string.home_continue_series), series, seriesRow, vod, resumePosterSize,
                     modifierFor = { card ->
                         target(card.key).focusProperties {
                             if (hero == null && channels.isEmpty() && games.isEmpty() && movies.isEmpty()) up = menu
@@ -401,9 +410,15 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
 }
 
 @Composable
-private fun ResumeRow(title: String, cards: List<HomeResume>, state: LazyListState, vod: VodViewModel,
+private fun ResumeRow(title: String, cards: List<HomeResume>, state: LazyListState, vod: VodViewModel, posterSize: HomeResumePosterSize,
                       modifierFor: (HomeResume) -> Modifier, onOpen: (VodItem) -> Unit) {
     val colors = LocalTheme.current.colors
+    val posterWidth = when (posterSize) {
+        HomeResumePosterSize.SMALL -> 120
+        HomeResumePosterSize.STANDARD -> 140
+        HomeResumePosterSize.LARGE -> 160
+    }
+    val posterHeight = posterWidth * 3 / 2
     Column {
         Text(title, color = colors.text, fontSize = 18.sp)
         LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -420,13 +435,13 @@ private fun ResumeRow(title: String, cards: List<HomeResume>, state: LazyListSta
                 val fraction = if (row != null && !row.completed && row.durationMs > 0)
                     (row.positionMs.toFloat() / row.durationMs).coerceIn(0f, 1f) else 0f
                 FocusBox(onClick = { onOpen(card.item) }, modifier = modifierFor(card), showFocusBorder = false) { focused ->
-                    Column(Modifier.width(148.dp).padding(horizontal = 4.dp, vertical = 8.dp)) {
+                    Column(Modifier.width((posterWidth + 8).dp).padding(horizontal = 4.dp, vertical = 8.dp)) {
                         Box(Modifier.graphicsLayer {
                             val scale = if (focused) 1.04f else 1f
                             scaleX = scale; scaleY = scale
                         }.then(if (focused) Modifier.border(2.dp, colors.focusBorder, RoundedCornerShape(6.dp)) else Modifier)
-                            .size(140.dp, 210.dp).clip(RoundedCornerShape(6.dp))) {
-                            AsyncImage(ImageRequest.Builder(LocalContext.current).data(card.item.poster).size(280, 420).build(),
+                            .size(posterWidth.dp, posterHeight.dp).clip(RoundedCornerShape(6.dp))) {
+                            AsyncImage(ImageRequest.Builder(LocalContext.current).data(card.item.poster).size(posterWidth * 2, posterHeight * 2).build(),
                                 contentDescription = card.item.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = .45f))) {
                                 Box(Modifier.fillMaxWidth(fraction).height(4.dp).background(colors.accent))

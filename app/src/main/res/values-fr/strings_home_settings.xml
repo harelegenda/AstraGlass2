@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Policier</string>
     <string name="set_home_sports_help">Tous les interrupteurs désactivés signifie tous les sports. Choisissez les sports en direct sur la page d’accueil. SportsHub reste inchangé.</string>
     <string name="set_home_sports_reset">Afficher tous les sports</string>
+    <string name="set_home_header_size">Taille de l’en-tête</string>
+    <string name="set_home_header_help">Choisissez la hauteur de l’en-tête de la page d’accueil.</string>
+    <string name="set_home_header_small">Petit</string>
+    <string name="set_home_header_standard">Standard</string>
+    <string name="set_home_header_large">Grand</string>
+    <string name="set_home_resume_size">Reprendre la lecture : Taille des affiches</string>
+    <string name="set_home_resume_help">Choisissez la taille des affiches des films et séries dans Reprendre la lecture.</string>
+    <string name="set_home_resume_small">Petit</string>
+    <string name="set_home_resume_standard">Standard</string>
+    <string name="set_home_resume_large">Grand</string>
 </resources>

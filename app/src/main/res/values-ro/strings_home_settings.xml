@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Crimă</string>
     <string name="set_home_sports_help">Toate comutatoarele oprite înseamnă toate sporturile. Alege sporturile în direct pe pagina principală. SportsHub nu este afectat.</string>
     <string name="set_home_sports_reset">Arată toate sporturile</string>
+    <string name="set_home_header_size">Dimensiunea antetului</string>
+    <string name="set_home_header_help">Alege înălțimea antetului paginii de pornire.</string>
+    <string name="set_home_header_small">Mic</string>
+    <string name="set_home_header_standard">Standard</string>
+    <string name="set_home_header_large">Mare</string>
+    <string name="set_home_resume_size">Continuă vizionarea: Dimensiunea posterelor</string>
+    <string name="set_home_resume_help">Alege dimensiunea posterelor pentru filme și seriale în Continuă vizionarea.</string>
+    <string name="set_home_resume_small">Mic</string>
+    <string name="set_home_resume_standard">Standard</string>
+    <string name="set_home_resume_large">Mare</string>
 </resources>

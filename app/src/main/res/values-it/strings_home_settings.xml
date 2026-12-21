@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Poliziesco</string>
     <string name="set_home_sports_help">Tutti gli interruttori disattivati significa tutti gli sport. Scegli gli sport in diretta nella pagina iniziale. SportsHub non cambia.</string>
     <string name="set_home_sports_reset">Mostra tutti gli sport</string>
+    <string name="set_home_header_size">Dimensione intestazione</string>
+    <string name="set_home_header_help">Scegli l’altezza dell’intestazione della pagina iniziale.</string>
+    <string name="set_home_header_small">Piccola</string>
+    <string name="set_home_header_standard">Standard</string>
+    <string name="set_home_header_large">Grande</string>
+    <string name="set_home_resume_size">Continua a guardare: Dimensione poster</string>
+    <string name="set_home_resume_help">Scegli la dimensione dei poster di film e serie in Continua a guardare.</string>
+    <string name="set_home_resume_small">Piccola</string>
+    <string name="set_home_resume_standard">Standard</string>
+    <string name="set_home_resume_large">Grande</string>
 </resources>

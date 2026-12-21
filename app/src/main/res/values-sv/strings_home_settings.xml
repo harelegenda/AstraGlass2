@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Kriminalare</string>
     <string name="set_home_sports_help">Alla reglage av betyder alla sporter. Välj sporter för livesport på startsidan. SportsHub påverkas inte.</string>
     <string name="set_home_sports_reset">Visa alla sporter</string>
+    <string name="set_home_header_size">Rubrikstorlek</string>
+    <string name="set_home_header_help">Välj höjden på startsidans rubrikområde.</string>
+    <string name="set_home_header_small">Liten</string>
+    <string name="set_home_header_standard">Standard</string>
+    <string name="set_home_header_large">Stor</string>
+    <string name="set_home_resume_size">Fortsätt titta: Affischstorlek</string>
+    <string name="set_home_resume_help">Välj affischstorlek för filmer och serier under Fortsätt titta.</string>
+    <string name="set_home_resume_small">Liten</string>
+    <string name="set_home_resume_standard">Standard</string>
+    <string name="set_home_resume_large">Stor</string>
 </resources>

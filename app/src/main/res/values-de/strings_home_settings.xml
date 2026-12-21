@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Krimi</string>
     <string name="set_home_sports_help">Alle Schalter aus bedeutet alle Sportarten. Wähle Sportarten für Live-Sport auf der Home-Seite. Der SportsHub bleibt unabhängig.</string>
     <string name="set_home_sports_reset">Alle Sportarten anzeigen</string>
+    <string name="set_home_header_size">Header-Größe</string>
+    <string name="set_home_header_help">Höhe des Headers auf der Home-Seite wählen.</string>
+    <string name="set_home_header_small">Klein</string>
+    <string name="set_home_header_standard">Standard</string>
+    <string name="set_home_header_large">Groß</string>
+    <string name="set_home_resume_size">Weiterschauen: Postergröße</string>
+    <string name="set_home_resume_help">Postergröße für Filme und Serien unter Weiterschauen wählen.</string>
+    <string name="set_home_resume_small">Klein</string>
+    <string name="set_home_resume_standard">Standard</string>
+    <string name="set_home_resume_large">Groß</string>
 </resources>

@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Crime</string>
     <string name="set_home_sports_help">All switches off means all sports. Select sports for live sport on the home page. SportsHub is unaffected.</string>
     <string name="set_home_sports_reset">Show all sports</string>
+    <string name="set_home_header_size">Header size</string>
+    <string name="set_home_header_help">Choose the height of the home header.</string>
+    <string name="set_home_header_small">Small</string>
+    <string name="set_home_header_standard">Standard</string>
+    <string name="set_home_header_large">Large</string>
+    <string name="set_home_resume_size">Continue watching: Poster size</string>
+    <string name="set_home_resume_help">Choose the poster size for movies and series in Continue watching.</string>
+    <string name="set_home_resume_small">Small</string>
+    <string name="set_home_resume_standard">Standard</string>
+    <string name="set_home_resume_large">Large</string>
 </resources>

@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Kryminał</string>
     <string name="set_home_sports_help">Wszystkie przełączniki wyłączone oznaczają wszystkie sporty. Wybierz sporty na żywo na stronie głównej. Nie wpływa to na SportsHub.</string>
     <string name="set_home_sports_reset">Pokaż wszystkie sporty</string>
+    <string name="set_home_header_size">Rozmiar nagłówka</string>
+    <string name="set_home_header_help">Wybierz wysokość nagłówka strony głównej.</string>
+    <string name="set_home_header_small">Mały</string>
+    <string name="set_home_header_standard">Standardowy</string>
+    <string name="set_home_header_large">Duży</string>
+    <string name="set_home_resume_size">Kontynuuj oglądanie: Rozmiar plakatów</string>
+    <string name="set_home_resume_help">Wybierz rozmiar plakatów filmów i seriali w sekcji Kontynuuj oglądanie.</string>
+    <string name="set_home_resume_small">Mały</string>
+    <string name="set_home_resume_standard">Standardowy</string>
+    <string name="set_home_resume_large">Duży</string>
 </resources>

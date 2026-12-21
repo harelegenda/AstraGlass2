@@ -10,6 +10,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.settings.AudioDecoder
 import org.imdtv.iptvtv.data.settings.GuideKind
+import org.imdtv.iptvtv.data.settings.HomeResumePosterSize
+import org.imdtv.iptvtv.data.settings.HomeHeaderSize
 import org.imdtv.iptvtv.data.settings.HeaderSize
 import org.imdtv.iptvtv.data.settings.LogoKind
 import org.imdtv.iptvtv.data.settings.PlayerClock
@@ -200,6 +202,8 @@ data class BSettings(
     val railHoldJump: Boolean = AppSettings().railHoldJump,
     val wideGuideNames: Boolean = AppSettings().wideGuideNames,
     val externalPlayer: Boolean = AppSettings().externalPlayer,
+    val homeResumePosterSize: String = HomeResumePosterSize.STANDARD.name,
+    val homeHeaderSize: String = HomeHeaderSize.LARGE.name,
     val headerSize: String = AppSettings().headerSize.name,
     val previewFade: Boolean = AppSettings().previewFade,
     val themeDark: Boolean = AppSettings().themeDark,
@@ -247,6 +251,8 @@ data class BSettings(
             ageLimit = org.imdtv.iptvtv.data.parental.AgeLimit.entries.find { it.name == ageLimit } ?: org.imdtv.iptvtv.data.parental.AgeLimit.A12,
             unlockFor = org.imdtv.iptvtv.data.parental.UnlockFor.entries.find { it.name == unlockFor } ?: org.imdtv.iptvtv.data.parental.UnlockFor.APP,
             catchUpOn = catchUpOn, holdBackOther = holdBackOther, guideTimeoutMin = guideTimeoutMin, favouritesSortBy = favouritesSortBy?.let { n -> org.imdtv.iptvtv.data.db.SortBy.entries.find { it.name == n } },
+            homeResumePosterSize = HomeResumePosterSize.entries.find { it.name == homeResumePosterSize } ?: HomeResumePosterSize.STANDARD,
+            homeHeaderSize = HomeHeaderSize.entries.find { it.name == homeHeaderSize } ?: HomeHeaderSize.LARGE,
             headerSize = HeaderSize.entries.find { it.name == headerSize } ?: d.headerSize, previewFade = previewFade, themeDark = themeDark,
             removeNameSymbols = removeNameSymbols, mergeChannels = mergeChannels, mergeAcross = mergeAcross,
             mergeBy = org.imdtv.iptvtv.data.settings.MergeBy.entries.find { it.name == mergeBy } ?: d.mergeBy,
@@ -295,6 +301,8 @@ data class BSettings(
             seriesIntroSkipButton = s.seriesIntroSkipButton,
             zapLeftRight = s.zapLeftRight, dpadKeys = s.dpadKeys, multiPip = s.multiPip, backToFullScreen = s.backToFullScreen, backToCategories = s.backToCategories, showChannelNumbers = s.showChannelNumbers, clock24h = s.clock24h,
             playerClockMode = s.playerClock.name, showDate = s.showDate, themeLooks = s.themeLooks, guidesOff = s.guidesOff.toList(), liveSubtitlesOn = s.liveSubtitlesOn, showRecent = s.showRecent, railHoldJump = s.railHoldJump, wideGuideNames = s.wideGuideNames, externalPlayer = s.externalPlayer, videoAspect = s.videoAspect.name, vodTwoRows = s.vodTwoRows, marqueeEnabled = s.marqueeEnabled, titleSize = s.titleSize.name, vodTitleSize = s.vodTitleSize.name, epgTextSize = s.epgTextSize.name, guideDisplay = s.guideDisplay.name, vodSort = s.vodSort.name, parentalOn = s.parentalOn, parentalPin = s.parentalPin, parentalWord = s.parentalWord, ageLimit = s.ageLimit.name, unlockFor = s.unlockFor.name, catchUpOn = s.catchUpOn, holdBackOther = s.holdBackOther, guideTimeoutMin = s.guideTimeoutMin, favouritesSortBy = s.favouritesSortBy?.name,
+            homeResumePosterSize = s.homeResumePosterSize.name,
+            homeHeaderSize = s.homeHeaderSize.name,
             headerSize = s.headerSize.name, previewFade = s.previewFade, themeDark = s.themeDark, guideKinds = s.guideOrder.map { it.name },
             removeNameSymbols = s.removeNameSymbols, mergeChannels = s.mergeChannels, mergeAcross = s.mergeAcross, mergeBy = s.mergeBy.name,
             recordingOn = s.recordingOn, recordTo = s.recordTo.name, startEarlyMin = s.startEarlyMin, endLateMin = s.endLateMin,

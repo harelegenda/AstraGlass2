@@ -41,6 +41,10 @@ data class HomeResume(val item: VodItem, val rows: List<ProgressEntity>) {
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val c = (app as IptvApp).container
+    val homeResumePosterSize = c.settings.settings.map { it.homeResumePosterSize }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), org.imdtv.iptvtv.data.settings.HomeResumePosterSize.STANDARD)
+    val homeHeaderSize = c.settings.settings.map { it.homeHeaderSize }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), org.imdtv.iptvtv.data.settings.HomeHeaderSize.LARGE)
     private val liveRevision = MutableStateFlow(0L)
     private val liveObserver = object : androidx.room.InvalidationTracker.Observer(arrayOf("provider", "category", "channel")) {
         override fun onInvalidated(tables: Set<String>) { liveRevision.update { it + 1 } }

@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 
 data class DriveStoredTokens(val refreshToken: String, val accessToken: String, val expiresAtMs: Long)
@@ -20,7 +21,9 @@ data class DriveStoredTokens(val refreshToken: String, val accessToken: String, 
 class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val whatsNewVersion = stringPreferencesKey("whats_new_version")
     val lastWhatsNewVersion: Flow<String?> = prefs.data.map { it[whatsNewVersion] }
-    suspend fun markWhatsNewShown(version: String) { prefs.edit { it[whatsNewVersion] = version } }
+    suspend fun markWhatsNewShown(version: String) { editPreferences { it[whatsNewVersion] = version } }
+    private val homeResumePosterSize = stringPreferencesKey("home_resume_poster_size")
+    private val homeHeaderSize = stringPreferencesKey("home_header_size")
     private val homeContentType = stringPreferencesKey("home_content_type")
     private val excludedHomeLiveChannels = stringSetPreferencesKey("excluded_home_live_channels")
     private val homeGenres = stringSetPreferencesKey("home_genres")
@@ -158,7 +161,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val timeshiftConnectionMode = stringPreferencesKey("timeshift_connection_mode")
     private val timeshiftTarget = stringPreferencesKey("timeshift_target")
 
-    val settings: Flow<AppSettings> = prefs.data.map { it.toSettings() }.distinctUntilChanged()
+    val settings: Flow<AppSettings> = prefs.data.onStart { editPreferences {} }.map { it.toSettings() }.distinctUntilChanged()
     val driveConnected: Flow<Boolean> = prefs.data.map {
         !org.imdtv.iptvtv.data.security.Secrets.decrypt(it[driveRefreshToken]).isNullOrEmpty()
     }.distinctUntilChanged()
@@ -174,7 +177,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
 
     suspend fun saveDriveTokens(refreshToken: String, accessToken: String, expiresAtMs: Long) {
         require(refreshToken.isNotBlank() && accessToken.isNotBlank())
-        prefs.edit {
+        editPreferences {
             it[driveRefreshToken] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(refreshToken)
             it[driveAccessToken] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(accessToken)
             it[driveExpiresAt] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(expiresAtMs.toString())
@@ -182,7 +185,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     }
 
     suspend fun disconnectDrive() {
-        prefs.edit {
+        editPreferences {
             it.remove(driveRefreshToken)
             it.remove(driveAccessToken)
             it.remove(driveExpiresAt)
@@ -190,19 +193,29 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     }
 
     suspend fun lastCompactionOrInitialize(now: Long): Long =
-        prefs.edit { if (it[lastCompaction] == null) it[lastCompaction] = now }[lastCompaction]!!
+        editPreferences { if (it[lastCompaction] == null) it[lastCompaction] = now }[lastCompaction]!!
 
     suspend fun recordCompaction(now: Long) {
-        prefs.edit { it[lastCompaction] = now }
+        editPreferences { it[lastCompaction] = now }
     }
 
     suspend fun update(change: (AppSettings) -> AppSettings) {
-        prefs.edit { p -> p.write(change(p.toSettings()).clamped()) }
+        editPreferences { p -> p.write(change(p.toSettings()).clamped()) }
+    }
+
+    // Initialize before any preference write: empty stores are new installations.
+    private suspend fun editPreferences(block: suspend (MutablePreferences) -> Unit): Preferences = prefs.edit { p ->
+        if (p[homeHeaderSize] == null) {
+            p[homeHeaderSize] = (if (p.asMap().isEmpty()) HomeHeaderSize.STANDARD else HomeHeaderSize.LARGE).name
+        }
+        block(p)
     }
 
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
         return AppSettings(
+            homeResumePosterSize = HomeResumePosterSize.entries.find { it.name == this[homeResumePosterSize] } ?: HomeResumePosterSize.STANDARD,
+            homeHeaderSize = HomeHeaderSize.entries.find { it.name == this[homeHeaderSize] } ?: HomeHeaderSize.LARGE,
             homeContentType = HomeContentType.entries.find { it.name == this[homeContentType] } ?: HomeContentType.BOTH,
             excludedHomeLiveChannels = this[excludedHomeLiveChannels].orEmpty(),
             homeGenres = this[homeGenres].orEmpty().intersect(org.imdtv.iptvtv.ui.home.HomeGenre.entries.map { it.name }.toSet()),
@@ -328,6 +341,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     }
 
     private fun MutablePreferences.write(s: AppSettings) {
+        this[homeResumePosterSize] = s.homeResumePosterSize.name
+        this[homeHeaderSize] = s.homeHeaderSize.name
         this[homeContentType] = s.homeContentType.name
         this[homeGenres] = s.homeGenres
         this[excludedHomeLiveChannels] = s.excludedHomeLiveChannels

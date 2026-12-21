@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Krim</string>
     <string name="set_home_sports_help">Të gjithë çelësat të fikur do të thotë të gjitha sportet. Zgjidh sportet drejtpërdrejt në faqen kryesore. SportsHub nuk ndryshon.</string>
     <string name="set_home_sports_reset">Shfaq të gjitha sportet</string>
+    <string name="set_home_header_size">Madhësia e kreut</string>
+    <string name="set_home_header_help">Zgjidhni lartësinë e kreut të faqes kryesore.</string>
+    <string name="set_home_header_small">E vogël</string>
+    <string name="set_home_header_standard">Standarde</string>
+    <string name="set_home_header_large">E madhe</string>
+    <string name="set_home_resume_size">Vazhdoni shikimin: Madhësia e posterit</string>
+    <string name="set_home_resume_help">Zgjidhni madhësinë e posterave të filmave dhe serialeve te Vazhdoni shikimin.</string>
+    <string name="set_home_resume_small">E vogël</string>
+    <string name="set_home_resume_standard">Standarde</string>
+    <string name="set_home_resume_large">E madhe</string>
 </resources>

@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Suç</string>
     <string name="set_home_sports_help">Tüm düğmeler kapalıysa tüm sporlar gösterilir. Ana sayfadaki canlı sporlar için spor dalları seçin. SportsHub etkilenmez.</string>
     <string name="set_home_sports_reset">Tüm sporları göster</string>
+    <string name="set_home_header_size">Üst alan boyutu</string>
+    <string name="set_home_header_help">Ana sayfanın üst alan yüksekliğini seçin.</string>
+    <string name="set_home_header_small">Küçük</string>
+    <string name="set_home_header_standard">Standart</string>
+    <string name="set_home_header_large">Büyük</string>
+    <string name="set_home_resume_size">İzlemeye devam et: Poster boyutu</string>
+    <string name="set_home_resume_help">İzlemeye devam et bölümündeki film ve dizilerin poster boyutunu seçin.</string>
+    <string name="set_home_resume_small">Küçük</string>
+    <string name="set_home_resume_standard">Standart</string>
+    <string name="set_home_resume_large">Büyük</string>
 </resources>

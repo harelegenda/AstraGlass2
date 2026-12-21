@@ -18,13 +18,21 @@ import org.imdtv.iptvtv.ui.home.HomeGenre
 @Composable
 fun HomeSettingsRows(vm: SettingsViewModel, first: Modifier) {
     val settings by vm.settings.collectAsState()
+    ChoiceRow(stringResource(R.string.set_home_header_size), stringResource(R.string.set_home_header_help),
+        org.imdtv.iptvtv.data.settings.HomeHeaderSize.entries, settings.homeHeaderSize,
+        { stringResource(it.labelRes) }, first, default = org.imdtv.iptvtv.data.settings.HomeHeaderSize.STANDARD,
+        onPick = { size -> vm.update { it.copy(homeHeaderSize = size) } })
+    ChoiceRow(stringResource(R.string.set_home_resume_size), stringResource(R.string.set_home_resume_help),
+        org.imdtv.iptvtv.data.settings.HomeResumePosterSize.entries, settings.homeResumePosterSize,
+        { stringResource(it.labelRes) }, default = org.imdtv.iptvtv.data.settings.HomeResumePosterSize.STANDARD,
+        onPick = { size -> vm.update { it.copy(homeResumePosterSize = size) } })
     SettingsSection(R.string.set_home_type)
     ChoiceRow(stringResource(R.string.set_home_type), stringResource(R.string.set_home_type_help),
         HomeContentType.entries, settings.homeContentType, { stringResource(when (it) {
             HomeContentType.BOTH -> R.string.set_home_both
             HomeContentType.MOVIES_ONLY -> R.string.set_home_movies
             HomeContentType.SERIES_ONLY -> R.string.set_home_series
-        }) }, first, default = HomeContentType.BOTH, onPick = vm::setHomeContentType)
+        }) }, default = HomeContentType.BOTH, onPick = vm::setHomeContentType)
     HomeGenre.entries.forEach { genre ->
         SwitchRow(stringResource(genre.labelRes), stringResource(R.string.set_home_genres_help), genre.name in settings.homeGenres) {
             vm.toggleHomeGenre(genre.name)

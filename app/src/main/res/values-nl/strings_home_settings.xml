@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Misdaad</string>
     <string name="set_home_sports_help">Alle schakelaars uit betekent alle sporten. Kies sporten voor live sport op de startpagina. SportsHub blijft ongewijzigd.</string>
     <string name="set_home_sports_reset">Alle sporten tonen</string>
+    <string name="set_home_header_size">Koptekstgrootte</string>
+    <string name="set_home_header_help">Kies de hoogte van de koptekst op de startpagina.</string>
+    <string name="set_home_header_small">Klein</string>
+    <string name="set_home_header_standard">Standaard</string>
+    <string name="set_home_header_large">Groot</string>
+    <string name="set_home_resume_size">Verder kijken: Posterformaat</string>
+    <string name="set_home_resume_help">Kies het posterformaat voor films en series bij Verder kijken.</string>
+    <string name="set_home_resume_small">Klein</string>
+    <string name="set_home_resume_standard">Standaard</string>
+    <string name="set_home_resume_large">Groot</string>
 </resources>

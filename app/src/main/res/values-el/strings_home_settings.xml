@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Αστυνομικά</string>
     <string name="set_home_sports_help">Όλοι οι διακόπτες κλειστοί σημαίνει όλα τα αθλήματα. Επίλεξε αθλήματα για ζωντανά αθλητικά στην αρχική σελίδα. Το SportsHub δεν επηρεάζεται.</string>
     <string name="set_home_sports_reset">Εμφάνιση όλων των αθλημάτων</string>
+    <string name="set_home_header_size">Μέγεθος κεφαλίδας</string>
+    <string name="set_home_header_help">Επιλέξτε το ύψος της κεφαλίδας της αρχικής σελίδας.</string>
+    <string name="set_home_header_small">Μικρό</string>
+    <string name="set_home_header_standard">Κανονικό</string>
+    <string name="set_home_header_large">Μεγάλο</string>
+    <string name="set_home_resume_size">Συνέχιση παρακολούθησης: Μέγεθος αφίσας</string>
+    <string name="set_home_resume_help">Επιλέξτε το μέγεθος αφίσας για ταινίες και σειρές στη Συνέχιση παρακολούθησης.</string>
+    <string name="set_home_resume_small">Μικρό</string>
+    <string name="set_home_resume_standard">Κανονικό</string>
+    <string name="set_home_resume_large">Μεγάλο</string>
 </resources>

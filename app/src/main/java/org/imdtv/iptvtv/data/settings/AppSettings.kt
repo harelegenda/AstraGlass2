@@ -190,9 +190,19 @@ enum class VodPreviewMode { OFF, MUTED, SOUND }
 
 enum class SeriesAutoNextMode { OFF, COUNTDOWN, AT_END }
 
+enum class HomeResumePosterSize(val labelRes: Int) {
+    SMALL(R.string.set_home_resume_small), STANDARD(R.string.set_home_resume_standard), LARGE(R.string.set_home_resume_large)
+}
+
+enum class HomeHeaderSize(val labelRes: Int) {
+    SMALL(R.string.set_home_header_small), STANDARD(R.string.set_home_header_standard), LARGE(R.string.set_home_header_large)
+}
+
 enum class HomeContentType { BOTH, MOVIES_ONLY, SERIES_ONLY }
 
 data class AppSettings(
+    val homeResumePosterSize: HomeResumePosterSize = HomeResumePosterSize.STANDARD,
+    val homeHeaderSize: HomeHeaderSize = HomeHeaderSize.STANDARD,
     val homeContentType: HomeContentType = HomeContentType.BOTH,
     val excludedHomeLiveChannels: Set<String> = emptySet(),
     val homeGenres: Set<String> = emptySet(),

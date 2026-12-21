@@ -18,4 +18,14 @@
     <string name="set_home_genre_crime">Crimen</string>
     <string name="set_home_sports_help">Todos los interruptores desactivados significa todos los deportes. Elige deportes en directo en la página de inicio. SportsHub no cambia.</string>
     <string name="set_home_sports_reset">Mostrar todos los deportes</string>
+    <string name="set_home_header_size">Tamaño de la cabecera</string>
+    <string name="set_home_header_help">Elige la altura de la cabecera de inicio.</string>
+    <string name="set_home_header_small">Pequeño</string>
+    <string name="set_home_header_standard">Estándar</string>
+    <string name="set_home_header_large">Grande</string>
+    <string name="set_home_resume_size">Seguir viendo: Tamaño del póster</string>
+    <string name="set_home_resume_help">Elige el tamaño de los pósteres de películas y series en Seguir viendo.</string>
+    <string name="set_home_resume_small">Pequeño</string>
+    <string name="set_home_resume_standard">Estándar</string>
+    <string name="set_home_resume_large">Grande</string>
 </resources>
