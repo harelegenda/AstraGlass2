@@ -111,6 +111,8 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
         .distinctBy { it.ch.providerId to it.ch.remoteId }
     val firstWatch = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
     val assignChannel = remember { FocusRequester() }
+    val assignedWatch = remember { FocusRequester() }
+    var pendingAssignedFocus by remember(game.id) { mutableStateOf<ChannelEntity?>(null) }
     val eventsFocus = remember { FocusRequester() }
     var pickerOpen by remember(game.id) { mutableStateOf(false) }
     var restoreFocus by remember(game.id) { mutableStateOf(false) }
@@ -127,8 +129,9 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
         saveScope.launch {
             try {
                 vm.setPickedChannel(game.id, channel, strip)
+                pendingAssignedFocus = channel
                 pickerOpen = false
-                restoreFocus = true
+                restoreFocus = channel == null
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -151,10 +154,13 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
         if (watch.isNotEmpty()) up = firstWatch
         if (hasEvents) down = eventsFocus
     }
-    LaunchedEffect(game.id, watch.isNotEmpty(), pickerOpen, standingsOpen) {
+    LaunchedEffect(game.id, watch.map { it.ch.providerId to it.ch.remoteId }, pickerOpen, standingsOpen) {
         if (!pickerOpen && !standingsOpen) {
+            val pending = pendingAssignedFocus
+            if (pending != null && watch.none { it.ch.providerId == pending.providerId && it.ch.remoteId == pending.remoteId }) return@LaunchedEffect
             withFrameNanos { }
-            runCatching { (if (restoreTableFocus) tableButton else if (restoreFocus || watch.isEmpty()) assignChannel else firstWatch).requestFocus() }
+            runCatching { (if (pending != null) assignedWatch else if (restoreTableFocus) tableButton else if (restoreFocus || watch.isEmpty()) assignChannel else firstWatch).requestFocus() }
+            pendingAssignedFocus = null
             restoreFocus = false
             restoreTableFocus = false
         }
@@ -183,6 +189,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
                                 line.forEachIndexed { i, tv ->
                                     val lastRow = r == 1 || watch.size <= split
                                     WatchCard(tv, (if (r == 0 && i == 0) Modifier.focusRequester(firstWatch) else Modifier)
+                                        .then(if (pendingAssignedFocus?.let { it.providerId == tv.ch.providerId && it.remoteId == tv.ch.remoteId } == true) Modifier.focusRequester(assignedWatch) else Modifier)
                                         .focusProperties { if (lastRow) down = assignChannel }) { onFull(tv.ch, game) }
                                 }
                             }

@@ -752,6 +752,25 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resumeAfterUserAction() { _sleepTimerStopped.value = false }
 
+    /** Home has no live preview; retire pending starts before stopping the shared player. */
+    fun stopForHome() {
+        sleepStopGeneration++
+        playbackGeneration++
+        selectionRevision++
+        previewJob?.cancel()
+        startupJob?.cancel()
+        catchUpJob?.cancel()
+        jumpBackJob?.cancel()
+        clearSportsRow()
+        cancelNumber()
+        previewed.value = null
+        previewedUrl.value = null
+        lockedChannel.value = null
+        sportsPreviewRequested = false
+        _explicitSportsGame.value = null
+        player.forgetResume()
+    }
+
     fun suppressPreviewAfterSleepTimer() {
         _sleepTimerStopped.value = true
         sleepStopGeneration++

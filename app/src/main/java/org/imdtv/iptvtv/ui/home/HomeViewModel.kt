@@ -20,6 +20,7 @@ import org.imdtv.iptvtv.data.repo.GuideProgramme
 import org.imdtv.iptvtv.data.sports.*
 import org.imdtv.iptvtv.ui.vod.*
 import org.imdtv.iptvtv.ui.sports.OnTv
+import org.imdtv.iptvtv.ui.sports.parsePickedEventChannels
 import org.imdtv.iptvtv.ui.sports.isSportsCategoryOrChannel
 import org.imdtv.iptvtv.ui.PlaylistLanguages
 import org.imdtv.iptvtv.ui.AppLanguage
@@ -91,7 +92,21 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
 
     val channels = MutableStateFlow<List<ChannelEntity>>(emptyList())
     val programmes = MutableStateFlow<Map<Long, List<GuideProgramme>>>(emptyMap())
-    val games = MutableStateFlow<List<Pair<Game, OnTv?>>>(emptyList())
+    private val automaticGames = MutableStateFlow<List<Pair<Game, OnTv?>>>(emptyList())
+    val games = combine(automaticGames,
+        c.settings.settings.map { it.sportsEventChannelsJson }.distinctUntilChanged()
+    ) { cards, assignments -> cards to assignments }.mapLatest { (cards, assignments) ->
+        val picked = parsePickedEventChannels(assignments)
+        cards.map { (game, automatic) ->
+            game to (c.liveSportsMatches.pickedOnTv(game, picked[game.id]) ?: automatic)
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    suspend fun channelForGame(game: Game): ChannelEntity? {
+        val picked = parsePickedEventChannels(c.settings.settings.first().sportsEventChannelsJson)
+        return c.liveSportsMatches.pickedOnTv(game, picked[game.id])?.ch
+            ?: games.value.firstOrNull { it.first.id == game.id }?.second?.ch
+    }
     val spoilerFree = MutableStateFlow(false)
     private val sessionSeed = kotlin.random.Random.nextInt()
     private val heroRefreshInterval = 2 * 60 * 60 * 1000L
@@ -366,21 +381,21 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
         launch {
             c.settings.settings.collectLatest { s ->
                 spoilerFree.value = s.spoilerFree
-                if (!s.sportsTab) { games.value = emptyList(); return@collectLatest }
+                if (!s.sportsTab) { automaticGames.value = emptyList(); return@collectLatest }
                 val leagues = HomeSportsFilter.leagues(s.homeSports, s.sportsLeagues)
                 val leagueIds = leagues.map { it.id }.toSet()
                 // Remove excluded cards before waiting for cached data or the network.
-                games.update { current -> current.filter { it.first.league.id in leagueIds } }
+                automaticGames.update { current -> current.filter { it.first.league.id in leagueIds } }
                 suspend fun publish(only: Boolean) {
                     var cards = emptyList<Game>()
                     c.sports.dayProgress(leagues, LocalDate.now(), cacheOnly = only).collect { fetched ->
                         cards = HomeSportsFilter.games(fetched, leagues)
-                        val previous = games.value.associate { it.first.id to it.second }
-                        games.value = cards.map { it to previous[it.id] }
+                        val previous = automaticGames.value.associate { it.first.id to it.second }
+                        automaticGames.value = cards.map { it to previous[it.id] }
                     }
                     if (cards.isNotEmpty()) {
                         val assigned = c.liveSportsMatches.whereToWatchBatch(cards, emptyList())
-                        games.value = cards.map { it to assigned[it.id]?.firstOrNull() }
+                        automaticGames.value = cards.map { it to assigned[it.id]?.firstOrNull() }
                     }
                 }
                 try { publish(true) } catch (e: CancellationException) { throw e } catch (_: Exception) { }

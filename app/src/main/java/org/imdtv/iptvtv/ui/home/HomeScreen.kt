@@ -383,8 +383,10 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                         items(games, key = { it.first.league.id + it.first.id }) { (game, tv) ->
                             SportsEventCard(game, emptySet(), modifier = target("sport:${game.league.id}:${game.id}").focusProperties { if (hero == null && channels.isEmpty()) up = menu }, tv = tv, hideScores = hideScores, strip = providerStrips[tv?.ch?.providerId].orEmpty()) {
                                 rememberReturn("sport:${game.league.id}:${game.id}")
-                                val channel = tv?.ch
-                                if (channel != null) onSportLive(channel, game) else onMatch(game)
+                                scope.launch {
+                                    val channel = vm.channelForGame(game)
+                                    if (channel != null) onSportLive(channel, game) else onMatch(game)
+                                }
                             }
                         }
                     }

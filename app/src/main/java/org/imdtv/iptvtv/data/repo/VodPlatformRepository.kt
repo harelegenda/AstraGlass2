@@ -2,9 +2,7 @@ package org.imdtv.iptvtv.data.repo
 
 import androidx.room.InvalidationTracker
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.*
 import org.imdtv.iptvtv.data.db.*
 import org.imdtv.iptvtv.data.model.Kind
 import org.imdtv.iptvtv.ui.PlaylistLanguages
@@ -35,26 +33,66 @@ data class PlatformPage(val items: List<VodItem>, val category: Int, val after: 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 class VodPlatformRepository(private val db: AppDatabase, private val index: org.imdtv.iptvtv.data.metadata.PlatformNetworkIndex) {
     private val catalogRevision = MutableStateFlow(0L)
+    private val seriesRevision = MutableStateFlow(0L)
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private data class Snapshot(val serial: Long = 0, val configuration: Long = -1,
+        val items: Map<VodPlatform, Map<Long, List<Long>>> = emptyMap())
+    private data class State(val revision: PlatformRevision,
+        val items: Map<VodPlatform, Map<Long, List<Long>>>)
+    private val published = MutableStateFlow(Snapshot())
+    private val state = combine(catalogRevision.debounce(250), published, index.configuration) { catalog, snapshot, configuration ->
+        val valid = configuration.first && snapshot.configuration == configuration.second
+        State(PlatformRevision(catalog, if (valid) snapshot.serial else -configuration.second - 1),
+            if (valid) snapshot.items else emptyMap())
+    }.stateIn(background, SharingStarted.Eagerly, State(PlatformRevision(0, -1), emptyMap()))
     private val observer = object : InvalidationTracker.Observer("provider", "category", "movie", "series") {
-        override fun onInvalidated(tables: Set<String>) { catalogRevision.update { it + 1 } }
+        override fun onInvalidated(tables: Set<String>) {
+            catalogRevision.update { it + 1 }
+            if ("series" in tables) seriesRevision.update { it + 1 }
+            if ("provider" in tables || "category" in tables) index.wakeReconcile()
+        }
     }
     // This repository belongs to the application container, as does the database.
-    init { db.invalidationTracker.addObserver(observer) }
+    init {
+        db.invalidationTracker.addObserver(observer)
+        background.launch {
+            var lastInput: Pair<Long, Long>? = null
+            var nextBuild = 0L
+            combine(seriesRevision, index.revision) { series, network -> series to network }
+                .conflate().collect {
+                    // Never cancel a scan for a metadata ping. Finish it, then process
+                    // only the newest pending revision, at most once every 30 seconds.
+                    delay((nextBuild - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(250))
+                    val input = seriesRevision.value to index.revision.value
+                    if (input == lastInput) return@collect
+                    val configuration = index.configuration.value
+                    if (!configuration.first) { lastInput = input; return@collect }
+                    try {
+                        val items = index.catalogue(db, input.first, input.second)
+                        if (index.configuration.value == configuration) {
+                            val previous = published.value
+                            if (previous.configuration != configuration.second || previous.items != items)
+                                published.value = Snapshot(previous.serial + 1, configuration.second, items)
+                            lastInput = input
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { android.util.Log.w("VodPlatforms", "Series index refresh failed", e) }
+                    nextBuild = android.os.SystemClock.elapsedRealtime() + 30_000L
+                }
+        }
+    }
 
-    fun revisions(): Flow<PlatformRevision> = combine(catalogRevision, index.revision) { catalog, network ->
-        PlatformRevision(catalog, network)
-    }.distinctUntilChanged()
+    fun revisions(): Flow<PlatformRevision> = state.map { it.revision }.distinctUntilChanged()
 
-    fun observe(parental: Boolean, language: String, only: VodPlatform? = null): Flow<List<PlatformScope>> = revisions().mapLatest { revision ->
+    fun observe(parental: Boolean, language: String, only: VodPlatform? = null): Flow<List<PlatformScope>> = state.mapLatest { current ->
         withContext(Dispatchers.IO) {
             val cats = db.categoryDao().platformCategories(parental)
-            val local = index.catalogue(db, revision.catalog, revision.index)
             VodPlatform.entries.filter { only == null || it == only }.mapNotNull { platform ->
                 val named = cats.filter { platform.matches(it.name) }.mapTo(mutableSetOf()) { it.id }
-                val indexed = local[platform].orEmpty()
+                val indexed = current.items[platform].orEmpty()
                 val matching = cats.filter { it.id in named || it.kind == Kind.SERIES && it.id in indexed }
                 if (matching.isEmpty()) null else PlatformScope(platform, matching, language, named,
-                    indexed.filterKeys { id -> matching.any { it.id == id } }, revision)
+                    indexed.filterKeys { id -> matching.any { it.id == id } }, current.revision)
             }
         }
     }

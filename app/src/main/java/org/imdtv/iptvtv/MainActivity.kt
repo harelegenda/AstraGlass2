@@ -116,6 +116,11 @@ class MainActivity : ComponentActivity() {
             vod.clearSeriesPlayback()
         }
         app.onUserPlayback = live::resumeAfterUserAction
+        app.beforeHomePlaybackStop = {
+            reminderSwitchJob?.cancel()
+            reminderSwitchJob = null
+            live.stopForHome()
+        }
         app.onSleepTimerBackground = {
             if (isTv(this) && !isFinishing && !isDestroyed) {
                 // RecordingService keeps its own foreground service and wake lock, even during onStop().
@@ -463,8 +468,7 @@ class MainActivity : ComponentActivity() {
                             onLive = homeLive,
                             favouriteIds = live.favouriteIds.collectAsState().value, onToggleFavourite = live::toggleFavourite,
                             onSportLive = { ch, game ->
-                                live.setExplicitSportsGame(ch.id, game)
-                                homeLive(ch)
+                                sportsFull(ch, game, null)
                             },
                             onMatch = app::openMatch, onPlatform = app::openPlatform)
                         is Screen.Platform -> org.imdtv.iptvtv.ui.vod.VodPlatformScreen(platformVm, top.platform, app::open)

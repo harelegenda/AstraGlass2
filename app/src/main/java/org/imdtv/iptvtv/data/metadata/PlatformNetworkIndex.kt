@@ -5,6 +5,7 @@ import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.*
 import org.imdtv.iptvtv.data.repo.VodPlatform
@@ -15,7 +16,8 @@ import java.io.IOException
 data class PlatformSeriesMetadata(val tmdbId: Long? = null, val imdbId: String? = null,
     val tvmazeId: Int? = null, val names: Set<String> = emptySet(), val year: Int? = null,
     val networkIds: Set<Int> = emptySet(), val networkNames: Set<String> = emptySet())
-data class PlatformLookup(val imdbId: String? = null, val tvmazeId: Int? = null)
+data class PlatformLookup(val imdbId: String? = null, val tvmazeId: Int? = null,
+    val onRequest: (() -> Boolean)? = null)
 internal class PlatformRateLimit(val waitMillis: Long) : IOException("TVmaze rate limit")
 
 /** Disk-backed confirmed series identities; never maps production companies. */
@@ -23,7 +25,11 @@ class PlatformNetworkIndex(private val directory: File) {
     private val scanLock = kotlinx.coroutines.sync.Mutex()
     private val catalogueLock = kotlinx.coroutines.sync.Mutex()
     private val workerLock = kotlinx.coroutines.sync.Mutex()
+    private val workerWake = MutableStateFlow(0L)
+    fun wakeReconcile() { workerWake.update { it + 1 } }
     private var epoch = 0L
+    val configuration = MutableStateFlow(false to 0L)
+    @Volatile private var mirrorRevision: Long? = null
     private var catalogueKey: Pair<Long, Long>? = null
     private var catalogueCache: Map<VodPlatform, Map<Long, List<Long>>> = emptyMap()
     @Volatile private var enabled = false
@@ -34,10 +40,14 @@ class PlatformNetworkIndex(private val directory: File) {
         if (!value) {
             database.execSQL("DELETE FROM identity"); database.execSQL("DELETE FROM networks"); database.execSQL("DELETE FROM scanned")
             database.execSQL("DELETE FROM series_metadata")
-            for (table in listOf("external_id", "subject_platform", "subject_title", "local_subject", "legacy_maze", "lookup_attempt")) database.execSQL("DELETE FROM $table")
+            for (table in listOf("external_id", "subject_platform", "subject_title", "local_subject", "legacy_maze", "lookup_attempt", "catalog_series")) database.execSQL("DELETE FROM $table")
+            mirrorRevision = null
+            normalizedTitles.clear()
             database.execSQL("DELETE FROM platform_state WHERE name!='sources_v1'")
             revision.update { it + 1 }
         } else if (changed) revision.update { it + 1 }
+        configuration.value = value to epoch
+        if (changed) wakeReconcile()
     }
     val revision = MutableStateFlow(0L)
     private val database by lazy {
@@ -56,6 +66,10 @@ class PlatformNetworkIndex(private val directory: File) {
             execSQL("CREATE TABLE IF NOT EXISTS legacy_maze(cacheKey TEXT PRIMARY KEY,showId INTEGER)")
             execSQL("CREATE TABLE IF NOT EXISTS lookup_attempt(provider INTEGER,remote TEXT,at INTEGER,PRIMARY KEY(provider,remote))")
             execSQL("CREATE TABLE IF NOT EXISTS platform_state(name TEXT PRIMARY KEY,value INTEGER)")
+            execSQL("CREATE TABLE IF NOT EXISTS catalog_series(id INTEGER PRIMARY KEY,provider INTEGER,remote TEXT,category INTEGER,name TEXT,year INTEGER,title TEXT,imdb TEXT)")
+            execSQL("CREATE INDEX IF NOT EXISTS catalog_title ON catalog_series(title,year)")
+            execSQL("CREATE INDEX IF NOT EXISTS catalog_local ON catalog_series(provider,remote)")
+            execSQL("CREATE INDEX IF NOT EXISTS catalog_imdb ON catalog_series(imdb)")
             beginTransaction()
             try {
                 val migrated = rawQuery("SELECT 1 FROM platform_state WHERE name='sources_v1'", null).use { it.moveToFirst() }
@@ -65,6 +79,11 @@ class PlatformNetworkIndex(private val directory: File) {
                     execSQL("INSERT OR IGNORE INTO subject_title SELECT 'TMDB:' || tmdb,name,year FROM series_metadata")
                     execSQL("INSERT OR IGNORE INTO local_subject SELECT provider,remote,'TMDB:' || tmdb FROM identity WHERE kind='SERIES'")
                     execSQL("INSERT INTO platform_state VALUES('sources_v1',1)")
+                }
+                val workerUpdated = rawQuery("SELECT 1 FROM platform_state WHERE name='worker_v2'", null).use { it.moveToFirst() }
+                if (!workerUpdated) {
+                    execSQL("DELETE FROM platform_state WHERE name IN ('next_run','cursor','cycle_pending','cycle_parental','complete')")
+                    execSQL("INSERT INTO platform_state VALUES('worker_v2',1)")
                 }
                 setTransactionSuccessful()
             } finally { endTransaction() }
@@ -91,7 +110,13 @@ class PlatformNetworkIndex(private val directory: File) {
         if (insert("local_subject", "provider" to item.providerId, "remote" to item.remoteId, "subject" to subject)) changed = true
         if (changed) revision.update { it + 1 }
     }
-    private fun titleKey(name: String) = cleanSeriesTitle(name).trim().lowercase(java.util.Locale.ROOT)
+    // Callers hold the index monitor. Bound repeated provider-title normalization.
+    private val normalizedTitles = object : LinkedHashMap<String, String>(256, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > 256
+    }
+    private fun titleKey(name: String) = normalizedTitles.getOrPut(name) {
+        cleanSeriesTitle(name).trim().lowercase(java.util.Locale.ROOT)
+    }
 
     private val imdbPattern = Regex("tt\\d+")
     private val aliases = mapOf(
@@ -163,17 +188,18 @@ class PlatformNetworkIndex(private val directory: File) {
             rows.flatMap { listOf(it.providerId.toString(), it.remoteId) }.toTypedArray()).use {
             while (it.moveToNext()) local[it.getLong(0) to it.getString(1)] = it.getString(2)
         }
-        val titleRows = rows.filter { it.year != null }
-        if (titleRows.isNotEmpty()) database.rawQuery("SELECT name,year,subject FROM subject_title WHERE " + titleRows.joinToString(" OR ") { "(name=? AND year=?)" },
-            titleRows.flatMap { listOf(titleKey(it.name), it.year.toString()) }.toTypedArray()).use {
-            while (it.moveToNext()) titles.getOrPut(it.getString(0) to it.getInt(1)) { mutableSetOf() }.add(it.getString(2))
-        }
         val remotes = rows.map { it.remoteId }.filter(imdbPattern::matches).distinct()
         if (remotes.isNotEmpty()) database.rawQuery("SELECT value,subject FROM external_id WHERE source='IMDB' AND value IN (${remotes.joinToString { "?" }})", remotes.toTypedArray()).use {
             while (it.moveToNext()) imdb[it.getString(0)] = it.getString(1)
         }
+        val titleRows = rows.filter { it.year != null && local[it.providerId to it.remoteId] == null && imdb[it.remoteId] == null }
+        val normalized = titleRows.associate { it.id to titleKey(it.name) }
+        if (titleRows.isNotEmpty()) database.rawQuery("SELECT name,year,subject FROM subject_title WHERE " + titleRows.joinToString(" OR ") { "(name=? AND year=?)" },
+            titleRows.flatMap { listOf(normalized.getValue(it.id), it.year.toString()) }.toTypedArray()).use {
+            while (it.moveToNext()) titles.getOrPut(it.getString(0) to it.getInt(1)) { mutableSetOf() }.add(it.getString(2))
+        }
         val candidates = rows.associate { row -> row.id to (local[row.providerId to row.remoteId]
-            ?: imdb[row.remoteId] ?: row.year?.let { titles[titleKey(row.name) to it]?.singleOrNull() }) }
+            ?: imdb[row.remoteId] ?: row.year?.let { titles[normalized.getValue(row.id) to it]?.singleOrNull() }) }
         val subjects = candidates.values.filterNotNull().distinct()
         val external = mutableMapOf<String, MutableMap<String, String>>()
         val platforms = mutableMapOf<String, MutableSet<VodPlatform>>()
@@ -197,32 +223,96 @@ class PlatformNetworkIndex(private val directory: File) {
         }
     }
 
-    /** One bounded catalogue pass per revision, shared by Home and platform details.
-     * SeriesEntity has no TMDB column: use saved identities first, otherwise only an
-     * unambiguous exact cached title AND year. Never equate a provider remote ID with TMDB.
+    /** Mirror only compact identity columns. Unchanged names never need normalizing again. */
+    private suspend fun mirror(db: org.imdtv.iptvtv.data.db.AppDatabase, catalog: Long, token: Pair<Boolean, Long>): Boolean {
+        if (mirrorRevision == catalog) return true
+        var after = 0L
+        var changed = false
+        while (configuration.value == token && token.first) {
+            currentCoroutineContext().ensureActive()
+            val batch = db.seriesDao().platformIdentities(after, 100)
+            if (batch.isEmpty()) break
+            synchronized(this) {
+                if (configuration.value != token) return false
+                val old = mutableMapOf<Long, Pair<PlatformSeriesIdentityRow, String>>()
+                database.rawQuery("SELECT id,provider,remote,category,name,year,title FROM catalog_series WHERE id IN (${batch.joinToString { "?" }})",
+                    batch.map { it.id.toString() }.toTypedArray()).use {
+                    while (it.moveToNext()) {
+                        val row = PlatformSeriesIdentityRow(it.getLong(0), it.getLong(1), it.getString(2),
+                            if (it.isNull(3)) null else it.getLong(3), it.getString(4), if (it.isNull(5)) null else it.getInt(5))
+                        old[row.id] = row to it.getString(6)
+                    }
+                }
+                database.beginTransaction()
+                try {
+                    for (row in batch) {
+                        val previous = old[row.id]
+                        if (previous?.first == row.copy(categoryName = null)) continue
+                        val title = previous?.takeIf { it.first.name == row.name }?.second ?: titleKey(row.name)
+                        database.execSQL("INSERT OR REPLACE INTO catalog_series VALUES(?,?,?,?,?,?,?,?)",
+                            arrayOf(row.id, row.providerId, row.remoteId, row.categoryId, row.name, row.year, title,
+                                row.remoteId.takeIf(imdbPattern::matches)))
+                        changed = true
+                    }
+                    // Remove vanished IDs in this cursor interval without writing a
+                    // seen marker for every unchanged catalogue row.
+                    database.execSQL("DELETE FROM catalog_series WHERE id>? AND id<=? AND id NOT IN (${batch.joinToString { "?" }})",
+                        (listOf(after, batch.last().id) + batch.map { it.id }).toTypedArray())
+                    database.setTransactionSuccessful()
+                } finally { database.endTransaction() }
+            }
+            after = batch.last().id
+            // Small pages and a yield keep the first indexing pass off the hot path.
+            delay(50)
+            if (batch.size < 100) break
+        }
+        synchronized(this) {
+            if (configuration.value != token || !token.first) return false
+            database.execSQL("DELETE FROM catalog_series WHERE id>?", arrayOf(after))
+            mirrorRevision = catalog
+        }
+        if (changed) wakeReconcile()
+        return true
+    }
+
+    /** One shared background build. Metadata changes join the persisted title mirror
+     * through indexed SQL, without another Room scan or Kotlin title-normalization pass.
      */
     suspend fun catalogue(db: org.imdtv.iptvtv.data.db.AppDatabase, catalog: Long, network: Long): Map<VodPlatform, Map<Long, List<Long>>> = withContext(Dispatchers.IO) {
         catalogueLock.withLock {
             val key = catalog to network
             if (catalogueKey == key) return@withLock catalogueCache
             val result = mutableMapOf<VodPlatform, MutableMap<Long, MutableList<Long>>>()
-            var after = 0L
+            val token = configuration.value
+            if (!token.first) return@withLock emptyMap()
             val hasPlatforms = synchronized(this@PlatformNetworkIndex) {
-                enabled && database.rawQuery("SELECT 1 FROM subject_platform LIMIT 1", null).use { it.moveToFirst() }
+                database.rawQuery("SELECT 1 FROM subject_platform LIMIT 1", null).use { it.moveToFirst() }
             }
-            while (enabled && hasPlatforms) {
-                ensureActive()
-                val batch = db.seriesDao().platformIdentities(after, 100)
-                if (batch.isEmpty()) break
-                val resolved = resolve(batch)
-                for (row in batch) {
-                    val category = row.categoryId ?: continue
-                    for (platform in resolved[row.id]?.platforms.orEmpty()) {
-                        result.getOrPut(platform) { mutableMapOf() }.getOrPut(category) { mutableListOf() }.add(row.id)
+            if (!hasPlatforms) {
+                catalogueCache = emptyMap(); catalogueKey = key
+                return@withLock catalogueCache
+            }
+            if (!mirror(db, catalog, token)) return@withLock emptyMap()
+            synchronized(this@PlatformNetworkIndex) {
+                if (configuration.value != token) return@withLock emptyMap()
+                database.rawQuery("""WITH titles AS (
+                    SELECT name,year,MIN(subject) AS subject FROM subject_title
+                    GROUP BY name,year HAVING count(DISTINCT subject)=1)
+                    SELECT DISTINCT c.id,c.category,p.platform FROM catalog_series c
+                    LEFT JOIN local_subject l ON l.provider=c.provider AND l.remote=c.remote
+                    LEFT JOIN external_id r ON r.source='IMDB' AND r.value=c.imdb
+                    LEFT JOIN titles t ON t.name=c.title AND t.year=c.year
+                    JOIN subject_platform p ON p.subject=coalesce(l.subject,r.subject,t.subject)
+                    LEFT JOIN external_id known ON known.source='IMDB' AND known.subject=p.subject
+                    WHERE c.category IS NOT NULL
+                    AND (l.subject IS NULL OR r.subject IS NULL OR l.subject=r.subject)
+                    AND (c.imdb IS NULL OR known.value IS NULL OR c.imdb=known.value)
+                    ORDER BY c.id""", null).use {
+                    while (it.moveToNext()) {
+                        result.getOrPut(VodPlatform.valueOf(it.getString(2))) { mutableMapOf() }
+                            .getOrPut(it.getLong(1)) { mutableListOf() }.add(it.getLong(0))
                     }
                 }
-                after = batch.last().id
-                if (batch.size < 100) break
             }
             catalogueCache = result
             catalogueKey = key
@@ -277,48 +367,107 @@ class PlatformNetworkIndex(private val directory: File) {
     @Synchronized private fun state(name: String): Long = database.rawQuery("SELECT value FROM platform_state WHERE name=?", arrayOf(name)).use { if (it.moveToFirst()) it.getLong(0) else 0L }
     @Synchronized private fun state(name: String, value: Long) { database.execSQL("INSERT OR REPLACE INTO platform_state VALUES(?,?)", arrayOf(name, value)) }
 
-    /** Single worker: at most 200 examined rows / 30 requests, then six hours of cooldown.
-     * policy returns current (enabled, parental), re-read before and after each request.
+    private data class Round(val changed: Boolean, val complete: Boolean = false, val pause: Long = 120_000L)
+
+    /** One cancellable scheduler, including its pauses. Duplicate callers only wake it.
+     * A round has 30 real requests and a bounded amount of local work, never a busy loop.
      */
     suspend fun reconcile(db: org.imdtv.iptvtv.data.db.AppDatabase, policy: suspend () -> Pair<Boolean, Boolean>,
         fetch: suspend (PlatformSeriesIdentityRow, PlatformLookup) -> PlatformSeriesMetadata?) = withContext(Dispatchers.IO) {
+        wakeReconcile()
         if (!workerLock.tryLock()) return@withContext
-        var changed = false
         try {
-            if (!enabled || !policy().first || state("next_run") > System.currentTimeMillis()) return@withContext
-            state("next_run", System.currentTimeMillis() + 6 * 60 * 60 * 1000L)
-            var cursor = state("cursor")
-            var requests = 0
-            var examined = 0
-            var lastStart = 0L
+            var observedWake = workerWake.value - 1
+            while (enabled && policy().first) {
+                currentCoroutineContext().ensureActive()
+                val wake = workerWake.value
+                if (wake != observedWake) {
+                    observedWake = wake
+                    if (state("complete") == 1L) state("next_run", 0)
+                }
+                val wait = maxOf(state("next_run"), state("retry_after")) - System.currentTimeMillis()
+                if (wait > 0) {
+                    withTimeoutOrNull(minOf(wait, 60_000L)) { workerWake.first { it != wake } }
+                    // A newly visible catalogue may invalidate a completed six-hour
+                    // idle period. Never bypass the short round pause or HTTP backoff.
+                    if (workerWake.value != wake && state("complete") == 1L) state("next_run", 0)
+                    continue
+                }
+                try {
+                    val round = reconcileRound(db, policy, fetch)
+                    if (!enabled || !policy().first) break
+                    state("complete", if (round.complete) 1 else 0)
+                    state("next_run", System.currentTimeMillis() + if (round.complete) 6 * 60 * 60 * 1000L else round.pause)
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) {
+                    android.util.Log.w("VodPlatforms", "Platform reconciliation postponed", e)
+                    state("complete", 0)
+                    state("next_run", System.currentTimeMillis() + 300_000L)
+                }
+            }
+        } finally { workerLock.unlock() }
+    }
+
+    private suspend fun reconcileRound(db: org.imdtv.iptvtv.data.db.AppDatabase,
+        policy: suspend () -> Pair<Boolean, Boolean>,
+        fetch: suspend (PlatformSeriesIdentityRow, PlatformLookup) -> PlatformSeriesMetadata?): Round {
+        var changed = false
+        var cursor = state("cursor")
+        var pending = state("cycle_pending") != 0L
+        val configurationToken = configuration.value
+        val parental = policy().second
+        val parentalKey = if (parental) 1L else 0L
+        if (state("cycle_parental") != parentalKey) { cursor = 0; pending = false }
+        state("cycle_parental", parentalKey)
+        var requests = 0
+        var examined = 0
+        var lastStart = 0L
+        val named = db.categoryDao().platformCategories(parental)
+            .filter { cat -> VodPlatform.entries.any { it.matches(cat.name) } }.map { it.id }
+        // Leave room for scalar bind parameters on Android's older SQLite versions.
+        val skipNamed = named.isNotEmpty() && named.size <= 896
+        val excluded = if (skipNamed) named else emptyList()
+        try {
             while (requests < 30 && examined < 200 && enabled) {
                 val current = policy()
-                if (!current.first) break
-                val batch = db.seriesDao().visiblePlatformIdentities(cursor, 20, current.second)
-                if (batch.isEmpty()) { state("cursor", 0); break }
-                val resolved = resolve(batch)
+                if (!current.first) return Round(changed)
+                if (current.second != parental) { cursor = 0; pending = false; return Round(changed) }
+                val batch = db.seriesDao().visiblePlatformIdentities(cursor, 20, parental, excluded, skipNamed)
+                if (batch.isEmpty()) {
+                    val complete = !pending
+                    cursor = 0; pending = false
+                    return Round(changed, complete)
+                }
+                val candidates = batch.filterNot { row -> VodPlatform.entries.any { it.matches(row.categoryName.orEmpty()) } }
+                val resolved = resolve(candidates)
+                val recent = recentAttempts(candidates)
                 for (row in batch) {
-                    ensureActive()
+                    currentCoroutineContext().ensureActive()
                     if (requests >= 30 || examined >= 200) break
                     cursor = row.id; examined++
-                    state("cursor", cursor)
                     val known = resolved[row.id] ?: continue
-                    if (known.platforms.isNotEmpty() || VodPlatform.entries.any { it.matches(row.categoryName.orEmpty()) }) continue
-                    val recent = synchronized(this@PlatformNetworkIndex) { database.rawQuery("SELECT at FROM lookup_attempt WHERE provider=? AND remote=?",
-                        arrayOf(row.providerId.toString(), row.remoteId)).use { it.moveToFirst() && it.getLong(0) > System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L } }
-                    if (recent) continue
+                    if (known.platforms.isNotEmpty()) continue
+                    pending = true
+                    if (row.providerId to row.remoteId in recent) continue
                     delay((lastStart + 3_000L - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0))
                     val before = policy()
-                    if (!enabled || !before.first) return@withContext
+                    if (!enabled || !before.first) return Round(changed)
                     val visible = db.seriesDao().visiblePlatformIdentity(row.id, before.second) ?: continue
                     if (visible != row) continue
                     val fresh = resolve(listOf(visible))[row.id] ?: continue
                     if (fresh.platforms.isNotEmpty()) continue
                     val token = synchronized(this@PlatformNetworkIndex) { epoch }
-                    synchronized(this@PlatformNetworkIndex) { database.execSQL("INSERT OR REPLACE INTO lookup_attempt VALUES(?,?,?)", arrayOf(row.providerId, row.remoteId, System.currentTimeMillis())) }
-                    requests++; lastStart = android.os.SystemClock.elapsedRealtime()
                     try {
-                        val result = fetch(visible, fresh.hint)
+                        val result = fetch(visible, fresh.hint.copy(onRequest = {
+                            synchronized(this@PlatformNetworkIndex) {
+                                if (!enabled || epoch != token || requests >= 30 ||
+                                    resolve(listOf(visible))[visible.id]?.platforms?.isNotEmpty() == true) false else {
+                                    database.execSQL("INSERT OR REPLACE INTO lookup_attempt VALUES(?,?,?)", arrayOf(row.providerId, row.remoteId, System.currentTimeMillis()))
+                                    requests++; lastStart = android.os.SystemClock.elapsedRealtime()
+                                    true
+                                }
+                            }
+                        }))
                         val after = policy()
                         if (result != null && after.first && db.seriesDao().visiblePlatformIdentity(row.id, after.second) == visible) {
                             synchronized(this@PlatformNetworkIndex) {
@@ -337,14 +486,35 @@ class PlatformNetworkIndex(private val directory: File) {
                             }
                         }
                     } catch (e: PlatformRateLimit) {
-                        state("next_run", System.currentTimeMillis() + maxOf(6 * 60 * 60 * 1000L, e.waitMillis))
-                        return@withContext
-                    } catch (e: CancellationException) { throw e } catch (_: IOException) { return@withContext }
+                        state("retry_after", System.currentTimeMillis() + maxOf(120_000L, e.waitMillis))
+                        return Round(changed)
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: IOException) { return Round(changed, pause = 300_000L) }
                 }
+                // Even a page consisting entirely of assigned titles yields to UI work.
+                delay(25)
             }
+            // Assigned/ineligible rows must not turn a local page boundary into a
+            // two-minute network-budget pause. Continue that bounded scan shortly.
+            return Round(changed, pause = if (requests == 0) 1_000L else 120_000L)
         } finally {
             if (changed) revision.update { it + 1 }
-            workerLock.unlock()
+            if (configuration.value == configurationToken) {
+                state("cursor", cursor)
+                state("cycle_pending", if (pending) 1 else 0)
+            }
         }
+    }
+
+    @Synchronized private fun recentAttempts(rows: List<PlatformSeriesIdentityRow>): Set<Pair<Long, String>> {
+        if (rows.isEmpty()) return emptySet()
+        val result = mutableSetOf<Pair<Long, String>>()
+        database.rawQuery("SELECT provider,remote FROM lookup_attempt WHERE at>? AND (" +
+            rows.joinToString(" OR ") { "(provider=? AND remote=?)" } + ")",
+            (listOf((System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000L).toString()) +
+                rows.flatMap { listOf(it.providerId.toString(), it.remoteId) }).toTypedArray()).use {
+            while (it.moveToNext()) result.add(it.getLong(0) to it.getString(1))
+        }
+        return result
     }
 }

@@ -52,7 +52,7 @@ sealed interface Screen {
                       val catchUp: Boolean = false) : Screen
     data object Recordings : Screen
     data object Sports : Screen
-    data class SportsMatch(val game: org.imdtv.iptvtv.data.sports.Game) : Screen
+    data class SportsMatch(val game: org.imdtv.iptvtv.data.sports.Game, val fromHome: Boolean = false) : Screen
     data object MultiWatch : Screen
 }
 
@@ -228,6 +228,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectTab(t: Tab) {
         if (t == Tab.SETTINGS) { push(Screen.Settings()); return }
+        if (t == Tab.HOME) beforeHomePlaybackStop()
         if (t != Tab.LIVE) player.stop() // the live preview shouldn't keep playing behind Movies/Series
         tab.value = t
         setStack(listOf(when (t) { Tab.APPS -> Screen.Apps; Tab.HOME -> Screen.Home; Tab.LIVE -> Screen.Live; Tab.SEARCH -> Screen.Search; Tab.RECORDINGS -> Screen.Recordings; Tab.SPORTS -> Screen.Sports; else -> Screen.Vod }))
@@ -245,8 +246,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Gamestation: an XMB Settings item opens Settings on that group. */
     fun openSettings(group: org.imdtv.iptvtv.ui.settings.SettingsGroup) = push(Screen.Settings(group))
 
-    fun playFullScreen(title: String, live: Boolean) = push(Screen.Player(title, live,
-        catchUp = !live && player.frameRateSession.value?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP))
+    fun playFullScreen(title: String, live: Boolean) {
+        val current = stack.value
+        val homeMatch = (current.lastOrNull() as? Screen.SportsMatch)?.fromHome == true
+        setStack((if (live && homeMatch) current.dropLast(1) else current) + Screen.Player(title, live,
+            catchUp = !live && player.frameRateSession.value?.kind == org.imdtv.iptvtv.player.PlaybackContentKind.CATCH_UP))
+    }
     /** Replace the contiguous player section, retaining the screen beneath it. */
     fun replacePlayerWithLive(title: String) {
         val current = stack.value
@@ -324,7 +329,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (!top.live && top.recordingId == null) setStack(current.dropLast(1) + top.copy(title = title))
     }
 
-    fun openMatch(g: org.imdtv.iptvtv.data.sports.Game) = push(Screen.SportsMatch(g))
+    fun openMatch(g: org.imdtv.iptvtv.data.sports.Game) =
+        push(Screen.SportsMatch(g, fromHome = stack.value.lastOrNull() == Screen.Home))
+
+    var beforeHomePlaybackStop: () -> Unit = {}
 
     /** A finished (or stopped) recording, from where it was left. */
     fun playRecording(r: org.imdtv.iptvtv.recording.RecordingEntity) {
@@ -360,7 +368,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         setStack(if (returningCatchUp) stack.value.dropLastWhile { it is Screen.Player } else stack.value.dropLast(1))
         if (top == Screen.MultiWatch) player.toForeground()
         // Home and search have no live preview to return to.
-        if (top is Screen.Player && (stack.value.last() == Screen.Search || stack.value.last() == Screen.Home)) player.stop()
+        if (stack.value.last() == Screen.Home) {
+            beforeHomePlaybackStop()
+            player.forgetResume()
+            player.stop()
+        } else if (top is Screen.Player && stack.value.last() == Screen.Search) player.stop()
         // Other non-live players may return to an underlying live player.
         if (!returningCatchUp && top is Screen.Player && !top.live && top.webRadioStation == null && (stack.value.last() as? Screen.Player)?.live == true) resumeLive()
         // Back from Settings on the first-run form: a restore there has added playlists, so go on to the guide (#37).

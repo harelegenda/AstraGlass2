@@ -166,7 +166,8 @@ class MetadataRepository(
                 }
                 val body = get(path, compact = true, allowed = {
                     val current = policy()
-                    current.first && db.seriesDao().visiblePlatformIdentity(row.id, current.second) == row
+                    current.first && db.seriesDao().visiblePlatformIdentity(row.id, current.second) == row &&
+                        (hint.onRequest?.invoke() != false)
                 }) ?: return@withLock null
                 val show = if (legacyId != null || hint.imdbId != null) json.decodeFromString<MazeShow>(body) else {
                     val names = seriesSearchTitles(row.name, null).map(::cleanSeriesTitle)
