@@ -93,21 +93,48 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
     val channels = MutableStateFlow<List<ChannelEntity>>(emptyList())
     val programmes = MutableStateFlow<Map<Long, List<GuideProgramme>>>(emptyMap())
     private val automaticGames = MutableStateFlow<List<Pair<Game, OnTv?>>>(emptyList())
-    val games = combine(automaticGames,
-        c.settings.settings.map { it.sportsEventChannelsJson }.distinctUntilChanged()
-    ) { cards, assignments -> cards to assignments }.mapLatest { (cards, assignments) ->
+    private val assignments = c.settings.settings.map { it.sportsEventChannelsJson }.distinctUntilChanged()
+    private val matchedChannels = combine(automaticGames.map { cards -> cards.map { it.first } }.distinctUntilChanged(),
+        c.settings.settings.map { Triple(it.sportsEventChannelsJson, it.epgTimeOffsetMinutes, it.epgTimeOffsetSeconds) }.distinctUntilChanged(),
+        AppLanguage.effectiveLanguage, liveRevision
+    ) { cards, preferences, _, _ -> cards to preferences }.mapLatest { (cards, preferences) ->
+        val matches = try { c.liveSportsMatches.whereToWatchBatch(cards, emptyList()) }
+        catch (e: CancellationException) { throw e }
+        catch (_: Exception) { emptyMap() }
+        preferences.first to matches
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, "" to emptyMap<String, List<OnTv>>())
+    private val pickedCards = mutableMapOf<Triple<Game, org.imdtv.iptvtv.ui.sports.PickedEventChannel, Long>, OnTv?>()
+    val games = combine(automaticGames, assignments, matchedChannels, liveRevision
+    ) { cards, assignments, matched, revision -> Triple(cards, assignments, matched) to revision }
+        .mapLatest { (input, revision) ->
+        val (cards, assignments, matched) = input
         val picked = parsePickedEventChannels(assignments)
-        cards.map { (game, automatic) ->
-            game to (c.liveSportsMatches.pickedOnTv(game, picked[game.id]) ?: automatic)
+        val matchedPicked = parsePickedEventChannels(matched.first)
+        val keys = cards.mapNotNull { (game, _) -> picked[game.id]?.let { Triple(game, it, revision) } }.toSet()
+        pickedCards.keys.retainAll(keys)
+        cards.map { (game, _) ->
+            val key = picked[game.id]?.let { Triple(game, it, revision) }
+            val manual = if (key == null) null else {
+                if (!pickedCards.containsKey(key)) pickedCards[key] = c.liveSportsMatches.pickedOnTv(game, key.second)
+                pickedCards[key]
+            }
+            game to (manual ?: matched.second.takeIf { matchedPicked[game.id] == picked[game.id] }?.get(game.id)?.firstOrNull())
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     suspend fun channelForGame(game: Game): ChannelEntity? {
         val picked = parsePickedEventChannels(c.settings.settings.first().sportsEventChannelsJson)
+        val matched = matchedChannels.value
         return c.liveSportsMatches.pickedOnTv(game, picked[game.id])?.ch
-            ?: games.value.firstOrNull { it.first.id == game.id }?.second?.ch
+            ?: matched.second.takeIf { parsePickedEventChannels(matched.first)[game.id] == picked[game.id] }
+                ?.get(game.id)?.firstOrNull()?.ch
     }
-    val spoilerFree = MutableStateFlow(false)
+    val spoilerFree = c.settings.settings.map { it.spoilerFree }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private data class SportsInputs(val enabled: Boolean, val sports: Set<String>, val leagues: Set<String>,
+        val teams: Set<String>, val hideScores: Boolean)
+    private var sportsDate: LocalDate? = null
+    private val gamesByLeague = mutableMapOf<String, List<Game>>()
     private val sessionSeed = kotlin.random.Random.nextInt()
     private val heroRefreshInterval = 2 * 60 * 60 * 1000L
     private var lastHeroRefresh: Long? = null
@@ -379,29 +406,45 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
         }
         launch {
-            c.settings.settings.collectLatest { s ->
-                spoilerFree.value = s.spoilerFree
-                if (!s.sportsTab) { automaticGames.value = emptyList(); return@collectLatest }
-                val leagues = HomeSportsFilter.leagues(s.homeSports, s.sportsLeagues)
+            c.settings.settings.map { SportsInputs(it.sportsTab, it.homeSports, it.sportsLeagues, it.sportsTeams, it.spoilerFree) }
+                .distinctUntilChanged().combine(AppLanguage.effectiveLanguage) { preferences, language -> preferences to language }
+                .collectLatest { (s, _) ->
+                if (!s.enabled) { gamesByLeague.clear(); automaticGames.value = emptyList(); return@collectLatest }
+                val leagues = HomeSportsFilter.leagues(s.sports, s.leagues)
                 val leagueIds = leagues.map { it.id }.toSet()
-                // Remove excluded cards before waiting for cached data or the network.
-                automaticGames.update { current -> current.filter { it.first.league.id in leagueIds } }
-                suspend fun publish(only: Boolean) {
-                    var cards = emptyList<Game>()
-                    c.sports.dayProgress(leagues, LocalDate.now(), cacheOnly = only).collect { fetched ->
-                        cards = HomeSportsFilter.games(fetched, leagues)
-                        val previous = automaticGames.value.associate { it.first.id to it.second }
-                        automaticGames.value = cards.map { it to previous[it.id] }
-                    }
-                    if (cards.isNotEmpty()) {
-                        val assigned = c.liveSportsMatches.whereToWatchBatch(cards, emptyList())
-                        automaticGames.value = cards.map { it to assigned[it.id]?.firstOrNull() }
-                    }
+                gamesByLeague.keys.retainAll(leagueIds)
+                fun publish() {
+                    automaticGames.value = HomeSportsFilter.games(gamesByLeague.values.flatten(), leagues).map { it to null }
                 }
-                try { publish(true) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+                fun currentDate(): LocalDate {
+                    val date = LocalDate.now()
+                    if (sportsDate != date) { gamesByLeague.clear(); sportsDate = date }
+                    publish()
+                    return date
+                }
+                suspend fun refresh(date: LocalDate, cacheOnly: Boolean) = coroutineScope {
+                    leagues.filter { !cacheOnly || it.id !in gamesByLeague }.forEach { league -> launch {
+                        try {
+                            val fetched = c.sports.day(listOf(league), date, cacheOnly) ?: return@launch
+                            ensureActive()
+                            // A failed request (null/exception) retains this league. A successful
+                            // empty response clears it; a stale fallback cannot erase known games.
+                            if (LocalDate.now() == date && sportsDate == date &&
+                                (!fetched.stale || league.id !in gamesByLeague)) {
+                                gamesByLeague[league.id] = fetched.value
+                                publish()
+                            }
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { }
+                    } }
+                }
+                refresh(currentDate(), true)
                 while (true) {
-                    try { publish(false) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-                    delay(if (games.value.any { it.first.state == GameState.IN }) 60_000L else 15 * 60_000L)
+                    refresh(currentDate(), false)
+                    if (sportsDate != LocalDate.now()) continue
+                    val interval = if (automaticGames.value.any { it.first.state == GameState.IN }) 60_000L else 15 * 60_000L
+                    val midnight = LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    delay(minOf(interval, (midnight - System.currentTimeMillis()).coerceAtLeast(1L)))
                 }
             }
         }

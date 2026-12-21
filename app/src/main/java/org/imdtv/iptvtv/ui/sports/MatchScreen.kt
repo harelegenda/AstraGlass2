@@ -118,6 +118,7 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
     var restoreFocus by remember(game.id) { mutableStateOf(false) }
     var standingsOpen by remember(game.id) { mutableStateOf(false) }
     var restoreTableFocus by remember(game.id) { mutableStateOf(false) }
+    var initialFocusDone by remember(game.id) { mutableStateOf(false) }
     val tableButton = remember(game.id) { FocusRequester() }
     val saveScope = androidx.compose.runtime.rememberCoroutineScope()
     var saving by remember(game.id) { mutableStateOf(false) }
@@ -154,15 +155,28 @@ fun MatchScreen(vm: SportsViewModel, live: LiveViewModel, game: Game, onFull: (C
         if (watch.isNotEmpty()) up = firstWatch
         if (hasEvents) down = eventsFocus
     }
-    LaunchedEffect(game.id, watch.map { it.ch.providerId to it.ch.remoteId }, pickerOpen, standingsOpen) {
+    LaunchedEffect(game.id, watch.map { it.ch.providerId to it.ch.remoteId }, pickerOpen, standingsOpen,
+        pendingAssignedFocus, restoreFocus, restoreTableFocus) {
         if (!pickerOpen && !standingsOpen) {
             val pending = pendingAssignedFocus
+            if (initialFocusDone && pending == null && !restoreFocus && !restoreTableFocus) return@LaunchedEffect
             if (pending != null && watch.none { it.ch.providerId == pending.providerId && it.ch.remoteId == pending.remoteId }) return@LaunchedEffect
-            withFrameNanos { }
-            runCatching { (if (pending != null) assignedWatch else if (restoreTableFocus) tableButton else if (restoreFocus || watch.isEmpty()) assignChannel else firstWatch).requestFocus() }
-            pendingAssignedFocus = null
-            restoreFocus = false
-            restoreTableFocus = false
+            // Lazy composition/layout can lag behind the assignment result. Keep the
+            // intent until requestFocus confirms success, and never refocus on metadata alone.
+            while (true) {
+                withFrameNanos { }
+                val success = runCatching {
+                    (if (pending != null) assignedWatch else if (restoreTableFocus) tableButton
+                        else if (restoreFocus || watch.isEmpty()) assignChannel else firstWatch).requestFocus()
+                }.getOrDefault(false)
+                if (success) {
+                    initialFocusDone = true
+                    pendingAssignedFocus = null
+                    restoreFocus = false
+                    restoreTableFocus = false
+                    break
+                }
+            }
         }
     }
     if (pickerOpen) EventChannelPicker(vm, game, saveError, onDismiss = {

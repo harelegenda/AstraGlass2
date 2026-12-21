@@ -83,6 +83,13 @@ abstract class CategoryDao {
           OR (c.kind='SERIES' AND EXISTS(SELECT 1 FROM series s WHERE s.categoryId=c.id))) ORDER BY c.id""")
     abstract suspend fun platformCategories(parental: Boolean): List<PlatformCategoryRow>
 
+    @Query("""SELECT c.id, c.kind, c.name FROM category c JOIN provider p ON p.id=c.providerId
+        WHERE p.enabled=1 AND c.hidden=0 AND (:parental=0 OR c.parentalLock=0)
+        AND instr(',' || p.contentOff || ',', ',' || c.kind || ',')=0
+        AND ((c.kind='MOVIE' AND EXISTS(SELECT 1 FROM movie m WHERE m.categoryId=c.id))
+          OR (c.kind='SERIES' AND EXISTS(SELECT 1 FROM series s WHERE s.categoryId=c.id))) ORDER BY c.id""")
+    abstract fun observePlatformCategories(parental: Boolean): Flow<List<PlatformCategoryRow>>
+
     @Query("SELECT * FROM category WHERE providerId = :providerId AND kind = :kind AND hidden = 0 ORDER BY sortOrder, name")
     abstract fun observeVisible(providerId: Long, kind: Kind): Flow<List<CategoryEntity>>
 
@@ -283,6 +290,15 @@ data class CollectionMovieCandidate(
 
 @Dao
 abstract class MovieDao {
+    @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM movie WHERE categoryId=:category AND id>:after ORDER BY id LIMIT :limit")
+    abstract suspend fun platformCandidates(category: Long, after: Long, limit: Int): List<PlatformSeriesIdentityRow>
+
+    @Query("""SELECT m.id,m.providerId,m.remoteId,m.name,m.poster,m.year,m.rating,m.categoryId,m.streamUrl
+        FROM movie m JOIN category c ON c.id=m.categoryId JOIN provider p ON p.id=m.providerId
+        WHERE m.id IN (:ids) AND p.enabled=1 AND c.hidden=0 AND c.kind='MOVIE'
+        AND (:parental=0 OR c.parentalLock=0) AND instr(',' || p.contentOff || ',', ',MOVIE,')=0""")
+    abstract suspend fun visiblePlatformItems(ids: List<Long>, parental: Boolean): List<PlatformTitleRow>
+
     @Query("SELECT id, providerId, remoteId, name, poster, year, rating, categoryId, streamUrl FROM movie WHERE categoryId=:category AND id>:after ORDER BY id LIMIT :limit")
     abstract suspend fun platformPage(category: Long, after: Long, limit: Int): List<PlatformTitleRow>
 
@@ -337,6 +353,18 @@ abstract class MovieDao {
 
 @Dao
 abstract class SeriesDao {
+    @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM series WHERE categoryId=:category AND id IN (:ids) ORDER BY id")
+    abstract suspend fun platformCandidatesByIds(category: Long, ids: List<Long>): List<PlatformSeriesIdentityRow>
+
+    @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM series WHERE categoryId=:category AND id>:after ORDER BY id LIMIT :limit")
+    abstract suspend fun platformCandidates(category: Long, after: Long, limit: Int): List<PlatformSeriesIdentityRow>
+
+    @Query("""SELECT s.id,s.providerId,s.remoteId,s.name,s.poster,s.year,s.rating,s.categoryId,NULL AS streamUrl
+        FROM series s JOIN category c ON c.id=s.categoryId JOIN provider p ON p.id=s.providerId
+        WHERE s.id IN (:ids) AND p.enabled=1 AND c.hidden=0 AND c.kind='SERIES'
+        AND (:parental=0 OR c.parentalLock=0) AND instr(',' || p.contentOff || ',', ',SERIES,')=0""")
+    abstract suspend fun visiblePlatformItems(ids: List<Long>, parental: Boolean): List<PlatformTitleRow>
+
     @Query("""SELECT s.id,s.providerId,s.remoteId,s.categoryId,s.name,s.year,c.name AS categoryName FROM series s
         JOIN category c ON c.id=s.categoryId JOIN provider p ON p.id=s.providerId
         WHERE s.id>:after AND p.enabled=1 AND c.hidden=0 AND c.kind='SERIES'

@@ -754,6 +754,9 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Home has no live preview; retire pending starts before stopping the shared player. */
     fun stopForHome() {
+        sportsPlaybackRequest++
+        channelSwitchRequest++
+        clearSportsDiagnostics()
         sleepStopGeneration++
         playbackGeneration++
         selectionRevision++
@@ -800,8 +803,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
-    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false, sportsPreview: Boolean = false, onStarted: (() -> Unit)? = null) {
+    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false, sportsPreview: Boolean = false, onStarted: (() -> Unit)? = null, canContinue: () -> Boolean = { true }) {
         if (!appForeground) return
+        if (!canContinue()) return
+        clearSportsDiagnostics()
         if (userInitiated) resumeAfterUserAction()
         if (sleepTimerStopped.value || (!ask && !restoreComplete.value)) return
         sportsPreviewRequested = sportsPreview
@@ -837,12 +842,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login()) else ch
-            if (appForeground && !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id) {
+            if (canContinue() && appForeground && !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id) {
                 previewedUrl.value = src.streamUrl
                 // Guide and full screen share the main live player's fast start and delayed ingest attach.
                 player.play(src.streamUrl, p.userAgent, p.login(), drm = src.drm(),
                     channelAudioDelayMs = channelAudioDelay(ch), providerId = ch.providerId,
-                    canStart = { appForeground && !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id },
+                    canStart = { canContinue() && appForeground && !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id },
                     sportsPreview = sportsPreview)
                 onStarted?.invoke()
             }
@@ -974,13 +979,14 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** A Recents card: play it and select its category, so Up/Down then zaps there and Back lands on it in the guide. */
-    fun switchTo(ch: ChannelEntity, userInitiated: Boolean = true) {
+    fun switchTo(ch: ChannelEntity, userInitiated: Boolean = true, canContinue: () -> Boolean = { true }) {
+        if (!canContinue()) return
         if (userInitiated) clearSportsRow()
         selectionRevision++ // explicit selection also invalidates pending startup restoration
         // Picked from the custom category or Favourites already open: stay in it (#63).
         if (ownListKey(ch) == null) rail.value?.map { it.entry }?.find { it is RailEntry.Provider && it.category.id == ch.categoryId }?.let { select(it) }
         focused.value = ch
-        preview(ch, userInitiated = userInitiated)
+        preview(ch, userInitiated = userInitiated, canContinue = canContinue)
         watched(ch)
     }
 
@@ -1317,7 +1323,44 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Provider restoration clears sports info; restore it after the selected channel starts. */
-    suspend fun startSportsChannel(ch: ChannelEntity, game: Game?, onReady: (ChannelEntity) -> Unit) {
+    private var sportsPlaybackRequest = 0L
+    private var channelSwitchRequest = 0L
+    private var sportsDiagnostics: androidx.media3.common.Player.Listener? = null
+
+    private fun clearSportsDiagnostics() {
+        sportsDiagnostics?.let { player.player.removeListener(it) }
+        sportsDiagnostics = null
+    }
+
+    private fun watchSportsAudio(request: Long) {
+        clearSportsDiagnostics()
+        var previous = ""
+        fun logState(p: androidx.media3.common.Player) {
+                if (request != sportsPlaybackRequest) return
+                val audio = p.currentTracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO }
+                val systemAudio = getApplication<Application>().getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+                val state = "state=${p.playbackState} play=${p.playWhenReady} playing=${p.isPlaying} " +
+                    "suppression=${p.playbackSuppressionReason} volume=${p.volume} " +
+                    "audioGroups=${audio.size} audioSelected=${audio.any { it.isSelected }} " +
+                    "systemMute=${systemAudio.isStreamMute(android.media.AudioManager.STREAM_MUSIC)} " +
+                    "systemVolume=${systemAudio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)} " +
+                    "error=${p.playerError?.errorCode}"
+                if (state != previous) { previous = state; android.util.Log.i("SportsAudio", "request=$request $state") }
+        }
+        val listener = object : androidx.media3.common.Player.Listener {
+            override fun onEvents(p: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) = logState(p)
+        }
+        sportsDiagnostics = listener
+        player.player.addListener(listener)
+        logState(player.player)
+    }
+
+    suspend fun startSportsChannel(ch: ChannelEntity, game: Game?, waitForReady: Boolean = true,
+        canContinue: () -> Boolean = { true }, onReady: (ChannelEntity) -> Unit) {
+        val request = ++sportsPlaybackRequest
+        val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        fun current() = request == sportsPlaybackRequest && owner?.isCancelled != true && canContinue()
+        if (!current()) return
         // Finish the existing request, including PIN/source resolution, rather than cancelling
         // and starting it again when OK arrives during preview startup.
         val existing = previewed.value
@@ -1331,7 +1374,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
                 (!ch.tvgId.isNullOrBlank() && existing.tvgId == ch.tvgId && previewedUrl.value == ch.streamUrl))
         if (sameSportsStream() && existingJob?.isActive == true) {
             existingJob.join()
-            if (existingJob.isCancelled || previewJob !== existingJob || previewed.value != existing ||
+            if (!current() || existingJob.isCancelled || previewJob !== existingJob || previewed.value != existing ||
                 selectionRevision != revision || sleepStopGeneration != stopGeneration || sleepTimerStopped.value) {
                 android.util.Log.i("SportsHub", "Full-screen adoption skipped: preview superseded or stopped")
                 return
@@ -1339,7 +1382,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
         // READY and BUFFERING both retain the same live session and its surface.
         if (provider.value?.id == ch.providerId && c.providerRepository.activeProviderId.first() == ch.providerId &&
-            sameSportsStream() && existing != null && previewed.value == existing && isActivelyPlayingChannel(existing)) {
+            sameSportsStream() && existing != null && previewed.value == existing && isActivelyPlayingChannel(existing) &&
+            current() && sleepStopGeneration == stopGeneration) {
             resumeAfterUserAction()
             selectionRevision++
             selectCategoryOf(ch)
@@ -1352,6 +1396,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             sportsPreviewRequested = false
             player.setVolume(1f)
             player.player.playWhenReady = true
+            watchSportsAudio(request)
             onReady(ch)
             return
         }
@@ -1366,21 +1411,33 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             else -> "session or permission mismatch"
         }
         android.util.Log.i("SportsHub", "Full-screen adoption fallback: $reason")
-        switchToReminderChannel(ch.id, leavePlayer = {}, preserveSportsRow = true, onReady = { ready ->
+        if (!current() || sleepStopGeneration != stopGeneration) return
+        switchToReminderChannel(ch.id, leavePlayer = {}, preserveSportsRow = true,
+            waitForReady = waitForReady, canContinue = ::current, onReady = { ready ->
             setExplicitSportsGame(ready.id, game)
+            player.promoteSportsPreview()
+            sportsPreviewRequested = false
+            player.setVolume(1f)
+            player.player.playWhenReady = true
+            watchSportsAudio(request)
             onReady(ready)
         })
     }
 
     /** Explicit user selection; leaves recording playback before reusing the foreground player. */
-    suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, preserveSportsRow: Boolean = false, onReady: (ChannelEntity) -> Unit) {
+    suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, preserveSportsRow: Boolean = false,
+        waitForReady: Boolean = true, canContinue: () -> Boolean = { true }, onReady: (ChannelEntity) -> Unit) {
+        val request = ++channelSwitchRequest
+        val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
         if (!preserveSportsRow) clearSportsRow()
         resumeAfterUserAction()
         val generation = sleepStopGeneration
+        fun current() = request == channelSwitchRequest && owner?.isCancelled != true && canContinue() &&
+            appForeground && !sleepTimerStopped.value && generation == sleepStopGeneration
         val ch = reminderChannel(channelId) ?: return
         val target = c.db.providerDao().get(ch.providerId) ?: return
         if (!target.enabled || !target.loads(Kind.LIVE)) return
-        if (sleepTimerStopped.value || generation != sleepStopGeneration) return
+        if (!current()) return
         leavePlayer()
         if (provider.value?.id != ch.providerId || c.providerRepository.activeProviderId.first() != ch.providerId) {
             usePlaylistAt(ch.providerId, ch.categoryId)
@@ -1388,20 +1445,28 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             loadedRail.filterNotNull().first { it.providerId == ch.providerId }
             restoreComplete.first { it }
         }
-        if (sleepTimerStopped.value || generation != sleepStopGeneration) return
-        switchTo(ch, userInitiated = false) // includes parental PIN checks and provider resolution
+        if (!current()) return
+        var committed = false
+        switchTo(ch, userInitiated = false, canContinue = { committed || current() }) // includes parental PIN checks and provider resolution
         val job = previewJob
-        job?.join()
-        if (job?.isCancelled == true || previewed.value?.id != ch.id || lockedChannel.value != null) return
         val revision = selectionRevision
+        try { job?.join() }
+        catch (e: kotlinx.coroutines.CancellationException) {
+            if (previewJob === job && selectionRevision == revision) job?.cancel()
+            throw e
+        }
+        if (!current() || job?.isCancelled == true || previewJob !== job || selectionRevision != revision ||
+            previewed.value?.id != ch.id || lockedChannel.value != null) return
+        if (!waitForReady) { committed = true; onReady(ch); return }
         val ready = kotlinx.coroutines.withTimeoutOrNull(30_000) {
             while (player.player.playbackState != androidx.media3.common.Player.STATE_READY) {
-                if (previewed.value?.id != ch.id || selectionRevision != revision) return@withTimeoutOrNull false
+                if (!current() || previewed.value?.id != ch.id || selectionRevision != revision) return@withTimeoutOrNull false
                 delay(50)
             }
             previewed.value?.id == ch.id && selectionRevision == revision
         } == true
-        if (!ready || sleepTimerStopped.value) return
+        if (!ready || !current()) return
+        committed = true
         onReady(ch)
     }
 

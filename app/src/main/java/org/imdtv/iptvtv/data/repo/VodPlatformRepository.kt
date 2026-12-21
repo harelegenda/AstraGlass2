@@ -28,14 +28,16 @@ enum class VodPlatform(val label: String, val accent: Long, pattern: String) {
 data class PlatformRevision(val catalog: Long, val index: Long)
 data class PlatformScope(val platform: VodPlatform, val categories: List<PlatformCategoryRow>, val language: String,
     val namedCategories: Set<Long>, val indexedSeries: Map<Long, List<Long>>, val revision: PlatformRevision)
-data class PlatformPage(val items: List<VodItem>, val category: Int, val after: Long, val done: Boolean)
+data class PlatformCandidate(val row: PlatformSeriesIdentityRow, val externalIds: Map<String, String>, val preferred: Boolean,
+    val conflicting: Boolean = false)
+data class PlatformCatalog(val entries: Map<Kind, List<PlatformCandidate>>)
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 class VodPlatformRepository(private val db: AppDatabase, private val index: org.imdtv.iptvtv.data.metadata.PlatformNetworkIndex) {
     private val catalogRevision = MutableStateFlow(0L)
     private val seriesRevision = MutableStateFlow(0L)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private data class Snapshot(val serial: Long = 0, val configuration: Long = -1,
+    private data class Snapshot(val serial: Long = 0, val configuration: Long = -1, val network: Long = -1,
         val items: Map<VodPlatform, Map<Long, List<Long>>> = emptyMap())
     private data class State(val revision: PlatformRevision,
         val items: Map<VodPlatform, Map<Long, List<Long>>>)
@@ -71,8 +73,8 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                         val items = index.catalogue(db, input.first, input.second)
                         if (index.configuration.value == configuration) {
                             val previous = published.value
-                            if (previous.configuration != configuration.second || previous.items != items)
-                                published.value = Snapshot(previous.serial + 1, configuration.second, items)
+                            if (previous.configuration != configuration.second || previous.items != items || previous.network != input.second)
+                                published.value = Snapshot(previous.serial + 1, configuration.second, input.second, items)
                             lastInput = input
                         }
                     } catch (e: CancellationException) { throw e }
@@ -84,9 +86,11 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
 
     fun revisions(): Flow<PlatformRevision> = state.map { it.revision }.distinctUntilChanged()
 
-    fun observe(parental: Boolean, language: String, only: VodPlatform? = null): Flow<List<PlatformScope>> = state.mapLatest { current ->
-        withContext(Dispatchers.IO) {
-            val cats = db.categoryDao().platformCategories(parental)
+    fun visibleCategories(parental: Boolean): Flow<List<PlatformCategoryRow>> =
+        db.categoryDao().observePlatformCategories(parental).distinctUntilChanged()
+
+    fun observe(parental: Boolean, language: String, only: VodPlatform? = null): Flow<List<PlatformScope>> =
+        combine(state, visibleCategories(parental)) { current, cats ->
             VodPlatform.entries.filter { only == null || it == only }.mapNotNull { platform ->
                 val named = cats.filter { platform.matches(it.name) }.mapTo(mutableSetOf()) { it.id }
                 val indexed = current.items[platform].orEmpty()
@@ -94,34 +98,93 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 if (matching.isEmpty()) null else PlatformScope(platform, matching, language, named,
                     indexed.filterKeys { id -> matching.any { it.id == id } }, current.revision)
             }
-        }
     }
 
-    suspend fun page(scope: PlatformScope, kind: Kind?, limit: Int = 40, category: Int = 0, after: Long = 0): PlatformPage = withContext(Dispatchers.IO) {
-        val cats = scope.categories.filter { kind == null || it.kind == kind }
-        if (cats.isEmpty()) return@withContext PlatformPage(emptyList(), 0, 0, true)
-        val out = mutableListOf<VodItem>()
-        var index = category
-        var cursor = after
-        while (index < cats.size * 2 && out.size < limit) {
-            kotlinx.coroutines.currentCoroutineContext().ensureActive()
-            val cat = cats[index % cats.size]
-            val rows = if (cat.kind == Kind.MOVIE) db.movieDao().platformPage(cat.id, cursor, 100).map { VodItem(it.id, cat.kind, it.remoteId, it.name, it.poster, it.year, it.rating, it.categoryId, it.streamUrl, it.providerId) }
-                else (if (cat.id in scope.namedCategories) db.seriesDao().platformPage(cat.id, cursor, 100)
+    /** Scan compact identities off the UI thread, never poster/detail/playback payloads. */
+    suspend fun prepare(scope: PlatformScope): PlatformCatalog = withContext(Dispatchers.IO) {
+        val candidates = mutableMapOf<Kind, MutableList<PlatformCandidate>>()
+        for (cat in scope.categories) {
+            var after = 0L
+            var indexedOffset = 0
+            val indexed = scope.indexedSeries[cat.id].orEmpty()
+            val useIndex = cat.kind == Kind.SERIES && cat.id !in scope.namedCategories
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val batch = if (cat.kind == Kind.MOVIE) db.movieDao().platformCandidates(cat.id, after, 100)
+                    else if (!useIndex) db.seriesDao().platformCandidates(cat.id, after, 100)
                     else {
-                        val ids = scope.indexedSeries[cat.id].orEmpty()
-                        val start = ids.binarySearch(cursor).let { if (it >= 0) it + 1 else -it - 1 }
-                        val batch = ids.subList(start, minOf(start + 100, ids.size))
-                        if (batch.isEmpty()) emptyList() else db.seriesDao().platformIndexedPage(cat.id, batch)
-                    }).map { VodItem(it.id, cat.kind, it.remoteId, it.name, it.poster, it.year, it.rating, it.categoryId, it.streamUrl, it.providerId) }
-            if (rows.isEmpty()) { index++; cursor = 0; continue }
-            for (item in rows) {
-                cursor = item.id
-                val preferred = PlaylistLanguages.platformMatches(scope.language, item.name, cat.name)
-                if ((index < cats.size) == preferred) out.add(item)
-                if (out.size == limit) break
+                        val ids = indexed.subList(indexedOffset, minOf(indexedOffset + 100, indexed.size))
+                        if (ids.isEmpty()) emptyList() else db.seriesDao().platformCandidatesByIds(cat.id, ids)
+                    }
+                indexedOffset = minOf(indexedOffset + 100, indexed.size)
+                if (useIndex && batch.isEmpty() && indexedOffset < indexed.size) continue
+                if (batch.isEmpty()) break
+                val rows = batch
+                val identities = if (cat.kind == Kind.SERIES) index.confirmedIdentities(rows) else emptyMap()
+                for (row in rows) {
+                    val identity = identities[row.id]
+                    val ids = identity?.ids.orEmpty().toMutableMap()
+                    // Numeric provider IDs are not TMDB IDs; only explicit IMDb remote IDs are global.
+                    if (row.remoteId.matches(Regex("tt\\d+"))) ids.putIfAbsent("IMDB", row.remoteId)
+                    candidates.getOrPut(cat.kind) { mutableListOf() }.add(PlatformCandidate(row, ids,
+                        PlaylistLanguages.platformMatches(scope.language, row.name, cat.name), identity?.conflicting == true))
+                }
+                after = batch.last().id
+                if (if (useIndex) indexedOffset >= indexed.size else batch.size < 100) break
+                yield()
             }
         }
-        PlatformPage(out, index, cursor, index >= cats.size * 2)
+        PlatformCatalog(candidates.mapValues { (_, rows) -> deduplicate(rows) })
+    }
+
+    /** Strong identities first; ambiguous title/year buckets never bridge conflicting IDs. */
+    private suspend fun deduplicate(input: List<PlatformCandidate>): List<PlatformCandidate> {
+        val rows = input.sortedByDescending { it.preferred }
+        val parent = IntArray(rows.size) { it }
+        val ids = rows.map { it.externalIds.toMutableMap() }
+        fun root(value: Int): Int {
+            var at = value
+            while (parent[at] != at) { parent[at] = parent[parent[at]]; at = parent[at] }
+            return at
+        }
+        fun merge(a: Int, b: Int) {
+            val x = root(a); val y = root(b)
+            if (x == y || rows[x].conflicting || rows[y].conflicting ||
+                ids[x].any { (source, id) -> ids[y][source]?.let { it != id } == true }) return
+            val first = minOf(x, y); val other = maxOf(x, y)
+            parent[other] = first; ids[first].putAll(ids[other])
+        }
+        val external = mutableMapOf<Pair<String, String>, Int>()
+        val remote = mutableMapOf<Pair<Long, String>, Int>()
+        val titles = mutableMapOf<Pair<String, Int>, MutableList<Int>>()
+        val punctuation = Regex("[^\\p{L}\\p{N}]+")
+        rows.forEachIndexed { i, candidate ->
+            if (i % 100 == 0) currentCoroutineContext().ensureActive()
+            for (id in candidate.externalIds.entries) external.putIfAbsent(id.key to id.value, i)?.let { merge(it, i) }
+            val row = candidate.row
+            if (row.remoteId.isNotBlank()) remote.putIfAbsent(row.providerId to row.remoteId, i)?.let { merge(it, i) }
+            val title = org.imdtv.iptvtv.data.metadata.metadataSearchTitle(row.name, row.year)
+            val name = java.text.Normalizer.normalize(title.title, java.text.Normalizer.Form.NFKC)
+                .lowercase(java.util.Locale.ROOT).replace(punctuation, " ").trim()
+            if (name.isNotBlank() && title.year != null) titles.getOrPut(name to title.year) { mutableListOf() }.add(i)
+        }
+        for (bucket in titles.values) {
+            currentCoroutineContext().ensureActive()
+            val groups = bucket.map(::root).distinct()
+            val known = groups.flatMap { ids[it].entries }.groupBy { it.key }
+            if (known.values.any { values -> values.map { it.value }.distinct().size > 1 }) continue
+            groups.drop(1).forEach { merge(groups.first(), it) }
+        }
+        return rows.filterIndexed { i, _ -> root(i) == i }
+    }
+
+    suspend fun page(catalog: PlatformCatalog, kind: Kind, offset: Int, limit: Int, parental: Boolean): List<VodItem> = withContext(Dispatchers.IO) {
+        val ids = catalog.entries[kind].orEmpty().drop(offset).take(limit).map { it.row.id }
+        if (ids.isEmpty()) return@withContext emptyList()
+        val rows = if (kind == Kind.MOVIE) db.movieDao().visiblePlatformItems(ids, parental)
+            else db.seriesDao().visiblePlatformItems(ids, parental)
+        val byId = rows.associateBy { it.id }
+        ids.mapNotNull { byId[it] }.map { VodItem(it.id, kind, it.remoteId, it.name, it.poster, it.year,
+            it.rating, it.categoryId, it.streamUrl, it.providerId) }
     }
 }

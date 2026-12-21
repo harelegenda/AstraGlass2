@@ -215,7 +215,8 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
 
             // The lists already start at their saved pixel offsets. Only scroll if the
             // destination moved out of view, and wait for its actual layout before focus.
-            val restored = awaitFocus(listOfNotNull(targetKey) + neighbours.filter { it != targetKey })
+            val restored = awaitFocus(listOfNotNull(targetKey)) ||
+                awaitFocus(neighbours.filter { it != targetKey })
             if (restored) {
                 if (savedPosition && vm.pendingReturnKey == key) vm.consumeReturnKey()
                 return@launch

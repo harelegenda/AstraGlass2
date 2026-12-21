@@ -208,6 +208,7 @@ class MainActivity : ComponentActivity() {
                 val stack by app.stack.collectAsState()
                 val tab by app.tab.collectAsState()
                 val grid by vod.gridCategory.collectAsState()
+                val platformGrid by platformVm.gridKind.collectAsState()
                 val top = stack.last()
                 val settings by app.settings.collectAsState()
                 val frameSession by app.player.frameRateSession.collectAsState()
@@ -338,10 +339,17 @@ class MainActivity : ComponentActivity() {
                     when {
                         webRadioOpen -> closeWebRadio()
                         appsLauncherOpen -> appsLauncherOpen = false
+                        top == Screen.Home && reminderSwitchJob?.isActive == true -> {
+                            reminderSwitchJob?.cancel()
+                            reminderSwitchJob = null
+                            live.stopForHome()
+                            app.player.stop()
+                        }
                         top is Screen.Player && top.webRadioStation != null -> returnFromWebRadioPlayer()
                         app.cancelMultiPick() -> Unit
                         // Back in the live guide opens the playing channel (menu focused keeps the usual Back).
                         inGuide && settings.backToFullScreen && !menuFocused -> guideToFull()
+                        top is Screen.Platform && platformGrid != null -> platformVm.closeGrid()
                         top == Screen.Vod && grid != null && settings.theme != ThemeId.XCUBE_180 && settings.theme != ThemeId.GAMESTATION -> vod.closeCategory()
                         top == Screen.Live && live.retroGuideOpen && settings.theme == ThemeId.CELESTIAL_RETRO -> live.retroGuideOpen = false
                         ordinaryNav && !topNavState.expanded -> topNavState.revealAndFocusTopNav()
@@ -435,8 +443,14 @@ class MainActivity : ComponentActivity() {
                         live.clearSportsRow()
                         if (!app.takeMultiPick(ch)) {
                             reminderSwitchJob?.cancel()
+                            val origin = app.stack.value
+                            val fromHome = origin.lastOrNull() == Screen.Home ||
+                                (origin.lastOrNull() as? Screen.SportsMatch)?.fromHome == true
                             reminderSwitchJob = reminderScope.launch {
-                                live.startSportsChannel(ch, game) { ready ->
+                                var handedOff = false
+                                live.startSportsChannel(ch, game, waitForReady = !fromHome,
+                                    canContinue = { handedOff || app.stack.value == origin }) { ready ->
+                                    handedOff = true
                                     live.activateSportsRow(row)
                                     app.playFullScreen(ready.displayName(live.strip.value), live = true)
                                 }

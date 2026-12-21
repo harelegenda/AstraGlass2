@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -1325,50 +1326,110 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
     LaunchedEffect(platform) { vm.select(platform) }
     val sections by vm.sections.collectAsState()
     val loading by vm.loading.collectAsState()
+    val gridKind by vm.gridKind.collectAsState()
+    val position by vm.position.collectAsState()
     val colors = LocalTheme.current.colors
-    val list = rememberLazyListState()
-    LazyColumn(state = list, modifier = Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { Text(platform.label, color = colors.text, fontSize = 26.sp) }
-        if (sections.values.all { it.items.isEmpty() }) item { Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted) }
-        listOf(Kind.MOVIE, Kind.SERIES).forEach { kind ->
-            val section = sections[kind]
-            if (section != null && (section.items.isNotEmpty() || section.history.isNotEmpty())) item(key = kind.name) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series), color = colors.text, fontSize = 20.sp)
-                    val row = rememberLazyListState(vm.rowOffsets[kind]?.first ?: 0, vm.rowOffsets[kind]?.second ?: 0)
-                    val entryKey = remember(platform, section.cursor) { vm.returnKey ?: section.items.firstOrNull()
-                        ?.takeIf { kind == Kind.MOVIE || sections[Kind.MOVIE]?.items.isNullOrEmpty() }
-                        ?.let { "${it.providerId}:${it.kind}:${it.id}" } }
-                    DisposableEffect(row) { onDispose { vm.rowOffsets[kind] = row.firstVisibleItemIndex to row.firstVisibleItemScrollOffset } }
-                    LaunchedEffect(section.cursor) {
-                        val index = section.items.indexOfFirst { "${it.providerId}:${it.kind}:${it.id}" == entryKey }
-                        if (index >= 0) row.scrollToItem(index + if (section.history.isNotEmpty()) 1 else 0) else if (vm.returnKey == null) row.scrollToItem(0)
-                    }
-                    LaunchedEffect(row, section.next, loading) {
-                        snapshotFlow { row.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
-                            .collect { last -> if (last >= section.items.size - 3) vm.prefetch(kind) }
-                    }
-                    LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (section.history.isNotEmpty()) item(key = "previous") {
-                            PlatformPageCard(stringResource(R.string.vod_retro_back), loading) { vm.page(kind, true) }
+    key(platform, position, gridKind) {
+        val kind = gridKind
+        if (kind != null) {
+            val section = sections[kind] ?: PlatformSection()
+            val offset = position.grids[kind] ?: (0 to 0)
+            val grid = remember { androidx.compose.foundation.lazy.grid.LazyGridState(offset.first, offset.second) }
+            val target = remember { position.gridFocus[kind] ?: section.items.firstOrNull()?.platformKey() }
+            var focusRestored by remember { mutableStateOf(false) }
+            DisposableEffect(grid) { onDispose { position.grids[kind] = grid.firstVisibleItemIndex to grid.firstVisibleItemScrollOffset } }
+            LaunchedEffect(grid, target) {
+                withFrameNanos { }
+                val index = section.items.indexOfFirst { it.platformKey() == target }
+                if (index >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index)
+            }
+            LaunchedEffect(grid, section.next, section.done, loading) {
+                if (!section.done && !loading) snapshotFlow {
+                    grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+                }.collect { last -> if (last >= section.items.size - 14) vm.loadMore(kind) }
+            }
+            Column(Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(platform.label + " · " + stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series),
+                    color = colors.text, fontSize = 26.sp)
+                if (section.items.isEmpty()) Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted)
+                LazyVerticalGrid(GridCells.Adaptive(132.dp), state = grid,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
+                    modifier = Modifier.fillMaxSize().focusGroup()) {
+                    items(section.items, key = { it.platformKey() }) { item ->
+                        val focus = remember { FocusRequester() }
+                        LaunchedEffect(Unit) {
+                            if (!focusRestored && item.platformKey() == target) {
+                                withFrameNanos { }; focus.requestFocus(); focusRestored = true
+                            }
                         }
-                        items(section.items, key = { "${it.providerId}:${it.kind}:${it.id}" }) { item ->
-                            val key = "${item.providerId}:${item.kind}:${item.id}"
-                            val focus = remember { FocusRequester() }
-                            LaunchedEffect(key) { if (entryKey == key) { withFrameNanos { }; focus.requestFocus(); vm.returnKey = null } }
-                            FocusBox(onClick = { vm.returnKey = key; onOpen(item) }, modifier = Modifier.focusRequester(focus)) { focused ->
-                                Column(Modifier.width(132.dp).padding(6.dp)) {
-                                    coil.compose.AsyncImage(model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(item.poster).size(240, 360).build(),
-                                        contentDescription = null, modifier = Modifier.width(120.dp).height(180.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                    Text(item.name, color = colors.text, fontSize = 13.sp, maxLines = 2)
+                        PlatformPoster(item, Modifier.focusRequester(focus),
+                            onFocused = { position.gridFocus[kind] = item.platformKey() },
+                            onOpen = { position.gridFocus[kind] = item.platformKey(); onOpen(item) })
+                    }
+                }
+            }
+        } else {
+            val list = rememberLazyListState(position.overview.first, position.overview.second)
+            val entryRow = remember { position.returnToMore ?: position.focusedRow }
+            var focusRestored by remember { mutableStateOf(false) }
+            DisposableEffect(list) { onDispose { position.overview = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset } }
+            LazyColumn(state = list, modifier = Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                item { Text(platform.label, color = colors.text, fontSize = 26.sp) }
+                if (sections.values.all { it.items.isEmpty() }) item { Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted) }
+                listOf(Kind.MOVIE, Kind.SERIES).forEach { rowKind ->
+                    val section = sections[rowKind]
+                    if (section != null && section.items.isNotEmpty()) item(key = rowKind.name) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(stringResource(if (rowKind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series), color = colors.text, fontSize = 20.sp)
+                            val posters = section.items.take(8)
+                            val row = rememberLazyListState(position.rows[rowKind]?.first ?: 0, position.rows[rowKind]?.second ?: 0)
+                            val restore = entryRow == rowKind || entryRow == null &&
+                                (rowKind == Kind.MOVIE || sections[Kind.MOVIE]?.items.isNullOrEmpty())
+                            val target = remember { if (position.returnToMore == rowKind) "more" else
+                                position.rowFocus[rowKind]?.takeIf { saved -> saved == "more" || posters.any { it.platformKey() == saved } }
+                                    ?: posters.firstOrNull()?.platformKey() }
+                            val more = !section.done || section.items.size > 8 || target == "more"
+                            DisposableEffect(row) { onDispose { position.rows[rowKind] = row.firstVisibleItemIndex to row.firstVisibleItemScrollOffset } }
+                            LaunchedEffect(row, target) {
+                                if (restore) {
+                                    withFrameNanos { }
+                                    val index = if (target == "more") posters.size else posters.indexOfFirst { it.platformKey() == target }
+                                    if (index >= 0 && row.layoutInfo.visibleItemsInfo.none { it.index == index }) row.scrollToItem(index)
+                                }
+                            }
+                            LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.focusGroup()) {
+                                items(posters, key = { it.platformKey() }) { item ->
+                                    val focus = remember { FocusRequester() }
+                                    LaunchedEffect(Unit) {
+                                        if (!focusRestored && restore && target == item.platformKey()) {
+                                            withFrameNanos { }; focus.requestFocus(); focusRestored = true
+                                        }
+                                    }
+                                    PlatformPoster(item, Modifier.focusRequester(focus),
+                                        onFocused = { position.focusedRow = rowKind; position.rowFocus[rowKind] = item.platformKey() },
+                                        onOpen = { position.focusedRow = rowKind; position.rowFocus[rowKind] = item.platformKey(); onOpen(item) })
+                                }
+                                if (more) item(key = "more") {
+                                    val focus = remember { FocusRequester() }
+                                    LaunchedEffect(Unit) {
+                                        if (!focusRestored && restore && target == "more") {
+                                            withFrameNanos { }; focus.requestFocus(); position.returnToMore = null; focusRestored = true
+                                        }
+                                    }
+                                    FocusBox(onClick = { position.focusedRow = rowKind; position.rowFocus[rowKind] = "more"; vm.openGrid(rowKind) },
+                                        modifier = Modifier.focusRequester(focus).clip(RoundedCornerShape(20.dp)),
+                                        onFocused = { position.focusedRow = rowKind; position.rowFocus[rowKind] = "more" }) { focused ->
+                                        Text(stringResource(R.string.platform_more) + " \u203a", fontSize = 14.sp,
+                                            color = if (focused) colors.onFocus else colors.text,
+                                            modifier = Modifier.background(if (focused) colors.focus else colors.cell)
+                                                .padding(horizontal = 14.dp, vertical = 8.dp))
+                                    }
                                 }
                             }
                         }
-                        if (!section.done) item(key = "next") {
-                            PlatformPageCard(stringResource(R.string.platform_more) + " \u203a", loading) { vm.page(kind, false) }
-                        }
                     }
-
                 }
             }
         }
@@ -1376,12 +1437,16 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
 }
 
 @Composable
-private fun PlatformPageCard(label: String, loading: Boolean, onClick: () -> Unit) {
+private fun PlatformPoster(item: VodItem, modifier: Modifier, onFocused: () -> Unit, onOpen: () -> Unit) {
     val colors = LocalTheme.current.colors
-    FocusBox(onClick = { if (!loading) onClick() }) { focused ->
-        Box(Modifier.width(132.dp).height(192.dp).background(if (focused) colors.focus else colors.vodCard), contentAlignment = Alignment.Center) {
-            Text(label, color = if (focused) colors.onFocus else colors.text, fontSize = 14.sp,
-                modifier = Modifier.padding(12.dp))
+    FocusBox(onClick = onOpen, modifier = modifier, onFocused = onFocused) { focused ->
+        Column(Modifier.width(132.dp).background(if (focused) colors.focus else colors.vodCard).padding(6.dp)) {
+            AsyncImage(model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
+                .data(item.poster).size(240, 360).build(), contentDescription = null,
+                modifier = Modifier.width(120.dp).height(180.dp), contentScale = ContentScale.Crop)
+            Text(item.name, color = if (focused) colors.onFocus else colors.text, fontSize = 13.sp, maxLines = 2)
         }
     }
 }
+
+private fun VodItem.platformKey() = "$providerId:$kind:$id"

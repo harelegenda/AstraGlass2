@@ -18,6 +18,7 @@ data class PlatformSeriesMetadata(val tmdbId: Long? = null, val imdbId: String? 
     val networkIds: Set<Int> = emptySet(), val networkNames: Set<String> = emptySet())
 data class PlatformLookup(val imdbId: String? = null, val tvmazeId: Int? = null,
     val onRequest: (() -> Boolean)? = null)
+data class PlatformConfirmedIdentity(val ids: Map<String, String>, val conflicting: Boolean)
 internal class PlatformRateLimit(val waitMillis: Long) : IOException("TVmaze rate limit")
 
 /** Disk-backed confirmed series identities; never maps production companies. */
@@ -177,7 +178,12 @@ class PlatformNetworkIndex(private val directory: File) {
         } finally { database.endTransaction() }
     }
 
-    private data class Resolved(val platforms: Set<VodPlatform>, val hint: PlatformLookup)
+    private data class Resolved(val platforms: Set<VodPlatform>, val hint: PlatformLookup,
+        val externalIds: Map<String, String> = emptyMap(), val conflicting: Boolean = false)
+
+    /** Bounded batches; reuse the same conflict checks as platform assignment. */
+    @Synchronized fun confirmedIdentities(rows: List<PlatformSeriesIdentityRow>): Map<Long, PlatformConfirmedIdentity> =
+        resolve(rows).mapValues { PlatformConfirmedIdentity(it.value.externalIds, it.value.conflicting) }
     /** All temporary lookup maps are bounded by a single DAO page (100 rows). */
     @Synchronized private fun resolve(rows: List<PlatformSeriesIdentityRow>): Map<Long, Resolved> {
         if (!enabled || rows.isEmpty()) return emptyMap()
@@ -218,8 +224,8 @@ class PlatformNetworkIndex(private val directory: File) {
             val remoteImdb = row.remoteId.takeIf(imdbPattern::matches)
             val conflict = remoteImdb != null && ids["IMDB"] != null && ids["IMDB"] != remoteImdb ||
                 local[row.providerId to row.remoteId]?.let { saved -> imdb[row.remoteId]?.let { it != saved } } == true
-            row.id to if (conflict) Resolved(emptySet(), PlatformLookup(imdbId = remoteImdb)) else
-                Resolved(platforms[candidate].orEmpty(), PlatformLookup(ids["IMDB"] ?: remoteImdb, ids["TVMAZE"]?.toIntOrNull()))
+            row.id to if (conflict) Resolved(emptySet(), PlatformLookup(imdbId = remoteImdb), conflicting = true) else
+                Resolved(platforms[candidate].orEmpty(), PlatformLookup(ids["IMDB"] ?: remoteImdb, ids["TVMAZE"]?.toIntOrNull()), ids.toMap())
         }
     }
 
