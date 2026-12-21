@@ -402,6 +402,7 @@ class PlayerManager(private val context: Context) {
     }
     /** The stream loaded now is a movie/episode (else live). */
     private var vod = false
+    private var isRadio = false
     private var timeshiftSettings = org.imdtv.iptvtv.data.settings.AppSettings()
     private var timeshift: org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine? = null
     private var timeshiftTransition: kotlinx.coroutines.Job? = null
@@ -557,6 +558,7 @@ class PlayerManager(private val context: Context) {
 
     /** Main-thread single flight; every suspension revalidates the complete live request. */
     private fun recoverTimeshift() {
+        if (isRadio) return
         if (timeshiftRecovery?.isActive == true || !timeshiftEnabled ||
             currentContentKind != PlaybackContentKind.LIVE || vod || drm != null) return
         val address = resolvedAddress ?: return
@@ -994,7 +996,7 @@ class PlayerManager(private val context: Context) {
         }
 
         Log.w(TAG, "error ${error.errorCodeName} ${tail(url)} (retry ${retries + 1}/$MAX_RETRIES)")
-        fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false, startMs = startAt, providerId = playbackOwner.value?.providerId, contentKind = currentContentKind) }
+        fallback?.let { f -> fallback = null; Log.i(TAG, "trying the other link form"); return play(f, userAgent, login, vod, drm, guarded = false, startMs = startAt, providerId = playbackOwner.value?.providerId, contentKind = currentContentKind, isRadio = isRadio) }
         if (!scheduleRetry()) _errors.tryEmit(error)
     }
 
@@ -1093,7 +1095,7 @@ class PlayerManager(private val context: Context) {
              subtitles: List<org.imdtv.iptvtv.data.source.SideSubtitle> = emptyList(), channelAudioDelayMs: Int? = null, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
              providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL,
              contentKind: PlaybackContentKind = if (vod) PlaybackContentKind.VOD else PlaybackContentKind.LIVE,
-             forceRestart: Boolean = false, sportsPreview: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null) {
+             forceRestart: Boolean = false, sportsPreview: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null, isRadio: Boolean = false) {
         if (!canStart()) return
         require(purpose == PlaybackPurpose.NORMAL) { "Use startVodPreview for preview playback" }
         previewSession?.let(::stopVodPreview)
@@ -1106,7 +1108,7 @@ class PlayerManager(private val context: Context) {
         play(url, userAgent, login, vod, drm, guarded = true, startMs, subtitleContext, providerId, purpose, contentKind, forceRestart, canStart, {
             sportsPreviewPlayback = sportsPreview
             onStarted?.invoke()
-        })
+        }, isRadio = isRadio)
     }
     private var fallback: String? = null
     /** #47: a media server's external subtitle files for the title passed to [play]. */
@@ -1165,11 +1167,11 @@ class PlayerManager(private val context: Context) {
     private fun play(url: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, guarded: Boolean, startMs: Long = 0, subtitleContext: org.imdtv.iptvtv.data.subtitles.SubtitleSearchContext? = null,
                      providerId: Long? = null, purpose: PlaybackPurpose = PlaybackPurpose.NORMAL,
              contentKind: PlaybackContentKind = if (vod) PlaybackContentKind.VOD else PlaybackContentKind.LIVE,
-                     forceRestart: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null) {
+                     forceRestart: Boolean = false, canStart: () -> Boolean = { true }, onStarted: (() -> Unit)? = null, isRadio: Boolean = false) {
         if (!canStart()) return
         if (purpose == PlaybackPurpose.NORMAL) previewSession?.let(::stopVodPreview)
         if (purpose == PlaybackPurpose.NORMAL) player.setSeekParameters(SeekParameters.DEFAULT)
-        if (!forceRestart && url == this.url && vod == this.vod && contentKind == _frameRateSession.value?.kind &&
+        if (!forceRestart && url == this.url && vod == this.vod && isRadio == this.isRadio && contentKind == _frameRateSession.value?.kind &&
             userAgent == this.userAgent && login == this.login && drm == this.drm &&
             providerId == _playbackOwner.value?.providerId &&
             purpose == this.purpose && player.playbackState != Player.STATE_IDLE &&
@@ -1193,8 +1195,8 @@ class PlayerManager(private val context: Context) {
         if (timeshiftPlaybackMode == TimeshiftPlaybackMode.LOCAL) {
             player.stop(); player.clearMediaItems()
         }
-        if (timeshift != null || timeshiftTransition?.isActive == true || delayedTimeshift != null) disposeTimeshift()
-        val retryPlay = { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext, providerId, purpose, contentKind, forceRestart, canStart, onStarted) }
+        if (isRadio || timeshift != null || timeshiftTransition?.isActive == true || delayedTimeshift != null) disposeTimeshift()
+        val retryPlay = { play(url, userAgent, login, vod, drm, guarded = false, startMs, subtitleContext, providerId, purpose, contentKind, forceRestart, canStart, onStarted, isRadio) }
         if (guarded && vod && (providerGuard?.invoke(providerId, retryPlay) ?: guard?.invoke(retryPlay)) == true) return
         _playbackOwner.value = PlaybackOwner(providerId, purpose)
         if (!vod) liveProviderId = providerId
@@ -1218,7 +1220,8 @@ class PlayerManager(private val context: Context) {
         player.volume = if (purpose == PlaybackPurpose.VOD_PREVIEW && previewMuted) 0f else desiredVolume
         player.playWhenReady = true
         this.vod = vod
-        mainLive = !vod && purpose == PlaybackPurpose.NORMAL && sharedTsIngest != null
+        this.isRadio = isRadio
+        mainLive = !isRadio && !vod && purpose == PlaybackPurpose.NORMAL && sharedTsIngest != null
         if (fullScreen || sharedTsIngest != null) view?.setKeepContentOnPlayerReset(mainLive)
         _renderedFirstFrame.value = false
         applySubtitles(player) // a new title follows the setting again, not the last title's subtitles-button choice
@@ -1334,13 +1337,16 @@ class PlayerManager(private val context: Context) {
 
     /** [address]: the saved link, or what a portal link resolved to. */
     private fun load(address: String) {
-        if (purpose == PlaybackPurpose.VOD_PREVIEW) {
+        if (isRadio) {
+            loadDirect(address)
+        } else if (purpose == PlaybackPurpose.VOD_PREVIEW) {
             if (previewPermit?.isValid != true) { previewSession?.let(::stopVodPreview); return }
             loadDirect(address)
         } else loadTimeshift(address)
     }
 
     private fun loadTimeshift(address: String, forceSingle: Boolean = false, backgroundRecovery: Boolean = false) {
+        if (isRadio) { loadDirect(address); return }
         if (!backgroundRecovery) { timeshiftRecovery?.cancel(); timeshiftRecovery = null }
         resolvedAddress = address
         disposeTimeshift()
@@ -1576,7 +1582,7 @@ class PlayerManager(private val context: Context) {
         }
         // A live .ts stream reconnects by itself when the provider ends or stalls the connection (LiveTsDataSource).
         // A PHP redirect must not opt the entry point into the shared TS/PVR ingest path.
-        val liveTs = !vod && spec == null && android.net.Uri.parse(original.url).lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
+        val liveTs = !isRadio && !vod && spec == null && android.net.Uri.parse(original.url).lastPathSegment?.endsWith(".ts", ignoreCase = true) == true
         activeSharedTsRequest = null
         val sharedIngest = sharedTsIngest
         val upstream = when {
@@ -1717,6 +1723,7 @@ class PlayerManager(private val context: Context) {
         player.volume = 1f
         player.playWhenReady = true
         this.vod = true
+        this.isRadio = false
         applySubtitles(player)
         this.url = location
         this.userAgent = null
@@ -1739,9 +1746,9 @@ class PlayerManager(private val context: Context) {
     private val currentContentKind get() = _frameRateSession.value?.kind ?: if (vod) PlaybackContentKind.VOD else PlaybackContentKind.LIVE
 
     private fun reload(u: String, userAgent: String?, login: Login?, vod: Boolean, drm: Drm?, positionMs: Long?, providerId: Long? = playbackOwner.value?.providerId,
-                       contentKind: PlaybackContentKind = currentContentKind) {
+                       contentKind: PlaybackContentKind = currentContentKind, isRadio: Boolean = this.isRadio) {
         if (org.imdtv.iptvtv.recording.isRecordingLocation(u)) playRecording(u, positionMs ?: 0)
-        else play(u, userAgent, login, vod, drm, startMs = positionMs ?: 0, providerId = providerId, contentKind = contentKind)
+        else play(u, userAgent, login, vod, drm, startMs = positionMs ?: 0, providerId = providerId, contentKind = contentKind, isRadio = isRadio)
     }
 
     /** Moves the player to [view] without re-preparing, so playback continues uninterrupted. */
@@ -1799,7 +1806,7 @@ class PlayerManager(private val context: Context) {
     fun currentStreamRequest(): org.imdtv.iptvtv.data.source.StreamRequest? =
         agentRequest ?: currentUrl?.let { org.imdtv.iptvtv.data.source.streamRequest(it, userAgent, login) }
 
-    private data class Resume(val url: String, val userAgent: String?, val login: Login?, val positionMs: Long?, val vod: Boolean, val drm: Drm?, val providerId: Long?, val contentKind: PlaybackContentKind)
+    private data class Resume(val url: String, val userAgent: String?, val login: Login?, val positionMs: Long?, val vod: Boolean, val drm: Drm?, val providerId: Long?, val contentKind: PlaybackContentKind, val isRadio: Boolean)
     private var login: Login? = null
     private var drm: Drm? = null
     private var resume: Resume? = null
@@ -1814,7 +1821,7 @@ class PlayerManager(private val context: Context) {
         if (previewSession != null) { previewSession?.let(::stopVodPreview); resume = null; return }
         val u = url ?: return
         val vod = this.vod && player.isCurrentMediaItemSeekable && player.duration != C.TIME_UNSET
-        resume = Resume(u, userAgent, login, if (vod) player.currentPosition else null, this.vod, drm, playbackOwner.value?.providerId, currentContentKind)
+        resume = Resume(u, userAgent, login, if (vod) player.currentPosition else null, this.vod, drm, playbackOwner.value?.providerId, currentContentKind, isRadio)
         stop()
     }
 
@@ -1826,7 +1833,7 @@ class PlayerManager(private val context: Context) {
             return
         }
         resume = null
-        reload(r.url, r.userAgent, r.login, r.vod, r.drm, r.positionMs, r.providerId, r.contentKind)
+        reload(r.url, r.userAgent, r.login, r.vod, r.drm, r.positionMs, r.providerId, r.contentKind, r.isRadio)
     }
 
     fun forgetResume() {

@@ -247,7 +247,7 @@ class MainActivity : ComponentActivity() {
                     currentList: List<org.imdtv.iptvtv.data.radio.WebRadioStation>,
                     source: org.imdtv.iptvtv.ui.RadioQueueSource,
                 ) {
-                    app.player.play(url = next.streamUrl, userAgent = "AstraFlow/1.0", vod = false)
+                    app.player.play(url = next.streamUrl, userAgent = "AstraFlow/1.0", vod = false, isRadio = true)
                     lastWebRadioStationId = next.id
                     app.updateWebRadioPlayer(next, queue, currentList, source)
                 }
@@ -622,7 +622,7 @@ class MainActivity : ComponentActivity() {
                                 webRadioInterruptedChannel = live.focused.value
                             }
                             live.suppressPreviewAfterSleepTimer()
-                            app.player.play(url = station.streamUrl, userAgent = "AstraFlow/1.0", vod = false)
+                            app.player.play(url = station.streamUrl, userAgent = "AstraFlow/1.0", vod = false, isRadio = true)
                             appsRestorePending = false
                             lastWebRadioStationId = station.id
                             webRadioOpen = false
