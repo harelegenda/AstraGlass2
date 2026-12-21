@@ -159,6 +159,11 @@ abstract class ChannelDao {
     @Query("SELECT id, remoteId FROM channel WHERE providerId = :providerId") abstract suspend fun remoteIds(providerId: Long): List<RemoteRow>
 
     @Query("SELECT * FROM channel WHERE id = :id") abstract suspend fun get(id: Long): ChannelEntity?
+    /** Stable event assignment: validate one indexed provider/remote identity without loading the playlist. */
+    @Query("""SELECT ch.* FROM channel ch JOIN category cat ON cat.id=ch.categoryId
+        WHERE ch.providerId=:providerId AND ch.remoteId=:remoteId AND ch.hidden=0 AND ch.mergedInto IS NULL
+        AND cat.providerId=:providerId AND cat.kind='LIVE' AND cat.hidden=0 LIMIT 1""")
+    abstract suspend fun visibleEventChannel(providerId: Long, remoteId: String): ChannelEntity?
     @Query("SELECT * FROM channel WHERE id IN (:ids)") abstract suspend fun byIds(ids: List<Long>): List<ChannelEntity>
 
     /** Search: visible channels in visible (or no) categories, slim rows. */

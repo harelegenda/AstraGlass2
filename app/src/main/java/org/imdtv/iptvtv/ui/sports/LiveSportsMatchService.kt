@@ -230,6 +230,10 @@ class LiveSportsMatchService(
         selection ?: return null
         val provider = db.providerDao().get(selection.providerId) ?: return null
         if (!provider.enabled || provider.type.mediaServer || !provider.loads(Kind.LIVE)) return null
+        db.channelDao().visibleEventChannel(selection.providerId, selection.remoteId)?.let { channel ->
+            return OnTv(channel, GuideProgramme(channel.name, null, null, game.start, usualEnd(game)))
+        }
+        // A reimport can change the remote identity; retain the existing ID/TVG/name fallbacks.
         val visibleCategories = db.categoryDao().all(selection.providerId, Kind.LIVE)
             .filter { !it.hidden }.map { it.id }.toSet()
         val channels = db.channelDao().byProvider(selection.providerId)

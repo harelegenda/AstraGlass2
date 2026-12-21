@@ -556,7 +556,7 @@ internal fun PosterRow(title: String, items: List<VodItem>?, focus: FocusRequest
 fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = false, progress: Float? = null,
            height: androidx.compose.ui.unit.Dp = 165.dp, onFocused: () -> Unit,
            onPosterFocusChanged: (Boolean) -> Unit = {}, vm: VodViewModel? = null,
-           posterOverride: String? = null, onClick: () -> Unit) {
+           posterOverride: String? = null, subtleFocus: Boolean = false, onClick: () -> Unit) {
     val width = height * 2 / 3
     val instanceId = remember { posterInstances.incrementAndGet() }
     val previewFocus by rememberUpdatedState(LocalPosterPreviewFocus.current)
@@ -574,7 +574,7 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
             if (actualFocus) { focusChanged(false); previewFocus(PosterFocusEvent(currentItem, instanceId, false)) }
         }
     }
-    FocusBox(onClick = onClick, modifier = modifier.onFocusChanged {
+    FocusBox(onClick = onClick, showFocusBorder = !subtleFocus, modifier = modifier.onFocusChanged {
         if (actualFocus != it.isFocused) {
             actualFocus = it.isFocused
             reportedItem = item
@@ -592,8 +592,8 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
             }
         }
         Box(
-            Modifier.graphicsLayer { val s = if (f) 1.06f else 1f; scaleX = s; scaleY = s }
-                .border(2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
+            Modifier.graphicsLayer { val s = if (f && !subtleFocus) 1.06f else 1f; scaleX = s; scaleY = s }
+                .border(if (subtleFocus) 1.5.dp else 2.dp, if (f) LocalTheme.current.colors.focusBorder else if (LocalTheme.current.colors.opaque) LocalTheme.current.colors.outline else Color.Transparent, RoundedCornerShape(8.dp)).padding(3.dp)
                 .size(width, height).clip(RoundedCornerShape(6.dp)).background(LocalTheme.current.colors.vodCard),
             contentAlignment = Alignment.BottomStart,
         ) {
@@ -611,9 +611,9 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
                 }
             }
         }
-        if (caption && item != null) Text(item.displayTitle(), fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 15.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = if (f) 1 else 2, softWrap = !f, overflow = TextOverflow.Ellipsis,
+        if (caption && item != null) Text(item.displayTitle(), fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 15.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, minLines = if (subtleFocus) 2 else 1, maxLines = if (f && !subtleFocus) 1 else 2, softWrap = subtleFocus || !f, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 3.dp, top = 6.dp)
-                .then(if (f) Modifier.safeMarquee(iterations = 3, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
+                .then(if (f && !subtleFocus) Modifier.safeMarquee(iterations = 3, initialDelayMillis = 1200, velocity = 28.dp) else Modifier))
     } }
 }
 
@@ -1438,7 +1438,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
 
 @Composable
 private fun PlatformPoster(item: VodItem, modifier: Modifier, onFocused: () -> Unit, onOpen: () -> Unit) {
-    Poster(item = item, modifier = modifier, caption = true, onFocused = onFocused, onClick = onOpen)
+    Poster(item = item, modifier = modifier, caption = true, onFocused = onFocused, subtleFocus = true, onClick = onOpen)
 }
 
 private fun VodItem.platformKey() = "$providerId:$kind:$id"

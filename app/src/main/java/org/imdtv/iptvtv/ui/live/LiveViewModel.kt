@@ -1434,20 +1434,44 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         val generation = sleepStopGeneration
         fun current() = request == channelSwitchRequest && owner?.isCancelled != true && canContinue() &&
             appForeground && !sleepTimerStopped.value && generation == sleepStopGeneration
-        val ch = reminderChannel(channelId) ?: return
+        val ch = (if (waitForReady) reminderChannel(channelId) else c.db.channelDao().get(channelId)) ?: return
         val target = c.db.providerDao().get(ch.providerId) ?: return
         if (!target.enabled || !target.loads(Kind.LIVE)) return
+        if (!waitForReady) {
+            val category = ch.categoryId?.let { c.db.categoryDao().get(it) } ?: return
+            if (ch.hidden || ch.mergedInto != null || category.hidden || category.kind != Kind.LIVE ||
+                category.providerId != ch.providerId) return
+        }
         if (!current()) return
         leavePlayer()
         if (provider.value?.id != ch.providerId || c.providerRepository.activeProviderId.first() != ch.providerId) {
             usePlaylistAt(ch.providerId, ch.categoryId)
             provider.filterNotNull().first { it.id == ch.providerId }
-            loadedRail.filterNotNull().first { it.providerId == ch.providerId }
-            restoreComplete.first { it }
+            if (waitForReady) {
+                loadedRail.filterNotNull().first { it.providerId == ch.providerId }
+                restoreComplete.first { it }
+            }
         }
         if (!current()) return
         var committed = false
-        switchTo(ch, userInitiated = false, canContinue = { committed || current() }) // includes parental PIN checks and provider resolution
+        if (waitForReady) {
+            switchTo(ch, userInitiated = false, canContinue = { committed || current() })
+        } else {
+            // Home needs the validated stream, not the complete guide. Keep a pending playlist entry
+            // until its rail arrives; select() would clear it and restore the wrong category later.
+            selectionRevision++
+            if (pendingProvider != ch.providerId) selectCategoryOf(ch)
+            focused.value = ch
+            preview(ch, userInitiated = false, canContinue = { committed || current() }, onStarted = {
+                // preview has completed PIN/source checks and handed playback to the player.
+                // Navigate now, before its saveLast write, retaining the same stream/session.
+                if (!committed && current() && previewed.value?.id == ch.id && lockedChannel.value == null) {
+                    committed = true
+                    onReady(ch)
+                }
+            })
+            watched(ch)
+        }
         val job = previewJob
         val revision = selectionRevision
         try { job?.join() }
@@ -1457,7 +1481,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         }
         if (!current() || job?.isCancelled == true || previewJob !== job || selectionRevision != revision ||
             previewed.value?.id != ch.id || lockedChannel.value != null) return
-        if (!waitForReady) { committed = true; onReady(ch); return }
+        if (!waitForReady) return
         val ready = kotlinx.coroutines.withTimeoutOrNull(30_000) {
             while (player.player.playbackState != androidx.media3.common.Player.STATE_READY) {
                 if (!current() || previewed.value?.id != ch.id || selectionRevision != revision) return@withTimeoutOrNull false
