@@ -79,6 +79,7 @@ class MetadataRepository(
     private val cache: MetadataCacheController? = null,
     translationEndpoint: String = "https://translate.googleapis.com/translate_a/single",
 ) {
+    val platformIndex = PlatformNetworkIndex(directory)
     private val json = Json { ignoreUnknownKeys = true }
     private val client = http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS)
         .callTimeout(7, TimeUnit.SECONDS).build()
@@ -102,7 +103,7 @@ class MetadataRepository(
 
     private suspend fun tmdbAdapter(cacheOnly: Boolean = false, strict: Boolean = false): TmdbAdapter {
         val context = currentCoroutineContext()
-        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache) { context.ensureActive() }
+        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache, { context.ensureActive() }, { platformIndex.record(it) })
     }
 
     /** null means absent/disabled; IOException remains a retryable network failure. */

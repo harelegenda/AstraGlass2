@@ -398,7 +398,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                             val key = "platform:${scope.platform.name}"
                             FocusBox(onClick = { rememberReturn(key); onPlatform(scope.platform) }, modifier = target(key)) { focused ->
                                 Box(Modifier.width(160.dp).height(72.dp).background(colors.vodBg).padding(12.dp), contentAlignment = Alignment.Center) {
-                                    Text(scope.platform.label, color = if (focused || colors.contrastAware) colors.text else Color(scope.platform.accent), fontSize = 19.sp)
+                                    PlatformLogo(scope.platform, Modifier.fillMaxSize())
                                 }
                             }
                         }

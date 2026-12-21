@@ -1325,6 +1325,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
     LaunchedEffect(platform) { vm.select(platform) }
     val sections by vm.sections.collectAsState()
     val loading by vm.loading.collectAsState()
+    val counts by vm.counts.collectAsState()
     val colors = LocalTheme.current.colors
     val list = rememberLazyListState()
     LazyColumn(state = list, modifier = Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1334,7 +1335,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
             val section = sections[kind]
             if (section != null && (section.items.isNotEmpty() || section.history.isNotEmpty())) item(key = kind.name) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series), color = colors.text, fontSize = 20.sp)
+                    Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series) + " (${counts[kind]?.toString() ?: "\u2026"})", color = colors.text, fontSize = 20.sp)
                     val row = rememberLazyListState(vm.rowOffsets[kind]?.first ?: 0, vm.rowOffsets[kind]?.second ?: 0)
                     val entryKey = remember(platform, section.cursor) { vm.returnKey ?: section.items.firstOrNull()
                         ?.takeIf { kind == Kind.MOVIE || sections[Kind.MOVIE]?.items.isNullOrEmpty() }
@@ -1342,9 +1343,16 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
                     DisposableEffect(row) { onDispose { vm.rowOffsets[kind] = row.firstVisibleItemIndex to row.firstVisibleItemScrollOffset } }
                     LaunchedEffect(section.cursor) {
                         val index = section.items.indexOfFirst { "${it.providerId}:${it.kind}:${it.id}" == entryKey }
-                        if (index >= 0) row.scrollToItem(index) else if (vm.returnKey == null) row.scrollToItem(0)
+                        if (index >= 0) row.scrollToItem(index + if (section.history.isNotEmpty()) 1 else 0) else if (vm.returnKey == null) row.scrollToItem(0)
+                    }
+                    LaunchedEffect(row, section.next, loading) {
+                        snapshotFlow { row.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1 }
+                            .collect { last -> if (last >= section.items.size - 3) vm.prefetch(kind) }
                     }
                     LazyRow(state = row, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (section.history.isNotEmpty()) item(key = "previous") {
+                            PlatformPageCard(stringResource(R.string.vod_retro_back), loading) { vm.page(kind, true) }
+                        }
                         items(section.items, key = { "${it.providerId}:${it.kind}:${it.id}" }) { item ->
                             val key = "${item.providerId}:${item.kind}:${item.id}"
                             val focus = remember { FocusRequester() }
@@ -1357,13 +1365,24 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
                                 }
                             }
                         }
+                        if (!section.done) item(key = "next") {
+                            PlatformPageCard(stringResource(R.string.platform_more) + " \u203a", loading) { vm.page(kind, false) }
+                        }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        if (section.history.isNotEmpty()) FocusBox(onClick = { vm.page(kind, true) }) { Text("◀", color = colors.text, modifier = Modifier.padding(12.dp)) }
-                        if (!section.done) FocusBox(onClick = { vm.page(kind, false) }) { Text("▶", color = colors.text, modifier = Modifier.padding(12.dp)) }
-                    }
+
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlatformPageCard(label: String, loading: Boolean, onClick: () -> Unit) {
+    val colors = LocalTheme.current.colors
+    FocusBox(onClick = { if (!loading) onClick() }) { focused ->
+        Box(Modifier.width(132.dp).height(192.dp).background(if (focused) colors.focus else colors.vodCard), contentAlignment = Alignment.Center) {
+            Text(label, color = if (focused) colors.onFocus else colors.text, fontSize = 14.sp,
+                modifier = Modifier.padding(12.dp))
         }
     }
 }

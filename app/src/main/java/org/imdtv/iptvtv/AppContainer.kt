@@ -43,7 +43,7 @@ class AppContainer(context: Context) {
         org.imdtv.iptvtv.recording.SmbNetworkBinder.init(appContext)
     }
     val localPlaylists by lazy { org.imdtv.iptvtv.data.source.LocalPlaylistStore(appContext) }
-    val vodPlatforms by lazy { org.imdtv.iptvtv.data.repo.VodPlatformRepository(db) }
+    val vodPlatforms by lazy { org.imdtv.iptvtv.data.repo.VodPlatformRepository(db, metadata.platformIndex) }
     val db: AppDatabase by lazy { AppDatabase.create(appContext) }
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
@@ -181,9 +181,12 @@ class AppContainer(context: Context) {
         background.launch {
             kotlinx.coroutines.flow.combine(providerRepository.activeProviderId,
                 settings.settings, org.imdtv.iptvtv.ui.AppLanguage.changes, providerRepository.syncing) { id, s, language, syncing ->
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { metadataCache.configure(s.cacheMetadataLocally) }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { metadataCache.configure(s.cacheMetadataLocally); metadata.platformIndex.configure(s.cacheMetadataLocally) }
                 listOf(id, s.tmdbEnabled, s.tmdbCredential, s.cacheMetadataLocally, language, syncing)
-            }.distinctUntilChanged().collect { metadataPrefetch.restart() }
+            }.distinctUntilChanged().collect {
+                metadataPrefetch.restart()
+                background.launch(kotlinx.coroutines.Dispatchers.IO) { metadata.platformIndex.scan() }
+            }
         }
     }
     /** tv-logos list, packs in `<providerId>/` and hand-picked logos in `custom/` share this folder. */

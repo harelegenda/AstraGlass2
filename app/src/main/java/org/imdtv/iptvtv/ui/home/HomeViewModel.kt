@@ -49,7 +49,10 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
     private val liveObserver = object : androidx.room.InvalidationTracker.Observer(arrayOf("provider", "category", "channel")) {
         override fun onInvalidated(tables: Set<String>) { liveRevision.update { it + 1 } }
     }
-    init { c.db.invalidationTracker.addObserver(liveObserver) }
+    init {
+        c.db.invalidationTracker.addObserver(liveObserver)
+        viewModelScope.launch(Dispatchers.IO) { c.metadata.platformIndex.scan() }
+    }
     override fun onCleared() {
         c.db.invalidationTracker.removeObserver(liveObserver)
         super.onCleared()

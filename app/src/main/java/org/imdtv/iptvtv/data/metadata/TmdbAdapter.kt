@@ -51,7 +51,8 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private val context: kotlin.coroutines.CoroutineContext? = null,
     private val cacheOnly: Boolean = false, private val strict: Boolean = false,
     private val cache: MetadataCacheController? = null,
-    private val checkActive: () -> Unit = {}) {
+    private val checkActive: () -> Unit = {},
+    private val onDetail: (JsonObject) -> Unit = {}) {
     private val json = Json { ignoreUnknownKeys = true }
     private class SearchBudgetExpired : RuntimeException()
     private var searchDeadlineNanos: Long? = null
@@ -102,7 +103,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             if (cache == null) read() else cache.read(read)
         }.getOrNull()
         if (old != null && old.expires > now()) {
-            runCatching { json.parseToJsonElement(old.body).jsonObject }.getOrNull()?.let { return it }
+            runCatching { json.parseToJsonElement(old.body).jsonObject }.getOrNull()?.let { runCatching { onDetail(it) }; return it }
         }
         if (cacheOnly) throw CacheMiss()
         var networkFailure = false
@@ -113,6 +114,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             "{}"
         }
         val parsed = try { json.parseToJsonElement(body).jsonObject } catch (_: Exception) { throw IOException("Invalid TMDB response") }
+        runCatching { onDetail(parsed) }
         val ttl = when {
             networkFailure -> TimeUnit.HOURS.toMillis(6)
             complete(parsed) -> TimeUnit.DAYS.toMillis(7)

@@ -87,7 +87,9 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshMetadataCache() { viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { c.metadataCache.refresh() } }
     fun clearMetadataCache() { viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
         metadataCacheStatus.value = R.string.metadata_cache_clearing
+        c.metadata.platformIndex.configure(false)
         metadataCacheStatus.value = if (c.metadataCache.clear()) R.string.metadata_cache_cleared else R.string.metadata_cache_error
+        c.metadata.platformIndex.configure(c.settings.settings.first().cacheMetadataLocally)
     } }
 
     internal suspend fun saveSubtitleKey(value: String): SubtitleKeySaveResult = saveReceivedSubtitleKey(value) { key ->

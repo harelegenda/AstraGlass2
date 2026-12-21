@@ -986,6 +986,7 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
                     if (isCurrent() && currentAppLanguage() == appLanguage) {
                         if (item.kind == Kind.SERIES && validImageUrl(item.poster) == null)
                             enriched.posterUrl?.let { persistSeriesPoster(item, it, item.poster) }
+                        enriched.tmdbId?.let { id -> withContext(Dispatchers.IO) { c.metadata.platformIndex.bind(item, id) } }
                         subtitleMetadata[item.detailKey] = enriched
                         if (item.kind == Kind.MOVIE) enriched.tmdbId?.let { rememberMovieTmdbId(item, it) }
                         if (!collectionReported && lastDetailItem == item) loadCollection(item, enriched.collection, options)
