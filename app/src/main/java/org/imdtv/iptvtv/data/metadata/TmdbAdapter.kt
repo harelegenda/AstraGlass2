@@ -44,6 +44,22 @@ internal const val TMDB_CACHE_VERSION = "v12"
 
 @Serializable internal data class TmdbCache(val expires: Long, val body: String)
 
+/** Detail objects only: IDs of movies, seasons and episodes must never become show IDs. */
+internal fun tmdbSeriesMetadata(data: JsonObject): PlatformSeriesMetadata? {
+    if (data["first_air_date"] == null || data["seasons"] !is JsonArray) return null
+    fun text(key: String) = (data[key] as? JsonPrimitive)?.contentOrNull
+    val id = (data["id"] as? JsonPrimitive)?.longOrNull?.takeIf { it > 0 } ?: return null
+    val external = data["external_ids"] as? JsonObject
+    val imdb = sequenceOf(text("imdb_id"), (external?.get("imdb_id") as? JsonPrimitive)?.contentOrNull)
+        .filterNotNull().firstOrNull { Regex("tt\\d+").matches(it) }
+    return PlatformSeriesMetadata(tmdbId = id, imdbId = imdb,
+        names = listOfNotNull(text("name"), text("original_name")).toSet(),
+        year = text("first_air_date")?.take(4)?.toIntOrNull(),
+        networkIds = (data["networks"] as? JsonArray).orEmpty().mapNotNull {
+            ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.intOrNull
+        }.toSet())
+}
+
 /** Called on the repository's IO dispatcher. Cache contains raw source responses, never merged provider data. */
 class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private val now: () -> Long = System::currentTimeMillis,
@@ -52,10 +68,15 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
     private val cacheOnly: Boolean = false, private val strict: Boolean = false,
     private val cache: MetadataCacheController? = null,
     private val checkActive: () -> Unit = {},
-    private val onDetail: (JsonObject) -> Unit = {}) {
+    private val onDetail: (JsonObject) -> Unit = {},
+    private val onIdentity: (PlatformSeriesMetadata) -> Unit = {}) {
     private val json = Json { ignoreUnknownKeys = true }
     private class SearchBudgetExpired : RuntimeException()
     private var searchDeadlineNanos: Long? = null
+    private fun publish(data: JsonObject) {
+        onDetail(data)
+        tmdbSeriesMetadata(data)?.let(onIdentity)
+    }
     private fun remainingSearchNanos(): Long? = searchDeadlineNanos?.let {
         (it - System.nanoTime()).also { remaining -> if (remaining <= 0L) throw SearchBudgetExpired() }
     }
@@ -103,7 +124,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             if (cache == null) read() else cache.read(read)
         }.getOrNull()
         if (old != null && old.expires > now()) {
-            runCatching { json.parseToJsonElement(old.body).jsonObject }.getOrNull()?.let { runCatching { onDetail(it) }; return it }
+            runCatching { json.parseToJsonElement(old.body).jsonObject }.getOrNull()?.let { runCatching { publish(it) }; return it }
         }
         if (cacheOnly) throw CacheMiss()
         var networkFailure = false
@@ -114,7 +135,7 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
             "{}"
         }
         val parsed = try { json.parseToJsonElement(body).jsonObject } catch (_: Exception) { throw IOException("Invalid TMDB response") }
-        runCatching { onDetail(parsed) }
+        runCatching { publish(parsed) }
         val ttl = when {
             networkFailure -> TimeUnit.HOURS.toMillis(6)
             complete(parsed) -> TimeUnit.DAYS.toMillis(7)

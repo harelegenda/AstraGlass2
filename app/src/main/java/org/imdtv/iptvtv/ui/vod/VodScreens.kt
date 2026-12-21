@@ -1325,7 +1325,6 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
     LaunchedEffect(platform) { vm.select(platform) }
     val sections by vm.sections.collectAsState()
     val loading by vm.loading.collectAsState()
-    val counts by vm.counts.collectAsState()
     val colors = LocalTheme.current.colors
     val list = rememberLazyListState()
     LazyColumn(state = list, modifier = Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1335,7 +1334,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
             val section = sections[kind]
             if (section != null && (section.items.isNotEmpty() || section.history.isNotEmpty())) item(key = kind.name) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series) + " (${counts[kind]?.toString() ?: "\u2026"})", color = colors.text, fontSize = 20.sp)
+                    Text(stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series), color = colors.text, fontSize = 20.sp)
                     val row = rememberLazyListState(vm.rowOffsets[kind]?.first ?: 0, vm.rowOffsets[kind]?.second ?: 0)
                     val entryKey = remember(platform, section.cursor) { vm.returnKey ?: section.items.firstOrNull()
                         ?.takeIf { kind == Kind.MOVIE || sections[Kind.MOVIE]?.items.isNullOrEmpty() }

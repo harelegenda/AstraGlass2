@@ -19,7 +19,15 @@ class VodPlatformViewModel(app: Application) : AndroidViewModel(app) {
     private val selected = MutableStateFlow<VodPlatform?>(null)
     val sections = MutableStateFlow<Map<Kind, PlatformSection>>(emptyMap())
     val loading = MutableStateFlow(false)
-    val counts = MutableStateFlow<Map<Kind, Int>>(emptyMap())
+    private data class CacheKey(val platform: VodPlatform, val language: String, val parental: Boolean)
+    private data class Cached(val scope: PlatformScope, val sections: Map<Kind, PlatformSection>)
+    private data class Request(val platform: VodPlatform?, val enabled: Boolean, val parental: Boolean,
+        val language: String, val revision: PlatformRevision)
+    private val cache = object : LinkedHashMap<CacheKey, Cached>(6, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<CacheKey, Cached>?) = size > 6
+    }
+    private var cacheRevision: PlatformRevision? = null
+    private var cacheParental: Boolean? = null
     private var scope: PlatformScope? = null
     private var session: Job? = null
     private var generation = 0L
@@ -31,26 +39,37 @@ class VodPlatformViewModel(app: Application) : AndroidViewModel(app) {
     var returnKey: String? = null
     init {
         viewModelScope.launch {
-            combine(selected, c.settings.settings.map { it.showHomePlatforms to it.parentalOn }.distinctUntilChanged(), AppLanguage.effectiveLanguage) { platform, settings, language -> Triple(platform, settings, language) }
-                .distinctUntilChanged().collectLatest { (platform, settings, language) ->
+            combine(selected, c.settings.settings.map { it.showHomePlatforms to it.parentalOn }.distinctUntilChanged(),
+                AppLanguage.effectiveLanguage, c.vodPlatforms.revisions()) { platform, settings, language, revision ->
+                Request(platform, settings.first, settings.second, language, revision)
+            }.distinctUntilChanged().collectLatest { request ->
                     generation++
                     val token = generation
                     session?.cancelAndJoin(); paging?.cancelAndJoin(); ahead?.cancelAndJoin()
-                    prepared = null; scope = null; sections.value = emptyMap(); counts.value = emptyMap()
-                    rowOffsets.clear(); returnKey = null; loading.value = platform != null && settings.first
-                    if (platform == null || !settings.first) return@collectLatest
+                    if (cacheRevision != request.revision || cacheParental != request.parental || !request.enabled) cache.clear()
+                    cacheRevision = request.revision; cacheParental = request.parental
+                    prepared = null; scope = null; sections.value = emptyMap()
+                    rowOffsets.clear(); returnKey = null; loading.value = request.platform != null && request.enabled
+                    val platform = request.platform ?: return@collectLatest
+                    if (!request.enabled) return@collectLatest
+                    val key = CacheKey(platform, request.language, request.parental)
+                    cache[key]?.let { cached ->
+                        scope = cached.scope; sections.value = cached.sections; loading.value = false
+                    }
                     session = launch {
-                        c.vodPlatforms.observe(settings.second, language, only = platform).collect { scopes ->
+                        c.vodPlatforms.observe(request.parental, request.language, only = platform).collectLatest { scopes ->
+                            // A newer revision is handled by the outer collector, which also
+                            // invalidates every cached platform and cancels paging jobs.
+                            if (scopes.any { it.revision != request.revision }) return@collectLatest
                             val incoming = scopes.firstOrNull() ?: run {
                                 paging?.cancelAndJoin(); ahead?.cancelAndJoin(); prepared = null
-                                scope = null; sections.value = emptyMap(); counts.value = emptyMap()
-                                loading.value = false; return@collect
+                                cache.remove(key); scope = null; sections.value = emptyMap()
+                                loading.value = false; return@collectLatest
                             }
-                            // Freeze category ordering during a visit: page cursors and history remain valid.
-                            if (scope != null && scope?.categories == incoming.categories) return@collect
+                            if (scope == incoming) return@collectLatest
                             if (scope != null) {
                                 paging?.cancelAndJoin(); ahead?.cancelAndJoin(); prepared = null
-                                sections.value = emptyMap(); counts.value = emptyMap()
+                                sections.value = emptyMap()
                                 rowOffsets.clear(); returnKey = null; loading.value = true
                             }
                             scope = incoming
@@ -61,13 +80,8 @@ class VodPlatformViewModel(app: Application) : AndroidViewModel(app) {
                                         if (generation == token) sections.update { it + (kind to PlatformSection(page.items, next = page.category to page.after, done = page.done)) }
                                     }
                                 }
+                                if (generation == token) cache[key] = Cached(incoming, sections.value)
                             } finally { if (generation == token) loading.value = false }
-                            delay(500)
-                            for (kind in listOf(Kind.MOVIE, Kind.SERIES)) {
-                                val count = c.vodPlatforms.count(incoming, kind)
-                                if (generation == token) counts.update { it + (kind to count) }
-                                yield()
-                            }
                         }
                     }
                 }

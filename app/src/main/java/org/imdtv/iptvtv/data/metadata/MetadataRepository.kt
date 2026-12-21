@@ -31,11 +31,22 @@ import java.util.concurrent.TimeUnit
 )
 @Serializable internal data class MazeShow(
     val id: Int, val name: String, val premiered: String? = null, val image: MazeImage? = null,
+    val network: MazeNetwork? = null, val webChannel: MazeNetwork? = null, val externals: MazeExternals? = null,
 )
+@Serializable internal data class MazeNetwork(val name: String? = null)
+@Serializable internal data class MazeExternals(val imdb: String? = null)
 @Serializable internal data class MetadataEntry(
     val expires: Long, val showId: Int? = null, val episodes: List<MazeEpisode> = emptyList(),
     val posterUrl: String? = null, val episodesCached: Boolean = false,
+    val name: String? = null, val premiered: String? = null,
+    val network: MazeNetwork? = null, val webChannel: MazeNetwork? = null, val externals: MazeExternals? = null,
 )
+
+internal fun MetadataEntry.platformMetadata(): PlatformSeriesMetadata? = showId?.let { id ->
+    PlatformSeriesMetadata(tvmazeId = id, imdbId = externals?.imdb,
+        names = listOfNotNull(name).toSet(), year = premiered?.take(4)?.toIntOrNull(),
+        networkNames = listOfNotNull(network?.name, webChannel?.name).toSet())
+}
 
 internal fun plainSummary(value: String?): String? = value?.let {
     HtmlCompat.fromHtml(it, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().replace(Regex("\\s+"), " ").trim().ifEmpty { null }
@@ -86,24 +97,97 @@ class MetadataRepository(
     private val translator = DescriptionTranslator(translationDirectory, client, now, translationEndpoint, cache)
     private val lock = Mutex()
     private var lastRequestNanos = 0L
+    private var blockedUntil = 0L
+    private var rateBackoff = 60_000L
 
-    private suspend fun get(path: String): String? {
+    private suspend fun get(path: String, compact: Boolean = false, allowed: suspend () -> Boolean = { true }): String? {
+        val blocked = blockedUntil - android.os.SystemClock.elapsedRealtime()
+        if (blocked > 0) throw PlatformRateLimit(blocked)
         // Also bound request rate when many detail screens are opened in quick succession.
         val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - lastRequestNanos)
-        if (elapsed < 550) kotlinx.coroutines.delay(550 - elapsed)
+        val interval = if (compact) 3_000L else 550L
+        if (elapsed < interval) kotlinx.coroutines.delay(interval - elapsed)
+        if (!allowed()) return null
         lastRequestNanos = System.nanoTime()
         val url = endpoint.toHttpUrl().resolve(path) ?: throw IOException("Invalid metadata endpoint")
         return client.newCall(Request.Builder().url(url).header("Accept", "application/json").build()).executeCancellable(currentCoroutineContext()).use {
+            if (it.code == 429) {
+                val retry = it.header("Retry-After")
+                val retryMillis = retry?.toLongOrNull()?.coerceIn(0, 86_400)?.times(1000)
+                    ?: retry?.let { value -> runCatching {
+                        java.text.SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", java.util.Locale.US).parse(value)?.time?.minus(now())
+                    }.getOrNull() }
+                val wait = maxOf(rateBackoff, retryMillis ?: 0).coerceAtMost(86_400_000L)
+                blockedUntil = android.os.SystemClock.elapsedRealtime() + wait
+                rateBackoff = (rateBackoff * 2).coerceAtMost(3_600_000L)
+                throw PlatformRateLimit(wait)
+            }
             if (it.code == 404) null else {
                 if (!it.isSuccessful) throw IOException("TVmaze HTTP ${it.code}")
-                it.body?.string() ?: throw IOException("Empty TVmaze response")
+                rateBackoff = 60_000L
+                val body = it.body ?: throw IOException("Empty TVmaze response")
+                if (!compact) body.string() else body.byteStream().use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        if (output.size() + n > 512 * 1024) throw IOException("TVmaze show response too large")
+                        output.write(buffer, 0, n)
+                    }
+                    output.toString("UTF-8")
+                }
+            }
+        }
+    }
+
+    private fun mazeKey(title: String, year: Int?, imdbId: String?, detailTitle: String?): String {
+        val names = seriesSearchTitles(title, detailTitle)
+        val expectedYear = year ?: detailTitle?.let { metadataSearchTitle(it, null).year }
+        val keyText = "v2|${names.joinToString("|")}|$expectedYear|$imdbId"
+        return MessageDigest.getInstance("SHA-256").digest(keyText.toByteArray()).joinToString("") { "%02x".format(it) }
+    }
+
+    /** Show-only requests: no episode endpoint, embedded data, translations or image downloads. */
+    suspend fun reconcilePlatforms(db: org.imdtv.iptvtv.data.db.AppDatabase,
+        policy: suspend () -> Pair<Boolean, Boolean>) {
+        platformIndex.reconcile(db, policy) { row, hint ->
+            lock.withLock {
+                val legacyId = hint.tvmazeId ?: listOf(hint.imdbId, null).distinct().firstNotNullOfOrNull { imdb ->
+                    platformIndex.legacyMazeId(mazeKey(row.name, row.year, imdb, null))
+                }
+                if (legacyId == null && hint.imdbId == null && row.year == null) return@withLock null
+                val path = when {
+                    legacyId != null -> "shows/$legacyId"
+                    hint.imdbId != null -> "lookup/shows?imdb=${hint.imdbId}"
+                    else -> endpoint.toHttpUrl().newBuilder().addPathSegments("search/shows")
+                        .addQueryParameter("q", seriesSearchTitles(row.name, null).firstOrNull() ?: row.name).build().toString()
+                }
+                val body = get(path, compact = true, allowed = {
+                    val current = policy()
+                    current.first && db.seriesDao().visiblePlatformIdentity(row.id, current.second) == row
+                }) ?: return@withLock null
+                val show = if (legacyId != null || hint.imdbId != null) json.decodeFromString<MazeShow>(body) else {
+                    val names = seriesSearchTitles(row.name, null).map(::cleanSeriesTitle)
+                    json.parseToJsonElement(body).jsonArray.map {
+                        json.decodeFromJsonElement<MazeShow>(it.jsonObject.getValue("show"))
+                    }.distinctBy { it.id }.filter { cleanSeriesTitle(it.name) in names &&
+                        row.year != null && it.premiered?.take(4)?.toIntOrNull() == row.year }.singleOrNull()
+                } ?: return@withLock null
+                if (legacyId != null && show.id != legacyId) return@withLock null
+                if (hint.imdbId != null && show.externals?.imdb != null && hint.imdbId != show.externals.imdb) return@withLock null
+                MetadataEntry(expires = now() + TimeUnit.DAYS.toMillis(7), showId = show.id,
+                    name = show.name, premiered = show.premiered, network = show.network,
+                    webChannel = show.webChannel, externals = show.externals).platformMetadata()
             }
         }
     }
 
     private suspend fun tmdbAdapter(cacheOnly: Boolean = false, strict: Boolean = false): TmdbAdapter {
         val context = currentCoroutineContext()
-        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache, { context.ensureActive() }, { platformIndex.record(it) })
+        return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache,
+            { context.ensureActive() }, onIdentity = { platformIndex.record(it) })
     }
 
     /** null means absent/disabled; IOException remains a retryable network failure. */
@@ -157,10 +241,13 @@ class MetadataRepository(
             }
             if (kind == Kind.SERIES && options.tvmaze) {
                 try {
-                    val entry = mazeEntry(title, year, imdbId, detailTitle, includeEpisodes = true)
+                    val entry = mazeEntry(title, year, result.imdbId ?: imdbId, detailTitle, includeEpisodes = true)
+                    if (result.imdbId != null && result.imdbId == entry.externals?.imdb)
+                        entry.platformMetadata()?.let { platformIndex.record(it.copy(tmdbId = result.tmdbId)) }
                     result = result.copy(
                         episodes = mergeMetadata(result.episodes, entry.episodes, covers),
                         posterUrl = result.posterUrl ?: entry.posterUrl,
+                        imdbId = result.imdbId ?: entry.externals?.imdb,
                     )
                 }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
@@ -223,17 +310,17 @@ class MetadataRepository(
                                   includeEpisodes: Boolean): MetadataEntry = lock.withLock {
         val names = seriesSearchTitles(title, detailTitle)
         val expectedYear = year ?: detailTitle?.let { metadataSearchTitle(it, null).year }
-        val keyText = "v2|${names.joinToString("|")}|$expectedYear|$imdbId"
-        val key = MessageDigest.getInstance("SHA-256").digest(keyText.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+        val key = mazeKey(title, year, imdbId, detailTitle)
         val file = File(directory, "$key.json")
         val token = cache?.token()
         val cached = runCatching {
             val read = { json.decodeFromString<MetadataEntry>(file.readText()) }
             if (cache == null) read() else cache.read(read)
         }.getOrNull()
-        if (cached != null && cached.expires > now() && (!includeEpisodes || cached.episodesCached))
+        if (cached != null && cached.expires > now() && (!includeEpisodes || cached.episodesCached)) {
+            cached.platformMetadata()?.let(platformIndex::record)
             return@withLock cached
+        }
 
         var show: MazeShow? = null
         try {
@@ -267,13 +354,18 @@ class MetadataRepository(
                 episodes = found,
                 posterUrl = poster,
                 episodesCached = includeEpisodes || cached?.episodesCached == true,
+                name = show?.name ?: cached?.name, premiered = show?.premiered ?: cached?.premiered,
+                network = if (show != null) show.network else cached?.network,
+                webChannel = if (show != null) show.webChannel else cached?.webChannel,
+                externals = if (show != null) show.externals else cached?.externals,
             )
             saveMazeEntry(key, file, token, entry)
+            entry.platformMetadata()?.let(platformIndex::record)
             entry
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: IOException) {
-            saveMazeEntry(key, file, token, MetadataEntry(
+            saveMazeEntry(key, file, token, cached?.copy(expires = now() + TimeUnit.HOURS.toMillis(12)) ?: MetadataEntry(
                 expires = now() + TimeUnit.HOURS.toMillis(12),
                 showId = cached?.showId,
                 episodes = cached?.episodes.orEmpty(),

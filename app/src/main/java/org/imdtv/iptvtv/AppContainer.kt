@@ -179,13 +179,26 @@ class AppContainer(context: Context) {
     }
     fun startMetadataPrefetch() {
         background.launch {
+            var previousPrefetch: List<Any?>? = null
             kotlinx.coroutines.flow.combine(providerRepository.activeProviderId,
                 settings.settings, org.imdtv.iptvtv.ui.AppLanguage.changes, providerRepository.syncing) { id, s, language, syncing ->
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { metadataCache.configure(s.cacheMetadataLocally); metadata.platformIndex.configure(s.cacheMetadataLocally) }
-                listOf(id, s.tmdbEnabled, s.tmdbCredential, s.cacheMetadataLocally, language, syncing)
-            }.distinctUntilChanged().collect {
-                metadataPrefetch.restart()
-                background.launch(kotlinx.coroutines.Dispatchers.IO) { metadata.platformIndex.scan() }
+                listOf(id, s.tmdbEnabled, s.tmdbCredential, s.cacheMetadataLocally, language, syncing,
+                    s.tvmazeImages, s.showHomePlatforms, s.parentalOn)
+            }.distinctUntilChanged().collect { inputs ->
+                val prefetch = inputs.take(6)
+                if (previousPrefetch != prefetch) {
+                    previousPrefetch = prefetch
+                    metadataPrefetch.restart()
+                }
+                background.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    metadata.platformIndex.scan()
+                    metadata.reconcilePlatforms(db) {
+                        val current = settings.settings.first()
+                        (current.cacheMetadataLocally && current.tvmazeImages && current.showHomePlatforms &&
+                            providerRepository.syncing.value.isEmpty()) to current.parentalOn
+                    }
+                }
             }
         }
     }
