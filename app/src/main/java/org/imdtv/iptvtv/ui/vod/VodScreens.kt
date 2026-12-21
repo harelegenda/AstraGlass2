@@ -1352,7 +1352,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
                 Text(platform.label + " · " + stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series),
                     color = colors.text, fontSize = 26.sp)
                 if (section.items.isEmpty()) Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted)
-                LazyVerticalGrid(GridCells.Adaptive(132.dp), state = grid,
+                LazyVerticalGrid(GridCells.Adaptive(116.dp), state = grid,
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
                     modifier = Modifier.fillMaxSize().focusGroup()) {
@@ -1438,15 +1438,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
 
 @Composable
 private fun PlatformPoster(item: VodItem, modifier: Modifier, onFocused: () -> Unit, onOpen: () -> Unit) {
-    val colors = LocalTheme.current.colors
-    FocusBox(onClick = onOpen, modifier = modifier, onFocused = onFocused) { focused ->
-        Column(Modifier.width(132.dp).background(if (focused) colors.focus else colors.vodCard).padding(6.dp)) {
-            AsyncImage(model = coil.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current)
-                .data(item.poster).size(240, 360).build(), contentDescription = null,
-                modifier = Modifier.width(120.dp).height(180.dp), contentScale = ContentScale.Crop)
-            Text(item.name, color = if (focused) colors.onFocus else colors.text, fontSize = 13.sp, maxLines = 2)
-        }
-    }
+    Poster(item = item, modifier = modifier, caption = true, onFocused = onFocused, onClick = onOpen)
 }
 
 private fun VodItem.platformKey() = "$providerId:$kind:$id"
