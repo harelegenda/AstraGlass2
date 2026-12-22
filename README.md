@@ -2,14 +2,14 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v1.2.0</h1>
+<h1 align="center">AstraFlow v1.2.1</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.2.0](#new-in-v120-since-v110) · [New in v1.1.0](#new-in-v110-since-v102) · [Full v1.1.0 feature set](#full-v110-feature-set) · [New in v1.0.2](#new-in-v102-since-v101) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.2.1](#new-in-v121-since-v120) · [New in v1.2.0](#new-in-v120-since-v110) · [New in v1.1.0](#new-in-v110-since-v102) · [Full feature set](#full-feature-set) · [New in v1.0.2](#new-in-v102-since-v101) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,9 +17,20 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
-## New in v1.2.0 (since v1.1.0)
+## New in v1.2.1 (since v1.2.0)
 
-Current release: **v1.2.0**, Android **versionCode 31**, release asset **`app-release.apk`**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+Current release: **v1.2.1**, Android **versionCode 32**, release asset **`app-release.apk`**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+
+The following improvements were added since v1.2.0; the v1.2.0 release history is preserved below.
+
+- **Home Screen Customization:** Adjustable **Home Header Size** and **Continue Watching Poster Size**, each with **Small / Standard / Large** options under **Settings → Home Page**. Both preferences persist and are included in Backup & Restore across all 14 app languages.
+- **Streaming Platform Hub on Home:** A toggleable Home row, enabled by default, with crisp local vector logos and hubs for **Netflix, HBO/Max, Paramount+, Disney+, Prime Video, Apple TV+, Sky/Peacock, and Hulu**. Content is prioritized by the active App Language across all 14 languages.
+- **TMDB, TVmaze & IMDb Platform Index:** Provider category names are combined with a local series network index (`TMDB networks`, `TVmaze network/webChannel`, `IMDb IDs`), with throttled background enrichment, smart deduplication and fast LRU caching without reloading while browsing.
+- **"Show more ›" Fullscreen Grid:** Compact **Show more ›** pill buttons at the end of platform Movie and Series rows open a full multi-column vertical grid with smooth lazy loading and focus/scroll restoration.
+- **Home Live Sports & Live TV Zapping:** League-wise merging keeps the Home Live Sports row stable without shrinking on partial updates. Manual channel assignments apply immediately, focus the assigned channel, and stop audio cleanly on return to Home. Starting a channel from the Home Live TV row limits **Up / Down** zapping exclusively to that row.
+- **Direct Webradio Startup:** Webradio bypasses the TV Timeshift buffer/ingest path for instant playback startup.
+
+## New in v1.2.0 (since v1.1.0)
 
 - **Home screen:** Independent Continue Watching; a separate Home sports selection included in backup and restore; compact, consistent Live TV and Live Sports tiles. Hold OK on Home Live TV cards to manage favourites or permanently remove a channel from the row. Sports channels are excluded from the general Home Live TV row. Fixed a focus crash.
 - **Navigation, Apps & settings:** Collapsible top navigation (TopNav) across all tabs, with content automatically moving into the freed space; a dedicated, full Apps tab and screen with pinned apps and web radio. Settings categories and sections are reorganized with a consistent TV typography hierarchy.
@@ -56,18 +67,23 @@ Current release: **v1.2.0**, Android **versionCode 31**, release asset **`app-re
 - **Localization (14 languages):** The app launcher, web radio and VOD settings are fully translated into all 14 UI languages, including Bosnian.
 - **SMB/NAS & PVR:** SMB2/3 connections to private home-network addresses, such as a FRITZ!Box or NAS, are now explicitly bound to the local LAN/Wi-Fi network. Live TV, timeshift and PVR use the shared stream connection described in the full feature set below.
 
-## Full v1.1.0 feature set
+## Full feature set
 
-The following sections cover the complete feature set, including features introduced before v1.1.0.
+The following sections cover the feature set through v1.2.1, including features introduced in earlier releases.
 
 ### Home and navigation
 
+- **Home Screen Customization:** Adjustable **Home Header Size** and **Continue Watching Poster Size**, each with **Small / Standard / Large** options under **Settings → Home Page**. Both preferences persist and are included in Backup & Restore across all 14 app languages.
+- **Streaming Platform Hub on Home:** A toggleable Home row, enabled by default, with crisp local vector logos and hubs for **Netflix, HBO/Max, Paramount+, Disney+, Prime Video, Apple TV+, Sky/Peacock, and Hulu**. Content is prioritized by the active App Language across all 14 languages.
+- **Home Live Sports & Live TV Zapping:** League-wise merging keeps the Home Live Sports row stable without shrinking on partial updates. Manual channel assignments apply immediately, focus the assigned channel, and stop audio cleanly on return to Home. Starting a channel from the Home Live TV row limits **Up / Down** zapping exclusively to that row.
 - Up to 16 curated movie and series hero recommendations, with a 35-second VOD preview, plus Live TV, Live Sports and Continue Watching rows.
 - Focus and scroll restoration when returning to Home; compact, borderless top navigation pills (`34dp`).
 - **Settings → Home page** filters only the hero recommendations by **Both**, **Movies only** or **Series only**, and nine genres: Action, Comedy, Thriller, Sci-Fi & Fantasy, Drama, Horror, Documentary, Animation & Family, and Crime. Continue Watching is unaffected. A separate Live Sports selection filters Home events and their matched channels, independently of SportsHub; all switches off means all sports. Additional competitions still require following them in SportsHub.
 - Recognition of 14 languages and playlist prefixes such as `DE |`, `GE |`, `BIH |` and `EXYU |`; Home hero and SportsHub **On TV Now** respond immediately to language changes.
 
 ### Web radio and TV app launcher
+
+**Direct Webradio Startup:** Webradio bypasses the TV Timeshift buffer/ingest path for instant playback startup.
 
 | Feature | Capabilities |
 |---|---|
@@ -102,6 +118,8 @@ The following sections cover the complete feature set, including features introd
 
 ### Movies and series
 
+- **TMDB, TVmaze & IMDb Platform Index:** Provider category names are combined with a local series network index (`TMDB networks`, `TVmaze network/webChannel`, `IMDb IDs`), with throttled background enrichment, smart deduplication and fast LRU caching without reloading while browsing.
+- **"Show more ›" Fullscreen Grid:** Compact **Show more ›** pill buttons at the end of platform Movie and Series rows open a full multi-column vertical grid with smooth lazy loading and focus/scroll restoration.
 - Posters, film details, seasons, episodes, resume playback, Continue watching and a separate **My List** watchlist.
 - Redesigned series HUD and VOD settings menu, cleaned display titles and smooth marquee scrolling for long titles.
 - TMDB movie collections with cross-category and Stremio matching by title, year, IMDb and TMDB identifiers, availability re-checks and local recommendations.
@@ -268,7 +286,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.2.0 uses versionCode 31.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.2.1 uses versionCode 32.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
