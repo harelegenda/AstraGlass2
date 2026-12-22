@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,7 +18,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -152,9 +150,6 @@ fun PlatformHeader(platform: VodPlatform, subtitle: String? = null) {
         .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         PlatformLogoPlate(platform, Modifier.size(136.dp, 56.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(platform.label, color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-            if (subtitle != null) Text(subtitle, color = colors.muted, fontSize = 15.sp)
-        }
+        if (subtitle != null) Text(subtitle, color = colors.muted, fontSize = 15.sp)
     }
 }
