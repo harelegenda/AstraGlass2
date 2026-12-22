@@ -29,6 +29,7 @@ The following improvements were added since v1.2.0; the v1.2.0 release history i
 - **"Show more ›" Fullscreen Grid:** Compact **Show more ›** pill buttons at the end of platform Movie and Series rows open a full multi-column vertical grid with smooth lazy loading and focus/scroll restoration.
 - **Home Live Sports & Live TV Zapping:** League-wise merging keeps the Home Live Sports row stable without shrinking on partial updates. Manual channel assignments apply immediately, focus the assigned channel, and stop audio cleanly on return to Home. Starting a channel from the Home Live TV row limits **Up / Down** zapping exclusively to that row.
 - **Direct Webradio Startup:** Webradio bypasses the TV Timeshift buffer/ingest path for instant playback startup.
+- **Expanded Theme Colours:** Ten new coordinated colour variants bring the total to **16 colour options including Standard** across all five themes: **Astra Cinema, Celestial Glass, Astra Autumn, Astra Sage and Astra Obsidian**. Choose **Standard, Violet, Turquoise, Green, Red, Graphite, Ice Blue, Petrol, Gold, Rosé, Lavender, Cobalt Blue, Copper, Burgundy, Olive or Sand** under **Settings → Appearance → App → Theme colour**, with localized labels in all **14 UI languages**. Colours are tailored to each theme, and Astra Obsidian retains its OLED-black surfaces.
 
 ## New in v1.2.0 (since v1.1.0)
 
@@ -215,7 +216,11 @@ Media-server configurations can optionally be included in backups; credentials a
 
 ### Themes
 
-The five offered themes are **Astra Cinema**, **Celestial Glass**, **Astra Autumn**, **Astra Sage** (pastel green) and **Astra Obsidian** (OLED black). Choose Astra Obsidian under **Settings → Appearance**. Astra Cinema is the default for new settings. Colour and light/dark mode options let you adjust the appearance. Popups, menus, dialogs and input fields follow the active theme; QR codes keep a white background. Adaptive and legacy launcher icons use an AstraFlow night-blue background.
+The five offered themes are **Astra Cinema**, **Celestial Glass**, **Astra Autumn**, **Astra Sage** (pastel green) and **Astra Obsidian** (OLED black). Choose a theme under **Settings → Appearance → App**. Astra Sage is the default for new settings.
+
+All five themes offer **16 coordinated colour options including Standard**, with localized labels in all **14 UI languages**: **Standard, Violet, Turquoise, Green, Red, Graphite, Ice Blue, Petrol, Gold, Rosé, Lavender, Cobalt Blue, Copper, Burgundy, Olive and Sand**. The ten new variants in v1.2.1 run from Ice Blue through Sand. Each theme adapts the colours to its own palette; Astra Obsidian keeps its OLED-black surfaces and changes accents and focus colours. Colour choices are remembered separately for each theme. Light/dark mode is available for the other four themes.
+
+Popups, menus, dialogs and input fields follow the active theme; QR codes keep a white background. Adaptive and legacy launcher icons use an AstraFlow night-blue background.
 
 ### Languages
 
