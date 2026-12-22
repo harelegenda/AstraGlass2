@@ -38,7 +38,7 @@
     <string name="set_a_theme_astra_obsidian">Astra Obsidian</string>
     <string name="set_a_colour_default">Standard</string>
     <string name="set_a_colour_purple">Lila</string>
-    <string name="set_a_colour_teal">Petrol</string>
+    <string name="set_a_colour_teal">Türkis</string>
     <string name="set_a_colour_green">Grün</string>
     <string name="set_a_colour_red">Rot</string>
     <string name="set_a_colour_graphite">Graphit</string>
@@ -350,4 +350,14 @@
     <string name="set_g_epg_offset_seconds_expl">Wird bei allen Guides zum globalen Minutenversatz addiert, um Stream-Verzögerungen fein abzustimmen.</string>
     <string name="set_a_marquee">Lauftext</string>
     <string name="set_a_marquee_expl">Lauftext für lange Titel aktivieren; bei älteren oder schwächeren Geräten ausschalten.</string>
+    <string name="set_a_colour_ice_blue">Eisblau</string>
+    <string name="set_a_colour_petrol">Petrol</string>
+    <string name="set_a_colour_gold">Gold</string>
+    <string name="set_a_colour_rose">Rosé</string>
+    <string name="set_a_colour_lavender">Lavendel</string>
+    <string name="set_a_colour_cobalt">Kobaltblau</string>
+    <string name="set_a_colour_copper">Kupfer</string>
+    <string name="set_a_colour_burgundy">Bordeaux</string>
+    <string name="set_a_colour_olive">Oliv</string>
+    <string name="set_a_colour_sand">Sand</string>
 </resources>

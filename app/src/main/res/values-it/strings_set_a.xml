@@ -347,4 +347,14 @@
     <string name="set_g_epg_offset_seconds_expl">Si aggiunge allo scostamento globale in minuti in tutte le guide per regolare con precisione il ritardo del flusso.</string>
     <string name="set_a_marquee">Testo scorrevole</string>
     <string name="set_a_marquee_expl">Attiva lo scorrimento dei titoli lunghi; disattiva sui dispositivi più vecchi o meno potenti.</string>
+    <string name="set_a_colour_ice_blue">Blu ghiaccio</string>
+    <string name="set_a_colour_petrol">Petrolio</string>
+    <string name="set_a_colour_gold">Oro</string>
+    <string name="set_a_colour_rose">Rosa</string>
+    <string name="set_a_colour_lavender">Lavanda</string>
+    <string name="set_a_colour_cobalt">Blu cobalto</string>
+    <string name="set_a_colour_copper">Rame</string>
+    <string name="set_a_colour_burgundy">Bordeaux</string>
+    <string name="set_a_colour_olive">Oliva</string>
+    <string name="set_a_colour_sand">Sabbia</string>
 </resources>

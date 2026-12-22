@@ -50,6 +50,16 @@ enum class ThemeColour(val label: String, @StringRes val labelRes: Int, val glas
     GREEN("Green", R.string.set_a_colour_green, listOf(0xFF0A3318, 0xFF1A6E35, 0xFF2F9752), listOf(0xFF2FBF71, 0xFF0F9AB5)),
     RED("Red", R.string.set_a_colour_red, listOf(0xFF420A12, 0xFF8C1A2A, 0xFFB43544), listOf(0xFFF0563C, 0xFFB03CF0)),
     GRAPHITE("Graphite", R.string.set_a_colour_graphite, listOf(0xFF12151C, 0xFF29303B, 0xFF444E5E), listOf(0xFF5A6478, 0xFF262B38)),
+    ICE_BLUE("Ice blue", R.string.set_a_colour_ice_blue, listOf(0xFF0B2038, 0xFF204D78, 0xFF397CAB), listOf(0xFF204D78, 0xFF397CAB)),
+    PETROL("Petrol", R.string.set_a_colour_petrol, listOf(0xFF09292D, 0xFF164C51, 0xFF28686B), listOf(0xFF164C51, 0xFF28686B)),
+    GOLD("Gold", R.string.set_a_colour_gold, listOf(0xFF30230A, 0xFF62491A, 0xFF896A2B), listOf(0xFF62491A, 0xFF896A2B)),
+    ROSE("Rose", R.string.set_a_colour_rose, listOf(0xFF321524, 0xFF653348, 0xFF8D5068), listOf(0xFF653348, 0xFF8D5068)),
+    LAVENDER("Lavender", R.string.set_a_colour_lavender, listOf(0xFF221D36, 0xFF494064, 0xFF6D608C), listOf(0xFF494064, 0xFF6D608C)),
+    COBALT("Cobalt blue", R.string.set_a_colour_cobalt, listOf(0xFF101C42, 0xFF243D80, 0xFF3B5DB0), listOf(0xFF243D80, 0xFF3B5DB0)),
+    COPPER("Copper", R.string.set_a_colour_copper, listOf(0xFF301C13, 0xFF623B27, 0xFF88573B), listOf(0xFF623B27, 0xFF88573B)),
+    BURGUNDY("Burgundy", R.string.set_a_colour_burgundy, listOf(0xFF300F1C, 0xFF601E37, 0xFF86354F), listOf(0xFF601E37, 0xFF86354F)),
+    OLIVE("Olive", R.string.set_a_colour_olive, listOf(0xFF232714, 0xFF4A5129, 0xFF69713D), listOf(0xFF4A5129, 0xFF69713D)),
+    SAND("Sand", R.string.set_a_colour_sand, listOf(0xFF2B261E, 0xFF585040, 0xFF7D725D), listOf(0xFF585040, 0xFF7D725D)),
 }
 
 enum class TimeshiftPreset(val durationMs: Long, val maxBytes: Long, val labelRes: Int) {

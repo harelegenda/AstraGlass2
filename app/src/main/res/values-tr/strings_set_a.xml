@@ -347,4 +347,14 @@
     <string name="set_g_epg_offset_seconds_expl">Yayın gecikmesini hassas ayarlamak için tüm rehberlerde genel dakika farkına eklenir.</string>
     <string name="set_a_marquee">Kayan yazı</string>
     <string name="set_a_marquee_expl">Uzun başlıklar için kayan yazıyı etkinleştirin; eski veya daha düşük performanslı cihazlarda kapatın.</string>
+    <string name="set_a_colour_ice_blue">Buz mavisi</string>
+    <string name="set_a_colour_petrol">Koyu petrol</string>
+    <string name="set_a_colour_gold">Altın</string>
+    <string name="set_a_colour_rose">Pembe</string>
+    <string name="set_a_colour_lavender">Lavanta</string>
+    <string name="set_a_colour_cobalt">Kobalt mavisi</string>
+    <string name="set_a_colour_copper">Bakır</string>
+    <string name="set_a_colour_burgundy">Bordo</string>
+    <string name="set_a_colour_olive">Zeytin</string>
+    <string name="set_a_colour_sand">Kum</string>
 </resources>

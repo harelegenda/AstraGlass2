@@ -11,13 +11,16 @@ import org.imdtv.iptvtv.data.settings.ThemeColour
 import org.imdtv.iptvtv.data.settings.themeIdOf
 
 class ThemesTest {
-    @Test fun sageIsTheDefaultAndFourThemesAreOffered() {
+    private val originalColours = listOf(ThemeColour.DEFAULT, ThemeColour.PURPLE, ThemeColour.TEAL,
+        ThemeColour.GREEN, ThemeColour.RED, ThemeColour.GRAPHITE)
+
+    @Test fun sageIsTheDefaultAndFiveThemesAreOffered() {
         assertEquals(ThemeId.ASTRA_SAGE, org.imdtv.iptvtv.data.settings.AppSettings().theme)
         assertEquals(ThemeId.ASTRA_SAGE, themeIdOf(null))
         assertEquals(ThemeId.ASTRA_CINEMA, themeIdOf("ASTRA_CINEMA"))
         assertEquals(ThemeId.CELESTIAL_GLASS, themeIdOf("CELESTIAL_GLASS"))
         assertEquals(ThemeId.ASTRA_SAGE, themeIdOf("ASTRA_SAGE"))
-        assertEquals(listOf(ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES)
+        assertEquals(listOf(ThemeId.ASTRA_SAGE, ThemeId.ASTRA_OBSIDIAN, ThemeId.CELESTIAL_GLASS, ThemeId.ASTRA_CINEMA, ThemeId.ASTRA_AUTUMN), org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES)
     }
 
     @Test fun defaultCinemaPaletteIsUnchanged() {
@@ -53,8 +56,13 @@ class ThemesTest {
             }
             listOf(normal, dark).forEach { c ->
                 assertTrue(c.cinema)
-                assertEquals(base.accent, c.accent)
-                assertEquals(base.focusBorder, c.focusBorder)
+                if (colour in originalColours) {
+                    assertEquals(base.accent, c.accent)
+                    assertEquals(base.focusBorder, c.focusBorder)
+                } else {
+                    assertTrue(c.accent != base.accent)
+                    assertEquals(c.accent, c.focusBorder)
+                }
                 assertEquals(base.focus, c.focus)
                 assertEquals(base.onFocus, c.onFocus)
                 assertEquals(base.text, c.text)
@@ -114,7 +122,7 @@ class ThemesTest {
     }
 
     @Test fun modernThemesUseInter() = assertEquals(
-        setOf(ThemeId.ASTRA_CINEMA, ThemeId.CELESTIAL_GLASS, ThemeId.LIQUID_GLASS, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE),
+        setOf(ThemeId.ASTRA_CINEMA, ThemeId.CELESTIAL_GLASS, ThemeId.LIQUID_GLASS, ThemeId.ASTRA_AUTUMN, ThemeId.ASTRA_SAGE, ThemeId.ASTRA_OBSIDIAN),
         ThemeId.entries.filter { usesInter(it) }.toSet())
 
     @Test fun autumnPalettesAndAllColoursKeepReadableOpaqueSurfaces() {
@@ -167,6 +175,36 @@ class ThemesTest {
         }
         assertEquals(Color(0xFFEDF5F0), colorsOf(ThemeId.ASTRA_SAGE).bg.first())
         assertEquals(Color(0xFF0E1512), colorsOf(ThemeId.ASTRA_SAGE, dark = true).bg.first())
+    }
+
+    @Test fun additionalColoursWorkAcrossAllOfferedThemesAndSurviveSwitching() {
+        val themes = org.imdtv.iptvtv.data.settings.APPEARANCE_THEMES
+        val additional = ThemeColour.entries.filterNot { it in originalColours }
+        assertEquals(10, additional.size)
+        fun contrast(a: Color, b: Color): Float =
+            (maxOf(a.luminance(), b.luminance()) + .05f) / (minOf(a.luminance(), b.luminance()) + .05f)
+        for (theme in themes) for (dark in listOf(false, true)) {
+            val palettes = additional.map { colorsOf(theme, it, dark) }
+            assertEquals("$theme distinct palettes", additional.size, palettes.distinct().size)
+            for ((colour, c) in additional.zip(palettes)) {
+                assertTrue("$theme $colour changes palette", c != colorsOf(theme, dark = dark))
+                assertTrue("$theme $colour focus contrast", contrast(c.onFocus, c.focus) >= 7f)
+                if (theme == ThemeId.ASTRA_OBSIDIAN) {
+                    val base = colorsOf(theme)
+                    assertEquals(base.bg, c.bg)
+                    assertEquals(base.panel, c.panel)
+                    assertEquals(base.cell, c.cell)
+                    assertEquals(base.vodBg, c.vodBg)
+                    assertEquals(base.vodCard, c.vodCard)
+                }
+                val settings = org.imdtv.iptvtv.data.settings.AppSettings(theme = theme,
+                    themeColour = colour, themeDark = dark)
+                val other = themes.first { it != theme }
+                val restored = settings.withTheme(other).withTheme(theme)
+                assertEquals(colour, restored.themeColour)
+                assertEquals(dark, restored.themeDark)
+            }
+        }
     }
 
     @Test fun autumnLookSurvivesThemeSwitchAndResetRestoresSage() {

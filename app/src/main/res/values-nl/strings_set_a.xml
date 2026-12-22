@@ -347,4 +347,14 @@
     <string name="set_g_epg_offset_seconds_expl">Wordt in alle gidsen bij de globale verschuiving in minuten opgeteld om de streamvertraging nauwkeurig af te stellen.</string>
     <string name="set_a_marquee">Lopende tekst</string>
     <string name="set_a_marquee_expl">Laat lange titels scrollen; schakel dit uit op oudere of minder krachtige apparaten.</string>
+    <string name="set_a_colour_ice_blue">IJsblauw</string>
+    <string name="set_a_colour_petrol">Petroleumblauw</string>
+    <string name="set_a_colour_gold">Goud</string>
+    <string name="set_a_colour_rose">Roze</string>
+    <string name="set_a_colour_lavender">Lavendel</string>
+    <string name="set_a_colour_cobalt">Kobaltblauw</string>
+    <string name="set_a_colour_copper">Koper</string>
+    <string name="set_a_colour_burgundy">Bordeaux</string>
+    <string name="set_a_colour_olive">Olijf</string>
+    <string name="set_a_colour_sand">Zand</string>
 </resources>

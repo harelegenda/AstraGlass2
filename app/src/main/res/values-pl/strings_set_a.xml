@@ -369,4 +369,14 @@
     <string name="set_g_epg_offset_seconds_expl">Dodawana do globalnego przesunięcia w minutach we wszystkich przewodnikach, aby precyzyjnie dostosować opóźnienie strumienia.</string>
     <string name="set_a_marquee">Przewijany tekst</string>
     <string name="set_a_marquee_expl">Włącz przewijanie długich tytułów; wyłącz na starszych lub mniej wydajnych urządzeniach.</string>
+    <string name="set_a_colour_ice_blue">Lodowy błękit</string>
+    <string name="set_a_colour_petrol">Petrolowy</string>
+    <string name="set_a_colour_gold">Złoty</string>
+    <string name="set_a_colour_rose">Różowy</string>
+    <string name="set_a_colour_lavender">Lawendowy</string>
+    <string name="set_a_colour_cobalt">Kobaltowy</string>
+    <string name="set_a_colour_copper">Miedziany</string>
+    <string name="set_a_colour_burgundy">Bordowy</string>
+    <string name="set_a_colour_olive">Oliwkowy</string>
+    <string name="set_a_colour_sand">Piaskowy</string>
 </resources>

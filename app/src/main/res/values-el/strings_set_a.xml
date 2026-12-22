@@ -347,4 +347,14 @@
     <string name="set_g_epg_offset_seconds_expl">Προστίθεται στην καθολική μετατόπιση λεπτών για όλους τους οδηγούς, για ακριβή ρύθμιση της καθυστέρησης ροής.</string>
     <string name="set_a_marquee">Κυλιόμενο κείμενο</string>
     <string name="set_a_marquee_expl">Ενεργοποιήστε το κυλιόμενο κείμενο για μεγάλους τίτλους· απενεργοποιήστε το σε παλαιότερες ή λιγότερο ισχυρές συσκευές.</string>
+    <string name="set_a_colour_ice_blue">Μπλε του πάγου</string>
+    <string name="set_a_colour_petrol">Πετρόλ</string>
+    <string name="set_a_colour_gold">Χρυσό</string>
+    <string name="set_a_colour_rose">Ροζ</string>
+    <string name="set_a_colour_lavender">Λεβάντα</string>
+    <string name="set_a_colour_cobalt">Μπλε κοβαλτίου</string>
+    <string name="set_a_colour_copper">Χάλκινο</string>
+    <string name="set_a_colour_burgundy">Μπορντό</string>
+    <string name="set_a_colour_olive">Λαδί</string>
+    <string name="set_a_colour_sand">Άμμος</string>
 </resources>

@@ -362,4 +362,14 @@
     <string name="set_g_epg_offset_seconds_expl">Dodaje se globalnom pomaku u minutama za sve vodiče radi finog podešavanja kašnjenja streama.</string>
     <string name="set_a_marquee">Pomični tekst</string>
     <string name="set_a_marquee_expl">Omogućite pomicanje teksta za duge naslove; isključite na starijim ili slabijim uređajima.</string>
+    <string name="set_a_colour_ice_blue">Ledeno plava</string>
+    <string name="set_a_colour_petrol">Petrolej</string>
+    <string name="set_a_colour_gold">Zlatna</string>
+    <string name="set_a_colour_rose">Ružičasta</string>
+    <string name="set_a_colour_lavender">Lavanda</string>
+    <string name="set_a_colour_cobalt">Kobaltno plava</string>
+    <string name="set_a_colour_copper">Bakarna</string>
+    <string name="set_a_colour_burgundy">Bordo</string>
+    <string name="set_a_colour_olive">Maslinasta</string>
+    <string name="set_a_colour_sand">Pješčana</string>
 </resources>

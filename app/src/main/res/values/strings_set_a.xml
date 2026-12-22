@@ -351,4 +351,14 @@
     <string name="set_g_epg_offset_seconds_expl">Added to the global minute offset for every guide to fine-tune stream delays.</string>
     <string name="set_a_marquee">Scrolling text</string>
     <string name="set_a_marquee_expl">Enable scrolling text for long titles; turn off on older or less powerful devices.</string>
+    <string name="set_a_colour_ice_blue">Ice blue</string>
+    <string name="set_a_colour_petrol">Petrol</string>
+    <string name="set_a_colour_gold">Gold</string>
+    <string name="set_a_colour_rose">Rose</string>
+    <string name="set_a_colour_lavender">Lavender</string>
+    <string name="set_a_colour_cobalt">Cobalt blue</string>
+    <string name="set_a_colour_copper">Copper</string>
+    <string name="set_a_colour_burgundy">Burgundy</string>
+    <string name="set_a_colour_olive">Olive</string>
+    <string name="set_a_colour_sand">Sand</string>
 </resources>

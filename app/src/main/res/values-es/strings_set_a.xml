@@ -347,4 +347,14 @@
     <string name="set_g_epg_offset_seconds_expl">Se suma al desfase global en minutos en todas las guías para ajustar con precisión el retraso de la transmisión.</string>
     <string name="set_a_marquee">Texto deslizante</string>
     <string name="set_a_marquee_expl">Activar el texto deslizante para títulos largos; desactivar en dispositivos antiguos o menos potentes.</string>
+    <string name="set_a_colour_ice_blue">Azul hielo</string>
+    <string name="set_a_colour_petrol">Petróleo</string>
+    <string name="set_a_colour_gold">Dorado</string>
+    <string name="set_a_colour_rose">Rosa</string>
+    <string name="set_a_colour_lavender">Lavanda</string>
+    <string name="set_a_colour_cobalt">Azul cobalto</string>
+    <string name="set_a_colour_copper">Cobre</string>
+    <string name="set_a_colour_burgundy">Burdeos</string>
+    <string name="set_a_colour_olive">Oliva</string>
+    <string name="set_a_colour_sand">Arena</string>
 </resources>

@@ -348,4 +348,14 @@
     <string name="set_g_epg_offset_seconds_expl">I shtohet zhvendosjes globale në minuta në të gjithë udhëzuesit për të rregulluar me saktësi vonesën e transmetimit.</string>
     <string name="set_a_marquee">Tekst lëvizës</string>
     <string name="set_a_marquee_expl">Aktivizoni lëvizjen e tekstit për titujt e gjatë; çaktivizojeni në pajisje më të vjetra ose më pak të fuqishme.</string>
+    <string name="set_a_colour_ice_blue">Blu e akullt</string>
+    <string name="set_a_colour_petrol">Petrol</string>
+    <string name="set_a_colour_gold">E artë</string>
+    <string name="set_a_colour_rose">Rozë</string>
+    <string name="set_a_colour_lavender">Livando</string>
+    <string name="set_a_colour_cobalt">Blu kobalti</string>
+    <string name="set_a_colour_copper">Bakër</string>
+    <string name="set_a_colour_burgundy">Bordo</string>
+    <string name="set_a_colour_olive">Ulliri</string>
+    <string name="set_a_colour_sand">Rërë</string>
 </resources>

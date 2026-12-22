@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="platform_more">Visa fler</string>
+    <string name="platform_loading_content">Innehåll laddas…</string>
 </resources>

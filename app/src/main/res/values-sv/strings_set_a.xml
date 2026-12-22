@@ -347,4 +347,14 @@
     <string name="set_g_epg_offset_seconds_expl">Läggs till den globala minutjusteringen i alla guider för att finjustera strömmens fördröjning.</string>
     <string name="set_a_marquee">Rullande text</string>
     <string name="set_a_marquee_expl">Aktivera rullande text för långa titlar; stäng av på äldre eller mindre kraftfulla enheter.</string>
+    <string name="set_a_colour_ice_blue">Isblå</string>
+    <string name="set_a_colour_petrol">Petrol</string>
+    <string name="set_a_colour_gold">Guld</string>
+    <string name="set_a_colour_rose">Rosa</string>
+    <string name="set_a_colour_lavender">Lavendel</string>
+    <string name="set_a_colour_cobalt">Koboltblå</string>
+    <string name="set_a_colour_copper">Koppar</string>
+    <string name="set_a_colour_burgundy">Vinröd</string>
+    <string name="set_a_colour_olive">Oliv</string>
+    <string name="set_a_colour_sand">Sand</string>
 </resources>

@@ -358,4 +358,14 @@
     <string name="set_g_epg_offset_seconds_expl">Se adaugă la decalajul global în minute pentru toate ghidurile, pentru ajustarea precisă a întârzierii fluxului.</string>
     <string name="set_a_marquee">Text derulant</string>
     <string name="set_a_marquee_expl">Activați derularea textului pentru titlurile lungi; dezactivați pe dispozitive mai vechi sau mai puțin performante.</string>
+    <string name="set_a_colour_ice_blue">Albastru glaciar</string>
+    <string name="set_a_colour_petrol">Petrol</string>
+    <string name="set_a_colour_gold">Auriu</string>
+    <string name="set_a_colour_rose">Roz</string>
+    <string name="set_a_colour_lavender">Lavandă</string>
+    <string name="set_a_colour_cobalt">Albastru cobalt</string>
+    <string name="set_a_colour_copper">Cupru</string>
+    <string name="set_a_colour_burgundy">Bordo</string>
+    <string name="set_a_colour_olive">Măsliniu</string>
+    <string name="set_a_colour_sand">Nisipiu</string>
 </resources>

@@ -30,7 +30,7 @@ data class PlatformScope(val platform: VodPlatform, val categories: List<Platfor
     val namedCategories: Set<Long>, val indexedSeries: Map<Long, List<Long>>, val revision: PlatformRevision)
 data class PlatformCandidate(val row: PlatformSeriesIdentityRow, val externalIds: Map<String, String>, val preferred: Boolean,
     val conflicting: Boolean = false)
-data class PlatformCatalog(val entries: Map<Kind, List<PlatformCandidate>>)
+data class PlatformCatalog(val entries: Map<Kind, List<PlatformCandidate>>, val pending: Set<Kind> = emptySet())
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 class VodPlatformRepository(private val db: AppDatabase, private val index: org.imdtv.iptvtv.data.metadata.PlatformNetworkIndex) {
@@ -101,7 +101,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
     }
 
     /** Scan compact identities off the UI thread, never poster/detail/playback payloads. */
-    suspend fun prepare(scope: PlatformScope): PlatformCatalog = withContext(Dispatchers.IO) {
+    suspend fun prepare(scope: PlatformScope, retained: Map<Kind, List<Long>> = emptyMap()): PlatformCatalog = withContext(Dispatchers.IO) {
         val candidates = mutableMapOf<Kind, MutableList<PlatformCandidate>>()
         for (cat in scope.categories) {
             var after = 0L
@@ -134,12 +134,94 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 yield()
             }
         }
-        PlatformCatalog(candidates.mapValues { (_, rows) -> deduplicate(rows) })
+        PlatformCatalog(candidates.mapValues { (kind, rows) -> deduplicate(rows, retained[kind].orEmpty()) })
+    }
+
+    /** Netflix cold start only: publish preferred-language shelves before scanning the entire catalogue.
+     * Each kind progresses independently through 8, 40, then the complete identity catalogue.
+     * The same candidates/identity rules are used throughout; no second full scan or remote requests.
+     */
+    suspend fun prepareNetflix(scope: PlatformScope, retainedIds: Map<Kind, List<Long>> = emptyMap(),
+        onReady: suspend (PlatformCatalog) -> Unit) = withContext(Dispatchers.IO) {
+        require(scope.platform == VodPlatform.NETFLIX)
+        val publication = kotlinx.coroutines.sync.Mutex()
+        val entries = mutableMapOf<Kind, List<PlatformCandidate>>()
+        val pending = mutableSetOf(Kind.MOVIE, Kind.SERIES)
+        val imdb = Regex("tt\\d+")
+        suspend fun publish(kind: Kind, rows: List<PlatformCandidate>, complete: Boolean) {
+            publication.lock()
+            try {
+                entries[kind] = rows
+                if (complete) pending.remove(kind)
+                onReady(PlatformCatalog(entries.toMap(), pending.toSet()))
+            } finally { publication.unlock() }
+        }
+        coroutineScope {
+            for (kind in listOf(Kind.MOVIE, Kind.SERIES)) launch {
+                val candidates = mutableListOf<PlatformCandidate>()
+                val preferred = mutableListOf<PlatformCandidate>()
+                var retained = retainedIds[kind].orEmpty()
+                var stage = 8
+                var nextCheck = 8
+                // Category markers are a scheduling hint only; each title still uses platformMatches.
+                val cats = scope.categories.filter { it.kind == kind }.sortedByDescending {
+                    scope.language in PlaylistLanguages.categoryLanguages(it.name)
+                }
+                for (cat in cats) {
+                    var after = 0L
+                    var offset = 0
+                    val indexed = scope.indexedSeries[cat.id].orEmpty()
+                    val useIndex = kind == Kind.SERIES && cat.id !in scope.namedCategories
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val batch = if (kind == Kind.MOVIE) db.movieDao().platformCandidates(cat.id, after, 100)
+                            else if (!useIndex) db.seriesDao().platformCandidates(cat.id, after, 100)
+                            else {
+                                val ids = indexed.subList(offset, minOf(offset + 100, indexed.size))
+                                if (ids.isEmpty()) emptyList() else db.seriesDao().platformCandidatesByIds(cat.id, ids)
+                            }
+                        offset = minOf(offset + 100, indexed.size)
+                        if (batch.isEmpty()) {
+                            if (useIndex && offset < indexed.size) continue
+                            break
+                        }
+                        val identities = if (kind == Kind.SERIES) index.confirmedIdentities(batch) else emptyMap()
+                        for (row in batch) {
+                            val identity = identities[row.id]
+                            val ids = identity?.ids.orEmpty().toMutableMap()
+                            if (imdb.matches(row.remoteId)) ids.putIfAbsent("IMDB", row.remoteId)
+                            val candidate = PlatformCandidate(row, ids,
+                                PlaylistLanguages.platformMatches(scope.language, row.name, cat.name), identity?.conflicting == true)
+                            candidates.add(candidate)
+                            // Do not publish ambiguous identities or a foreign-language fallback prematurely.
+                            if (stage <= 40 && candidate.preferred && !candidate.conflicting) preferred.add(candidate)
+                        }
+                        while (stage <= 40 && preferred.size >= maxOf(stage, nextCheck)) {
+                            val ready = deduplicate(preferred, retained).take(stage)
+                            if (ready.size < stage) { nextCheck = maxOf(stage, preferred.size * 2); break }
+                            retained = (retained + ready.map { it.row.id }).distinct()
+                            publish(kind, ready, false)
+                            stage = if (stage == 8) 40 else 41
+                            nextCheck = stage
+                            if (stage > 40) preferred.clear()
+                        }
+                        after = batch.last().id
+                        if (if (useIndex) offset >= indexed.size else batch.size < 100) break
+                        // Once the first grid page is available, leave breathing room for weak devices.
+                        if (stage > 40) delay(10) else yield()
+                    }
+                }
+                publish(kind, deduplicate(candidates, retained), true)
+            }
+        }
     }
 
     /** Strong identities first; ambiguous title/year buckets never bridge conflicting IDs. */
-    private suspend fun deduplicate(input: List<PlatformCandidate>): List<PlatformCandidate> {
-        val rows = input.sortedByDescending { it.preferred }
+    private suspend fun deduplicate(input: List<PlatformCandidate>, retained: List<Long> = emptyList()): List<PlatformCandidate> {
+        val ranks = retained.withIndex().associate { it.value to it.index }
+        val rows = if (retained.isEmpty()) input.sortedByDescending { it.preferred } else
+            input.sortedWith(compareByDescending<PlatformCandidate> { it.preferred }
+                .thenBy { ranks[it.row.id] ?: Int.MAX_VALUE })
         val parent = IntArray(rows.size) { it }
         val ids = rows.map { it.externalIds.toMutableMap() }
         fun root(value: Int): Int {

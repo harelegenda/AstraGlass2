@@ -31,6 +31,21 @@ private const val DARK_PULL_DEEPEST = .5f
 /** One gradient stop of a [ThemeColour], darkened for Theme mode › Dark. */
 fun themeStop(argb: Long, dark: Boolean, pull: Float = DARK_PULL): Color = Color(argb).let { if (dark) lerp(it, Color.Black, pull) else it }
 
+/** Soft accents for additional colours; existing palettes remain unchanged. */
+private fun additionalAccent(colour: ThemeColour): Color? = when (colour) {
+    ThemeColour.ICE_BLUE -> Color(0xFF9ADBE8)
+    ThemeColour.PETROL -> Color(0xFF87C4BF)
+    ThemeColour.GOLD -> Color(0xFFE8CC83)
+    ThemeColour.ROSE -> Color(0xFFE6B2C6)
+    ThemeColour.LAVENDER -> Color(0xFFC9C0EB)
+    ThemeColour.COBALT -> Color(0xFFA9C5F4)
+    ThemeColour.COPPER -> Color(0xFFE7B18D)
+    ThemeColour.BURGUNDY -> Color(0xFFE4ACBC)
+    ThemeColour.OLIVE -> Color(0xFFC9D29C)
+    ThemeColour.SAND -> Color(0xFFDDD0B1)
+    else -> null
+}
+
 fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boolean = false): ThemeColors {
     if (id == ThemeId.ASTRA_AUTUMN) return autumnColors(colour, dark)
     if (id == ThemeId.ASTRA_SAGE) return sageColors(colour, dark)
@@ -39,7 +54,7 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
     if (colour == ThemeColour.DEFAULT && !dark) return base
     return when (id) {
         ThemeId.ASTRA_CINEMA -> {
-            // Tint Cinema's own near-opaque surfaces, keeping its red accent and white focus.
+            // Additional colours tint the accent and border; existing Cinema choices stay unchanged.
             // DEFAULT is neutral Cinema, not the blue glass gradient. Dark is an extra dimming step.
             fun surface(original: Color, tint: Long): Color {
                 val coloured = if (colour == ThemeColour.DEFAULT) original else
@@ -48,17 +63,20 @@ fun colorsOf(id: ThemeId, colour: ThemeColour = ThemeColour.DEFAULT, dark: Boole
                     .copy(alpha = original.alpha)
             }
             val (deep, middle, light) = colour.glass
+            val accent = additionalAccent(colour)
             base.copy(
                 bg = base.bg.mapIndexed { i, c -> surface(c, if (i == 0) deep else middle) },
                 panel = surface(base.panel, deep), cell = surface(base.cell, middle),
                 cellDim = surface(base.cellDim, middle), vodBg = surface(base.vodBg, deep),
                 vodCard = surface(base.vodCard, middle), outline = surface(base.outline, light),
+                accent = accent ?: base.accent, focusBorder = accent ?: base.focusBorder,
             )
         }
         // Celestial Glass: cells, panel and VOD colours follow the chosen gradient the way the default blue's do.
         ThemeId.CELESTIAL_GLASS -> {
             val (d, m, l) = colour.glass.mapIndexed { i, c -> themeStop(c, dark, if (i == 0) DARK_PULL_DEEPEST else DARK_PULL) }
-            base.copy(bg = listOf(d, m, l), cell = lerp(l, Color.White, .08f).copy(alpha = .55f), cellDim = l.copy(alpha = .35f),
+            val accent = additionalAccent(colour)
+            base.copy(accent = accent ?: base.accent, focusBorder = accent ?: base.focusBorder, bg = listOf(d, m, l), cell = lerp(l, Color.White, .08f).copy(alpha = .55f), cellDim = l.copy(alpha = .35f),
                 panel = lerp(d, Color.Black, .25f).copy(alpha = .94f), onFocus = d, vodBg = lerp(d, Color.Black, .1f), vodCard = lerp(d, m, .35f))
         }
         ThemeId.LIQUID_GLASS -> {
@@ -155,6 +173,16 @@ private fun obsidianColors(colour: ThemeColour): ThemeColors {
         ThemeColour.GREEN -> 0xFFAED88E
         ThemeColour.RED -> 0xFFF0AAA2
         ThemeColour.GRAPHITE -> 0xFFC5D0CA
+        ThemeColour.ICE_BLUE -> 0xFF9ADBE8
+        ThemeColour.PETROL -> 0xFF87C4BF
+        ThemeColour.GOLD -> 0xFFE8CC83
+        ThemeColour.ROSE -> 0xFFE6B2C6
+        ThemeColour.LAVENDER -> 0xFFC9C0EB
+        ThemeColour.COBALT -> 0xFFA9C5F4
+        ThemeColour.COPPER -> 0xFFE7B18D
+        ThemeColour.BURGUNDY -> 0xFFE4ACBC
+        ThemeColour.OLIVE -> 0xFFC9D29C
+        ThemeColour.SAND -> 0xFFDDD0B1
     })
     return ThemeColors(
         bg = listOf(Color(0xFF07080A), Color(0xFF07080A)),
@@ -190,6 +218,16 @@ private fun autumnColors(colour: ThemeColour, dark: Boolean): ThemeColors {
         ThemeColour.GREEN -> (if (dark) 0xFFA5CF75 else 0xFF315B26) to (if (dark) 0xFFA5CF75 else 0xFF294D21)
         ThemeColour.RED -> (if (dark) 0xFFFFAD91 else 0xFF8B3028) to (if (dark) 0xFFFFAD91 else 0xFF70251F)
         ThemeColour.GRAPHITE -> (if (dark) 0xFFD5C6B5 else 0xFF49423C) to (if (dark) 0xFFD5C6B5 else 0xFF37312D)
+        ThemeColour.ICE_BLUE -> (if (dark) 0xFF9ADBE8 else 0xFF28617D) to (if (dark) 0xFF9ADBE8 else 0xFF19445F)
+        ThemeColour.PETROL -> (if (dark) 0xFF87C4BF else 0xFF285D5C) to (if (dark) 0xFF87C4BF else 0xFF194544)
+        ThemeColour.GOLD -> (if (dark) 0xFFE8CC83 else 0xFF78591F) to (if (dark) 0xFFE8CC83 else 0xFF574015)
+        ThemeColour.ROSE -> (if (dark) 0xFFE6B2C6 else 0xFF85465F) to (if (dark) 0xFFE6B2C6 else 0xFF633047)
+        ThemeColour.LAVENDER -> (if (dark) 0xFFC9C0EB else 0xFF62547E) to (if (dark) 0xFFC9C0EB else 0xFF483C60)
+        ThemeColour.COBALT -> (if (dark) 0xFFA9C5F4 else 0xFF355D99) to (if (dark) 0xFFA9C5F4 else 0xFF254573)
+        ThemeColour.COPPER -> (if (dark) 0xFFE7B18D else 0xFF83502F) to (if (dark) 0xFFE7B18D else 0xFF603820)
+        ThemeColour.BURGUNDY -> (if (dark) 0xFFE4ACBC else 0xFF833B50) to (if (dark) 0xFFE4ACBC else 0xFF61283A)
+        ThemeColour.OLIVE -> (if (dark) 0xFFC9D29C else 0xFF59632F) to (if (dark) 0xFFC9D29C else 0xFF404921)
+        ThemeColour.SAND -> (if (dark) 0xFFDDD0B1 else 0xFF6F6044) to (if (dark) 0xFFDDD0B1 else 0xFF51452F)
     }
     val accent = Color(accentArgb)
     val focus = Color(focusArgb)
@@ -224,6 +262,16 @@ private fun sageColors(colour: ThemeColour, dark: Boolean): ThemeColors {
         ThemeColour.GREEN -> (if (dark) 0xFFAED88E else 0xFF507A3F) to (if (dark) 0xFFAED88E else 0xFF3B5E2E)
         ThemeColour.RED -> (if (dark) 0xFFF0AAA2 else 0xFF9B514D) to (if (dark) 0xFFF0AAA2 else 0xFF783B38)
         ThemeColour.GRAPHITE -> (if (dark) 0xFFC5D0CA else 0xFF5F6F66) to (if (dark) 0xFFC5D0CA else 0xFF46544C)
+        ThemeColour.ICE_BLUE -> (if (dark) 0xFF9ADBE8 else 0xFF28617D) to (if (dark) 0xFF9ADBE8 else 0xFF19445F)
+        ThemeColour.PETROL -> (if (dark) 0xFF87C4BF else 0xFF285D5C) to (if (dark) 0xFF87C4BF else 0xFF194544)
+        ThemeColour.GOLD -> (if (dark) 0xFFE8CC83 else 0xFF78591F) to (if (dark) 0xFFE8CC83 else 0xFF574015)
+        ThemeColour.ROSE -> (if (dark) 0xFFE6B2C6 else 0xFF85465F) to (if (dark) 0xFFE6B2C6 else 0xFF633047)
+        ThemeColour.LAVENDER -> (if (dark) 0xFFC9C0EB else 0xFF62547E) to (if (dark) 0xFFC9C0EB else 0xFF483C60)
+        ThemeColour.COBALT -> (if (dark) 0xFFA9C5F4 else 0xFF355D99) to (if (dark) 0xFFA9C5F4 else 0xFF254573)
+        ThemeColour.COPPER -> (if (dark) 0xFFE7B18D else 0xFF83502F) to (if (dark) 0xFFE7B18D else 0xFF603820)
+        ThemeColour.BURGUNDY -> (if (dark) 0xFFE4ACBC else 0xFF833B50) to (if (dark) 0xFFE4ACBC else 0xFF61283A)
+        ThemeColour.OLIVE -> (if (dark) 0xFFC9D29C else 0xFF59632F) to (if (dark) 0xFFC9D29C else 0xFF404921)
+        ThemeColour.SAND -> (if (dark) 0xFFDDD0B1 else 0xFF6F6044) to (if (dark) 0xFFDDD0B1 else 0xFF51452F)
     }
     val accent = Color(accentArgb)
     val focus = Color(focusArgb)

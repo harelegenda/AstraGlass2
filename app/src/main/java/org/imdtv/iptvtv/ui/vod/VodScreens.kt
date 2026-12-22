@@ -1343,7 +1343,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
                 val index = section.items.indexOfFirst { it.platformKey() == target }
                 if (index >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index)
             }
-            LaunchedEffect(grid, section.next, section.done, loading) {
+            LaunchedEffect(grid, section.next, section.done, section.available, loading) {
                 if (!section.done && !loading) snapshotFlow {
                     grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
                 }.collect { last -> if (last >= section.items.size - 14) vm.loadMore(kind) }
@@ -1351,7 +1351,10 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
             Column(Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 org.imdtv.iptvtv.ui.home.PlatformHeader(platform,
                     stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series))
-                if (section.items.isEmpty()) Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted)
+                if (section.items.isEmpty()) Text(
+                    if (loading || !section.done || sections.isEmpty())
+                        stringResource(R.string.platform_loading_content)
+                    else stringResource(R.string.home_empty), color = colors.muted, fontSize = 13.sp)
                 LazyVerticalGrid(GridCells.Adaptive(116.dp), state = grid,
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(6.dp),
@@ -1376,10 +1379,27 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
             DisposableEffect(list) { onDispose { position.overview = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset } }
             LazyColumn(state = list, modifier = Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item { org.imdtv.iptvtv.ui.home.PlatformHeader(platform) }
-                if (sections.values.all { it.items.isEmpty() }) item { Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted) }
+                if (sections.values.all { it.items.isEmpty() } && !(platform == org.imdtv.iptvtv.data.repo.VodPlatform.NETFLIX && (loading || sections.isEmpty())))
+                    item { Text(if (loading) stringResource(R.string.platform_loading_content) else stringResource(R.string.home_empty),
+                        color = colors.muted, fontSize = 13.sp) }
                 listOf(Kind.MOVIE, Kind.SERIES).forEach { rowKind ->
                     val section = sections[rowKind]
-                    if (section != null && section.items.isNotEmpty()) item(key = rowKind.name) {
+                    if (platform == org.imdtv.iptvtv.data.repo.VodPlatform.NETFLIX && section?.items.isNullOrEmpty() &&
+                        (loading || sections.isEmpty() || section?.done == false)) item(key = rowKind.name) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(stringResource(if (rowKind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series),
+                                    color = colors.text, fontSize = 20.sp)
+                                Text(stringResource(R.string.platform_loading_content), color = colors.muted, fontSize = 13.sp)
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), userScrollEnabled = false) {
+                                items(8) {
+                                    Box(Modifier.width(116.dp).height(171.dp).padding(3.dp)
+                                        .clip(RoundedCornerShape(6.dp)).background(colors.vodCard))
+                                }
+                            }
+                        }
+                    } else if (section != null && section.items.isNotEmpty()) item(key = rowKind.name) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(stringResource(if (rowKind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series), color = colors.text, fontSize = 20.sp)
                             val posters = section.items.take(8)
