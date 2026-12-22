@@ -75,7 +75,7 @@ private data class HomeTarget(val row: Int, val section: String, val column: Int
 @Composable
 fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit,
                entry: HomeFocusEntry, menu: FocusRequester, navHasFocus: Boolean, logoSources: List<LogoKind>, onOpen: (VodItem) -> Unit,
-                onLive: (ChannelEntity) -> Unit,
+                onLive: (ChannelEntity, List<ChannelEntity>) -> Unit,
                 favouriteIds: Set<Long>, onToggleFavourite: (ChannelEntity) -> Unit,
                 onSportLive: (ChannelEntity, Game) -> Unit, onMatch: (Game) -> Unit, onPlatform: (org.imdtv.iptvtv.data.repo.VodPlatform) -> Unit) {
     val livePress = remember { LongOkPress() }
@@ -354,7 +354,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                     Text(stringResource(R.string.home_live_tv), color = colors.text, fontSize = 18.sp)
                     LazyRow(state = liveRow, contentPadding = PaddingValues(4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         items(channels, key = { it.id }) { ch ->
-                            FocusBox(onClick = { rememberReturn("live:${ch.id}"); onLive(ch) }, showFocusBorder = false,
+                            FocusBox(onClick = { rememberReturn("live:${ch.id}"); onLive(ch, channels.toList()) }, showFocusBorder = false,
                                 modifier = target("live:${ch.id}").onLongOk(livePress) { liveMenu = ch }.focusProperties { if (hero == null) up = menu }) { focused ->
                                 val scale by animateFloatAsState(if (focused) 1.025f else 1f, tween(140), label = "homeLiveFocus")
                                 Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }.width(206.dp).height(72.dp)

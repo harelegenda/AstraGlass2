@@ -281,6 +281,123 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         _explicitSportsGame.value = game?.let { channelId to it }
     }
 
+    private data class HomeLiveChannel(val id: Long, val providerId: Long, val remoteId: String)
+    private data class HomeLiveRow(val channels: List<HomeLiveChannel>, val selectedId: Long)
+    private var homeLiveRow: HomeLiveRow? = null
+    private var homeLiveGeneration = 0L
+    private var homeLiveZapJob: kotlinx.coroutines.Job? = null
+    private var homeLivePreviewJob: kotlinx.coroutines.Job? = null
+
+    fun clearHomeLiveRow() {
+        homeLiveGeneration++
+        homeLiveRow = null
+        homeLiveZapJob?.cancel()
+        homeLiveZapJob = null
+        // Cancel only a preview owned by this row, never an unrelated guide/sports start.
+        homeLivePreviewJob?.cancel()
+        homeLivePreviewJob = null
+    }
+
+    /** Freeze the displayed row; activation happens only after the PIN/source-checked handoff. */
+    suspend fun startHomeLiveChannel(ch: ChannelEntity, channels: List<ChannelEntity>,
+        canContinue: () -> Boolean = { true }, onStarted: (ChannelEntity) -> Unit) {
+        clearHomeLiveRow()
+        clearSportsRow()
+        resumeAfterUserAction()
+        val row = channels.distinctBy { it.id }.map { HomeLiveChannel(it.id, it.providerId, it.remoteId) }
+        val selected = row.firstOrNull { it.id == ch.id && it.providerId == ch.providerId && it.remoteId == ch.remoteId } ?: return
+        val generation = homeLiveGeneration
+        val stopGeneration = sleepStopGeneration
+        val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+        fun current() = generation == homeLiveGeneration && owner?.isCancelled != true && canContinue() &&
+            appForeground && !sleepTimerStopped.value && sleepStopGeneration == stopGeneration
+        playHomeLiveChannel(selected, ::current) { ready ->
+            homeLiveRow = HomeLiveRow(row, ready.id)
+            onStarted(ready)
+        }
+    }
+
+    /** Return true while this row owns zapping, including empty/unavailable neighbours. */
+    fun zapHomeLiveRow(delta: Int): Boolean {
+        val row = homeLiveRow ?: return false
+        if (delta == 0 || row.channels.size <= 1 || homeLiveZapJob?.isActive == true) return true
+        val generation = homeLiveGeneration
+        val stopGeneration = sleepStopGeneration
+        homeLiveZapJob = viewModelScope.launch {
+            val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+            fun current() = generation == homeLiveGeneration && owner?.isCancelled != true &&
+                appForeground && !sleepTimerStopped.value && sleepStopGeneration == stopGeneration
+            try {
+                val index = row.channels.indexOfFirst { it.id == row.selectedId }
+                if (index < 0) return@launch
+                val direction = if (delta < 0) -1 else 1
+                for (step in 1 until row.channels.size) {
+                    if (!current()) return@launch
+                    val next = row.channels[Math.floorMod(index + direction * step, row.channels.size)]
+                    if (playHomeLiveChannel(next, ::current) { ready -> homeLiveRow = row.copy(selectedId = ready.id) }) return@launch
+                    // A denied PIN is an explicit decision: do not proceed to another channel.
+                    if (!current() || lockedChannel.value?.id == next.id) return@launch
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("HomeLive", "Row channel switch failed", e) }
+        }
+        return true
+    }
+
+    /** Retrying a row's blocked channel is not a selection from another playback area. */
+    fun retryHomeLiveChannel(): Boolean {
+        val row = homeLiveRow ?: return false
+        val locked = lockedChannel.value ?: return false
+        val identity = row.channels.firstOrNull { it.id == locked.id && it.providerId == locked.providerId && it.remoteId == locked.remoteId } ?: return false
+        if (homeLiveZapJob?.isActive == true) return true
+        val generation = homeLiveGeneration
+        val stopGeneration = sleepStopGeneration
+        homeLiveZapJob = viewModelScope.launch {
+            val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
+            fun current() = generation == homeLiveGeneration && owner?.isCancelled != true &&
+                appForeground && !sleepTimerStopped.value && sleepStopGeneration == stopGeneration
+            try {
+                playHomeLiveChannel(identity, ::current) { ready -> homeLiveRow = row.copy(selectedId = ready.id) }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { android.util.Log.w("HomeLive", "Row channel retry failed", e) }
+        }
+        return true
+    }
+
+    private suspend fun playHomeLiveChannel(identity: HomeLiveChannel, canContinue: () -> Boolean,
+        onStarted: (ChannelEntity) -> Unit): Boolean {
+        if (!canContinue()) return false
+        val ch = availableHomeLiveChannel(identity) ?: return false
+        if (!canContinue()) return false
+        selectionRevision++ // Do not let pending guide startup restoration replace this explicit choice.
+        focused.value = ch
+        var started = false
+        // Own row, independent of the guide category and active playlist; preview uses this provider's login.
+        preview(ch, key = null, canContinue = canContinue,
+            beforeStart = { availableHomeLiveChannel(identity) == ch }, onStarted = {
+            if (canContinue() && previewed.value?.id == ch.id && lockedChannel.value == null) {
+                started = true
+                setExplicitSportsGame(ch.id, null)
+                watched(ch, key = null)
+                onStarted(ch)
+            }
+        })
+        val job = previewJob
+        homeLivePreviewJob = job
+        try { job?.join() }
+        catch (e: kotlinx.coroutines.CancellationException) { job?.cancel(); throw e }
+        finally { if (homeLivePreviewJob === job) homeLivePreviewJob = null }
+        return started
+    }
+
+    private suspend fun availableHomeLiveChannel(identity: HomeLiveChannel): ChannelEntity? {
+        val ch = c.db.channelDao().get(identity.id) ?: return null
+        if (ch.providerId != identity.providerId || ch.remoteId != identity.remoteId || ch.hidden || ch.mergedInto != null) return null
+        val p = c.db.providerDao().get(ch.providerId) ?: return null
+        val cat = ch.categoryId?.let { c.db.categoryDao().get(it) } ?: return null
+        return ch.takeIf { p.enabled && p.loads(Kind.LIVE) && !cat.hidden && cat.kind == Kind.LIVE && cat.providerId == p.id }
+    }
+
     private var sportsRow: org.imdtv.iptvtv.ui.sports.SportsRowContext? = null
     private var sportsRowGeneration = 0L
     private var sportsZapJob: kotlinx.coroutines.Job? = null
@@ -298,6 +415,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun activateSportsRow(row: org.imdtv.iptvtv.ui.sports.SportsRowContext?) {
+        clearHomeLiveRow()
         clearSportsRow()
         sportsRow = row?.takeIf { r -> r.games.any { it.id == r.selectedId } }
         warmSportsNeighbours()
@@ -489,6 +607,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Before switching playlists: forget the old one's position so the guide opens the new one from the top. */
     fun resetForPlaylistSwitch() {
+        clearHomeLiveRow()
         _explicitSportsGame.value = null
         selectionRevision++
         restoreComplete.value = false
@@ -689,6 +808,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     fun onAppForeground() { appForeground = true }
 
     fun onAppBackground() {
+        clearHomeLiveRow()
         appForeground = false
         playbackGeneration++
         sleepStopGeneration++
@@ -754,6 +874,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Home has no live preview; retire pending starts before stopping the shared player. */
     fun stopForHome() {
+        clearHomeLiveRow()
         sportsPlaybackRequest++
         channelSwitchRequest++
         clearSportsDiagnostics()
@@ -775,6 +896,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun suppressPreviewAfterSleepTimer() {
+        clearHomeLiveRow()
         _sleepTimerStopped.value = true
         sleepStopGeneration++
         playbackGeneration++
@@ -803,11 +925,12 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** [ask] false (autoplay while scrolling): a locked channel just doesn't play, the PIN is asked only on OK. */
-    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false, sportsPreview: Boolean = false, onStarted: (() -> Unit)? = null, canContinue: () -> Boolean = { true }) {
+    fun preview(ch: ChannelEntity, ask: Boolean = true, key: String? = ownListKey(ch), userInitiated: Boolean = false, sportsPreview: Boolean = false, onStarted: (() -> Unit)? = null,
+        beforeStart: (suspend () -> Boolean)? = null, canContinue: () -> Boolean = { true }) {
         if (!appForeground) return
         if (!canContinue()) return
         clearSportsDiagnostics()
-        if (userInitiated) resumeAfterUserAction()
+        if (userInitiated) { clearHomeLiveRow(); resumeAfterUserAction() }
         if (sleepTimerStopped.value || (!ask && !restoreComplete.value)) return
         sportsPreviewRequested = sportsPreview
         // Guide recreation schedules autoplay again; retain the archive session on its row.
@@ -842,6 +965,8 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             // Merged channels play their best source (Settings › Channels › Merge by); others play themselves at once.
             val src = if (ch.mergeHead) org.imdtv.iptvtv.data.repo.ChannelMerge.pick(c.db, c.http, ch,
                 settings.value.mergeBy, p.userAgent, p.login()) else ch
+            // Home-row visibility can change while a PIN dialog or source lookup is pending.
+            if (beforeStart != null && (!canContinue() || !beforeStart())) return@launch
             if (canContinue() && appForeground && !sleepTimerStopped.value && generation == playbackGeneration && previewed.value?.id == ch.id) {
                 previewedUrl.value = src.streamUrl
                 // Guide and full screen share the main live player's fast start and delayed ingest attach.
@@ -896,6 +1021,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Full screen Up/Down (spec §4.2): the next/previous channel of the selected category, wrapping. */
     fun zapBy(delta: Int) {
+        if (zapHomeLiveRow(delta)) return
         if (listing.value.first != entry.value?.key) return // a just-switched category's list hasn't loaded: don't zap in the old one
         val list = channels.value
         val id = zap(list.map { it.id }, focused.value?.id ?: return, delta) ?: return
@@ -963,6 +1089,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             if (ch == null) { typed.value = getApplication<Application>().getString(R.string.live_no_channel, n); delay(1_500); typed.value = ""; return@launch }
             typed.value = ""
             if (typedFullScreen) {
+                clearHomeLiveRow()
                 clearSportsRow()
                 if (ch.id != focused.value?.id) if (ch.id in channels.value.map { it.id }) zapTo(ch) else switchTo(ch)
             } else {
@@ -981,6 +1108,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** A Recents card: play it and select its category, so Up/Down then zaps there and Back lands on it in the guide. */
     fun switchTo(ch: ChannelEntity, userInitiated: Boolean = true, canContinue: () -> Boolean = { true }) {
         if (!canContinue()) return
+        if (userInitiated) clearHomeLiveRow()
         if (userInitiated) clearSportsRow()
         selectionRevision++ // explicit selection also invalidates pending startup restoration
         // Picked from the custom category or Favourites already open: stay in it (#63).
@@ -1357,6 +1485,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun startSportsChannel(ch: ChannelEntity, game: Game?, waitForReady: Boolean = true,
         canContinue: () -> Boolean = { true }, onReady: (ChannelEntity) -> Unit) {
+        clearHomeLiveRow()
         val request = ++sportsPlaybackRequest
         val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
         fun current() = request == sportsPlaybackRequest && owner?.isCancelled != true && canContinue()
@@ -1427,6 +1556,7 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** Explicit user selection; leaves recording playback before reusing the foreground player. */
     suspend fun switchToReminderChannel(channelId: Long, leavePlayer: () -> Unit, preserveSportsRow: Boolean = false,
         waitForReady: Boolean = true, canContinue: () -> Boolean = { true }, onReady: (ChannelEntity) -> Unit) {
+        clearHomeLiveRow()
         val request = ++channelSwitchRequest
         val owner = kotlinx.coroutines.currentCoroutineContext()[kotlinx.coroutines.Job]
         if (!preserveSportsRow) clearSportsRow()

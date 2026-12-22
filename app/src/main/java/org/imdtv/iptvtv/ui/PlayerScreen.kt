@@ -419,7 +419,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
     }
 
     var overlayMode by remember { mutableStateOf(LiveOverlayMode.HIDDEN) }
-    DisposableEffect(liveVm) { onDispose { liveVm?.clearSportsRow() } }
+    DisposableEffect(liveVm) { onDispose { liveVm?.clearHomeLiveRow(); liveVm?.clearSportsRow() } }
     val sportsZapGame = liveVm?.sportsZapInfo?.collectAsState()?.value
     var sportsInfoVisible by remember { mutableStateOf(false) }
     LaunchedEffect(sportsZapGame) {
@@ -952,6 +952,8 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
             // Key target while the overlay is closed. OK opens on key-up, so the same press can't also click the TV guide card.
             // An arrow's action (#21): zaps repeat while held; the others act once, on the first press.
             fun arrow(k: org.imdtv.iptvtv.data.settings.Dpad, first: Boolean) {
+                if (k == org.imdtv.iptvtv.data.settings.Dpad.UP && liveVm.zapHomeLiveRow(-1)) return
+                if (k == org.imdtv.iptvtv.data.settings.Dpad.DOWN && liveVm.zapHomeLiveRow(1)) return
                 if (k == org.imdtv.iptvtv.data.settings.Dpad.UP && liveVm.zapSportsRow(-1)) return
                 if (k == org.imdtv.iptvtv.data.settings.Dpad.DOWN && liveVm.zapSportsRow(1)) return
                 when (org.imdtv.iptvtv.data.settings.dpadAction(k, zapLeftRight, dpad)) {
@@ -1000,7 +1002,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         kotlin.math.abs(d.y) > swipe && kotlin.math.abs(d.y) > kotlin.math.abs(d.x) ->
                             arrow(if (d.y < 0) org.imdtv.iptvtv.data.settings.Dpad.UP else org.imdtv.iptvtv.data.settings.Dpad.DOWN, first = true)
                         kotlin.math.abs(d.x) > swipe -> arrow(if (d.x < 0) org.imdtv.iptvtv.data.settings.Dpad.LEFT else org.imdtv.iptvtv.data.settings.Dpad.RIGHT, first = true)
-                        !moved() -> liveVm.lockedChannel.value?.let { liveVm.preview(it, userInitiated = true) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }
+                        !moved() -> if (!liveVm.retryHomeLiveChannel()) liveVm.lockedChannel.value?.let { liveVm.preview(it, userInitiated = true) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }
                     }
                 }
             }.onKeyEvent { e ->
@@ -1012,7 +1014,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                 }
                 when {
                     // A parental-locked channel: OK asks for the PIN again instead of opening the overlay.
-                    e.key in OK -> { if (e.type == KeyEventType.KeyUp) liveVm.lockedChannel.value?.let { liveVm.preview(it, userInitiated = true) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }; true }
+                    e.key in OK -> { if (e.type == KeyEventType.KeyUp && !liveVm.retryHomeLiveChannel()) liveVm.lockedChannel.value?.let { liveVm.preview(it, userInitiated = true) } ?: run { overlayMode = LiveOverlayMode.NORMAL_OSD }; true }
                     // Catch-up channel: Left acts on key-up, and held it jumps 30 s back into catch-up of the programme on now.
                     e.key == Key.DirectionLeft && focused?.hasCatchUp == true -> {
                         if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0) { if (!leftHeld[0]) { leftHeld[0] = true; liveVm.jumpBack(focused) } }
@@ -1031,7 +1033,7 @@ fun PlayerScreen(player: PlayerManager, title: String, liveVm: LiveViewModel? = 
                         true
                     }
                     // The remote's Channel Up/Down zap whatever the arrow setting (Up = next channel).
-                    e.key == Key.ChannelUp || e.key == Key.ChannelDown -> { if (e.type == KeyEventType.KeyDown) { val direction = if (e.key == Key.ChannelUp) -1 else 1; if (!liveVm.zapSportsRow(direction)) liveVm.zapBy(-direction) }; true }
+                    e.key == Key.ChannelUp || e.key == Key.ChannelDown -> { if (e.type == KeyEventType.KeyDown) { val direction = if (e.key == Key.ChannelUp) -1 else 1; if (!liveVm.zapHomeLiveRow(-direction) && !liveVm.zapSportsRow(direction)) liveVm.zapBy(-direction) }; true }
                     else -> false
                 }
             })

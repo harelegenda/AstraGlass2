@@ -426,6 +426,7 @@ class MainActivity : ComponentActivity() {
                     val liveNavigationScope = androidx.compose.runtime.rememberCoroutineScope()
                     val full: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
                         reminderSwitchJob?.cancel()
+                        live.clearHomeLiveRow()
                         live.clearSportsRow()
                         if (!app.takeMultiPick(ch)) {
                             if (live.activeCatchUpChannel?.id == ch.id) {
@@ -440,6 +441,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     val sportsFull: (org.imdtv.iptvtv.data.db.ChannelEntity, org.imdtv.iptvtv.data.sports.Game?, org.imdtv.iptvtv.ui.sports.SportsRowContext?) -> Unit = { ch, game, row ->
+                        live.clearHomeLiveRow()
                         live.clearSportsRow()
                         if (!app.takeMultiPick(ch)) {
                             reminderSwitchJob?.cancel()
@@ -467,13 +469,16 @@ class MainActivity : ComponentActivity() {
                             onAdd = app::pickForMulti,
                         )
                     }
-                    val homeLive: (org.imdtv.iptvtv.data.db.ChannelEntity) -> Unit = { ch ->
+                    val homeLive: (org.imdtv.iptvtv.data.db.ChannelEntity, List<org.imdtv.iptvtv.data.db.ChannelEntity>) -> Unit = { ch, row ->
                         reminderSwitchJob?.cancel()
-                        live.clearSportsRow()
-                        live.preview(ch, userInitiated = true, onStarted = {
-                            live.watched(ch)
-                            app.playFullScreen(ch.displayName(live.strip.value), live = true)
-                        })
+                        val origin = app.stack.value
+                        reminderSwitchJob = reminderScope.launch {
+                            var handedOff = false
+                            live.startHomeLiveChannel(ch, row, canContinue = { handedOff || app.stack.value == origin }) { ready ->
+                                handedOff = true
+                                app.playFullScreen(ready.displayName(live.strip.value), live = true)
+                            }
+                        }
                     }
                     val screens = @androidx.compose.runtime.Composable { card: XcubeCard? ->
                     when (top) {
