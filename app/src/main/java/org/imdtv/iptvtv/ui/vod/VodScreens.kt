@@ -1349,8 +1349,8 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
                 }.collect { last -> if (last >= section.items.size - 14) vm.loadMore(kind) }
             }
             Column(Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(platform.label + " · " + stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series),
-                    color = colors.text, fontSize = 26.sp)
+                org.imdtv.iptvtv.ui.home.PlatformHeader(platform,
+                    stringResource(if (kind == Kind.MOVIE) R.string.vod_all_movies else R.string.vod_all_series))
                 if (section.items.isEmpty()) Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted)
                 LazyVerticalGrid(GridCells.Adaptive(116.dp), state = grid,
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1375,7 +1375,7 @@ fun VodPlatformScreen(vm: VodPlatformViewModel, platform: org.imdtv.iptvtv.data.
             var focusRestored by remember { mutableStateOf(false) }
             DisposableEffect(list) { onDispose { position.overview = list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset } }
             LazyColumn(state = list, modifier = Modifier.fillMaxSize().background(colors.vodBg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                item { Text(platform.label, color = colors.text, fontSize = 26.sp) }
+                item { org.imdtv.iptvtv.ui.home.PlatformHeader(platform) }
                 if (sections.values.all { it.items.isEmpty() }) item { Text(if (loading) "…" else stringResource(R.string.home_empty), color = colors.muted) }
                 listOf(Kind.MOVIE, Kind.SERIES).forEach { rowKind ->
                     val section = sections[rowKind]

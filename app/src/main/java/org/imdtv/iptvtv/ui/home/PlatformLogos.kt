@@ -2,6 +2,25 @@ package org.imdtv.iptvtv.ui.home
 
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.tv.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -34,10 +53,10 @@ private fun wordmark(text: String, x: Float, y: Float, width: Float, height: Flo
 }
 
 @Composable
-fun PlatformLogo(platform: VodPlatform, modifier: Modifier = Modifier) {
+fun PlatformLogo(platform: VodPlatform, modifier: Modifier = Modifier, darkBackground: Boolean = false) {
     val colors = LocalTheme.current.colors
-    val ink = colors.text
-    val brand = if (colors.contrastAware) ink else Color(platform.accent)
+    val ink = if (darkBackground) Color.White else colors.text
+    val brand = Color(platform.accent)
     val words = remember(platform) {
         when (platform) {
             VodPlatform.NETFLIX -> listOf(wordmark("NETFLIX", 49f, 16f, 84f, 21f, "sans-serif-condensed"))
@@ -51,7 +70,11 @@ fun PlatformLogo(platform: VodPlatform, modifier: Modifier = Modifier) {
         }
     }
     Canvas(modifier.semantics { contentDescription = platform.label }) {
-        withTransform({ scale(size.width / 136f, size.height / 48f, Offset.Zero) }) {
+        val factor = minOf(size.width / 136f, size.height / 48f)
+        withTransform({
+            translate((size.width - 136f * factor) / 2f, (size.height - 48f * factor) / 2f)
+            scale(factor, factor, Offset.Zero)
+        }) {
             words.forEach { drawPath(it, if (platform == VodPlatform.APPLE || platform == VodPlatform.SKY) ink else brand) }
             when (platform) {
                 VodPlatform.NETFLIX -> {
@@ -95,10 +118,43 @@ fun PlatformLogo(platform: VodPlatform, modifier: Modifier = Modifier) {
                     }, ink)
                 }
                 VodPlatform.SKY -> listOf(0xFFFCCC12, 0xFFF7931E, 0xFFEF3340, 0xFF9B51E0, 0xFF2196F3, 0xFF20B76A).forEachIndexed { i, c ->
-                    drawCircle(if (colors.contrastAware) ink else Color(c), 2f, Offset(76f + i * 7f, 9f))
+                    drawCircle(Color(c), 2f, Offset(76f + i * 7f, 9f))
                 }
                 VodPlatform.HULU -> Unit
             }
+        }
+    }
+}
+
+/** Stable logo plate: brand colours stay legible independently of the surrounding app theme. */
+@Composable
+fun PlatformLogoPlate(platform: VodPlatform, modifier: Modifier = Modifier, focused: Boolean = false) {
+    val colors = LocalTheme.current.colors
+    val brand = Color(platform.accent)
+    val base = Color(0xFF12151C)
+    val shape = RoundedCornerShape(12.dp)
+    Box(modifier.clip(shape)
+        .background(Brush.linearGradient(listOf(brand.copy(alpha = if (focused) .22f else .12f).compositeOver(base), base)))
+        .border(if (focused) 1.5.dp else 1.dp,
+            if (focused) colors.focusBorder else brand.copy(alpha = .38f), shape)
+        .padding(12.dp), contentAlignment = Alignment.Center) {
+        PlatformLogo(platform, Modifier.size(136.dp, 48.dp), darkBackground = true)
+    }
+}
+
+/** Non-interactive header; no extra D-pad target or change to platform navigation. */
+@Composable
+fun PlatformHeader(platform: VodPlatform, subtitle: String? = null) {
+    val colors = LocalTheme.current.colors
+    val brand = Color(platform.accent)
+    Row(Modifier.fillMaxWidth().height(76.dp).clip(RoundedCornerShape(12.dp))
+        .background(Brush.horizontalGradient(listOf(brand.copy(alpha = .13f).compositeOver(colors.vodBg), colors.vodBg)))
+        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        PlatformLogoPlate(platform, Modifier.size(136.dp, 56.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(platform.label, color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            if (subtitle != null) Text(subtitle, color = colors.muted, fontSize = 15.sp)
         }
     }
 }

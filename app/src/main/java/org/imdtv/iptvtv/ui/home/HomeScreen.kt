@@ -399,10 +399,8 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                     LazyRow(state = platformRow, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(4.dp)) {
                         items(platforms, key = { it.platform.name }) { scope ->
                             val key = "platform:${scope.platform.name}"
-                            FocusBox(onClick = { rememberReturn(key); onPlatform(scope.platform) }, modifier = target(key)) { focused ->
-                                Box(Modifier.width(160.dp).height(72.dp).background(colors.vodBg).padding(12.dp), contentAlignment = Alignment.Center) {
-                                    PlatformLogo(scope.platform, Modifier.fillMaxSize())
-                                }
+                            FocusBox(onClick = { rememberReturn(key); onPlatform(scope.platform) }, modifier = target(key), showFocusBorder = false) { focused ->
+                                PlatformLogoPlate(scope.platform, Modifier.width(160.dp).height(72.dp), focused = focused)
                             }
                         }
                     }
