@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Butonat e telekomandës</string>
+    <string name="set_b_btn_last_channel">Kanali i fundit</string>
+    <string name="set_b_btn_record">Regjistro</string>
+    <string name="set_b_btn_expl">Veprimi i këtij butoni; caktimet numerike janë joaktive kur është aktiv shkrimi i numrave të kanaleve</string>
+    <string name="set_b_btn_remove">Hiq</string>
+    <string name="set_b_btn_add">Shto një buton</string>
+    <string name="set_b_btn_add_expl">Cakto një veprim për Guidën, Informacionin, një buton me ngjyrë ose Regjistrimin. Lundrimi dhe komandat e riprodhimit mbeten të rezervuara</string>
+    <string name="set_b_btn_press">Shtyp tani një buton në telekomandë… (Prapa për të anuluar)</string>
+    <string name="set_b_number_buttons">Butonat numerikë ndryshojnë kanalin</string>
+    <string name="set_b_number_buttons_expl">Shkruaj një numër kanali në guidë ose në ekran të plotë. Çaktivizoje për të përdorur caktimet numerike; caktimet e ruajtura mbeten</string>
+    <string name="set_b_btn_red">I kuq</string>
+    <string name="set_b_btn_green">I gjelbër</string>
+    <string name="set_b_btn_yellow">I verdhë</string>
+    <string name="set_b_btn_blue">Blu</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Przyciski pilota</string>
+    <string name="set_b_btn_last_channel">Ostatni kanał</string>
+    <string name="set_b_btn_record">Nagrywaj</string>
+    <string name="set_b_btn_expl">Działanie tego przycisku; przypisania cyfr są nieaktywne podczas wpisywania numerów kanałów</string>
+    <string name="set_b_btn_remove">Usuń</string>
+    <string name="set_b_btn_add">Dodaj przycisk</string>
+    <string name="set_b_btn_add_expl">Przypisz działanie do przewodnika, informacji, kolorowego przycisku lub nagrywania. Nawigacja i sterowanie odtwarzaniem pozostają zarezerwowane</string>
+    <string name="set_b_btn_press">Naciśnij teraz przycisk na pilocie… (Wstecz, aby anulować)</string>
+    <string name="set_b_number_buttons">Przyciski numeryczne zmieniają kanał</string>
+    <string name="set_b_number_buttons_expl">Wpisz numer kanału w przewodniku lub na pełnym ekranie. Wyłącz, aby korzystać z przypisań cyfr; zapisane przypisania zostaną zachowane</string>
+    <string name="set_b_btn_red">Czerwony</string>
+    <string name="set_b_btn_green">Zielony</string>
+    <string name="set_b_btn_yellow">Żółty</string>
+    <string name="set_b_btn_blue">Niebieski</string>
+</resources>

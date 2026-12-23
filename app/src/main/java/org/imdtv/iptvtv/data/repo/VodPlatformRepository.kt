@@ -28,7 +28,7 @@ enum class VodPlatform(val label: String, val accent: Long, pattern: String) {
 data class PlatformRevision(val catalog: Long, val index: Long)
 data class PlatformScope(val platform: VodPlatform, val categories: List<PlatformCategoryRow>, val language: String,
     val namedCategories: Set<Long>, val indexedSeries: Map<Long, List<Long>>, val revision: PlatformRevision)
-data class PlatformCandidate(val row: PlatformSeriesIdentityRow, val externalIds: Map<String, String>, val preferred: Boolean,
+data class PlatformCandidate(val row: PlatformSeriesIdentityRow, val externalIds: Map<String, String>, val languageTier: Int,
     val conflicting: Boolean = false)
 data class PlatformCatalog(val entries: Map<Kind, List<PlatformCandidate>>, val pending: Set<Kind> = emptySet())
 
@@ -127,7 +127,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                     // Numeric provider IDs are not TMDB IDs; only explicit IMDb remote IDs are global.
                     if (row.remoteId.matches(Regex("tt\\d+"))) ids.putIfAbsent("IMDB", row.remoteId)
                     candidates.getOrPut(cat.kind) { mutableListOf() }.add(PlatformCandidate(row, ids,
-                        PlaylistLanguages.platformMatches(scope.language, row.name, cat.name), identity?.conflicting == true))
+                        PlaylistLanguages.platformTier(scope.language, row.name, cat.name), identity?.conflicting == true))
                 }
                 after = batch.last().id
                 if (if (useIndex) indexedOffset >= indexed.size else batch.size < 100) break
@@ -163,9 +163,9 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 var retained = retainedIds[kind].orEmpty()
                 var stage = 8
                 var nextCheck = 8
-                // Category markers are a scheduling hint only; each title still uses platformMatches.
-                val cats = scope.categories.filter { it.kind == kind }.sortedByDescending {
-                    scope.language in PlaylistLanguages.categoryLanguages(it.name)
+                // Category markers schedule the scan; an explicit title marker can override them.
+                val cats = scope.categories.filter { it.kind == kind }.sortedBy {
+                    PlaylistLanguages.platformTier(scope.language, "", it.name)
                 }
                 for (cat in cats) {
                     var after = 0L
@@ -191,10 +191,10 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                             val ids = identity?.ids.orEmpty().toMutableMap()
                             if (imdb.matches(row.remoteId)) ids.putIfAbsent("IMDB", row.remoteId)
                             val candidate = PlatformCandidate(row, ids,
-                                PlaylistLanguages.platformMatches(scope.language, row.name, cat.name), identity?.conflicting == true)
+                                PlaylistLanguages.platformTier(scope.language, row.name, cat.name), identity?.conflicting == true)
                             candidates.add(candidate)
                             // Do not publish ambiguous identities or a foreign-language fallback prematurely.
-                            if (stage <= 40 && candidate.preferred && !candidate.conflicting) preferred.add(candidate)
+                            if (stage <= 40 && candidate.languageTier == 0 && !candidate.conflicting) preferred.add(candidate)
                         }
                         while (stage <= 40 && preferred.size >= maxOf(stage, nextCheck)) {
                             val ready = deduplicate(preferred, retained).take(stage)
@@ -219,8 +219,8 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
     /** Strong identities first; ambiguous title/year buckets never bridge conflicting IDs. */
     private suspend fun deduplicate(input: List<PlatformCandidate>, retained: List<Long> = emptyList()): List<PlatformCandidate> {
         val ranks = retained.withIndex().associate { it.value to it.index }
-        val rows = if (retained.isEmpty()) input.sortedByDescending { it.preferred } else
-            input.sortedWith(compareByDescending<PlatformCandidate> { it.preferred }
+        val rows = if (retained.isEmpty()) input.sortedBy { it.languageTier } else
+            input.sortedWith(compareBy<PlatformCandidate> { it.languageTier }
                 .thenBy { ranks[it.row.id] ?: Int.MAX_VALUE })
         val parent = IntArray(rows.size) { it }
         val ids = rows.map { it.externalIds.toMutableMap() }

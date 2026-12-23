@@ -262,6 +262,19 @@ class PlayerManager(private val context: Context) {
         private set
     private var wantedDecoder = audioDecoder
     private var videoSoftwareFallback = false
+    private data class SkippedVideoDecoders(val url: String, val generation: Long, val names: Set<String>)
+    @Volatile private var skippedVideoDecoders: SkippedVideoDecoders? = null
+    private data class StartingVideoDecoder(val name: String, val url: String, val generation: Long,
+        val counters: androidx.media3.exoplayer.DecoderCounters)
+    private var startingVideoDecoder: StartingVideoDecoder? = null
+    private var firstVideoStartMs = 0L
+
+    private fun skippingVideoDecoders(real: MediaCodecSelector) = MediaCodecSelector { mime, secure, tunneling ->
+        val all = real.getDecoderInfos(mime, secure, tunneling)
+        val skipped = skippedVideoDecoders
+        if (skipped == null || skipped.url != url || skipped.generation != playbackGeneration) all
+        else all.filter { it.name !in skipped.names }.ifEmpty { all }
+    }
     /** #53 Buffer before playing (s, 0 = default): like the decoder, a change rebuilds the player at the next stream. */
     private var bufferSeconds = 0
     private var wantedBufferSeconds = 0
@@ -296,7 +309,7 @@ class PlayerManager(private val context: Context) {
                 allowedVideoJoiningTimeMs: Long, out: ArrayList<Renderer>,
             ) {
                 val platformIndex = out.size
-                out += StreamAspectVideoRenderer(context, codecAdapterFactory, mediaCodecSelector, allowedVideoJoiningTimeMs,
+                out += StreamAspectVideoRenderer(context, codecAdapterFactory, skippingVideoDecoders(mediaCodecSelector), allowedVideoJoiningTimeMs,
                     enableDecoderFallback, eventHandler, eventListener)
                 if (extensionRendererMode == EXTENSION_RENDERER_MODE_OFF) return
                 try {
@@ -863,6 +876,8 @@ class PlayerManager(private val context: Context) {
             }
 
             override fun onRenderedFirstFrame() {
+                startingVideoDecoder = null
+                firstVideoStartMs = 0L
                 updateFrameRate(videoFps(), firstFrame = true)
                 _renderedFirstFrame.value = true
                 timeshiftFirstFrame?.complete(Unit)
@@ -1067,6 +1082,14 @@ class PlayerManager(private val context: Context) {
     }
 
     private val diagnostics = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+        override fun onVideoDecoderInitialized(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
+            decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+            if (firstVideoStartMs == 0L || initializedTimestampMs < firstVideoStartMs ||
+                t.timeline != player.currentTimeline || t.mediaPeriodId != t.currentMediaPeriodId) return
+            val u = url ?: return
+            val counters = player.videoDecoderCounters ?: return
+            startingVideoDecoder = StartingVideoDecoder(decoderName, u, playbackGeneration, counters)
+        }
         override fun onVideoInputFormatChanged(t: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime,
             format: Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
             if (t.timeline == player.currentTimeline && t.mediaPeriodId == t.currentMediaPeriodId)
@@ -1201,6 +1224,9 @@ class PlayerManager(private val context: Context) {
         _playbackOwner.value = PlaybackOwner(providerId, purpose)
         if (!vod) liveProviderId = providerId
         cancelTimeshiftRecovery()
+        skippedVideoDecoders = null
+        startingVideoDecoder = null
+        firstVideoStartMs = 0L
         _frameRateSession.value = FrameRateSession(++playbackGeneration, contentKind)
         cancelPhpRedirect()
         formatProbe?.cancel(); formatProbe = null
@@ -1240,6 +1266,39 @@ class PlayerManager(private val context: Context) {
     }
 
     private val stall = StallClock(START_STALL_MS, STALL_MS)
+
+    /** Only an initial live start with real decoder input can blacklist a decoder for this session. */
+    private fun checkFirstVideoStart(nowElapsed: Long): Boolean {
+        if (firstVideoStartMs == 0L) return false
+        if (vod || isRadio || purpose != PlaybackPurpose.NORMAL || currentContentKind != PlaybackContentKind.LIVE ||
+            timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT || !player.playWhenReady ||
+            player.playbackState == Player.STATE_IDLE) {
+            firstVideoStartMs = nowElapsed
+            return false
+        }
+        val decoder = startingVideoDecoder ?: return false
+        if (decoder.generation != playbackGeneration || decoder.url != url ||
+            decoder.counters !== player.videoDecoderCounters || _renderedFirstFrame.value ||
+            nowElapsed - firstVideoStartMs < START_STALL_MS) return false
+        val counters = decoder.counters
+        counters.ensureUpdated()
+        if (counters.queuedInputBufferCount < 8 || counters.renderedOutputBufferCount != 0 ||
+            counters.skippedOutputBufferCount != 0) return false
+        val previous = skippedVideoDecoders?.takeIf { it.url == decoder.url && it.generation == decoder.generation }
+        if (decoder.name in previous?.names.orEmpty()) return false
+        skippedVideoDecoders = SkippedVideoDecoders(decoder.url, decoder.generation, previous?.names.orEmpty() + decoder.name)
+        val stalledPlayer = player
+        startingVideoDecoder = null
+        firstVideoStartMs = 0L
+        Log.w(TAG, "video decoder ${decoder.name} gave no first picture: trying the next decoder")
+        // Stop the ExoPlayer, not the session: release the codec but retain the temporary exclusion.
+        stalledPlayer.stop()
+        if (decoder.generation == playbackGeneration && decoder.url == url && player === stalledPlayer) {
+            stall.reset()
+            start()
+        }
+        return true
+    }
 
     /** A moving audio clock can hide a stuck hardware video decoder from the position watchdog. */
     private fun checkVideoFreeze(nowElapsed: Long): Boolean {
@@ -1299,6 +1358,7 @@ class PlayerManager(private val context: Context) {
             if (url == null || vod) return
             handler.postDelayed(this, WATCH_MS)
             val nowElapsed = android.os.SystemClock.elapsedRealtime()
+            if (checkFirstVideoStart(nowElapsed)) return
             if (checkVideoFreeze(nowElapsed)) return
             if (timeshiftPlaybackMode != TimeshiftPlaybackMode.DIRECT) return
             // IDLE = a retry is pending; not playing = paused on purpose.
@@ -1624,6 +1684,8 @@ class PlayerManager(private val context: Context) {
         val at = startAt
         directStartPosition = at
         directPreparedAt = android.os.SystemClock.elapsedRealtime()
+        startingVideoDecoder = null
+        firstVideoStartMs = directPreparedAt
         if (currentContentKind != PlaybackContentKind.CATCH_UP) startAt = 0
         if (at > 0 || onlineSubtitle.value != null) player.setMediaSource(source, at) else player.setMediaSource(source)
         player.prepare()
@@ -1855,6 +1917,9 @@ class PlayerManager(private val context: Context) {
     val playerWindowFocused: Boolean get() = view?.hasWindowFocus() == true
 
     fun stop() {
+        skippedVideoDecoders = null
+        startingVideoDecoder = null
+        firstVideoStartMs = 0L
         sportsPreviewPlayback = false
         formatProbe?.cancel(); formatProbe = null
         cancelTimeshiftRecovery()

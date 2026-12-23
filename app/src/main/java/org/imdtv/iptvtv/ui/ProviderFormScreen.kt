@@ -359,7 +359,7 @@ fun Field(
             textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = colors.text, fontSize = 20.sp)),
             cursorBrush = SolidColor(colors.accent),
             // A text field keeps Up/Down as cursor moves, which traps a D-pad: use them to leave the field.
-            modifier = modifier.onPreviewKeyEvent { e ->
+            modifier = modifier.remoteTextInput().onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (e.key) {
                     Key.DirectionDown -> { focus.moveFocus(FocusDirection.Down); true }

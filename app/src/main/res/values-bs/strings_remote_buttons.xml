@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Tipke daljinskog upravljača</string>
+    <string name="set_b_btn_last_channel">Prethodni kanal</string>
+    <string name="set_b_btn_record">Snimi</string>
+    <string name="set_b_btn_expl">Radnja ove tipke; dodjele brojčanim tipkama nisu aktivne dok je uključen unos broja kanala</string>
+    <string name="set_b_btn_remove">Ukloni</string>
+    <string name="set_b_btn_add">Dodaj tipku</string>
+    <string name="set_b_btn_add_expl">Dodijelite radnju tipki za vodič, informacije, obojenoj tipki ili snimanje. Navigacija i kontrole reprodukcije ostaju rezervisane</string>
+    <string name="set_b_btn_press">Sada pritisnite tipku na daljinskom upravljaču… (Nazad za otkazivanje)</string>
+    <string name="set_b_number_buttons">Brojčane tipke mijenjaju kanal</string>
+    <string name="set_b_number_buttons_expl">Unesite broj kanala u vodiču ili preko cijelog ekrana. Isključite za korištenje dodjela brojčanim tipkama; sačuvane dodjele ostaju</string>
+    <string name="set_b_btn_red">Crvena</string>
+    <string name="set_b_btn_green">Zelena</string>
+    <string name="set_b_btn_yellow">Žuta</string>
+    <string name="set_b_btn_blue">Plava</string>
+</resources>

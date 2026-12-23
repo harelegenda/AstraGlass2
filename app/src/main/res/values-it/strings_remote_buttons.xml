@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Tasti del telecomando</string>
+    <string name="set_b_btn_last_channel">Ultimo canale</string>
+    <string name="set_b_btn_record">Registra</string>
+    <string name="set_b_btn_expl">Azione di questo tasto; le assegnazioni numeriche sono inattive quando è attivo l’inserimento dei numeri di canale</string>
+    <string name="set_b_btn_remove">Rimuovi</string>
+    <string name="set_b_btn_add">Aggiungi un tasto</string>
+    <string name="set_b_btn_add_expl">Assegna un’azione a Guida, Info, un tasto colorato o Registra. Navigazione e controlli di riproduzione restano riservati</string>
+    <string name="set_b_btn_press">Premi ora un tasto sul telecomando… (Indietro per annullare)</string>
+    <string name="set_b_number_buttons">I tasti numerici cambiano canale</string>
+    <string name="set_b_number_buttons_expl">Inserisci un numero di canale nella guida o a schermo intero. Disattiva per usare le assegnazioni numeriche; quelle salvate vengono mantenute</string>
+    <string name="set_b_btn_red">Rosso</string>
+    <string name="set_b_btn_green">Verde</string>
+    <string name="set_b_btn_yellow">Giallo</string>
+    <string name="set_b_btn_blue">Blu</string>
+</resources>

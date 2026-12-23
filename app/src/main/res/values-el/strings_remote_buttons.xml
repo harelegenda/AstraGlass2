@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Κουμπιά τηλεχειριστηρίου</string>
+    <string name="set_b_btn_last_channel">Προηγούμενο κανάλι</string>
+    <string name="set_b_btn_record">Εγγραφή</string>
+    <string name="set_b_btn_expl">Ενέργεια αυτού του κουμπιού· οι αντιστοιχίσεις αριθμών είναι ανενεργές όταν εισάγονται αριθμοί καναλιών</string>
+    <string name="set_b_btn_remove">Αφαίρεση</string>
+    <string name="set_b_btn_add">Προσθήκη κουμπιού</string>
+    <string name="set_b_btn_add_expl">Αντιστοιχίστε ενέργεια στον οδηγό, στις πληροφορίες, σε χρωματιστό κουμπί ή στην εγγραφή. Η πλοήγηση και ο έλεγχος αναπαραγωγής παραμένουν δεσμευμένα</string>
+    <string name="set_b_btn_press">Πατήστε τώρα ένα κουμπί στο τηλεχειριστήριο… (Πίσω για ακύρωση)</string>
+    <string name="set_b_number_buttons">Τα αριθμητικά κουμπιά αλλάζουν κανάλι</string>
+    <string name="set_b_number_buttons_expl">Εισαγάγετε αριθμό καναλιού στον οδηγό ή σε πλήρη οθόνη. Απενεργοποιήστε για χρήση αντιστοιχίσεων αριθμών· οι αποθηκευμένες αντιστοιχίσεις διατηρούνται</string>
+    <string name="set_b_btn_red">Κόκκινο</string>
+    <string name="set_b_btn_green">Πράσινο</string>
+    <string name="set_b_btn_yellow">Κίτρινο</string>
+    <string name="set_b_btn_blue">Μπλε</string>
+</resources>

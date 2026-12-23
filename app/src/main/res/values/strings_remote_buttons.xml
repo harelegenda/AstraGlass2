@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Remote buttons</string>
+    <string name="set_b_btn_last_channel">Last channel</string>
+    <string name="set_b_btn_record">Record</string>
+    <string name="set_b_btn_expl">Action for this button; number button assignments are inactive while channel number entry is on</string>
+    <string name="set_b_btn_remove">Remove</string>
+    <string name="set_b_btn_add">Add a button</string>
+    <string name="set_b_btn_add_expl">Assign an action to Guide, Info, a colour button or Record. Navigation and playback controls stay reserved</string>
+    <string name="set_b_btn_press">Press a button on your remote now… (Back to cancel)</string>
+    <string name="set_b_number_buttons">Number buttons change channel</string>
+    <string name="set_b_number_buttons_expl">Enter a channel number in the guide or full screen. Turn off to use number button assignments; saved assignments are kept</string>
+    <string name="set_b_btn_red">Red</string>
+    <string name="set_b_btn_green">Green</string>
+    <string name="set_b_btn_yellow">Yellow</string>
+    <string name="set_b_btn_blue">Blue</string>
+</resources>

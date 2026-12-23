@@ -18,6 +18,7 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 @Composable
 internal fun MatchStandingsDialog(vm: SportsViewModel, game: Game, onDismiss: () -> Unit) {
     if (game.league.fixtureSlug != null || !game.league.table) return
+    org.imdtv.iptvtv.ui.TrackModalPrompt()
     val settings by vm.settings.collectAsState()
     val colors = LocalTheme.current.colors
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {

@@ -57,7 +57,7 @@ fun PlatformLogo(platform: VodPlatform, modifier: Modifier = Modifier, darkBackg
     val brand = Color(platform.accent)
     val words = remember(platform) {
         when (platform) {
-            VodPlatform.NETFLIX -> listOf(wordmark("NETFLIX", 49f, 16f, 84f, 21f, "sans-serif-condensed"))
+            VodPlatform.NETFLIX -> listOf(wordmark("NETFLIX", 26f, 16f, 84f, 21f, "sans-serif-condensed"))
             VodPlatform.HBO -> listOf(wordmark("HBO", 2f, 14f, 60f, 25f), wordmark("max", 73f, 16f, 61f, 23f))
             VodPlatform.PARAMOUNT -> listOf(wordmark("Paramount+", 21f, 33f, 95f, 13f, "serif", true))
             VodPlatform.DISNEY -> listOf(wordmark("Disney", 14f, 18f, 95f, 25f, "cursive", true), wordmark("+", 112f, 20f, 16f, 16f))
@@ -75,11 +75,7 @@ fun PlatformLogo(platform: VodPlatform, modifier: Modifier = Modifier, darkBackg
         }) {
             words.forEach { drawPath(it, if (platform == VodPlatform.APPLE || platform == VodPlatform.SKY) ink else brand) }
             when (platform) {
-                VodPlatform.NETFLIX -> {
-                    drawPath(Path().apply { moveTo(8f, 4f); lineTo(17f, 4f); lineTo(17f, 44f); lineTo(8f, 46f); close() }, Color(0xFFB20710))
-                    drawPath(Path().apply { moveTo(31f, 4f); lineTo(40f, 4f); lineTo(40f, 46f); lineTo(31f, 44f); close() }, Color(0xFFB20710))
-                    drawPath(Path().apply { moveTo(8f, 4f); lineTo(18f, 4f); lineTo(40f, 46f); lineTo(29f, 44f); close() }, brand)
-                }
+                VodPlatform.NETFLIX -> Unit
                 VodPlatform.HBO -> {
                     drawCircle(brand, 6f, Offset(49f, 26f), style = Stroke(2f))
                     drawCircle(brand, 2.5f, Offset(49f, 26f))

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Botões do comando</string>
+    <string name="set_b_btn_last_channel">Último canal</string>
+    <string name="set_b_btn_record">Gravar</string>
+    <string name="set_b_btn_expl">Ação deste botão; as atribuições numéricas ficam inativas durante a introdução de números de canal</string>
+    <string name="set_b_btn_remove">Remover</string>
+    <string name="set_b_btn_add">Adicionar botão</string>
+    <string name="set_b_btn_add_expl">Atribua uma ação ao Guia, Informação, a um botão de cor ou Gravar. A navegação e os controlos de reprodução permanecem reservados</string>
+    <string name="set_b_btn_press">Prima agora um botão no comando… (Voltar para cancelar)</string>
+    <string name="set_b_number_buttons">Os botões numéricos mudam de canal</string>
+    <string name="set_b_number_buttons_expl">Introduza um número de canal no guia ou em ecrã inteiro. Desative para usar as atribuições numéricas; as atribuições guardadas são mantidas</string>
+    <string name="set_b_btn_red">Vermelho</string>
+    <string name="set_b_btn_green">Verde</string>
+    <string name="set_b_btn_yellow">Amarelo</string>
+    <string name="set_b_btn_blue">Azul</string>
+</resources>

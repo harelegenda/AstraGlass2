@@ -43,6 +43,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val confirmExit = booleanPreferencesKey("confirm_exit")
     private val zapLeftRight = booleanPreferencesKey("zap_left_right")
     private val dpadKeys = stringPreferencesKey("dpad_keys")
+    private val remoteButtons = stringPreferencesKey("remote_buttons")
+    private val numberButtons = booleanPreferencesKey("number_buttons_for_channels")
     private val multiPip = booleanPreferencesKey("multi_pip")
     private val backToFullScreen = booleanPreferencesKey("back_to_full_screen")
     private val backToCategories = booleanPreferencesKey("back_to_categories")
@@ -240,6 +242,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
             confirmExit = this[confirmExit] ?: d.confirmExit,
             zapLeftRight = this[zapLeftRight] ?: d.zapLeftRight,
             dpadKeys = this[dpadKeys] ?: d.dpadKeys,
+            remoteButtons = this[remoteButtons] ?: d.remoteButtons,
+            numberButtonsForChannels = this[numberButtons] ?: d.numberButtonsForChannels,
             multiPip = this[multiPip] ?: d.multiPip,
             backToFullScreen = this[backToFullScreen] ?: d.backToFullScreen,
             backToCategories = this[backToCategories] ?: d.backToCategories,
@@ -368,6 +372,8 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
         this[confirmExit] = s.confirmExit
         this[zapLeftRight] = s.zapLeftRight
         this[dpadKeys] = s.dpadKeys
+        this[remoteButtons] = s.remoteButtons
+        this[numberButtons] = s.numberButtonsForChannels
         this[multiPip] = s.multiPip
         this[backToFullScreen] = s.backToFullScreen
         this[backToCategories] = s.backToCategories

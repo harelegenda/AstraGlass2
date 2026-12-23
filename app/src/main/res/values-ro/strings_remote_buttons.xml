@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Butoanele telecomenzii</string>
+    <string name="set_b_btn_last_channel">Ultimul canal</string>
+    <string name="set_b_btn_record">Înregistrează</string>
+    <string name="set_b_btn_expl">Acțiunea acestui buton; asocierile numerice sunt inactive cât timp este activă introducerea numerelor de canal</string>
+    <string name="set_b_btn_remove">Elimină</string>
+    <string name="set_b_btn_add">Adaugă un buton</string>
+    <string name="set_b_btn_add_expl">Asociază o acțiune cu Ghid, Informații, un buton colorat sau Înregistrare. Navigarea și comenzile de redare rămân rezervate</string>
+    <string name="set_b_btn_press">Apasă acum un buton de pe telecomandă… (Înapoi pentru anulare)</string>
+    <string name="set_b_number_buttons">Butoanele numerice schimbă canalul</string>
+    <string name="set_b_number_buttons_expl">Introdu un număr de canal în ghid sau pe tot ecranul. Dezactivează pentru a folosi asocierile numerice; asocierile salvate sunt păstrate</string>
+    <string name="set_b_btn_red">Roșu</string>
+    <string name="set_b_btn_green">Verde</string>
+    <string name="set_b_btn_yellow">Galben</string>
+    <string name="set_b_btn_blue">Albastru</string>
+</resources>

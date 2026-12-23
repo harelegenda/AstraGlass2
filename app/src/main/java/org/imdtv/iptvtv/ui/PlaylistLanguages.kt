@@ -93,8 +93,41 @@ internal object PlaylistLanguages {
         }
     }
 
-    fun platformMatches(language: String, title: String, category: String): Boolean =
-        language in titleLanguages(title).ifEmpty { categoryLanguages(category) }
+    // Platform aliases are separate so the home hero's existing selection stays unchanged.
+    private val platformAliases = mapOf(
+        "de" to "GERMANY DEUTSCHLAND", "bs" to "BOSNIAN BOSNIA CROATIAN SERBIAN",
+        "en" to "BRITISH AMERICAN", "fr" to "FRENCH FRANCE",
+        "es" to "SPANISH SPAIN", "it" to "ITALIAN ITALY ITALIA",
+        "nl" to "DUTCH NETHERLANDS", "pl" to "POLISH POLAND POLSKA",
+        "pt" to "PORTUGUESE PORTUGAL BRAZIL", "tr" to "TURKISH TURKEY TURKIYE",
+        "ro" to "ROMANIAN ROMANIA", "el" to "GREECE HELLAS",
+        "sv" to "SWEDISH SWEDEN SVERIGE", "sq" to "ALBANIAN ALBANIA",
+    )
+    private fun platformPatterns(start: String, end: String) = tokens.mapValues { (language, aliases) ->
+        Regex("$start(?:${alternatives(aliases + " " + platformAliases[language].orEmpty())})$end",
+            RegexOption.IGNORE_CASE)
+    }
+    private val platformWords = platformPatterns("(?<![\\p{L}\\p{N}])", "(?![\\p{L}\\p{N}])")
+    private val platformPrefixes = platformPatterns("^[^\\p{L}\\p{N}]*", "(?![\\p{L}\\p{N}])")
+    private val platformTitles = platformPatterns("^[^\\p{L}\\p{N}]*", "(?=\\s*[\\p{P}\\p{S}])")
+
+    /** Always receives the original provider category name, never its cleaned display copy. */
+    fun platformTier(language: String, title: String, category: String): Int {
+        val titleText = normalized(title)
+        val categoryText = normalized(category)
+        val explicit = platformTitles.filterValues { it.containsMatchIn(titleText) }.keys
+        val categoryLanguages = platformPrefixes.filterValues { it.containsMatchIn(categoryText) }.keys
+            .ifEmpty { platformWords.filterValues { it.containsMatchIn(categoryText) }.keys }
+        val titleMulti = multiAudio.containsMatchIn(titleText) || multiSubtitles.containsMatchIn(titleText)
+        val categoryMulti = multiAudio.containsMatchIn(categoryText) || multiSubtitles.containsMatchIn(categoryText)
+        return when {
+            titleMulti -> 1
+            explicit.isNotEmpty() -> if (language in explicit) 0 else 2
+            categoryMulti -> 1
+            language in categoryLanguages -> 0
+            else -> 2
+        }
+    }
 
     fun languages(name: String): Set<String> {
         val text = normalized(name)

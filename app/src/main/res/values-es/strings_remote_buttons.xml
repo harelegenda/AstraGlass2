@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Botones del mando</string>
+    <string name="set_b_btn_last_channel">Último canal</string>
+    <string name="set_b_btn_record">Grabar</string>
+    <string name="set_b_btn_expl">Acción de este botón; las asignaciones numéricas están inactivas mientras se introducen números de canal</string>
+    <string name="set_b_btn_remove">Eliminar</string>
+    <string name="set_b_btn_add">Añadir botón</string>
+    <string name="set_b_btn_add_expl">Asigna una acción a Guía, Información, un botón de color o Grabar. La navegación y los controles de reproducción quedan reservados</string>
+    <string name="set_b_btn_press">Pulsa ahora un botón del mando… (Atrás para cancelar)</string>
+    <string name="set_b_number_buttons">Los botones numéricos cambian de canal</string>
+    <string name="set_b_number_buttons_expl">Introduce un número de canal en la guía o a pantalla completa. Desactiva para usar las asignaciones numéricas; se conservan las guardadas</string>
+    <string name="set_b_btn_red">Rojo</string>
+    <string name="set_b_btn_green">Verde</string>
+    <string name="set_b_btn_yellow">Amarillo</string>
+    <string name="set_b_btn_blue">Azul</string>
+</resources>

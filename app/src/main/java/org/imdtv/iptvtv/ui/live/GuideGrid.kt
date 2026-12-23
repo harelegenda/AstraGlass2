@@ -175,6 +175,8 @@ fun GuideGrid(
     val listed by vm.channels.collectAsState()
     val move = state.rowMove
     val channels = move?.order ?: listed
+    // Shared by all rows: a hold moves focus to the first row before its key-up arrives.
+    val rightHold = remember(state, listed) { intArrayOf(0) }
     androidx.activity.compose.BackHandler(enabled = move != null && !move.dropped) { state.rowMove = null }
     val merging = state.rowMerge
     state.hasGrid = true
@@ -330,12 +332,29 @@ fun GuideGrid(
                                     return@onPreviewKeyEvent true
                                 }
                                 if (e.key == Key.DirectionRight) {
-                                    if (e.type == KeyEventType.KeyUp) {
-                                        if (guideFocus == GuideFocus.CHANNEL) {
-                                            vm.leavePast()
-                                            vm.guideFocus.value = GuideFocus.EPG
-                                        } else {
-                                            vm.moveCursor(programmes[ch.id].orEmpty(), 1, style.windowMin, ch.archiveDays)
+                                    val native = e.nativeKeyEvent
+                                    when {
+                                        native.isCanceled -> rightHold[0] = 0
+                                        e.type == KeyEventType.KeyDown -> {
+                                            if (native.repeatCount == 0 && !native.isLongPress) rightHold[0] = 1
+                                            else if (rightHold[0] == 1) {
+                                                rightHold[0] = 2
+                                                vm.guideFocus.value = GuideFocus.CHANNEL
+                                                state.focusIndex = 0
+                                                scope.launch { state.list.scrollToItem(0); state.refocus() }
+                                            }
+                                        }
+                                        e.type == KeyEventType.KeyUp -> {
+                                            val shortPress = rightHold[0] == 1
+                                            rightHold[0] = 0
+                                            if (shortPress) {
+                                                if (guideFocus == GuideFocus.CHANNEL) {
+                                                    vm.leavePast()
+                                                    vm.guideFocus.value = GuideFocus.EPG
+                                                } else {
+                                                    vm.moveCursor(programmes[ch.id].orEmpty(), 1, style.windowMin, ch.archiveDays)
+                                                }
+                                            }
                                         }
                                     }
                                     return@onPreviewKeyEvent true

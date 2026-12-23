@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Touches de la télécommande</string>
+    <string name="set_b_btn_last_channel">Dernière chaîne</string>
+    <string name="set_b_btn_record">Enregistrer</string>
+    <string name="set_b_btn_expl">Action de cette touche ; les affectations numériques sont inactives pendant la saisie des numéros de chaîne</string>
+    <string name="set_b_btn_remove">Supprimer</string>
+    <string name="set_b_btn_add">Ajouter une touche</string>
+    <string name="set_b_btn_add_expl">Attribuez une action à Guide, Info, une touche de couleur ou Enregistrer. La navigation et les commandes de lecture restent réservées</string>
+    <string name="set_b_btn_press">Appuyez maintenant sur une touche de la télécommande… (Retour pour annuler)</string>
+    <string name="set_b_number_buttons">Les touches numériques changent de chaîne</string>
+    <string name="set_b_number_buttons_expl">Saisissez un numéro de chaîne dans le guide ou en plein écran. Désactivez pour utiliser les affectations numériques ; les affectations enregistrées sont conservées</string>
+    <string name="set_b_btn_red">Rouge</string>
+    <string name="set_b_btn_green">Vert</string>
+    <string name="set_b_btn_yellow">Jaune</string>
+    <string name="set_b_btn_blue">Bleu</string>
+</resources>

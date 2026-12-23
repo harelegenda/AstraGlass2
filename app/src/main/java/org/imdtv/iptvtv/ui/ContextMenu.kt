@@ -110,6 +110,7 @@ internal fun MenuFrame(
     val body = @Composable {
         Column(
             Modifier.onPreviewKeyEvent { e ->
+                if (org.imdtv.iptvtv.data.settings.RemoteKeyPresses.consume(e.nativeKeyEvent)) return@onPreviewKeyEvent true
                 if (armed || e.key !in OK_KEYS) return@onPreviewKeyEvent false
                 if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) { armed = true; false } else true
             }.width(420.dp)

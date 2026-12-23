@@ -91,4 +91,7 @@ class ChannelHistory<T>(private val max: Int = 20, private val key: (T) -> Any) 
     }
 
     fun clear() { list.clear(); at = -1 }
+
+    /** Peek without mutating history before a channel switch has passed its guards. */
+    fun previous(): T? = list.getOrNull(if (at == list.lastIndex) at - 1 else list.lastIndex)
 }

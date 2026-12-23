@@ -89,6 +89,11 @@ import org.imdtv.iptvtv.ui.vod.VodViewModel
 import org.imdtv.iptvtv.ui.settings.SettingsScreen
 import org.imdtv.iptvtv.ui.settings.SettingsViewModel
 import org.imdtv.iptvtv.work.CatalogueSyncWorker
+import org.imdtv.iptvtv.data.settings.RemoteAction
+import org.imdtv.iptvtv.data.settings.RemoteCapture
+import org.imdtv.iptvtv.data.settings.RemoteKeyPresses
+import org.imdtv.iptvtv.data.settings.activeRemoteButtons
+import org.imdtv.iptvtv.data.settings.assignableKey
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: android.content.Context) {
@@ -105,6 +110,48 @@ class MainActivity : ComponentActivity() {
     private val platformVm: org.imdtv.iptvtv.ui.vod.VodPlatformViewModel by viewModels()
     private val sportsVm: org.imdtv.iptvtv.ui.sports.SportsViewModel by viewModels()
     private var reminderSwitchJob: Job? = null
+    private var remoteActionHandler: ((RemoteAction) -> Unit)? = null
+
+    private fun remoteInputBlocked(): Boolean = !hasWindowFocus() ||
+        !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
+        org.imdtv.iptvtv.ui.PromptVisibility.modalCount > 0 ||
+        org.imdtv.iptvtv.ui.PromptVisibility.reminderVisible ||
+        org.imdtv.iptvtv.ui.PromptVisibility.textInputFocused ||
+        (application as IptvApp).container.parental.request.value != null ||
+        currentFocus?.onCheckIsTextEditor() == true ||
+        androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView)
+            ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        // Drain only presses we accepted, including their release after opening a PIN prompt or changing tabs.
+        if (RemoteKeyPresses.consume(event)) return true
+        if (event.action != android.view.KeyEvent.ACTION_DOWN || event.repeatCount != 0 ||
+            event.isCanceled || event.isCtrlPressed || event.isAltPressed || event.isMetaPressed || remoteInputBlocked())
+            return super.dispatchKeyEvent(event)
+        val capture = RemoteCapture.listener
+        if (capture != null) {
+            if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) {
+                RemoteKeyPresses.accept(event)
+                RemoteCapture.listener = null
+                capture(-1)
+                return true
+            }
+            if (!assignableKey(event.keyCode, app.settings.value.numberButtonsForChannels))
+                return super.dispatchKeyEvent(event)
+            RemoteKeyPresses.accept(event)
+            RemoteCapture.listener = null
+            capture(event.keyCode)
+            return true
+        }
+        val action = activeRemoteButtons(app.settings.value)[event.keyCode]
+        val handler = remoteActionHandler
+        if (action != null && handler != null) {
+            RemoteKeyPresses.accept(event)
+            handler(action)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -367,6 +414,57 @@ class MainActivity : ComponentActivity() {
                     if (t == Tab.SERIES) vod.setKind(Kind.SERIES)
                     if (t == Tab.LIVE) live.requestImmediateGuideStart()
                     app.selectTab(t)
+                }
+                androidx.compose.runtime.DisposableEffect(Unit) {
+                    onDispose { remoteActionHandler = null }
+                }
+                androidx.compose.runtime.SideEffect {
+                    remoteActionHandler = action@{ action ->
+                        if (remoteInputBlocked() || top is Screen.Setup ||
+                            top == Screen.MultiWatch) return@action
+                        fun liveContext(): Boolean {
+                            val current = app.stack.value.lastOrNull()
+                            return current == Screen.Live || current is Screen.Player && current.live &&
+                                current.recordingId == null && current.webRadioStation == null
+                        }
+                        fun navigate(target: Tab) {
+                            if (target == Tab.RECORDINGS && !app.settings.value.recordingOn) return
+                            reminderSwitchJob?.cancel(); reminderSwitchJob = null
+                            appsLauncherOpen = false; appsFromPlayer = false; appsRestorePending = false
+                            webRadioOpen = false; webRadioFromApps = false; webRadioFromAppsScreen = false
+                            webRadioInterruptedChannel = null
+                            live.cancelNumber()
+                            if (target != Tab.SETTINGS) {
+                                vod.clearSeriesPlayback()
+                                if (target != Tab.LIVE || !liveContext()) {
+                                    live.stopForHome()
+                                    app.player.stop()
+                                }
+                            }
+                            // The exact menu path also sets kind, Home focus and the immediate Live start.
+                            selectTab(target)
+                        }
+                        when (action) {
+                            RemoteAction.LAST_CHANNEL -> {
+                                if (!liveContext()) navigate(Tab.LIVE)
+                                val expected = app.stack.value
+                                live.lastChannel { app.stack.value == expected &&
+                                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && liveContext() }
+                            }
+                            RemoteAction.RECORD -> if (liveContext()) {
+                                val expected = app.stack.value
+                                live.recordFromRemote { app.stack.value == expected &&
+                                    lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && liveContext() }
+                            }
+                            RemoteAction.LIVE_TV -> navigate(Tab.LIVE)
+                            RemoteAction.HOME -> navigate(Tab.HOME)
+                            RemoteAction.MOVIES -> navigate(Tab.MOVIES)
+                            RemoteAction.SERIES -> navigate(Tab.SERIES)
+                            RemoteAction.SEARCH -> navigate(Tab.SEARCH)
+                            RemoteAction.RECORDINGS -> navigate(Tab.RECORDINGS)
+                            RemoteAction.SETTINGS -> if (top !is Screen.Settings) navigate(Tab.SETTINGS)
+                        }
+                    }
                 }
                 val nav = @androidx.compose.runtime.Composable {
                     TopNav(if (top is Screen.Settings) Tab.SETTINGS else tab, onSelect = selectTab, Modifier.onFocusChanged { menuFocused = it.hasFocus }, menuFocus,
@@ -724,6 +822,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        RemoteCapture.listener?.let { cancel -> RemoteCapture.listener = null; cancel(-1) }
+        RemoteKeyPresses.clear()
         app.cancelSleepTimer()
         frameRateJob?.cancel()
         requestDisplayMode(0)

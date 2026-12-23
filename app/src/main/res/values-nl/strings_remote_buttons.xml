@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Afstandsbedieningsknoppen</string>
+    <string name="set_b_btn_last_channel">Vorige zender</string>
+    <string name="set_b_btn_record">Opnemen</string>
+    <string name="set_b_btn_expl">Actie voor deze knop; cijfertoewijzingen zijn inactief wanneer het invoeren van zendernummers aanstaat</string>
+    <string name="set_b_btn_remove">Verwijderen</string>
+    <string name="set_b_btn_add">Knop toevoegen</string>
+    <string name="set_b_btn_add_expl">Wijs een actie toe aan Gids, Info, een kleurknop of Opnemen. Navigatie en afspeelbediening blijven gereserveerd</string>
+    <string name="set_b_btn_press">Druk nu op een knop van de afstandsbediening… (Terug om te annuleren)</string>
+    <string name="set_b_number_buttons">Cijfertoetsen wisselen van zender</string>
+    <string name="set_b_number_buttons_expl">Voer een zendernummer in de gids of op volledig scherm in. Zet uit om cijfertoewijzingen te gebruiken; opgeslagen toewijzingen blijven behouden</string>
+    <string name="set_b_btn_red">Rood</string>
+    <string name="set_b_btn_green">Groen</string>
+    <string name="set_b_btn_yellow">Geel</string>
+    <string name="set_b_btn_blue">Blauw</string>
+</resources>

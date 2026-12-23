@@ -123,7 +123,9 @@ class VodPlatformViewModel(app: Application) : AndroidViewModel(app) {
             val byId = entries.associateBy { it.row.id }
             val retained = saved.sections[kind]?.items.orEmpty().mapNotNull { byId[it.id] }
             val retainedIds = retained.mapTo(mutableSetOf()) { it.row.id }
-            retained + entries.filter { it.row.id !in retainedIds }
+            // Keep the visible order stable within each tier, without pinning MULTI/foreign
+            // entries ahead of newly available app-language content.
+            (retained + entries.filter { it.row.id !in retainedIds }).sortedBy { it.languageTier }
         })
         val ready = mutableMapOf<Kind, PlatformSection>()
         val fulfilled = mutableSetOf<Kind>()

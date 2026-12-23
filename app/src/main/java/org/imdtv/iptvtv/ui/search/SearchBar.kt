@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.search
 
+import org.imdtv.iptvtv.ui.remoteTextInput
 import org.imdtv.iptvtv.ui.OpenOnTap
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
@@ -86,7 +87,7 @@ fun SearchBar(query: String, onQuery: (String) -> Unit, placeholder: String, mod
                 textStyle = androidx.tv.material3.LocalTextStyle.current.merge(TextStyle(color = color, fontSize = 13.sp)), cursorBrush = SolidColor(color),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { finishEditing() }, onDone = { finishEditing() }),
-                modifier = Modifier.onFocusChanged {
+                modifier = Modifier.remoteTextInput().onFocusChanged {
                     // The first report is "not focused" (on first layout); only a real loss ends typing.
                     if (focused && !it.isFocused) finishEditing()
                     focused = it.isFocused

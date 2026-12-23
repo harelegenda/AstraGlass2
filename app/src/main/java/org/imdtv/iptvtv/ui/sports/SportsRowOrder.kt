@@ -24,6 +24,7 @@ import org.imdtv.iptvtv.ui.theme.LocalTheme
 
 @Composable
 internal fun SportsRowOrderDialog(vm: SportsViewModel, settings: AppSettings, onDismiss: () -> Unit) {
+    org.imdtv.iptvtv.ui.TrackModalPrompt()
     val colors = LocalTheme.current.colors
     var rows by remember { mutableStateOf(vm.personalizedRowKeys(settings)) }
     val focus = remember(rows.toSet()) { rows.associateWith { FocusRequester() to FocusRequester() } }

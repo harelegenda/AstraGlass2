@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Kumanda tuşları</string>
+    <string name="set_b_btn_last_channel">Son kanal</string>
+    <string name="set_b_btn_record">Kaydet</string>
+    <string name="set_b_btn_expl">Bu tuşun işlemi; kanal numarası girişi açıkken sayı tuşu atamaları etkin değildir</string>
+    <string name="set_b_btn_remove">Kaldır</string>
+    <string name="set_b_btn_add">Tuş ekle</string>
+    <string name="set_b_btn_add_expl">Rehber, Bilgi, renkli tuş veya Kayıt tuşuna bir işlem atayın. Gezinme ve oynatma denetimleri ayrılmış olarak kalır</string>
+    <string name="set_b_btn_press">Şimdi kumandanızdaki bir tuşa basın… (İptal için Geri)</string>
+    <string name="set_b_number_buttons">Sayı tuşları kanalı değiştirir</string>
+    <string name="set_b_number_buttons_expl">Rehberde veya tam ekranda kanal numarası girin. Sayı tuşu atamalarını kullanmak için kapatın; kayıtlı atamalar korunur</string>
+    <string name="set_b_btn_red">Kırmızı</string>
+    <string name="set_b_btn_green">Yeşil</string>
+    <string name="set_b_btn_yellow">Sarı</string>
+    <string name="set_b_btn_blue">Mavi</string>
+</resources>

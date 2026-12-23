@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.xmb
 
+import org.imdtv.iptvtv.ui.remoteTextInput
 import org.imdtv.iptvtv.ui.onSwipe
 import org.imdtv.iptvtv.ui.live.titleText
 import androidx.activity.compose.BackHandler
@@ -391,7 +392,7 @@ fun XmbScreen(
             BasicTextField(if (vodBar) vodQuery else query, { if (vodBar) vod.query.value = it else search.query.value = it }, singleLine = true,
                 textStyle = TextStyle(fontSize = 19.sp, color = Color.White, shadow = GLOW), cursorBrush = SolidColor(Color.White),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { done() }),
-                modifier = Modifier.offset(x = if (vodBar) 290.dp else colX, y = FOCUS_Y).width(if (vodBar) 330.dp else 500.dp).background(Color(0x66000000), RoundedCornerShape(4.dp))
+                modifier = Modifier.remoteTextInput().offset(x = if (vodBar) 290.dp else colX, y = FOCUS_Y).width(if (vodBar) 330.dp else 500.dp).background(Color(0x66000000), RoundedCornerShape(4.dp))
                     .padding(horizontal = 8.dp, vertical = 4.dp).focusRequester(field)
                     .onFocusChanged { if (hadFocus.value && !it.isFocused) editing = false; hadFocus.value = it.isFocused }
                     .onPreviewKeyEvent { e ->

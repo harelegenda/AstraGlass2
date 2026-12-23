@@ -61,6 +61,7 @@ import org.imdtv.iptvtv.data.settings.AudioDecoder
 import org.imdtv.iptvtv.ui.FocusBox
 
 enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
+    PLAYLISTS("Playlists", R.string.set_b_group_playlists),
     HOME("Home", R.string.set_home_title),
     CHANNELS("Channels & categories", R.string.set_b_group_channels),
     EPG("TV guide (EPG)", R.string.set_b_group_epg),
@@ -69,7 +70,6 @@ enum class SettingsGroup(val title: String, @StringRes val labelRes: Int) {
     APPEARANCE("Appearance", R.string.set_b_group_appearance),
     PLAYBACK("Playback", R.string.set_b_group_playback),
     BEHAVIOUR("App behaviour", R.string.set_b_group_behaviour),
-    PLAYLISTS("Playlists", R.string.set_b_group_playlists),
     MEDIA_SERVERS("Media servers", R.string.set_b_group_media_servers),
     BACKUP("Backup & sync", R.string.set_b_group_backup),
     ABOUT("About", R.string.set_b_group_about),
@@ -330,6 +330,7 @@ fun SettingsScreen(vm: SettingsViewModel, onAddPlaylist: () -> Unit, onEditPlayl
                                 vm.update { it.copy(dpadKeys = (org.imdtv.iptvtv.data.settings.parseDpadKeys(it.dpadKeys) + (k to a)).encodeDpadKeys()) }
                             }
                         }
+                        RemoteButtonRows(vm)
                         SettingsSection(R.string.series_settings)
                         ChoiceRow(stringResource(R.string.series_auto_next), stringResource(R.string.series_auto_next_help),
                             org.imdtv.iptvtv.data.settings.SeriesAutoNextMode.entries, s.seriesAutoNextMode,

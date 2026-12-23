@@ -766,6 +766,15 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     /** [dir] 1 = one further back (Right/Down), -1 = towards the newest again (Left/Up). */
     fun toPreviousChannel(dir: Int) { history.step(dir)?.let { switchTo(it) } }
 
+    /** Use the normal channel switch (including parental checks), with fresh database data. */
+    fun lastChannel(canContinue: () -> Boolean = { true }) {
+        val previous = history.previous() ?: return
+        viewModelScope.launch {
+            val ch = c.db.channelDao().get(previous.id) ?: return@launch
+            if (canContinue()) switchTo(ch, canContinue = canContinue)
+        }
+    }
+
     private var previewJob: kotlinx.coroutines.Job? = null
 
     /** Parental controls: whether [ch] showing [on] needs the PIN (its category is locked, or [on] is rated at the limit or above). */
@@ -1057,6 +1066,11 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Number keys for full screen ([fullScreen]) or the guide: true when the key was used. */
     fun numberKey(e: KeyEvent, fullScreen: Boolean): Boolean {
+        if (!settings.value.numberButtonsForChannels || org.imdtv.iptvtv.ui.PromptVisibility.textInputFocused ||
+            org.imdtv.iptvtv.ui.PromptVisibility.modalCount > 0 || c.parental.request.value != null) {
+            cancelNumber()
+            return false
+        }
         val down = e.type == KeyEventType.KeyDown
         val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
         val d = digitOf(e.key)
@@ -1080,12 +1094,22 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelNumber() { typedJob?.cancel(); digits.cancel(); typed.value = "" }
 
+    init {
+        viewModelScope.launch {
+            settings.map { it.numberButtonsForChannels }.distinctUntilChanged().collect { enabled ->
+                if (!enabled) cancelNumber()
+            }
+        }
+    }
+
     private fun commitNumber(number: Int? = digits.commit()) {
         typedJob?.cancel()
+        if (!numberEntryAllowed()) { cancelNumber(); return }
         val n = number ?: return
         typed.value = "$n"
         typedJob = viewModelScope.launch {
             val ch = channelByNumber(n)
+            if (!numberEntryAllowed()) { cancelNumber(); return@launch }
             if (ch == null) { typed.value = getApplication<Application>().getString(R.string.live_no_channel, n); delay(1_500); typed.value = ""; return@launch }
             typed.value = ""
             if (typedFullScreen) {
@@ -1099,6 +1123,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    private fun numberEntryAllowed() = settings.value.numberButtonsForChannels &&
+        !org.imdtv.iptvtv.ui.PromptVisibility.textInputFocused &&
+        org.imdtv.iptvtv.ui.PromptVisibility.modalCount == 0 && c.parental.request.value == null
 
     private fun selectCategoryOf(ch: ChannelEntity) {
         if (ch.id in channels.value.map { it.id }) return
@@ -1349,6 +1377,22 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val t = System.currentTimeMillis()
             c.recordings.recordNow(ch, ch.displayName(strip.value), upcoming(ch).firstOrNull { it.start <= t && t < it.stop })
+        }
+    }
+
+    /** Remote recording never uses a stale focus row or bypasses the current programme's PIN gate. */
+    fun recordFromRemote(canContinue: () -> Boolean) {
+        val playing = previewing ?: return
+        viewModelScope.launch {
+            fun valid() = canContinue() && c.parental.request.value == null &&
+                player.currentUrl != null && activeCatchUpChannel == null && previewing?.id == playing.id
+            if (!valid() || !c.settings.settings.first().recordingOn) return@launch
+            val ch = c.db.channelDao().get(playing.id) ?: return@launch
+            val on = onNow(ch)
+            if (!c.parental.allow(lockedNow(ch, on), "c${ch.id}",
+                    on?.stop ?: (System.currentTimeMillis() + 3_600_000L), ask = true)) return@launch
+            if (valid() && c.settings.settings.first().recordingOn && isActivelyPlayingChannel(ch) && valid())
+                c.recordings.recordNow(ch, ch.displayName(strip.value), on)
         }
     }
 

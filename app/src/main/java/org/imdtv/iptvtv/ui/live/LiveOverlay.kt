@@ -524,6 +524,7 @@ private fun LiveMatchDetailPanel(game: Game, vm: LiveViewModel, spoilerFree: Boo
     val listState = rememberLazyListState()
     val listFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    org.imdtv.iptvtv.ui.TrackModalPrompt()
     Popup(alignment = Alignment.TopEnd, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
         BackHandler(onBack = onClose)
         LaunchedEffect(Unit) {

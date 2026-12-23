@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_h_remote_buttons">Fjärrkontrollens knappar</string>
+    <string name="set_b_btn_last_channel">Senaste kanalen</string>
+    <string name="set_b_btn_record">Spela in</string>
+    <string name="set_b_btn_expl">Åtgärd för den här knappen; siffertilldelningar är inaktiva när inmatning av kanalnummer är på</string>
+    <string name="set_b_btn_remove">Ta bort</string>
+    <string name="set_b_btn_add">Lägg till en knapp</string>
+    <string name="set_b_btn_add_expl">Tilldela en åtgärd till Guide, Info, en färgknapp eller Inspelning. Navigering och uppspelningskontroller förblir reserverade</string>
+    <string name="set_b_btn_press">Tryck nu på en knapp på fjärrkontrollen… (Tillbaka för att avbryta)</string>
+    <string name="set_b_number_buttons">Sifferknappar byter kanal</string>
+    <string name="set_b_number_buttons_expl">Ange ett kanalnummer i guiden eller i helskärm. Stäng av för att använda siffertilldelningar; sparade tilldelningar behålls</string>
+    <string name="set_b_btn_red">Röd</string>
+    <string name="set_b_btn_green">Grön</string>
+    <string name="set_b_btn_yellow">Gul</string>
+    <string name="set_b_btn_blue">Blå</string>
+</resources>

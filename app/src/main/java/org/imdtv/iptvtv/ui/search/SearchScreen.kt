@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.ui.search
 
+import org.imdtv.iptvtv.ui.remoteTextInput
 import org.imdtv.iptvtv.ui.topNavContent
 import org.imdtv.iptvtv.ui.topNavBoundary
 import org.imdtv.iptvtv.ui.LocalTopNavState
@@ -157,7 +158,7 @@ fun SearchScreen(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     // Done/Search on the keyboard drops focus to the results.
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); runCatching { firstResult.requestFocus() } }),
-                    modifier = Modifier.topNavContent().topNavBoundary().fillMaxWidth().focusRequester(field).onFocusChanged { if (hadFocus.value && !it.isFocused) editing = false; hadFocus.value = it.isFocused }.onPreviewKeyEvent { e ->
+                    modifier = Modifier.remoteTextInput().topNavContent().topNavBoundary().fillMaxWidth().focusRequester(field).onFocusChanged { if (hadFocus.value && !it.isFocused) editing = false; hadFocus.value = it.isFocused }.onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (e.key) {
                             Key.DirectionDown -> { if (runCatching { firstResult.requestFocus() }.isFailure) focus.moveFocus(FocusDirection.Down); true }

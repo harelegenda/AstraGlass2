@@ -294,6 +294,8 @@ data class AppSettings(
     val zapLeftRight: Boolean = false,
     /** Arrow actions full screen (#21), as [encodeDpadKeys] writes them; "" = every arrow DEFAULT. */
     val dpadKeys: String = "",
+    val remoteButtons: String = "",
+    val numberButtonsForChannels: Boolean = true,
     /** Multi-Watch uses picture-in-picture instead of the tile grid. */
     val multiPip: Boolean = false,
     /** Back in the live TV guide opens the playing channel full screen instead of going to the menu. */
