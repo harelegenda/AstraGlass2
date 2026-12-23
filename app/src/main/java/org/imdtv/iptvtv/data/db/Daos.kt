@@ -295,6 +295,10 @@ data class CollectionMovieCandidate(
 
 @Dao
 abstract class MovieDao {
+    /** Compact catalogue scan for matching other visible editions of known platform films. */
+    @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM movie WHERE id>:after ORDER BY id LIMIT :limit")
+    abstract suspend fun platformEditionCandidates(after: Long, limit: Int): List<PlatformSeriesIdentityRow>
+
     @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM movie WHERE categoryId=:category AND id>:after ORDER BY id LIMIT :limit")
     abstract suspend fun platformCandidates(category: Long, after: Long, limit: Int): List<PlatformSeriesIdentityRow>
 
