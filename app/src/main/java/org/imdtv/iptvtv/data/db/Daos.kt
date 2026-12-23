@@ -362,6 +362,10 @@ abstract class MovieDao {
 
 @Dao
 abstract class SeriesDao {
+    /** Compact scan for other visible editions, including entries not yet in the platform index. */
+    @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM series WHERE id>:after ORDER BY id LIMIT :limit")
+    abstract suspend fun platformEditionCandidates(after: Long, limit: Int): List<PlatformSeriesIdentityRow>
+
     @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM series WHERE categoryId=:category AND id IN (:ids) ORDER BY id")
     abstract suspend fun platformCandidatesByIds(category: Long, ids: List<Long>): List<PlatformSeriesIdentityRow>
 

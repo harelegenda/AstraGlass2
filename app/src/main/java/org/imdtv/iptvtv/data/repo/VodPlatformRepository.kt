@@ -138,7 +138,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 yield()
             }
         }
-        candidates[Kind.MOVIE]?.let { addMovieEditions(scope, it) }
+        for ((kind, rows) in candidates) addEditions(scope, kind, rows)
         val prepared = candidates.mapValues { (kind, rows) -> deduplicate(rows, retained[kind].orEmpty()) }
         prepared.forEach { (kind, rows) -> logLanguageGroups(scope, kind, rows) }
         PlatformCatalog(prepared)
@@ -146,7 +146,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
 
     /** Netflix cold start only: publish preferred-language shelves before scanning the entire catalogue.
      * Each kind progresses independently through 8, 40, then the complete identity catalogue.
-     * Other visible movie categories are scanned for matching editions before final publication.
+     * Other visible movie/series categories are scanned for matching editions before final publication.
      * This uses compact local identities only, never remote requests or playback payloads.
      */
     suspend fun prepareNetflix(scope: PlatformScope, retainedIds: Map<Kind, List<Long>> = emptyMap(),
@@ -219,7 +219,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                         if (stage > 40) delay(10) else yield()
                     }
                 }
-                if (kind == Kind.MOVIE) addMovieEditions(scope, candidates)
+                addEditions(scope, kind, candidates)
                 val ready = deduplicate(candidates, retained)
                 logLanguageGroups(scope, kind, ready)
                 publish(kind, ready, true)
@@ -229,7 +229,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
 
     private val titlePunctuation = Regex("[^\\p{L}\\p{N}]+")
 
-    private fun movieTitleKey(row: PlatformSeriesIdentityRow): Pair<String, Int>? {
+    private fun editionTitleKey(row: PlatformSeriesIdentityRow): Pair<String, Int>? {
         val title = org.imdtv.iptvtv.data.metadata.metadataSearchTitle(row.name, row.year)
         val year = title.year ?: return null
         val name = java.text.Normalizer.normalize(title.title, java.text.Normalizer.Form.NFKC)
@@ -238,45 +238,56 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
     }
 
     /** Platform membership comes from a known seed, never merely from a matching language. */
-    private suspend fun addMovieEditions(scope: PlatformScope, candidates: MutableList<PlatformCandidate>) {
+    private suspend fun addEditions(scope: PlatformScope, kind: Kind, candidates: MutableList<PlatformCandidate>) {
         if (candidates.isEmpty()) return
         val seeds = candidates.toList()
-        val seedCategories = scope.categories.filter { it.kind == Kind.MOVIE }.mapTo(mutableSetOf()) { it.id }
-        val categories = scope.editionCategories.filter { it.kind == Kind.MOVIE && it.id !in seedCategories }
+        // Named categories were scanned in full. Indexed categories may still contain unindexed
+        // editions, so keep them in the scan and skip only the individual rows already selected.
+        val seedIds = seeds.mapTo(mutableSetOf()) { it.row.id }
+        val categories = scope.editionCategories.filter { it.kind == kind && it.id !in scope.namedCategories }
             .associateBy { it.id }
         if (categories.isEmpty()) return
         val imdb = Regex("tt\\d+")
-        val identities = seeds.filter { !it.conflicting }.flatMap { it.externalIds.entries }
-            .filter { it.key == "IMDB" }.mapTo(mutableSetOf()) { it.value }
-        val remote = seeds.mapTo(mutableSetOf()) { it.row.providerId to it.row.remoteId }
-            .filter { it.second.isNotBlank() }.toSet()
-        val titles = seeds.groupBy { movieTitleKey(it.row) }.filter { (key, rows) ->
+        val safeSeeds = seeds.filter { !it.conflicting }
+        val identities = safeSeeds.flatMap { seed -> seed.externalIds.map { (source, id) -> (source to id) to seed } }
+            .groupBy({ it.first }, { it.second })
+        val remote = safeSeeds.filter { it.row.remoteId.isNotBlank() }.groupBy { it.row.providerId to it.row.remoteId }
+        val titles = seeds.groupBy { editionTitleKey(it.row) }.filter { (key, rows) ->
             key != null && rows.none { it.conflicting } &&
                 rows.flatMap { it.externalIds.entries }.groupBy { it.key }
                     .values.none { ids -> ids.map { it.value }.distinct().size > 1 }
         }
         var after = 0L
         val before = candidates.size
+        val batchSize = if (kind == Kind.MOVIE) 1000 else 100
         while (true) {
             currentCoroutineContext().ensureActive()
-            val batch = db.movieDao().platformEditionCandidates(after, 1000)
+            val batch = if (kind == Kind.MOVIE) db.movieDao().platformEditionCandidates(after, batchSize)
+                else db.seriesDao().platformEditionCandidates(after, batchSize)
             if (batch.isEmpty()) break
-            for (row in batch) {
+            val visible = batch.filter { it.id !in seedIds && it.categoryId in categories }
+            val confirmed = if (kind == Kind.SERIES) index.confirmedIdentities(visible) else emptyMap()
+            for (row in visible) {
                 val category = categories[row.categoryId] ?: continue
-                val explicitImdb = row.remoteId.takeIf { imdb.matches(it) }
-                val matchingTitles = movieTitleKey(row)?.let(titles::get).orEmpty()
-                val compatibleTitle = matchingTitles.isNotEmpty() && (explicitImdb == null ||
-                    matchingTitles.none { it.externalIds["IMDB"]?.let { id -> id != explicitImdb } == true })
-                if ((row.providerId to row.remoteId) !in remote && explicitImdb !in identities && !compatibleTitle) continue
-                candidates.add(PlatformCandidate(row, explicitImdb?.let { mapOf("IMDB" to it) }.orEmpty(),
+                val identity = confirmed[row.id]
+                if (identity?.conflicting == true) continue
+                val ids = identity?.ids.orEmpty().toMutableMap()
+                if (imdb.matches(row.remoteId)) ids.putIfAbsent("IMDB", row.remoteId)
+                val matching = (remote[row.providerId to row.remoteId].orEmpty() +
+                    ids.flatMap { (source, id) -> identities[source to id].orEmpty() } +
+                    editionTitleKey(row)?.let(titles::get).orEmpty()).distinctBy { it.row.id }
+                if (matching.isEmpty() || matching.any { seed ->
+                        ids.any { (source, id) -> seed.externalIds[source]?.let { it != id } == true }
+                    }) continue
+                candidates.add(PlatformCandidate(row, ids,
                     PlaylistLanguages.platformTier(scope.language, row.name, category.name)))
             }
             after = batch.last().id
-            if (batch.size < 1000) break
+            if (batch.size < batchSize) break
             yield()
         }
-        android.util.Log.i("VodPlatforms", "platform=${scope.platform} language=${scope.language} " +
-            "movieSeeds=$before matchedVisibleEditions=${candidates.size - before}")
+        android.util.Log.i("VodPlatforms", "platform=${scope.platform} kind=$kind language=${scope.language} " +
+            "seeds=$before matchedVisibleEditions=${candidates.size - before}")
     }
 
     private fun logLanguageGroups(scope: PlatformScope, kind: Kind, rows: List<PlatformCandidate>) {
