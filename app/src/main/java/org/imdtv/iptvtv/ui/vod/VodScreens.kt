@@ -759,7 +759,11 @@ private fun Hero(item: VodItem, d: VodDetail?, modifier: Modifier, extra: String
         Text(displayTitle, fontSize = 40.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, lineHeight = 42.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.ExtraBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = titleLines, softWrap = titleLines != 1, overflow = TextOverflow.Ellipsis,
             modifier = if (titleLines == 1) Modifier.safeMarquee(iterations = 3, initialDelayMillis = 1500, velocity = 28.dp, enabled = marqueeFocused) else Modifier)
         Meta(item, d, extra, resolution)
-        d?.plot?.let {
+        (d?.plot ?: when {
+            d?.descriptionLoading == true -> stringResource(R.string.vod_description_loading)
+            d?.descriptionUnavailable == true -> stringResource(R.string.vod_description_unavailable)
+            else -> null
+        })?.let {
             Text(it, fontSize = 12.5.sp, lineHeight = 18.sp, color = Color(0xFFD6D6D6), maxLines = 3, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 10.dp))
         }
@@ -1269,7 +1273,9 @@ fun VodDetailScreen(vm: VodViewModel, item: VodItem, onPlay: (url: String, title
                                 }
                                 Text(ep.title, fontSize = 12.sp * org.imdtv.iptvtv.ui.LocalVodTitleScale.current, fontWeight = FontWeight.SemiBold, color = if (LocalTheme.current.colors.contrastAware) LocalTheme.current.colors.text else Color.White, maxLines = 1,
                                     overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp, bottom = 3.dp).safeMarquee(enabled = f))
-                                ep.plot?.let { Text(it, fontSize = 9.5.sp, lineHeight = 13.sp, color = LocalTheme.current.colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                                (ep.plot ?: if (d?.localizedDescriptions == true)
+                                    stringResource(if (d?.descriptionLoading == true || d?.translatingEpisode == ep.remoteId) R.string.vod_description_loading else R.string.vod_description_unavailable)
+                                else null)?.let { Text(it, fontSize = 9.5.sp, lineHeight = 13.sp, color = LocalTheme.current.colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                             }
                         }
                     }

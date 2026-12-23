@@ -228,11 +228,11 @@ class MetadataRepository(
                                 providerTmdbId = providerTmdbId,
                                 detailTitle = detailTitle,
                                 onCollection = { ref, id -> kotlinx.coroutines.runBlocking(requestContext) { onCollection(ref, id) } },
-                                onPlot = { value -> kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } },
+                                onPlot = { value -> if (!allowTranslation) kotlinx.coroutines.runBlocking(requestContext) { onPlot(value) } },
                                 transformPlot = { selected ->
                                     if (!allowTranslation) selected else kotlinx.coroutines.runBlocking(requestContext) {
                                         val translated = translator.translate(selected, options.language)
-                                        if (translated.plot != selected.plot) onPlot(translated.plot)
+                                        onPlot(translated.plot)
                                         translated
                                     }
                                 })
@@ -253,6 +253,21 @@ class MetadataRepository(
                 }
                 catch (e: kotlinx.coroutines.CancellationException) { throw e }
                 catch (_: IOException) { }
+            }
+            if (allowTranslation) {
+                // Also localize provider-only results and early TMDB lookup failures.
+                result = translator.translate(result, options.language)
+                val origins = result.episodes.associate { ep ->
+                    ep.remoteId to (result.episodeDescriptions[ep.remoteId]
+                        ?: EpisodeDescription(PlotSource.PROVIDER, null, ep.plot.orEmpty()))
+                }
+                result = result.copy(episodeDescriptions = origins, episodes = result.episodes.map { ep ->
+                    val origin = origins[ep.remoteId]
+                    ep.copy(plot = ep.plot.takeIf {
+                        origin?.language?.let(DescriptionTranslator::targetCode) == DescriptionTranslator.targetCode(options.language)
+                    })
+                })
+                onPlot(result.plot)
             }
             result
         }

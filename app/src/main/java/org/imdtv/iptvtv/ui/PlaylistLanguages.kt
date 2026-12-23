@@ -109,7 +109,10 @@ internal object PlaylistLanguages {
     }
     private val platformWords = platformPatterns("(?<![\\p{L}\\p{N}])", "(?![\\p{L}\\p{N}])")
     private val platformPrefixes = platformPatterns("^[^\\p{L}\\p{N}]*", "(?![\\p{L}\\p{N}])")
-    private val platformTitles = platformPatterns("^[^\\p{L}\\p{N}]*", "(?=\\s*[\\p{P}\\p{S}])")
+    // A complete separator-delimited field or bracketed tag, never a normal title word.
+    private val platformTitles = platformPatterns(
+        "(?:^[^\\p{L}\\p{N}]*|[|:/\\[({]\\s*|\\s[-–—]\\s*)",
+        "(?=\\s*(?:$|[|:/\\])}]|[-–—]\\s))")
 
     /** Always receives the original provider category name, never its cleaned display copy. */
     fun platformTier(language: String, title: String, category: String): Int {
@@ -121,10 +124,9 @@ internal object PlaylistLanguages {
         val titleMulti = multiAudio.containsMatchIn(titleText) || multiSubtitles.containsMatchIn(titleText)
         val categoryMulti = multiAudio.containsMatchIn(categoryText) || multiSubtitles.containsMatchIn(categoryText)
         return when {
-            titleMulti -> 1
             explicit.isNotEmpty() -> if (language in explicit) 0 else 2
-            categoryMulti -> 1
             language in categoryLanguages -> 0
+            titleMulti || categoryMulti -> 1
             else -> 2
         }
     }

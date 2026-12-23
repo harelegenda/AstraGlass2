@@ -100,7 +100,10 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
             }
     }
 
-    /** Scan compact identities off the UI thread, never poster/detail/playback payloads. */
+    /** Scan compact identities off the UI thread, never poster/detail/playback payloads.
+     * Named categories and network-index hits share the same title-first language tiers,
+     * using original provider names rather than cleaned display names.
+     */
     suspend fun prepare(scope: PlatformScope, retained: Map<Kind, List<Long>> = emptyMap()): PlatformCatalog = withContext(Dispatchers.IO) {
         val candidates = mutableMapOf<Kind, MutableList<PlatformCandidate>>()
         for (cat in scope.categories) {

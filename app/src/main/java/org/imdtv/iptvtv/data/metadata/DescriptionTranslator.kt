@@ -21,7 +21,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Serializable internal data class TranslationEntry(val expires: Long, val text: String)
 @Serializable internal data class TranslationBackoff(val until: Long = 0, val failures: Int = 0)
 
-/** Only invoked by explicitly authorized detail requests. Unknown provider languages stay untouched. */
+/** Only invoked by explicitly authorized detail requests; unknown source languages use auto detection. */
 internal class DescriptionTranslator(private val directory: File, private val client: OkHttpClient,
     private val now: () -> Long = System::currentTimeMillis,
     private val endpoint: String = "https://translate.googleapis.com/translate_a/single",
@@ -73,10 +73,11 @@ internal class DescriptionTranslator(private val directory: File, private val cl
             }
     }
     suspend fun translate(result: MetadataResult, language: String): MetadataResult = withContext(Dispatchers.IO) {
-        val target = targetCode(language) ?: return@withContext result
-        val original = result.plot?.takeIf { it.isNotBlank() && it.length <= 4000 } ?: return@withContext result
-        if (target == "en" || result.translated || result.plotSource != PlotSource.TMDB ||
-            result.plotLanguage != "en-US") return@withContext result
+        val target = targetCode(language) ?: return@withContext result.copy(plot = null)
+        if (result.plotLanguage?.let(::targetCode) == target) return@withContext result
+        val unavailable = result.copy(plot = null)
+        val original = result.plot?.takeIf { it.isNotBlank() && it.length <= 4000 }
+            ?: return@withContext unavailable
         lock.withLock {
             val token = cache?.token()
             if (token != memoryGeneration) { memory.clear(); memoryGeneration = token }
@@ -88,7 +89,7 @@ internal class DescriptionTranslator(private val directory: File, private val cl
             }
             val backoffFile = File(directory, "backoff.json")
             val backoff = read<TranslationBackoff>(backoffFile) ?: memoryBackoff
-            if (backoff.until > now()) return@withLock result
+            if (backoff.until > now()) return@withLock unavailable
             var retryAfter = 0L
             try {
                 val url = endpoint.toHttpUrl().newBuilder().addQueryParameter("client", "gtx")
@@ -126,7 +127,7 @@ internal class DescriptionTranslator(private val directory: File, private val cl
                 val delay = maxOf(retryAfter, (60000L * (1L shl (failures - 1))).coerceAtMost(3600000))
                 memoryBackoff = TranslationBackoff(now() + delay, failures)
                 runCatching { if (cache == null) write(backoffFile, memoryBackoff) else cache.write(token!!) { write(backoffFile, memoryBackoff) } }
-                result
+                unavailable
             }
         }
     }

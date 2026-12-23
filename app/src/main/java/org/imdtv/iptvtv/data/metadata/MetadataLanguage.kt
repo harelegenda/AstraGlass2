@@ -109,12 +109,12 @@ internal fun metadataSearchTitle(title: String, year: Int?): MetadataSearchTitle
     return MetadataSearchTitle(stripped, year ?: detectedYear)
 }
 
-/** Provider prefixes always win; legacy metadata settings no longer override this policy. */
+/** Provider markers identify content, but never choose the description's output language. */
 @Suppress("UNUSED_PARAMETER")
 fun metadataLanguage(title: String, setting: String, appLanguage: String, categoryName: String? = null): String {
     val app = appLanguage.substringBefore(',').ifBlank { Locale.getDefault().toLanguageTag() }
     val effective = METADATA_LANGUAGES[app.substringBefore('-').lowercase(Locale.ROOT)] ?: app
-    return seriesPrefix(withoutTitleTags(title)).second ?: categoryName?.let { seriesPrefix(it).second } ?: effective
+    return effective
 }
 
 @Suppress("UNUSED_PARAMETER")

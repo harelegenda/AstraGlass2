@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vod_description_loading">Cargando descripción…</string>
+    <string name="vod_description_unavailable">Descripción no disponible.</string>
+</resources>
