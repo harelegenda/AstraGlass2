@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.LaunchedEffect
 import org.imdtv.iptvtv.ui.rootBack
 import org.imdtv.iptvtv.ui.RootBack
+import org.imdtv.iptvtv.ui.setContentAfterLogo
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -25,6 +26,7 @@ import android.content.Intent
 import android.os.SystemClock
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.combine
 import org.imdtv.iptvtv.data.settings.AutoFrameRateMode
 import org.imdtv.iptvtv.player.PlaybackContentKind
@@ -96,6 +98,10 @@ import org.imdtv.iptvtv.data.settings.activeRemoteButtons
 import org.imdtv.iptvtv.data.settings.assignableKey
 
 class MainActivity : ComponentActivity() {
+    private var opening = org.imdtv.iptvtv.ui.Opening(false)
+    private var openingSkipKey: Int? = null
+    private var openingSkipTouch = false
+    private companion object { var opened = false }
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(org.imdtv.iptvtv.ui.AppLanguage.wrap(newBase))
         org.imdtv.iptvtv.ui.namesLocale = resources.configuration.locales[0].let { if (it.language == "en") java.util.Locale.UK else it }
@@ -123,6 +129,17 @@ class MainActivity : ComponentActivity() {
             ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (openingSkipKey == event.keyCode) {
+            if (event.action == android.view.KeyEvent.ACTION_UP) openingSkipKey = null
+            return true
+        }
+        if (opening.visible && (!event.isSystem || event.keyCode == android.view.KeyEvent.KEYCODE_BACK)) {
+            if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+                openingSkipKey = event.keyCode
+                opening.finish()
+            }
+            return true
+        }
         // Drain only presses we accepted, including their release after opening a PIN prompt or changing tabs.
         if (RemoteKeyPresses.consume(event)) return true
         if (event.action != android.view.KeyEvent.ACTION_DOWN || event.repeatCount != 0 ||
@@ -224,7 +241,16 @@ class MainActivity : ComponentActivity() {
             (application as IptvApp).container.settings.settings.map { it.clock24h }.distinctUntilChanged()
                 .collect { org.imdtv.iptvtv.ui.use24Hour = it }
         }
-        setContent {
+        opening = org.imdtv.iptvtv.ui.Opening(savedInstanceState == null && !opened)
+        opened = true
+        if (opening.playing) lifecycleScope.launch {
+            val start = app.stack.first { it != listOf(Screen.Loading) }
+            if (start.lastOrNull() is Screen.Player) opening.skip()
+        }
+        setContentAfterLogo(opening, prepare = {
+            val start = app.stack.first { it != listOf(Screen.Loading) }
+            if (start.lastOrNull() == Screen.Home) homeVm.prepareOpening(vod)
+        }) {
             val themeId = app.settings.collectAsState().value.theme
             val themeColour = app.settings.collectAsState().value.themeColour
             val themeDark = app.settings.collectAsState().value.themeDark
@@ -822,6 +848,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        opening.skip()
         RemoteCapture.listener?.let { cancel -> RemoteCapture.listener = null; cancel(-1) }
         RemoteKeyPresses.clear()
         app.cancelSleepTimer()
@@ -857,6 +884,22 @@ class MainActivity : ComponentActivity() {
         live.onAppBackground()
         app.player.toBackground()
         super.onDestroy()
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (openingSkipTouch) {
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) openingSkipTouch = false
+            return true
+        }
+        if (opening.visible) {
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                openingSkipTouch = true
+                opening.finish()
+            }
+            return true
+        }
+        return super.dispatchTouchEvent(event)
     }
 }
 

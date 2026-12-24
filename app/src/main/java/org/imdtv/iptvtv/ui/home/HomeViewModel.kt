@@ -2,6 +2,7 @@ package org.imdtv.iptvtv.ui.home
 
 import android.app.Application
 import android.os.SystemClock
+import coil.imageLoader
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import org.imdtv.iptvtv.data.db.ProgressEntity
@@ -222,7 +223,43 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
     val continueMovies = resume(Kind.MOVIE)
     val continueSeries = resume(Kind.SERIES)
 
-    suspend fun observe() = coroutineScope {
+    private val openingDataReady = MutableStateFlow(false)
+    private val openingLiveReady = MutableStateFlow(false)
+    // Opening preparation and Home briefly overlap. Share one observer tree across that hand-off.
+    private val observation = flow<Unit> { observeData() }
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 0)
+
+    suspend fun observe(): Unit { observation.collect {} }
+
+    /** Bounded by the opening's deadline. Empty home selections are valid completed results. */
+    suspend fun prepareOpening(vod: VodViewModel) = coroutineScope {
+        val observers = listOf(
+            launch { observe() },
+            launch { platforms.collect {} },
+            launch { continueMovies.collect {} },
+            launch { continueSeries.collect {} },
+            launch { providerStrips.collect {} },
+        )
+        try {
+            combine(openingDataReady, openingLiveReady) { hero, live -> hero && live }.first { it }
+            val hero = heroes.value.firstOrNull() ?: return@coroutineScope
+            vod.loadDetail(hero)
+            // Warm the shared image cache, using the same loader as the eventual Home images.
+            val detail = withTimeoutOrNull(600L) { vod.details.first { hero.detailKey in it } }?.get(hero.detailKey)
+            val urls = (listOfNotNull(detail?.backdrop, detail?.poster, hero.poster).take(2) +
+                (continueMovies.value + continueSeries.value).take(3).mapNotNull { it.item.poster }).distinct()
+            urls.forEach { url ->
+                launch {
+                    app.imageLoader.execute(coil.request.ImageRequest.Builder(app)
+                        .data(url).size(960, 540).build())
+                }
+            }
+        } finally {
+            observers.forEach { it.cancel() }
+        }
+    }
+
+    private suspend fun observeData() = coroutineScope {
         launch {
             combine(c.providerRepository.activeProviderId, c.db.providerDao().observeAll()) { active, providers ->
                 providers.filter { (it.enabled || it.id == active) && it.type.mediaServer &&
@@ -337,6 +374,7 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                             picks.shuffled()
                         }
                         heroes.value = picks
+                        openingDataReady.value = true
                         lastHeroInputs = inputs
                         lastHeroRefresh = SystemClock.elapsedRealtime()
                     }
@@ -402,6 +440,7 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                                     GuideRepository(c.db).programmes(id, list, now, now + 1, s.epgTimeOffsetMinutes, s.epgTimeOffsetSeconds).entries
                                 }.associate { it.key to it.value }
                             }
+                            openingLiveReady.value = true
                         }
                 }
         }

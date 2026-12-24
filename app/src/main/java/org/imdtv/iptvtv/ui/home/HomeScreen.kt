@@ -132,6 +132,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     val homeScreenId = remember { "home_hero:${java.util.UUID.randomUUID()}" }
     val owner = LocalLifecycleOwner.current
     var active by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    val previewActive = active && !org.imdtv.iptvtv.ui.LocalOpeningVisible.current
     DisposableEffect(owner, vod, homeScreenId) {
         val observer = LifecycleEventObserver { _, _ ->
             active = owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
@@ -157,8 +158,8 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     val heroAtTop by remember {
         derivedStateOf { vertical.firstVisibleItemIndex == 0 && vertical.firstVisibleItemScrollOffset < 90 }
     }
-    LaunchedEffect(active, heroFocused, hero?.detailKey, heroAtTop) {
-        if (active && heroFocused && heroAtTop && hero != null) {
+    LaunchedEffect(previewActive, heroFocused, hero?.detailKey, heroAtTop) {
+        if (previewActive && heroFocused && heroAtTop && hero != null) {
             vod.previewController.focus(PosterFocusEvent(hero, 0L, true, areaId = "hero"), homeScreenId)
         } else vod.previewController.cancelScreen(homeScreenId)
     }
