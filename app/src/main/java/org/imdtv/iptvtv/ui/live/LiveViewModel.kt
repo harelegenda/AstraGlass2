@@ -486,8 +486,15 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Called only when the Guide or live OSD opens; the shared service enforces its five-minute cache. */
-    val immediateGuideStart = MutableStateFlow(false)
-    fun requestImmediateGuideStart() { immediateGuideStart.value = true }
+    val immediateGuideStart = MutableStateFlow(0L)
+    private var consumedGuideStart = 0L
+    fun requestImmediateGuideStart() { immediateGuideStart.value++ }
+    fun consumeImmediateGuideStart(): Boolean {
+        val request = immediateGuideStart.value
+        if (request == consumedGuideStart) return false
+        consumedGuideStart = request
+        return true
+    }
     suspend fun awaitGuidePlayback() {
         previewingId.filterNotNull().first()
         delay(1_000)
@@ -814,7 +821,10 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     private var appForeground = true
     private var sportsPreviewRequested = false
 
-    fun onAppForeground() { appForeground = true }
+    fun onAppForeground() {
+        appForeground = true
+        requestImmediateGuideStart()
+    }
 
     fun onAppBackground() {
         clearHomeLiveRow()

@@ -322,35 +322,40 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 rows.flatMap { it.externalIds.entries }.groupBy { it.key }
                     .values.none { ids -> ids.map { it.value }.distinct().size > 1 }
         }
-        var after = 0L
         val before = candidates.size
         val batchSize = if (kind == Kind.MOVIE) 1000 else 100
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val batch = if (kind == Kind.MOVIE) db.movieDao().platformEditionCandidates(after, batchSize)
-                else db.seriesDao().platformEditionCandidates(after, batchSize)
-            if (batch.isEmpty()) break
-            val visible = batch.filter { it.id !in seedIds && it.categoryId in categories }
-            val confirmed = index.confirmedIdentities(visible, kind)
-            for (row in visible) {
-                val category = categories[row.categoryId] ?: continue
-                val identity = confirmed[row.id]
-                if (identity?.conflicting == true) continue
-                val ids = identity?.ids.orEmpty().toMutableMap()
-                if (imdb.matches(row.remoteId)) ids.putIfAbsent("IMDB", row.remoteId)
-                val matching = (remote[row.providerId to row.remoteId].orEmpty() +
-                    ids.flatMap { (source, id) -> identities[source to id].orEmpty() } +
-                    editionTitleKey(row)?.let(titles::get).orEmpty()).distinctBy { it.row.id }
-                if (matching.isEmpty() || matching.any { seed ->
-                        ids.any { (source, id) -> seed.externalIds[source]?.let { it != id } == true }
-                    }) continue
-                candidates.add(PlatformCandidate(row, ids,
-                    PlaylistLanguages.platformTier(scope.language, row.name, category.name)))
+        // Keep SQLite bind counts bounded and filter categories before allocating rows.
+        for (categoryIds in categories.keys.toList().chunked(400)) {
+            var after = 0L
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val batch = if (kind == Kind.MOVIE) db.movieDao().platformEditionCandidates(categoryIds, after, batchSize)
+                    else db.seriesDao().platformEditionCandidates(categoryIds, after, batchSize)
+                if (batch.isEmpty()) break
+                val visible = batch.filter { it.id !in seedIds && it.categoryId in categories }
+                val confirmed = index.confirmedIdentities(visible, kind)
+                for (row in visible) {
+                    val category = categories[row.categoryId] ?: continue
+                    val identity = confirmed[row.id]
+                    if (identity?.conflicting == true) continue
+                    val ids = identity?.ids.orEmpty().toMutableMap()
+                    if (imdb.matches(row.remoteId)) ids.putIfAbsent("IMDB", row.remoteId)
+                    val matching = (remote[row.providerId to row.remoteId].orEmpty() +
+                        ids.flatMap { (source, id) -> identities[source to id].orEmpty() } +
+                        editionTitleKey(row)?.let(titles::get).orEmpty()).distinctBy { it.row.id }
+                    if (matching.isEmpty() || matching.any { seed ->
+                            ids.any { (source, id) -> seed.externalIds[source]?.let { it != id } == true }
+                        }) continue
+                    candidates.add(PlatformCandidate(row, ids,
+                        PlaylistLanguages.platformTier(scope.language, row.name, category.name)))
+                }
+                after = batch.last().id
+                if (batch.size < batchSize) break
+                yield()
             }
-            after = batch.last().id
-            if (batch.size < batchSize) break
-            yield()
         }
+        // Chunking must not change the previous ID order used to break language-tier ties.
+        if (categories.size > 400) candidates.subList(before, candidates.size).sortBy { it.row.id }
         android.util.Log.i("VodPlatforms", "platform=${scope.platform} kind=$kind language=${scope.language} " +
             "seeds=$before matchedVisibleEditions=${candidates.size - before}")
     }

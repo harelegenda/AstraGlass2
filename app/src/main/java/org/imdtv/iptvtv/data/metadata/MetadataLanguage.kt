@@ -62,8 +62,9 @@ private val titleTags = Regex(
 private fun trimTitleSeparators(title: String): String = title
     .trim { it.isWhitespace() || it in "-|:" }
     .trimEnd { it.isWhitespace() || it in "-|:/" }
+private val titleWhitespace = Regex("\\s+")
 private fun withoutTitleTags(title: String): String = trimTitleSeparators(
-    titleTags.replace(title, " ").replace(Regex("\\s+"), " "))
+    titleTags.replace(title, " ").replace(titleWhitespace, " "))
 
 internal data class MetadataSearchTitle(val title: String, val year: Int?)
 
@@ -90,14 +91,17 @@ private val seriesAliases = mapOf(
     "brba" to "breaking bad",
 )
 
+private val seriesHalf = Regex("(?i)\\b(?:and|&)\\s+a\\s+½")
+private val seriesPunctuation = Regex("[^\\p{L}\\p{N}]+")
+private val duplicateAnd = Regex("\\band\\s+and\\b")
 private fun unaliasedSeriesTitle(title: String): String {
     val normalized = title
-        .replace(Regex("(?i)\\b(?:and|&)\\s+a\\s+½"), " and a half")
+        .replace(seriesHalf, " and a half")
         .replace("½", " and a half ")
         .replace("&", " and ")
-    return normalized.replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-        .trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
-        .replace(Regex("\\band\\s+and\\b"), "and")
+    return normalized.replace(seriesPunctuation, " ")
+        .trim().lowercase(Locale.ROOT).replace(titleWhitespace, " ")
+        .replace(duplicateAnd, "and")
 }
 
 internal fun cleanSeriesTitle(title: String): String {
@@ -114,6 +118,16 @@ internal fun seriesSearchTitles(title: String, detailTitle: String? = null): Lis
 
 /** Extract release annotations, preserving numeric titles such as 1917 and 2001: A Space Odyssey. */
 internal fun metadataSearchTitle(title: String, year: Int?): MetadataSearchTitle {
+    val cacheKey = title to year
+    synchronized(searchTitleCache) { searchTitleCache[cacheKey] }?.let { return it }
+    val result = parseMetadataSearchTitle(title, year)
+    synchronized(searchTitleCache) { searchTitleCache[cacheKey] = result }
+    return result
+}
+private val searchTitleCache = object : LinkedHashMap<Pair<String, Int?>, MetadataSearchTitle>(256, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<String, Int?>, MetadataSearchTitle>?) = size > 256
+}
+private fun parseMetadataSearchTitle(title: String, year: Int?): MetadataSearchTitle {
     val name = withoutTitleTags(seriesPrefix(withoutTitleTags(title)).first)
     val match = titleYear.findAll(name).lastOrNull()
     val stripped = match?.let { trimTitleSeparators(name.removeRange(it.range)) }

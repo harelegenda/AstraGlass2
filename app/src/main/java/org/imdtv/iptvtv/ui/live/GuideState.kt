@@ -101,8 +101,7 @@ fun rememberGuideState(vm: LiveViewModel, previews: Boolean = true): GuideState 
         if (sleepTimerStopped) state.previewing = false
         if (!autoplay || !previews || sleepTimerStopped) return@LaunchedEffect
         val ch = focused ?: return@LaunchedEffect
-        if (!immediate) delay(700)
-        vm.immediateGuideStart.value = false
+        if (!vm.consumeImmediateGuideStart()) delay(700)
         if (vm.activeCatchUpChannel?.id != ch.id && !vm.isActivelyPlayingChannel(ch)) vm.preview(ch, ask = false)
         state.previewing = !vm.sleepTimerStopped.value
     }

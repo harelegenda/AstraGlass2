@@ -4,8 +4,6 @@ import android.util.AtomicFile
 import java.io.File
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -53,13 +51,47 @@ internal class PlatformPreparations(
         var complete = false
     }
     private val work = LinkedHashMap<Key, Work>(6, 0.75f, true)
-    // Allow the newly selected platform to start while one previous platform finishes.
-    private val slots = Semaphore(2)
+    private class Waiting(val key: Key) {
+        val ready = CompletableDeferred<Unit>()
+        var granted = false
+    }
+    private val gate = Any()
+    private val waiting = mutableListOf<Waiting>()
+    private var selectedKey: Key? = null
+    private var running = 0
+
+    /** Preserve running work, but let the current selection overtake queued background work. */
+    private suspend fun withSlot(key: Key, block: suspend () -> Unit) {
+        val ticket = Waiting(key)
+        synchronized(gate) {
+            if (running < 2) {
+                running++
+                ticket.granted = true
+                ticket.ready.complete(Unit)
+            } else waiting.add(ticket)
+        }
+        try {
+            ticket.ready.await()
+            block()
+        } finally {
+            synchronized(gate) {
+                if (ticket.granted) running-- else waiting.remove(ticket)
+                while (running < 2 && waiting.isNotEmpty()) {
+                    val next = waiting.firstOrNull { it.key == selectedKey } ?: waiting.first()
+                    waiting.remove(next)
+                    next.granted = true
+                    running++
+                    next.ready.complete(Unit)
+                }
+            }
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(scope: PlatformScope, parental: Boolean): Flow<PlatformCatalog> = flow {
+        val key = Key(scope.platform, scope.language, parental)
+        synchronized(gate) { selectedKey = key }
         val current = synchronized(work) {
-            val key = Key(scope.platform, scope.language, parental)
             val previous = work[key]
             val token = store?.token()
             if (previous != null && previous.scope == scope && previous.policyToken == token &&
@@ -73,7 +105,7 @@ internal class PlatformPreparations(
                         previous?.job?.join()
                         latest = previous?.updates?.value?.catalog ?: store?.read(key.disk())
                         latest?.let { next.updates.value = Update(it.copy(pending = setOf(Kind.MOVIE, Kind.SERIES))) }
-                        slots.withPermit {
+                        withSlot(key) {
                             val retained = latest?.entries.orEmpty().mapValues { (_, rows) -> rows.map { it.row.id } }
                             prepare(scope, retained) { catalog ->
                                 latest = catalog
