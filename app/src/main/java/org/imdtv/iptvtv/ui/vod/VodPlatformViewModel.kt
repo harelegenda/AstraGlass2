@@ -85,23 +85,15 @@ class VodPlatformViewModel(app: Application) : AndroidViewModel(app) {
                     c.vodPlatforms.observe(request.parental, request.language, only = platform).conflate().collect { scopes ->
                         try {
                             val incoming = scopes.firstOrNull()
-                            if (platform == VodPlatform.NETFLIX && incoming != null &&
-                                (saved.catalog == null || saved.catalog?.pending?.isNotEmpty() == true ||
-                                    saved.sections.values.all { it.items.isEmpty() })) {
-                                val retained = saved.catalog?.entries.orEmpty().mapValues { (_, entries) -> entries.map { it.row.id } }
-                                c.vodPlatforms.prepareNetflix(incoming, retained) { prepared ->
-                                    withContext(Dispatchers.Main.immediate) {
-                                        applyPrepared(saved, prepared, request.parental)
-                                        if (saved.sections.values.any { it.items.isNotEmpty() } && paging?.isActive != true)
-                                            loading.value = false
-                                    }
+                            if (incoming != null) {
+                                c.vodPlatforms.prepared(incoming, request.parental).collect { prepared ->
+                                    applyPrepared(saved, prepared, request.parental)
+                                    if (saved.sections.values.any { it.items.isNotEmpty() } && paging?.isActive != true)
+                                        loading.value = false
                                 }
                                 return@collect
                             }
-                            val retained = if (platform == VodPlatform.NETFLIX) saved.catalog?.entries.orEmpty()
-                                .mapValues { (_, entries) -> entries.map { it.row.id } } else emptyMap()
-                            val prepared = if (incoming == null) PlatformCatalog(emptyMap()) else c.vodPlatforms.prepare(incoming, retained)
-                            applyPrepared(saved, prepared, request.parental)
+                            applyPrepared(saved, PlatformCatalog(emptyMap()), request.parental)
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { android.util.Log.w("VodPlatforms", "Platform refresh failed", e) }
                         finally { if (active === saved) loading.value = false }

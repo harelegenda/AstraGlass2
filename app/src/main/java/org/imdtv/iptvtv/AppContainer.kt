@@ -67,7 +67,8 @@ class AppContainer(context: Context) {
             if (id != null && currentRow() == row && settings.settings.first().cacheMetadataLocally)
                 metadata.platformIndex.bindContent(kind, row, id)
             true
-        })
+        }, catalogStore = org.imdtv.iptvtv.data.repo.PlatformCatalogStore(
+            java.io.File(appContext.filesDir, "tvmaze/platform-catalogs"), metadataCache))
     }
     val db: AppDatabase by lazy { AppDatabase.create(appContext) }
     val http: OkHttpClient by lazy {

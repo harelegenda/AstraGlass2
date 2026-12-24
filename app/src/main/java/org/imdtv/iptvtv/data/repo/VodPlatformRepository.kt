@@ -29,28 +29,50 @@ data class PlatformRevision(val catalog: Long, val index: Long)
 data class PlatformScope(val platform: VodPlatform, val categories: List<PlatformCategoryRow>, val language: String,
     val namedCategories: Set<Long>, val indexedSeries: Map<Long, List<Long>>, val revision: PlatformRevision,
     val editionCategories: List<PlatformCategoryRow> = categories)
+@kotlinx.serialization.Serializable
 data class PlatformCandidate(val row: PlatformSeriesIdentityRow, val externalIds: Map<String, String>, val languageTier: Int,
     val conflicting: Boolean = false)
+@kotlinx.serialization.Serializable
 data class PlatformCatalog(val entries: Map<Kind, List<PlatformCandidate>>, val pending: Set<Kind> = emptySet())
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
 class VodPlatformRepository(private val db: AppDatabase, private val index: org.imdtv.iptvtv.data.metadata.PlatformNetworkIndex,
-    private val lookupIdentity: (suspend (Kind, PlatformSeriesIdentityRow, String) -> Boolean)? = null) {
+    private val lookupIdentity: (suspend (Kind, PlatformSeriesIdentityRow, String) -> Boolean)? = null,
+    private val catalogStore: PlatformCatalogStore? = null) {
     private val catalogRevision = MutableStateFlow(0L)
     private val seriesRevision = MutableStateFlow(0L)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val preparations = PlatformPreparations(background, catalogStore) { scope, retained, publish ->
+        prepareProgressively(scope, retained, publish)
+    }
+
+    fun prepared(scope: PlatformScope, parental: Boolean): Flow<PlatformCatalog> {
+        selectIdentityPlatform(scope.platform)
+        return preparations.observe(scope, parental).onEach { catalog ->
+            // Returning to a completed cache must also resume any deferred metadata lookups.
+            if (catalog.pending.isEmpty()) withContext(Dispatchers.IO) {
+                for ((kind, rows) in catalog.entries) requestIdentityLookups(scope, kind, rows)
+            }
+        }
+    }
     private val lookupGate = kotlinx.coroutines.sync.Mutex()
     private val lookupJobs = mutableMapOf<Kind, Job>()
     private var lookupPlatform: VodPlatform? = null
+
+    @Synchronized private fun selectIdentityPlatform(platform: VodPlatform) {
+        if (lookupPlatform == platform) return
+        lookupJobs.values.forEach { it.cancel() }
+        lookupJobs.clear()
+        lookupPlatform = platform
+    }
 
     /** At most one network lookup at a time, two bounded queues for the selected platform.
      * This never blocks catalogue preparation, pages or playback. Attempts survive restarts.
      */
     @Synchronized private fun requestIdentityLookups(scope: PlatformScope, kind: Kind, rows: List<PlatformCandidate>) {
         val lookup = lookupIdentity ?: return
-        if (lookupPlatform != scope.platform) {
-            lookupJobs.values.forEach { it.cancel() }; lookupJobs.clear(); lookupPlatform = scope.platform
-        }
+        // An older platform may finish in the background after a new selection.
+        if (lookupPlatform != scope.platform) return
         if (lookupJobs[kind]?.isActive == true) return
         val seeds = rows.filterNot { it.conflicting }.sortedBy { it.languageTier }.map { it.row }.distinctBy { it.id }
         lookupJobs[kind] = background.launch {
@@ -187,14 +209,13 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
         PlatformCatalog(prepared)
     }
 
-    /** Netflix cold start only: publish preferred-language shelves before scanning the entire catalogue.
+    /** Publish preferred-language shelves before scanning the entire catalogue for any platform.
      * Each kind progresses independently through 8, 40, then the complete identity catalogue.
      * Other visible movie/series categories are scanned for matching editions before final publication.
      * This uses compact local identities only, never remote requests or playback payloads.
      */
-    suspend fun prepareNetflix(scope: PlatformScope, retainedIds: Map<Kind, List<Long>> = emptyMap(),
+    suspend fun prepareProgressively(scope: PlatformScope, retainedIds: Map<Kind, List<Long>> = emptyMap(),
         onReady: suspend (PlatformCatalog) -> Unit) = withContext(Dispatchers.IO) {
-        require(scope.platform == VodPlatform.NETFLIX)
         val publication = kotlinx.coroutines.sync.Mutex()
         val entries = mutableMapOf<Kind, List<PlatformCandidate>>()
         val pending = mutableSetOf(Kind.MOVIE, Kind.SERIES)
@@ -395,7 +416,12 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
         val rows = if (kind == Kind.MOVIE) db.movieDao().visiblePlatformItems(ids, parental)
             else db.seriesDao().visiblePlatformItems(ids, parental)
         val byId = rows.associateBy { it.id }
-        ids.mapNotNull { byId[it] }.map { VodItem(it.id, kind, it.remoteId, it.name, it.poster, it.year,
+        val expected = catalog.entries[kind].orEmpty().drop(offset).take(limit).associateBy { it.row.id }
+        ids.mapNotNull { byId[it] }.filter { row ->
+            val old = expected[row.id]?.row
+            old != null && old.providerId == row.providerId && old.remoteId == row.remoteId &&
+                old.categoryId == row.categoryId && old.name == row.name && old.year == row.year
+        }.map { VodItem(it.id, kind, it.remoteId, it.name, it.poster, it.year,
             it.rating, it.categoryId, it.streamUrl, it.providerId) }
     }
 }

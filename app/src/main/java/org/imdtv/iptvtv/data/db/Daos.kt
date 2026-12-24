@@ -22,6 +22,7 @@ data class PlatformCategoryRow(val id: Long, val kind: Kind, val name: String)
 data class PlatformTitleRow(val id: Long, val providerId: Long, val remoteId: String, val name: String,
     val poster: String?, val year: Int?, val rating: Double?, val categoryId: Long?, val streamUrl: String?)
 
+@kotlinx.serialization.Serializable
 data class PlatformSeriesIdentityRow(val id: Long, val providerId: Long, val remoteId: String,
     val categoryId: Long?, val name: String, val year: Int?, val categoryName: String? = null)
 
