@@ -66,6 +66,19 @@ private fun withoutTitleTags(title: String): String = trimTitleSeparators(
     titleTags.replace(title, " ").replace(Regex("\\s+"), " "))
 
 internal data class MetadataSearchTitle(val title: String, val year: Int?)
+
+/** Candidate aliases only; callers must confirm them against one unambiguous external identity.
+ * Never use split components as independent evidence for ordinary title/year deduplication.
+ */
+private val editionBrackets = Regex("[\\[(]([^\\[\\]()]{3,})[\\])]")
+private val editionSeparators = Regex("\\s+(?:[/|=]|[-–—]|(?i:aka))\\s+")
+internal fun editionSearchTitles(raw: String, year: Int?): List<String> {
+    val full = metadataSearchTitle(raw, year).title
+    val parts = full.split(editionSeparators)
+    return (listOf(full) + editionBrackets.findAll(full).map { it.groupValues[1] }.toList() +
+        listOf(editionBrackets.replace(full, " ").trim()) + if (parts.size > 1) parts else emptyList())
+        .map { it.trim() }.filter { it.length >= 3 }.distinct().take(5)
+}
 private val titleYear = Regex("\\(\\s*((?:19|20)\\d{2})\\s*\\)|\\[\\s*((?:19|20)\\d{2})\\s*]|(?:-\\s*|(?<!\\S))((?:19|20)\\d{2})$")
 
 private val seriesAliases = mapOf(

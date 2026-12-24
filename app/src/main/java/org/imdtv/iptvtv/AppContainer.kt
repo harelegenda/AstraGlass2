@@ -43,7 +43,32 @@ class AppContainer(context: Context) {
         org.imdtv.iptvtv.recording.SmbNetworkBinder.init(appContext)
     }
     val localPlaylists by lazy { org.imdtv.iptvtv.data.source.LocalPlaylistStore(appContext) }
-    val vodPlatforms by lazy { org.imdtv.iptvtv.data.repo.VodPlatformRepository(db, metadata.platformIndex) }
+    val vodPlatforms by lazy {
+        org.imdtv.iptvtv.data.repo.VodPlatformRepository(db, metadata.platformIndex, lookupIdentity = identityLookup@{ kind, row, _ ->
+            val s = settings.settings.first()
+            val credential = s.tmdbCredential.ifBlank { BuildConfig.TMDB_API_TOKEN }
+            if (!s.cacheMetadataLocally || !s.tmdbEnabled || !s.showHomePlatforms || credential.isBlank() ||
+                providerRepository.syncing.value.isNotEmpty()) return@identityLookup false
+            val categories = db.categoryDao().observePlatformCategories(s.parentalOn).first()
+            if (categories.none { it.id == row.categoryId && it.kind == kind }) return@identityLookup true
+            suspend fun currentRow() = row.categoryId?.let { category ->
+                if (kind == org.imdtv.iptvtv.data.model.Kind.MOVIE)
+                    db.movieDao().platformCandidates(category, row.id - 1, 1).firstOrNull()
+                else db.seriesDao().platformCandidates(category, row.id - 1, 1).firstOrNull()
+            }
+            if (currentRow() != row) return@identityLookup true
+            val known = metadata.platformIndex.confirmedIdentities(listOf(row), kind)[row.id]
+            if (known?.conflicting == true) return@identityLookup true
+            val language = org.imdtv.iptvtv.data.metadata.metadataLanguage(row.name, "auto",
+                org.imdtv.iptvtv.ui.AppLanguage.effectiveLanguage.value)
+            val id = metadata.resolvePlatformContent(kind, row,
+                org.imdtv.iptvtv.data.metadata.MetadataOptions(true, credential, language, tvmaze = false),
+                known?.ids?.get("TMDB")?.toLongOrNull())
+            if (id != null && currentRow() == row && settings.settings.first().cacheMetadataLocally)
+                metadata.platformIndex.bindContent(kind, row, id)
+            true
+        })
+    }
     val db: AppDatabase by lazy { AppDatabase.create(appContext) }
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()

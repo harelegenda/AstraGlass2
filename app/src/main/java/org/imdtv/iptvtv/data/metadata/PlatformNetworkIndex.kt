@@ -12,6 +12,7 @@ import org.imdtv.iptvtv.data.repo.VodPlatform
 import org.imdtv.iptvtv.ui.vod.VodItem
 import org.imdtv.iptvtv.data.db.PlatformSeriesIdentityRow
 import java.io.IOException
+import org.imdtv.iptvtv.data.model.Kind
 
 data class PlatformSeriesMetadata(val tmdbId: Long? = null, val imdbId: String? = null,
     val tvmazeId: Int? = null, val names: Set<String> = emptySet(), val year: Int? = null,
@@ -23,6 +24,7 @@ internal class PlatformRateLimit(val waitMillis: Long) : IOException("TVmaze rat
 
 /** Disk-backed confirmed series identities; never maps production companies. */
 class PlatformNetworkIndex(private val directory: File) {
+    private val contentIdentities by lazy { PlatformContentIdentities(database) }
     private val scanLock = kotlinx.coroutines.sync.Mutex()
     private val catalogueLock = kotlinx.coroutines.sync.Mutex()
     private val workerLock = kotlinx.coroutines.sync.Mutex()
@@ -39,6 +41,7 @@ class PlatformNetworkIndex(private val directory: File) {
         if (changed) epoch++
         enabled = value
         if (!value) {
+            contentIdentities.clear()
             database.execSQL("DELETE FROM identity"); database.execSQL("DELETE FROM networks"); database.execSQL("DELETE FROM scanned")
             database.execSQL("DELETE FROM series_metadata")
             for (table in listOf("external_id", "subject_platform", "subject_title", "local_subject", "legacy_maze", "lookup_attempt", "catalog_series")) database.execSQL("DELETE FROM $table")
@@ -96,7 +99,9 @@ class PlatformNetworkIndex(private val directory: File) {
         2739 to VodPlatform.DISNEY, 1024 to VodPlatform.PRIME, 2552 to VodPlatform.APPLE,
         3353 to VodPlatform.SKY, 1063 to VodPlatform.SKY, 453 to VodPlatform.HULU)
     @Synchronized fun record(data: JsonObject) {
-        if (recordData(data)) revision.update { it + 1 }
+        if (!enabled) return
+        val contentChanged = contentIdentities.record(data)
+        if (recordData(data) || contentChanged) revision.update { it + 1 }
     }
     // Called under this index's monitor; a disk-cache scan publishes one revision.
     private fun recordData(data: JsonObject): Boolean {
@@ -104,12 +109,22 @@ class PlatformNetworkIndex(private val directory: File) {
     }
     @Synchronized fun bind(item: VodItem, id: Long) {
         if (!enabled) return
+        bindContent(item.kind, PlatformSeriesIdentityRow(id = item.id, providerId = item.providerId,
+            remoteId = item.remoteId, categoryId = item.categoryId, name = item.name, year = item.year), id)
         if (item.kind != org.imdtv.iptvtv.data.model.Kind.SERIES) return
         if (id <= 0) return
         var changed = recordMetadata(PlatformSeriesMetadata(tmdbId = id))
         val subject = database.rawQuery("SELECT subject FROM external_id WHERE source='TMDB' AND value=?", arrayOf(id.toString())).use { if (it.moveToFirst()) it.getString(0) else return }
         if (insert("local_subject", "provider" to item.providerId, "remote" to item.remoteId, "subject" to subject)) changed = true
         if (changed) revision.update { it + 1 }
+    }
+    @Synchronized fun bindContent(kind: Kind, row: PlatformSeriesIdentityRow, id: Long) {
+        if (enabled && contentIdentities.bind(kind, row, id)) revision.update { it + 1 }
+    }
+    @Synchronized fun needsContentLookup(kind: Kind, row: PlatformSeriesIdentityRow): Boolean =
+        enabled && contentIdentities.needsLookup(kind, row)
+    @Synchronized fun contentAttempted(kind: Kind, row: PlatformSeriesIdentityRow) {
+        if (enabled) contentIdentities.attempted(kind, row)
     }
     // Callers hold the index monitor. Bound repeated provider-title normalization.
     private val normalizedTitles = object : LinkedHashMap<String, String>(256, 0.75f, true) {
@@ -182,8 +197,19 @@ class PlatformNetworkIndex(private val directory: File) {
         val externalIds: Map<String, String> = emptyMap(), val conflicting: Boolean = false)
 
     /** Bounded batches; reuse the same conflict checks as platform assignment. */
-    @Synchronized fun confirmedIdentities(rows: List<PlatformSeriesIdentityRow>): Map<Long, PlatformConfirmedIdentity> =
-        resolve(rows).mapValues { PlatformConfirmedIdentity(it.value.externalIds, it.value.conflicting) }
+    @Synchronized fun confirmedIdentities(rows: List<PlatformSeriesIdentityRow>, kind: Kind = Kind.SERIES): Map<Long, PlatformConfirmedIdentity> {
+        val legacy = if (kind == Kind.SERIES) resolve(rows).mapValues {
+            PlatformConfirmedIdentity(it.value.externalIds, it.value.conflicting)
+        } else emptyMap()
+        if (!enabled) return legacy
+        val content = contentIdentities.resolve(kind, rows)
+        return (legacy.keys + content.keys).associateWith { id ->
+            val old = legacy[id]; val current = content[id]
+            val conflicting = old?.conflicting == true || current?.conflicting == true ||
+                old?.ids.orEmpty().any { (source, value) -> current?.ids?.get(source)?.let { it != value } == true }
+            PlatformConfirmedIdentity(old?.ids.orEmpty() + current?.ids.orEmpty(), conflicting)
+        }
+    }
     /** All temporary lookup maps are bounded by a single DAO page (100 rows). */
     @Synchronized private fun resolve(rows: List<PlatformSeriesIdentityRow>): Map<Long, Resolved> {
         if (!enabled || rows.isEmpty()) return emptyMap()
@@ -335,7 +361,7 @@ class PlatformNetworkIndex(private val directory: File) {
             ensureActive()
             if (!enabled) return@withContext
             if (file.extension != "json" || file.length() > 2L * 1024 * 1024) continue
-            val key = "${if (tmdb) "tmdb" else "maze"}:${file.name}:${file.lastModified()}:sources-v1"
+            val key = "${if (tmdb) "tmdb" else "maze"}:${file.name}:${file.lastModified()}:content-v1"
             val seen = synchronized(this@PlatformNetworkIndex) {
                 database.rawQuery("SELECT 1 FROM scanned WHERE name=?", arrayOf(key)).use { it.moveToFirst() }
             }
@@ -344,7 +370,11 @@ class PlatformNetworkIndex(private val directory: File) {
                 // Release each decoded file before opening the next one.
                 val data = if (tmdb) {
                     val entry = json.decodeFromString<TmdbCache>(file.readText())
-                    tmdbSeriesMetadata(json.parseToJsonElement(entry.body).jsonObject)
+                    val body = json.parseToJsonElement(entry.body).jsonObject
+                    synchronized(this@PlatformNetworkIndex) {
+                        if (enabled && contentIdentities.record(body)) changed = true
+                    }
+                    tmdbSeriesMetadata(body)
                 } else {
                     val entry = json.decodeFromString<MetadataEntry>(file.readText())
                     synchronized(this@PlatformNetworkIndex) {

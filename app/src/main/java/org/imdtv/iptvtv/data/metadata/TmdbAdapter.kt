@@ -366,6 +366,24 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         return TmdbCollection(id, data.text("name"), parts)
     }
 
+    internal fun resolveContentIdentity(kind: Kind, title: String, year: Int?, imdbId: String?,
+        options: MetadataOptions, knownId: Long? = null): Long? {
+        val resolved = knownId?.takeIf { it > 0 }?.toString() ?: resolve(kind, title, year, imdbId, options)
+        val id = resolved ?: run {
+            val variants = editionSearchTitles(title, year).drop(1)
+            val matches = variants.mapNotNull { resolve(kind, it, year, imdbId, options) }
+            // A fragment of a normal hyphenated title is never enough to bind the entire entry.
+            if (matches.size < 2) return null
+            matches.distinct().singleOrNull() ?: return null
+        }
+        val type = if (kind == Kind.MOVIE) "movie" else "tv"
+        val data = cached("content_aliases_v1|$type|$id|${options.language}", {
+            request("$type/$id", mapOf("language" to options.language,
+                "append_to_response" to "external_ids,translations,alternative_titles"), options.credential)
+        }, { it["translations"] is JsonObject && it.text("id") == id })
+        return data.text("id")?.toLongOrNull()?.takeIf { it.toString() == id }
+    }
+
     internal fun enrichDetail(kind: Kind, title: String, year: Int?, imdbId: String?, plot: String?,
         episodes: List<Episode>, covers: Collection<String?>, options: MetadataOptions, detailYear: Int? = null, genre: String? = null, onPlot: (String?) -> Unit = {}, descriptionOnly: Boolean = false, transformPlot: (MetadataResult) -> MetadataResult = { it }, providerTmdbId: Int? = null, detailTitle: String? = null,
         onCollection: (TmdbCollectionRef?, Long?) -> Unit = { _, _ -> }): MetadataResult {
@@ -379,11 +397,12 @@ class TmdbAdapter(private val directory: File, private val client: OkHttpClient,
         var posterUrl: String? = null
         var collection: TmdbCollectionRef? = null
         // Refresh movie details once for belongs_to_collection without expiring other caches.
-        val detailCacheVersion = if (kind == Kind.MOVIE) "movie_detail_v2" else TMDB_CACHE_VERSION
+        val detailCacheVersion = if (kind == Kind.MOVIE) "movie_detail_v3_aliases" else "${TMDB_CACHE_VERSION}_aliases"
         for (language in tmdbLanguageFallbacks(options.language)) {
             try {
                 val data = cached("$detailCacheVersion|tmdb|$type|$id|detail|$language", {
-                    request("$type/$id", mapOf("language" to language, "append_to_response" to "external_ids"), options.credential)
+                    request("$type/$id", mapOf("language" to language,
+                        "append_to_response" to "external_ids,translations,alternative_titles"), options.credential)
                 }, { !it.text("overview").isNullOrBlank() || !it.text("poster_path").isNullOrBlank() })
                 if (kind == Kind.MOVIE) {
                     val ref = data["belongs_to_collection"] as? JsonObject

@@ -34,10 +34,50 @@ data class PlatformCandidate(val row: PlatformSeriesIdentityRow, val externalIds
 data class PlatformCatalog(val entries: Map<Kind, List<PlatformCandidate>>, val pending: Set<Kind> = emptySet())
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, kotlinx.coroutines.FlowPreview::class)
-class VodPlatformRepository(private val db: AppDatabase, private val index: org.imdtv.iptvtv.data.metadata.PlatformNetworkIndex) {
+class VodPlatformRepository(private val db: AppDatabase, private val index: org.imdtv.iptvtv.data.metadata.PlatformNetworkIndex,
+    private val lookupIdentity: (suspend (Kind, PlatformSeriesIdentityRow, String) -> Boolean)? = null) {
     private val catalogRevision = MutableStateFlow(0L)
     private val seriesRevision = MutableStateFlow(0L)
     private val background = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lookupGate = kotlinx.coroutines.sync.Mutex()
+    private val lookupJobs = mutableMapOf<Kind, Job>()
+    private var lookupPlatform: VodPlatform? = null
+
+    /** At most one network lookup at a time, two bounded queues for the selected platform.
+     * This never blocks catalogue preparation, pages or playback. Attempts survive restarts.
+     */
+    @Synchronized private fun requestIdentityLookups(scope: PlatformScope, kind: Kind, rows: List<PlatformCandidate>) {
+        val lookup = lookupIdentity ?: return
+        if (lookupPlatform != scope.platform) {
+            lookupJobs.values.forEach { it.cancel() }; lookupJobs.clear(); lookupPlatform = scope.platform
+        }
+        if (lookupJobs[kind]?.isActive == true) return
+        val seeds = rows.filterNot { it.conflicting }.sortedBy { it.languageTier }.map { it.row }.distinctBy { it.id }
+        lookupJobs[kind] = background.launch {
+            var attempts = 0
+            for (row in seeds) {
+                ensureActive()
+                if (!index.needsContentLookup(kind, row)) continue
+                lookupGate.lock()
+                val attempted = try {
+                    if (!index.needsContentLookup(kind, row)) continue
+                    val didAttempt = try {
+                        withTimeoutOrNull(20_000L) { lookup(kind, row, scope.language) } ?: true
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { true }
+                    if (didAttempt) {
+                        index.contentAttempted(kind, row)
+                        android.util.Log.i("VodPlatforms", "identityLookup kind=$kind title=${row.name}")
+                        delay(3_000L)
+                    }
+                    didAttempt
+                } finally { lookupGate.unlock() }
+                if (!attempted) break // Policy disabled, syncing, or no TMDB credential.
+                attempts++
+                if (attempts % 12 == 0) delay(120_000L)
+            }
+        }
+    }
     private data class Snapshot(val serial: Long = 0, val configuration: Long = -1, val network: Long = -1,
         val items: Map<VodPlatform, Map<Long, List<Long>>> = emptyMap())
     private data class State(val revision: PlatformRevision,
@@ -124,7 +164,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 if (useIndex && batch.isEmpty() && indexedOffset < indexed.size) continue
                 if (batch.isEmpty()) break
                 val rows = batch
-                val identities = if (cat.kind == Kind.SERIES) index.confirmedIdentities(rows) else emptyMap()
+                val identities = index.confirmedIdentities(rows, cat.kind)
                 for (row in rows) {
                     val identity = identities[row.id]
                     val ids = identity?.ids.orEmpty().toMutableMap()
@@ -138,7 +178,10 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 yield()
             }
         }
-        for ((kind, rows) in candidates) addEditions(scope, kind, rows)
+        for ((kind, rows) in candidates) {
+            requestIdentityLookups(scope, kind, rows)
+            addEditions(scope, kind, rows)
+        }
         val prepared = candidates.mapValues { (kind, rows) -> deduplicate(rows, retained[kind].orEmpty()) }
         prepared.forEach { (kind, rows) -> logLanguageGroups(scope, kind, rows) }
         PlatformCatalog(prepared)
@@ -193,7 +236,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                             if (useIndex && offset < indexed.size) continue
                             break
                         }
-                        val identities = if (kind == Kind.SERIES) index.confirmedIdentities(batch) else emptyMap()
+                        val identities = index.confirmedIdentities(batch, kind)
                         for (row in batch) {
                             val identity = identities[row.id]
                             val ids = identity?.ids.orEmpty().toMutableMap()
@@ -219,6 +262,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                         if (stage > 40) delay(10) else yield()
                     }
                 }
+                requestIdentityLookups(scope, kind, candidates)
                 addEditions(scope, kind, candidates)
                 val ready = deduplicate(candidates, retained)
                 logLanguageGroups(scope, kind, ready)
@@ -266,7 +310,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                 else db.seriesDao().platformEditionCandidates(after, batchSize)
             if (batch.isEmpty()) break
             val visible = batch.filter { it.id !in seedIds && it.categoryId in categories }
-            val confirmed = if (kind == Kind.SERIES) index.confirmedIdentities(visible) else emptyMap()
+            val confirmed = index.confirmedIdentities(visible, kind)
             for (row in visible) {
                 val category = categories[row.categoryId] ?: continue
                 val identity = confirmed[row.id]

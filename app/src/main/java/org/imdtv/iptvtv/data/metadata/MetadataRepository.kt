@@ -188,7 +188,15 @@ class MetadataRepository(
     private suspend fun tmdbAdapter(cacheOnly: Boolean = false, strict: Boolean = false): TmdbAdapter {
         val context = currentCoroutineContext()
         return TmdbAdapter(directory.resolve("tmdb"), client, now, tmdbEndpoint, context, cacheOnly, strict, cache,
-            { context.ensureActive() }, onIdentity = { platformIndex.record(it) })
+            { context.ensureActive() }, onDetail = { platformIndex.record(it) }, onIdentity = { platformIndex.record(it) })
+    }
+
+    /** Identity/alias lookup only: no descriptions, episode enrichment or provider playback IO. */
+    suspend fun resolvePlatformContent(kind: Kind, row: org.imdtv.iptvtv.data.db.PlatformSeriesIdentityRow,
+        options: MetadataOptions, knownId: Long? = null): Long? = withContext(Dispatchers.IO) {
+        if (!options.enabled || options.credential.isBlank()) return@withContext null
+        tmdbAdapter(strict = true).resolveContentIdentity(kind, row.name, row.year,
+            row.remoteId.takeIf { Regex("tt\\d+").matches(it) }, options, knownId)
     }
 
     /** null means absent/disabled; IOException remains a retryable network failure. */
