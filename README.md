@@ -2,14 +2,14 @@
 <a href="https://astraflow.stream"><img src="site/img/logo.png" width="132" alt="AstraFlow logo"></a>
 </p>
 
-<h1 align="center">AstraFlow v1.2.1</h1>
+<h1 align="center">AstraFlow v1.2.2</h1>
 
 [![Buy me a beer via Ko-fi](https://shields.io)](https://ko-fi.com)
 
 
 **Live TV, films, series and sports on Android TV. Free and open source, with no ads or analytics.**
 
-[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.2.1](#new-in-v121-since-v120) · [New in v1.2.0](#new-in-v120-since-v110) · [New in v1.1.0](#new-in-v110-since-v102) · [Full feature set](#full-feature-set) · [New in v1.0.2](#new-in-v102-since-v101) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
+[Website](https://astraflow.stream) · [Downloads](#get-astraflow) · [New in v1.2.2](#new-in-v122-since-v121) → [New in v1.2.1](#new-in-v121-since-v120) · [New in v1.2.0](#new-in-v120-since-v110) · [New in v1.1.0](#new-in-v110-since-v102) · [Full feature set](#full-feature-set) · [New in v1.0.2](#new-in-v102-since-v101) · [New in v1.0.1](#new-in-v101-since-v0910) · [GPL-3.0](LICENSE)
 
 AstraFlow (formerly AstraGlass2) plays your own Xtream, M3U or Stalker playlists alongside Plex, Jellyfin, Emby, Stremio and SMB/NAS libraries. The interface is designed for a TV remote.
 
@@ -17,9 +17,23 @@ Requires **Android 7.1 (API 25 / minSdk 25)** or newer, including Fire OS 6. Com
 
 > AstraFlow is a media player. It does not provide or sell channels or subscriptions. Bring your own authorised playlists, media libraries and content sources.
 
+## New in v1.2.2 (since v1.2.1)
+
+Current release: **v1.2.2**, Android **versionCode 33**, release asset **`app-release.apk`**.
+
+- **Star-logo opening and Home warm-up:** A skippable animation runs on process-cold startup while Home data and selected images are prepared within a deadline. Direct player startup can bypass it; Home previews remain inactive during the opening.
+- **Persistent Home header:** `HomeHeaderStore` retains one local header image and description independently of the evictable image cache. A valid saved header can appear early on the next cold start, after checks for language, filters, provider availability and parental restrictions. Image preparation is sequential and size-bounded.
+- **Persistent platform preparation:** Preparation continues after leaving a hub. Completed movie and series catalogs are saved under the local metadata cache policy, restored and refreshed after restart. At most two preparations run together; the selected platform has priority in the queue.
+- **Multilingual identities and editions:** Original, translated and alternative titles plus TMDB/IMDb identities improve matching for movies and series. Matching editions from general categories can be included; language alone never establishes platform membership, and conflicting identities are guarded against.
+- **App-language ordering and descriptions:** Platform lists prioritize the app language, then multilingual editions and other languages. The app language determines the requested description language. Automatic translation also covers provider and episode descriptions, with loading and unavailable states instead of foreign-language interim text. Availability depends on settings, source data and translation services.
+- **EPG crash protection:** Automatic links are written only for channels still present inside the transaction, preventing foreign-key failures when playlist synchronization removes channels during matching. Manual links retain priority.
+- **First-picture decoder fallback:** Normal direct Live TV can temporarily exclude a decoder receiving input without producing its first picture after at least 12 seconds and try another decoder for that session.
+- **Assignable remote buttons:** Map eligible keys to Last channel, Live TV, Home, Movies, Series, Search, Recordings, Record or Settings. Turn channel-number entry off for saved digit shortcuts, or on for numeric tuning. Navigation, system and playback controls remain reserved. Mappings and the switch are included in Backup & Restore; controls are localized in all 14 app languages.
+- **Live TV and autoplay:** Immediate guide-start requests are consumed individually and renewed on foreground return; normal scroll autoplay keeps its delay. Hold Right in the guide to focus the first channel row. Dialog, text-input and PIN guards protect shortcuts and numeric input; remote recording checks the playing channel and parental restrictions.
+
 ## New in v1.2.1 (since v1.2.0)
 
-Current release: **v1.2.1**, Android **versionCode 32**, release asset **`app-release.apk`**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
+Release v1.2.1 used Android **versionCode 32**, release asset **`app-release.apk`**. The application ID remains `com.astraglass2.iptv`, the namespace remains `org.imdtv.iptvtv`, and the SDK requirements remain **minSdk 25 / targetSdk 35**.
 
 The following improvements were added since v1.2.0; the v1.2.0 release history is preserved below.
 
@@ -70,9 +84,11 @@ The following improvements were added since v1.2.0; the v1.2.0 release history i
 
 ## Full feature set
 
-The following sections cover the feature set through v1.2.1, including features introduced in earlier releases.
+The following sections cover the feature set through v1.2.2, including features introduced in earlier releases.
 
 ### Home and navigation
+
+- Skippable star-logo opening on process-cold startup with bounded Home warm-up. A valid persistent local header can appear before fresh recommendations, subject to language, filter, provider and parental checks.
 
 - **Home Screen Customization:** Adjustable **Home Header Size** and **Continue Watching Poster Size**, each with **Small / Standard / Large** options under **Settings → Home Page**. Both preferences persist and are included in Backup & Restore across all 14 app languages.
 - **Streaming Platform Hub on Home:** A toggleable Home row, enabled by default, with crisp local vector logos and hubs for **Netflix, HBO/Max, Paramount+, Disney+, Prime Video, Apple TV+, Sky/Peacock, and Hulu**. Content is prioritized by the active App Language across all 14 languages.
@@ -97,6 +113,10 @@ The following sections cover the feature set through v1.2.1, including features 
 
 ### Live TV and EPG
 
+- Hold Right in the guide to focus the first channel row. Immediate autoplay requests are consumed once; normal scrolling retains its delay.
+- Automatic EPG matching filters out removed channels before writing links. Direct Live TV can try another decoder when input arrives but no first picture is rendered after at least 12 seconds.
+- Under Settings → Playback → Remote control, add an eligible key and choose its action. Turn channel-number entry off for saved digit shortcuts, or on for numeric tuning. Navigation, system and playback controls remain reserved. Dialogs, text input and parental prompts block shortcuts. Mappings and the number-key preference are included in Backup & Restore.
+
 - Multiple playlists: Xtream logins, M3U links and Stalker portals (beta), with separate Live TV, Movies and Series switches.
 - Live preview while browsing the guide, seamless transition to fullscreen playback, last-channel startup, recently watched channels and remote channel switching.
 - Fullscreen, two-column channel-list overlay that automatically adapts to the active theme.
@@ -119,6 +139,9 @@ The following sections cover the feature set through v1.2.1, including features 
 
 ### Movies and series
 
+- Platform preparation continues after leaving a hub. Completed film and series lists survive restart under the metadata cache policy and refresh against current data; concurrency and cache size are bounded.
+- Multilingual identities match movie and series editions, including matches from general categories, with conflict checks. Lists prioritize app-language editions, then multilingual and other editions.
+
 - **TMDB, TVmaze & IMDb Platform Index:** Provider category names are combined with a local series network index (`TMDB networks`, `TVmaze network/webChannel`, `IMDb IDs`), with throttled background enrichment, smart deduplication and fast LRU caching without reloading while browsing.
 - **"Show more ›" Fullscreen Grid:** Compact **Show more ›** pill buttons at the end of platform Movie and Series rows open a full multi-column vertical grid with smooth lazy loading and focus/scroll restoration.
 - Posters, film details, seasons, episodes, resume playback, Continue watching and a separate **My List** watchlist.
@@ -133,7 +156,7 @@ The following sections cover the feature set through v1.2.1, including features 
 - Category preview rails with **Show all ›** to browse the full category.
 - Sorting by playlist order, alphabetical order or recently added, plus search across playlists and media servers.
 - TMDB metadata lookup with language-aware fallbacks, including the streamlined Bosnian cascade.
-- On-demand translation of eligible English TMDB descriptions into the selected language, including episode descriptions. Translation depends on the external service and available source text.
+- The active app language determines the requested description language. Under Settings → Movies & series, enable automatic description translation, including provider and episode text with source-language detection when needed. Loading and unavailable states avoid foreign-language interim descriptions. Availability depends on settings, source data and the translation service.
 - Settings to enable local metadata/translation storage, view cache usage and clear the cache.
 
 ### SportsHub
@@ -291,7 +314,7 @@ cd AstraGlass2
 
 On Windows, use gradlew.bat. The release APK is written to app/build/outputs/apk/release/app-release.apk.
 
-The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.2.1 uses versionCode 32.
+The application ID is com.astraglass2.iptv; the Kotlin namespace org.imdtv.iptvtv is retained. Version v1.2.2 uses versionCode 33.
 
 Release signing reads ~/.config/iptv-tv/keystore.properties, or the file named by the IPTV_KEYSTORE_PROPERTIES environment variable. Without this configuration, release builds fall back to the debug key and cannot update an installation signed with the release key.
 
