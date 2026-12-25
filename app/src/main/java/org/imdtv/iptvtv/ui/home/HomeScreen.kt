@@ -91,6 +91,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     val headerTop = if (largeHeader) 16.dp else if (smallHeader) 10.dp else 12.dp
     val headerGap = if (largeHeader) 6.dp else if (smallHeader) 4.dp else 5.dp
     val heroes by vm.heroes.collectAsState()
+    val savedHeader by vm.header.collectAsState()
     val channels by vm.channels.collectAsState()
     val providerStrips by vm.providerStrips.collectAsState()
     val programmes by vm.programmes.collectAsState()
@@ -148,7 +149,12 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
     LaunchedEffect(active, heroFocused, heroes, manualStepTick) {
         if (active && !heroFocused && heroes.size > 1) while (true) { delay(10_000L); index = (index + 1) % heroes.size }
     }
-    val hero = heroes.getOrNull(index % heroes.size.coerceAtLeast(1))
+    val candidate = heroes.getOrNull(index % heroes.size.coerceAtLeast(1))
+    val candidateDetail = candidate?.let { details[it.detailKey] }
+    LaunchedEffect(candidate, candidateDetail) {
+        if (candidate != null) vm.prepareHeader(candidate, candidateDetail)
+    }
+    val hero = savedHeader?.item ?: candidate
     LaunchedEffect(active, heroFocused, hero?.detailKey) {
         if (active && heroFocused && hero != null && vertical.firstVisibleItemIndex == 0 &&
             vertical.firstVisibleItemScrollOffset > 0) {
@@ -163,7 +169,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
             vod.previewController.focus(PosterFocusEvent(hero, 0L, true, areaId = "hero"), homeScreenId)
         } else vod.previewController.cancelScreen(homeScreenId)
     }
-    LaunchedEffect(hero?.detailKey, active) { if (active && hero != null) vod.loadDetail(hero) }
+    LaunchedEffect(candidate?.detailKey, active) { if (active && candidate != null) vod.loadDetail(candidate) }
     val targets = linkedMapOf<String, HomeTarget>()
     if (hero != null) {
         targets["hero:poster"] = HomeTarget(0, "hero", 0)
@@ -309,6 +315,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
             item(key = "hero") {
                     if (hero != null) {
                         val detail = details[hero.detailKey]
+                        val stored = savedHeader?.takeIf { it.item.detailKey == hero.detailKey }
                             FocusBox(onClick = { vod.previewController.cancelScreen(homeScreenId); rememberReturn("hero:poster"); onOpen(hero) }, showFocusBorder = false,
                                 modifier = target("hero:poster").focusProperties {
                                     down = heroDownKey?.let { requesters[it] } ?: FocusRequester.Default
@@ -331,7 +338,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                                 Box(Modifier.fillMaxWidth().height(headerHeight).background(colors.vodBg)) {
                                     Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(.68f).fillMaxHeight()) {
                                         key(hero.detailKey) {
-                                        VodPreviewBackdrop(detail?.backdrop, vod, homeScreenId, embedded = true, homeHero = true,
+                                        VodPreviewBackdrop(detail?.backdrop, vod, homeScreenId, embedded = true, homeHero = true, localImage = stored?.image,
                                             fallbacks = listOfNotNull(detail?.poster, heroPosterOverrides[hero.id], hero.poster),
                                             onAllImagesFailed = { vm.removeFailedHero(hero) })
                                         }
@@ -341,7 +348,7 @@ fun HomeScreen(vm: HomeViewModel, vod: VodViewModel, nav: @Composable () -> Unit
                                 Text(hero.name, color = colors.text, fontSize = 28.sp, lineHeight = 30.sp,
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(listOfNotNull(hero.year?.toString(), hero.rating?.toString()).joinToString(" · "), color = colors.muted)
-                                Text(detail?.plot.orEmpty(), color = colors.text, fontSize = 13.sp, lineHeight = 18.sp,
+                                Text(stored?.plot ?: detail?.plot.orEmpty(), color = colors.text, fontSize = 13.sp, lineHeight = 18.sp,
                                     maxLines = if (largeHeader) 6 else if (smallHeader) 4 else 5, overflow = TextOverflow.Ellipsis,
                                     modifier = if (largeHeader) Modifier else Modifier.weight(1f, fill = false))
                             }

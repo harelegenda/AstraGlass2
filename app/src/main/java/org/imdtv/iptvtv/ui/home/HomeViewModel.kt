@@ -2,6 +2,7 @@ package org.imdtv.iptvtv.ui.home
 
 import android.app.Application
 import android.os.SystemClock
+import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -81,6 +82,67 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0), emptyList())
 
     val heroes = MutableStateFlow<List<VodItem>>(emptyList())
+    private val headerStore = HomeHeaderStore(app)
+    data class Header(val item: VodItem, val plot: String?, val image: java.io.File)
+    val header = MutableStateFlow<Header?>(null)
+    private var headerInputs: HeroInputs? = null
+
+    private suspend fun restoreHeader(inputs: HeroInputs) = withContext(Dispatchers.IO) {
+        val entry = headerStore.read() ?: return@withContext
+        val data = entry.data
+        if (data.optString("language") != inputs.language ||
+            data.optString("genres") != inputs.settings.homeGenres.sorted().joinToString(",")) return@withContext
+        val kind = runCatching { Kind.valueOf(data.getString("kind")) }.getOrNull() ?: return@withContext
+        if (!HomeContentFilter.allows(inputs.settings.homeContentType, kind)) return@withContext
+        val id = data.optLong("id")
+        val item = when (kind) {
+            Kind.MOVIE -> c.db.movieDao().byIds(listOf(id)).firstOrNull()?.item()
+            Kind.SERIES -> c.db.seriesDao().byIds(listOf(id)).firstOrNull()?.item()
+            else -> null
+        } ?: return@withContext
+        if (item.providerId != data.optLong("provider") || item.remoteId != data.optString("remote")) return@withContext
+        if (inputs.providers.none { it.id == item.providerId && it.enabled && it.loads(kind) }) return@withContext
+        val category = item.categoryId?.let { c.db.categoryDao().get(it) } ?: return@withContext
+        if (category.hidden || inputs.settings.parentalOn && category.parentalLock ||
+            PlaylistLanguages.heroTier(inputs.language, item.name, category.name) == null) return@withContext
+        header.value = Header(item, data.optString("plot"), entry.image)
+        if (heroes.value.isEmpty()) heroes.value = listOf(item)
+        openingDataReady.value = true
+    }
+
+    /** Sequential and size bounded: no parallel preloading or extra retained bitmap. */
+    suspend fun prepareHeader(item: VodItem, detail: VodDetail?) {
+        val inputs = headerInputs ?: return
+        if (header.value?.let { it.item == item && it.plot == detail?.plot } == true) return
+        val urls = listOfNotNull(detail?.backdrop, detail?.poster, item.poster).distinct()
+        withContext(Dispatchers.IO) {
+            for (url in urls) {
+                try {
+                    val result = app.imageLoader.execute(coil.request.ImageRequest.Builder(app)
+                        .data(url).size(960, 540).allowHardware(false).build())
+                    val drawable = (result as? coil.request.SuccessResult)?.drawable ?: continue
+                    val width = drawable.intrinsicWidth.coerceAtLeast(1)
+                    val height = drawable.intrinsicHeight.coerceAtLeast(1)
+                    val scale = minOf(1.0, 960.0 / width, 540.0 / height)
+                    val bitmap = drawable.toBitmap((width * scale).toInt().coerceAtLeast(1),
+                        (height * scale).toInt().coerceAtLeast(1))
+                    try {
+                        ensureActive()
+                        if (headerInputs != inputs) return@withContext
+                        val entry = headerStore.write(item, inputs.language, inputs.settings.homeGenres, detail?.plot, bitmap)
+                        app.imageLoader.execute(coil.request.ImageRequest.Builder(app)
+                            .data(entry.image).size(960, 540).build())
+                        ensureActive()
+                        if (headerInputs == inputs) header.value = Header(item, detail?.plot, entry.image)
+                    } finally {
+                        if (drawable !is android.graphics.drawable.BitmapDrawable || bitmap !== drawable.bitmap) bitmap.recycle()
+                    }
+                    return@withContext
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Keep the last complete header on failure. */ }
+            }
+        }
+    }
     fun removeFailedHero(item: VodItem) {
         // Retain the final title with the local gradient when all remote images fail.
         heroes.update { current -> if (current.size > 1) current.filterNot { it.detailKey == item.detailKey } else current }
@@ -243,6 +305,10 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
         try {
             combine(openingDataReady, openingLiveReady) { hero, live -> hero && live }.first { it }
             val hero = heroes.value.firstOrNull() ?: return@coroutineScope
+            header.value?.let { stored ->
+                app.imageLoader.execute(coil.request.ImageRequest.Builder(app)
+                    .data(stored.image).size(960, 540).build())
+            }
             vod.loadDetail(hero)
             // Warm the shared image cache, using the same loader as the eventual Home images.
             val detail = withTimeoutOrNull(600L) { vod.details.first { hero.detailKey in it } }?.get(hero.detailKey)
@@ -276,8 +342,11 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                 HeroInputs(version, s, providers, language)
             }
                 .collectLatest { inputs ->
+                    headerInputs = inputs
+                    header.value = null
+                    restoreHeader(inputs)
                     if (lastHeroInputs?.language != inputs.language) {
-                        heroes.value = emptyList()
+                        heroes.value = header.value?.let { listOf(it.item) }.orEmpty()
                         lastHeroInputs = null
                         lastHeroRefresh = null
                     }
@@ -373,7 +442,9 @@ class HomeViewModel(private val app: Application) : AndroidViewModel(app) {
                                 "fallback=${picks.size - appLanguageCount} total=${picks.size}")
                             picks.shuffled()
                         }
-                        heroes.value = picks
+                        val retained = header.value?.item
+                        heroes.value = if (retained == null) picks else
+                            (listOf(retained) + picks.filterNot { it.detailKey == retained.detailKey }).take(16)
                         openingDataReady.value = true
                         lastHeroInputs = inputs
                         lastHeroRefresh = SystemClock.elapsedRealtime()

@@ -618,8 +618,9 @@ fun Poster(item: VodItem?, modifier: Modifier = Modifier, caption: Boolean = fal
 }
 
 @Composable
-private fun FallbackBackdropImage(url: String?, fallbacks: List<String>, onAllImagesFailed: (() -> Unit)?) {
-    val candidates = (listOfNotNull(url) + fallbacks).mapNotNull { validImageUrl(it) }.distinct()
+private fun FallbackBackdropImage(url: String?, fallbacks: List<String>, onAllImagesFailed: (() -> Unit)?, localImage: java.io.File? = null) {
+    val candidates = (listOfNotNull(localImage?.toURI()?.toString()) +
+        (listOfNotNull(url) + fallbacks).mapNotNull { validImageUrl(it) }).distinct()
     key(candidates) {
         var index by remember { mutableStateOf(0) }
         val failed by rememberUpdatedState(onAllImagesFailed)
@@ -671,7 +672,8 @@ private fun BackdropFades(videoActive: Boolean = false) {
 @Composable
 fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String,
     coverTop: androidx.compose.ui.unit.Dp = 260.dp, embedded: Boolean = false, homeHero: Boolean = false,
-    fallbacks: List<String> = emptyList(), onAllImagesFailed: (() -> Unit)? = null) {
+    fallbacks: List<String> = emptyList(), onAllImagesFailed: (() -> Unit)? = null,
+    localImage: java.io.File? = null) {
     val preview by vm.previewState.collectAsState()
     val status by vm.player.previewStatus.collectAsState()
     val state = preview?.takeIf { it.target.screenId == screenId }
@@ -702,7 +704,7 @@ fun VodPreviewBackdrop(url: String?, vm: VodViewModel, screenId: String,
     }
     Box(Modifier.fillMaxSize()) {
         Box(if (embedded) Modifier.fillMaxSize() else Modifier.align(Alignment.TopEnd).size(700.dp, 410.dp)) {
-            FallbackBackdropImage(url, fallbacks, onAllImagesFailed)
+            FallbackBackdropImage(url, fallbacks, onAllImagesFailed, localImage)
             if (ownsPlayer) key(id) {
                 androidx.compose.ui.viewinterop.AndroidView(
                     factory = { context ->
