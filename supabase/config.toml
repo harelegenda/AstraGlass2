@@ -6,5 +6,9 @@ verify_jwt = false
 [functions.set-device-playlist]
 verify_jwt = false
 
+# Uses a separate server-only admin secret inside the handler.
+[functions.admin-set-device-key]
+verify_jwt = false
+
 [functions.basketball-feed]
 verify_jwt = false

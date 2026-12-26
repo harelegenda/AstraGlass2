@@ -50,6 +50,57 @@ M3U: `type: "m3u"`, vollständige M3U-URL in `url`, `username` und `password` we
 
 Der erste Upload legt das Gerät an. Danach ist derselbe Device-Key erforderlich. Jeder erfolgreiche Upload erhöht die Revision und setzt `updated_at` serverseitig. Ein Typwechsel erzeugt eine neue Playlist-ID; die bisherige lokale Playlist wird erhalten. `enabled: false` deaktiviert die Serverzuordnung, löscht aber keine lokale Playlist. Schlüsseländerungen sind ein bewusster administrativer Vorgang und nicht über diese API möglich.
 
+## Admin: falsch registrierten sechsstelligen Geraete-Key korrigieren
+
+Die Korrektur behaelt die bestehende Geraete-ID, Playlist-ID, verschluesselte
+Playlist und den Aktivierungsstatus. Sie legt keine unbekannten Geraete an und
+benoetigt den falsch eingegebenen alten Key nicht. Nur den richtigen, am TV
+angezeigten sechsstelligen Key verwenden, inklusive fuehrender Nullen.
+
+Einrichtung fuer bestehende und neue Installationen:
+
+1. Nach `device_playlists.sql` die Datei `admin_device_key.sql` im Supabase
+   SQL-Editor ausfuehren. Die Admin-Migration darf erneut ausgefuehrt werden.
+2. Ein separates, zufaelliges `DEVICE_ADMIN_SECRET` mit mindestens 32 Zeichen
+   als Edge-Function-Secret setzen. Bestehende Secrets unveraendert lassen.
+3. Im Projektstamm deployen:
+   `supabase functions deploy admin-set-device-key --project-ref rgbkxreqwyqgfrhuvlps --no-verify-jwt`.
+
+Der Endpunkt `POST /functions/v1/admin-set-device-key` erwartet
+`Content-Type: application/json` und `Authorization: Bearer <DEVICE_ADMIN_SECRET>`.
+Der JSON-Body enthaelt `schema_version: 1`, `device_id`, `device_key` (String)
+und `confirm: true`. Erfolg liefert `status: "saved"`, `playlist_id`, `revision`
+und `updated_at`; niemals den Key oder Verifier.
+
+Die Function ist ausschliesslich fuer Server-zu-Server-Aufrufe vorgesehen.
+Das Secret gehoert in die geschuetzte Serverumgebung der spaeteren Admin-Seite,
+niemals in Browser-JavaScript, APK, Git oder Logs. Die Website muss vor dem
+Aufruf eine eigene Admin-Anmeldung, Berechtigungspruefung und bei
+Cookie-Anmeldung CSRF-Schutz durchsetzen. CORS ist nicht aktiviert;
+Requests mit Origin-Header werden abgewiesen. Ein fehlendes oder zu kurzes
+Server-Secret sperrt die Funktion. Die vorgelagerte JWT-Pruefung bleibt aus,
+weil der Handler die separate Admin-Berechtigung prueft.
+
+Die SQL-Funktion ist nur fuer `service_role` freigegeben. Korrekturen und
+Uploads verwenden dieselbe Geraetesperre. Die Korrektur aendert nur den
+Key-Verifier; der bestehende Trigger erhoeht dabei Revision und Zeitstempel.
+Beim naechsten TV-Abruf kann deshalb ein erneuter Import stattfinden. Die
+lokale Behandlung geloeschter Playlists bleibt revisionsbasiert; eine hoehere
+Revision kann eine zuvor lokal geloeschte Playlist erneut importieren.
+Ein wiederholter Aufruf mit demselben Key erhoeht die Revision nicht erneut.
+Bereits laufende Abrufe koennen noch vor der Korrektur authentifiziert worden sein.
+
+Fehler: 400 `invalid_request` oder `confirmation_required`, 401 `unauthorized`,
+403 `origin_not_allowed`, 404 `device_not_found`, 429 `rate_limited`,
+503 `temporarily_unavailable`. Die bisherigen Geraete-/IP-Limits gelten nach
+Admin-Authentifizierung separat fuer diese Operation. Nach erfolgreicher
+Korrektur am TV erneut abrufen; bereits erreichte Abruflimits koennen noch
+bis zum Ablauf des 15-Minuten-Fensters gelten.
+
+Diese Dateien allein aendern keine Live-Daten: SQL-Migration, Secret und
+Deployment muessen zuerst im richtigen Supabase-Projekt eingerichtet werden.
+Die geschuetzte Bedienoberflaeche wird separat im Ordner der Upload-Seite ergaenzt.
+
 ## TV-Abruf
 
 ```http
