@@ -80,7 +80,10 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     suspend fun requestDriveDeviceCode() = c.driveOAuth.requestDeviceCode()
     suspend fun pollDriveDeviceCode(code: org.imdtv.iptvtv.data.backup.DriveDeviceCode) = c.driveOAuth.pollForToken(code)
-    fun disconnectDrive() { viewModelScope.launch { c.driveOAuth.disconnect() } }
+    fun disconnectDrive() { viewModelScope.launch {
+        try { c.driveOAuth.disconnect() } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { notice(str(R.string.w3_sync_error)) }
+    } }
 
     val metadataCacheBytes get() = c.metadataCache.bytes
     val metadataCacheStatus = kotlinx.coroutines.flow.MutableStateFlow<Int?>(null)
@@ -476,14 +479,20 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Backup & restore (spec §7–8) ---
 
-    var backupTarget = "internal"
-    var backupUsbPath: String? = null
+    var backupTarget: String
+        get() = settings.value.backupLocalStorage
+        set(value) { update { it.copy(backupLocalStorage = value) } }
+    var backupUsbPath: String?
+        get() = settings.value.backupUsbPath
+        set(value) { update { it.copy(backupUsbPath = value) } }
     val backupBusy = MutableStateFlow(false)
     private fun backupStorage(): org.imdtv.iptvtv.data.backup.BackupStorage = if (backupTarget == "smb") {
         val s = settings.value
         require(s.smbServer.isNotBlank() && s.smbShare.isNotBlank()) { str(R.string.backup_smb_setup) }
         org.imdtv.iptvtv.data.backup.SmbBackupStorage(org.imdtv.iptvtv.recording.SmbSettings(s.smbServer, s.smbShare, s.smbBackupFolder, s.smbUser, s.smbPassword))
-    } else c.backupStorage(backupTarget, backupUsbPath)
+    } else if (backupTarget == "internal") org.imdtv.iptvtv.data.backup.LocalBackupStorage(
+        settings.value.backupFolder?.let { java.io.File(it) } ?: java.io.File(getApplication<android.app.Application>().filesDir, "backups"))
+    else c.backupStorage(backupTarget, backupUsbPath)
     fun setSmbBackupFolder(folder: String) = update { it.copy(smbBackupFolder = folder) }
 
     val backupStatus = MutableStateFlow<String?>(null)
@@ -499,9 +508,21 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         mediaServersNeedConnection.value = 0
         backupStatus.value = str(R.string.set_b_saving)
         viewModelScope.launch {
-            backupStatus.value = try { backupStorage().save(kotlinx.coroutines.withContext(Dispatchers.IO) { encodeBackup(c.backup.create()) }).let { str(R.string.set_b_saved_to, it.name, it.volume) } }
+            backupStatus.value = try {
+                val json = kotlinx.coroutines.withContext(Dispatchers.IO) { encodeBackup(c.backup.create()) }
+                val destination = settings.value.backupDestination
+                val results = mutableListOf<String>()
+                suspend fun save(storage: () -> org.imdtv.iptvtv.data.backup.BackupStorage, label: String) {
+                    try { val file = storage().save(json); results += str(R.string.set_b_saved_to, file.name, file.volume) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { results += label + ": " + str(R.string.w3_backup_error) }
+                }
+                if (destination != org.imdtv.iptvtv.data.settings.BackupDestination.DRIVE) save(::backupStorage, str(R.string.w3_local))
+                if (destination != org.imdtv.iptvtv.data.settings.BackupDestination.LOCAL) save({ c.driveBackupStorage() }, str(R.string.backup_drive))
+                results.joinToString("\n")
+            }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (e: Exception) { str(R.string.set_b_backup_save_failed, e.message ?: e::class.simpleName ?: "") }
+            catch (_: Exception) { str(R.string.w3_backup_error) }
             finally { backupBusy.value = false }
         }
     }
@@ -512,7 +533,24 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         backupFiles.value = emptyList()
         backupStatus.value = null
         viewModelScope.launch {
-            try { backupFiles.value = backupStorage().list() }
+            try {
+                val files = mutableListOf<SharedFile>()
+                suspend fun add(storage: () -> org.imdtv.iptvtv.data.backup.BackupStorage) {
+                    try { files += storage().list() }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: Exception) { backupStatus.value = str(R.string.w3_backup_error) }
+                }
+                add(::backupStorage)
+                add({ c.backupStorage("internal") })
+                settings.value.backupFolder?.let { folder -> add({ org.imdtv.iptvtv.data.backup.LocalBackupStorage(java.io.File(folder)) }) }
+                for (usb in org.imdtv.iptvtv.data.backup.backupUsbDirs(getApplication())) add({ c.backupStorage("usb", usb.path) })
+                val preferences = settings.value
+                if (backupTarget != "smb" && preferences.smbServer.isNotBlank() && preferences.smbShare.isNotBlank()) add({
+                    org.imdtv.iptvtv.data.backup.SmbBackupStorage(org.imdtv.iptvtv.recording.SmbSettings(preferences.smbServer, preferences.smbShare, preferences.smbBackupFolder, preferences.smbUser, preferences.smbPassword))
+                })
+                if (c.driveOAuth.connected.first()) add({ c.driveBackupStorage() })
+                backupFiles.value = files.distinctBy { it.uri }.sortedByDescending { it.modified }
+            }
             catch (e: kotlinx.coroutines.CancellationException) { throw e }
             catch (e: Exception) { backupStatus.value = str(R.string.backup_list_error, e.message.orEmpty()) }
             finally { backupBusy.value = false }
@@ -586,6 +624,7 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
                 else str(R.string.set_b_restored_failed_media_servers, applied, skipped,
                     mediaServers.restored, mediaServers.needsConnection, failed.joinToString())
             pendingRestore.value = null
+            if (failed.isEmpty()) c.backup.finishLanguage(b.settings)
           } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             backupStatus.value = str(R.string.set_b_restore_failed, e.message ?: e::class.simpleName ?: "")

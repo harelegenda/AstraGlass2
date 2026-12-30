@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Backups speichern auf</string>
+    <string name="w3_local">Lokal</string>
+    <string name="w3_both">Beides</string>
+    <string name="w3_transport">Synchronisieren über</string>
+    <string name="w3_lan">Heimnetzwerk (LAN)</string>
+    <string name="w3_add_cloud">Box über Drive hinzufügen</string>
+    <string name="w3_pair_cloud">Drive-Kopplungscode eingeben</string>
+    <string name="w3_cloud_hint">Auf beiden Boxen dasselbe Google-Konto verwenden. Den Kopplungscode auf dem Follower eingeben und vertraulich halten. Handyformulare benötigen dasselbe Heimnetzwerk.</string>
+    <string name="w3_sync_error">Synchronisierung nicht abgeschlossen. Verbindung und Kopplung prüfen und erneut versuchen.</string>
+    <string name="w3_backup_error">Backup-Speicher nicht erreichbar. Verbindung, Berechtigungen und freien Speicher prüfen.</string>
+    <string name="w3_sync_limits">Master-Einstellungen ersetzen die Einstellungen des Followers. Film- und Serienfortschritt wird in beide Richtungen zusammengeführt. LAN benötigt einen erreichbaren Master. Drive verwendet auf beiden Boxen dasselbe Google-Konto und kann eine gespeicherte Kopie bei ausgeschaltetem Master lesen. Gekoppelte Boxen erhalten Playlist-Zugangsdaten verschlüsselt.</string>
+</resources>

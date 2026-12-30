@@ -77,6 +77,9 @@ private fun ProviderEntity.opened() = copy(url = Secrets.decrypt(url).orEmpty(),
 
 @Dao
 abstract class CategoryDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM category WHERE providerId=:providerId AND kind=:kind AND remoteId=:remoteId)")
+    abstract suspend fun backupReferenceExists(providerId: Long, kind: Kind, remoteId: String): Boolean
+
     @Query("""SELECT c.id, c.kind, c.name FROM category c JOIN provider p ON p.id=c.providerId
         WHERE p.enabled=1 AND c.hidden=0 AND (:parental=0 OR c.parentalLock=0)
         AND instr(',' || p.contentOff || ',', ',' || c.kind || ',')=0
@@ -143,6 +146,9 @@ data class SearchRow(val id: Long, val name: String, val customName: String?, va
 
 @Dao
 abstract class ChannelDao {
+    @Query("SELECT EXISTS(SELECT 1 FROM channel WHERE providerId=:providerId AND remoteId=:remoteId)")
+    abstract suspend fun backupReferenceExists(providerId: Long, remoteId: String): Boolean
+
     @Query("SELECT id, remoteId, name, logo, number, tvgId, streamUrl, categoryId, drmType, drmKey, archiveDays, catchupSource FROM channel WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit")
     abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredChannel>
 

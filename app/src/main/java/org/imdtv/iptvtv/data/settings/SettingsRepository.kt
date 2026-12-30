@@ -146,6 +146,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private val driveRefreshToken = stringPreferencesKey("drive_refresh_token")
     private val driveAccessToken = stringPreferencesKey("drive_access_token")
     private val driveExpiresAt = stringPreferencesKey("drive_expires_at_ms")
+    private val backupDestination = stringPreferencesKey("backup_destination")
+    private val backupLocalStorage = stringPreferencesKey("backup_local_storage")
+    private val backupUsbPath = stringPreferencesKey("backup_usb_path")
     private val backupFolder = stringPreferencesKey("backup_folder")
     private val backupMediaServers = booleanPreferencesKey("backup_media_servers")
     private val recordingOn = booleanPreferencesKey("recording_on")
@@ -181,6 +184,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     suspend fun saveDriveTokens(refreshToken: String, accessToken: String, expiresAtMs: Long) {
         require(refreshToken.isNotBlank() && accessToken.isNotBlank())
         editPreferences {
+            listOf(driveRefreshToken, driveAccessToken, driveExpiresAt).forEach { key -> org.imdtv.iptvtv.data.security.Secrets.forgetCached(it[key]) }
             it[driveRefreshToken] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(refreshToken)
             it[driveAccessToken] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(accessToken)
             it[driveExpiresAt] = org.imdtv.iptvtv.data.security.Secrets.encryptRequired(expiresAtMs.toString())
@@ -189,6 +193,7 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
 
     suspend fun disconnectDrive() {
         editPreferences {
+            listOf(driveRefreshToken, driveAccessToken, driveExpiresAt).forEach { key -> org.imdtv.iptvtv.data.security.Secrets.forgetCached(it[key]) }
             it.remove(driveRefreshToken)
             it.remove(driveAccessToken)
             it.remove(driveExpiresAt)
@@ -217,6 +222,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     private fun Preferences.toSettings(): AppSettings {
         val d = AppSettings()
         return AppSettings(
+            backupDestination = BackupDestination.entries.find { it.name == this[backupDestination] } ?: BackupDestination.LOCAL,
+            backupLocalStorage = this[backupLocalStorage]?.takeIf { it in listOf("internal", "usb", "smb") } ?: "internal",
+            backupUsbPath = this[backupUsbPath],
             homeResumePosterSize = HomeResumePosterSize.entries.find { it.name == this[homeResumePosterSize] } ?: HomeResumePosterSize.STANDARD,
             showHomePlatforms = this[showHomePlatforms] ?: true,
             homeHeaderSize = HomeHeaderSize.entries.find { it.name == this[homeHeaderSize] } ?: HomeHeaderSize.LARGE,
@@ -347,6 +355,9 @@ class SettingsRepository(private val prefs: DataStore<Preferences>) {
     }
 
     private fun MutablePreferences.write(s: AppSettings) {
+        this[backupDestination] = s.backupDestination.name
+        this[backupLocalStorage] = s.backupLocalStorage
+        s.backupUsbPath?.let { this[backupUsbPath] = it } ?: remove(backupUsbPath)
         this[homeResumePosterSize] = s.homeResumePosterSize.name
         this[showHomePlatforms] = s.showHomePlatforms
         this[homeHeaderSize] = s.homeHeaderSize.name

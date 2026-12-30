@@ -50,11 +50,11 @@ data class FollowerBox(val id: String, val name: String, val key: String, val la
 
 @Serializable
 data class MasterBox(val name: String, val host: String, val port: Int, val followerId: String, val key: String,
-                     val lastSynced: Long? = null, val lastHash: String? = null)
+                     val lastSynced: Long? = null, val lastHash: String? = null, val masterIdentity: String = "", val revision: Long = 0, val blocked: Boolean = false)
 
 /** This box's sync role and pairings. Per box: never in a backup or a snapshot. */
 @Serializable
-data class SyncState(val role: SyncRole = SyncRole.OFF, val followers: List<FollowerBox> = emptyList(), val master: MasterBox? = null)
+data class SyncState(val role: SyncRole = SyncRole.OFF, val followers: List<FollowerBox> = emptyList(), val master: MasterBox? = null, val via: SyncVia = SyncVia.LOCAL)
 
 /** A master found on the network. */
 data class FoundBox(val name: String, val host: String, val port: Int)
@@ -74,6 +74,7 @@ class SyncManager(
     private val backup: BackupRepository,
     private val afterMirror: suspend (org.imdtv.iptvtv.data.backup.MirrorResult) -> Unit,
     private val scope: CoroutineScope,
+    private val drive: () -> SyncStore? = { null },
 ) {
     private val stateKey = stringPreferencesKey("sync_state")
     val state: StateFlow<SyncState> = prefs.data.map { stored(it) }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, SyncState())
@@ -98,10 +99,10 @@ class SyncManager(
     fun start() {
         scope.launch {
             // The stored role, not [state]'s placeholder Off first (that would cancel the follower's worker).
-            prefs.data.map { stored(it).role }.distinctUntilChanged().collect { role ->
-                if (role == SyncRole.MASTER) startServer() else stopServer()
+            prefs.data.map { stored(it).let { s -> s.role to s.via } }.distinctUntilChanged().collect { (role, via) ->
+                if (role == SyncRole.MASTER && via.local) startServer() else stopServer()
                 // runCatching: JVM tests boot the app without WorkManager.
-                runCatching { if (role == SyncRole.FOLLOWER) org.imdtv.iptvtv.work.SyncWorker.schedule(context) else org.imdtv.iptvtv.work.SyncWorker.cancel(context) }
+                runCatching { if (role == SyncRole.FOLLOWER || role == SyncRole.MASTER && via.drive) org.imdtv.iptvtv.work.SyncWorker.schedule(context) else org.imdtv.iptvtv.work.SyncWorker.cancel(context) }
                     .onFailure { Log.w(TAG, "Sync worker not (un)scheduled", it) }
             }
         }
@@ -111,7 +112,7 @@ class SyncManager(
     fun onForeground() {
         scope.launch {
             when (current().role) {
-                SyncRole.MASTER -> if (server?.addr != lanAddress()) { stopServer(); startServer() }
+                SyncRole.MASTER -> { if (current().via.local && server?.addr != lanAddress()) { stopServer(); startServer() }; syncNow() }
                 SyncRole.FOLLOWER -> pull()
                 SyncRole.OFF -> Unit
             }
@@ -119,17 +120,160 @@ class SyncManager(
     }
 
     /** A new role forgets the old pairings. */
-    suspend fun setRole(r: SyncRole) = pullLock.withLock { edit { if (it.role == r) it else SyncState(role = r) } }
+    suspend fun setRole(r: SyncRole) = pullLock.withLock {
+        val old = current()
+        if (old.role != r) {
+            edit { SyncState(role = r, via = it.via) }
+            clearFiles(old.followers.flatMap { listOf(masterFile(it.id), boxFile(it.id)) }.toSet() + listOfNotNull(old.master?.let { boxFile(it.followerId) }))
+        }
+    }
 
     suspend fun withRemoteImportAllowed(block: suspend () -> Unit): Boolean = pullLock.withLock {
         if (current().role == SyncRole.FOLLOWER) false else { block(); true }
     }
-    suspend fun removeFollower(id: String) = edit { s -> s.copy(followers = s.followers.filter { it.id != id }) }
-    suspend fun forgetMaster() = edit { it.copy(master = null) }
+    suspend fun removeFollower(id: String) = pullLock.withLock {
+        edit { s -> s.copy(followers = s.followers.filter { it.id != id }) }
+        clearFiles(setOf(masterFile(id), boxFile(id)))
+    }
+    suspend fun forgetMaster() = pullLock.withLock {
+        val old = current().master
+        edit { it.copy(master = null) }
+        old?.let { clearFiles(setOf(boxFile(it.followerId))) }
+    }
+    private suspend fun clearFiles(names: Set<String>) {
+        try { drive()?.let { store -> store.syncFiles().filter { it.name in names }.forEach { store.deleteSync(it.id) } } }
+        catch (e: CancellationException) { throw e } catch (_: Exception) { }
+    }
+
+    private val revisionLock = Mutex()
+    private val identityKey = stringPreferencesKey("sync_master_identity")
+    private val revisionKey = androidx.datastore.preferences.core.longPreferencesKey("sync_master_revision")
+    private val hashKey = stringPreferencesKey("sync_master_content_hash")
+    private suspend fun stampedSnapshot(): SyncSnapshot = revisionLock.withLock {
+        val snapshot = backup.syncSnapshot()
+        val hash = sha256(encodeSnapshot(snapshot).toByteArray(Charsets.UTF_8))
+        val p = prefs.edit { v ->
+            if (v[identityKey] == null) v[identityKey] = java.util.UUID.randomUUID().toString()
+            if (v[hashKey] != hash) {
+                v[revisionKey] = Math.addExact(v[revisionKey] ?: 0L, 1L)
+                v[hashKey] = hash
+            }
+        }
+        snapshot.copy(masterIdentity = p[identityKey]!!, revision = p[revisionKey] ?: 1)
+    }
+    private fun validateSnapshot(m: MasterBox, s: SyncSnapshot) {
+        require(m.masterIdentity.isBlank() || s.masterIdentity == m.masterIdentity) { "Master identity changed" }
+        require(s.revision >= m.revision) { "Older sync revision" }
+        require(m.masterIdentity.isBlank() || s.revision > 0) { "Unversioned sync" }
+    }
+    suspend fun setVia(via: SyncVia) = pullLock.withLock { edit { it.copy(via = via) } }
+    suspend fun syncNow(force: Boolean = false) {
+        if (current().role == SyncRole.MASTER) publishDrive() else pull(force)
+    }
+    fun onBackground(saving: kotlinx.coroutines.Job? = null) { scope.launch { saving?.join(); syncNow() } }
+    suspend fun addByCode(): String {
+        val code = newSyncKey().hex()
+        pullLock.withLock { edit { it.copy(followers = it.followers + FollowerBox(codeId(code), context.getString(R.string.set_b_a_box), Secrets.encryptRequired(code))) } }
+        publishDrive()
+        return code.chunked(8).joinToString("-")
+    }
+    suspend fun pairByCode(typed: String): Boolean = withContext(Dispatchers.Default) {
+        val code = syncCode(typed) ?: return@withContext false
+        val store = drive() ?: return@withContext false
+        val id = codeId(code)
+        val file = store.syncFiles().find { it.name == masterFile(id) } ?: return@withContext false
+        val packet = openPacket(code.unhex(), store.readSync(file.id))
+        if (packet.pairing != id || packet.snapshot == null) return@withContext false
+        pullLock.withLock { edit { state ->
+            val previous = state.master
+            state.copy(master = if (previous?.followerId == id) previous else
+                MasterBox(cleanName(packet.name, context.getString(R.string.set_b_master)), "", 0, id, Secrets.encryptRequired(code), masterIdentity = packet.snapshot.masterIdentity))
+        } }
+        return@withContext true
+    }
+    private suspend fun publishDrive(): Unit = withContext(Dispatchers.Default) { pullLock.withLock {
+        val s = current()
+        if (s.role != SyncRole.MASTER || !s.via.drive || s.followers.isEmpty()) return@withLock
+        val store = drive() ?: return@withLock run { problem.value = context.getString(R.string.w3_sync_error) }
+        pulling.value = true
+        try {
+            val files = store.syncFiles()
+            for (f in s.followers) {
+                val key = Secrets.decrypt(f.key)?.unhex() ?: continue
+                files.find { it.name == boxFile(f.id) }?.let { file ->
+                    val packet = openPacket(key, store.readSync(file.id))
+                    require(packet.pairing == f.id && packet.snapshot == null)
+                    mergeHistory(packet.history, f.id)
+                    edit { state -> state.copy(followers = state.followers.map { if (it.id == f.id) it.copy(name = cleanName(packet.name, it.name), lastSynced = System.currentTimeMillis()) else it }) }
+                }
+            }
+            val snapshot = stampedSnapshot()
+            for (f in s.followers) {
+                if (current().followers.none { it.id == f.id }) continue
+                val key = Secrets.decrypt(f.key)?.unhex() ?: continue
+                store.writeSync(masterFile(f.id), sealPacket(key, DrivePacket(f.id, snapshot, name = boxName)), files.find { it.name == masterFile(f.id) }?.id)
+            }
+            problem.value = null
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            problem.value = context.getString(R.string.w3_sync_error)
+        } finally { pulling.value = false }
+    } }
+    private suspend fun pullDrive(m: MasterBox, key: ByteArray, force: Boolean) {
+        require(!m.blocked)
+        val store = drive() ?: throw IOException("Google Drive is not connected")
+        val files = store.syncFiles()
+        // Leave this box's progress before any mirror replaces settings.
+        store.writeSync(boxFile(m.followerId), sealPacket(key, DrivePacket(m.followerId, history = backup.history(), name = boxName)), files.find { it.name == boxFile(m.followerId) }?.id)
+        val file = files.find { it.name == masterFile(m.followerId) } ?: throw IOException("No cloud snapshot")
+        val packet = openPacket(key, store.readSync(file.id))
+        require(packet.pairing == m.followerId)
+        val snapshot = packet.snapshot ?: throw IOException("No master snapshot")
+        validateSnapshot(m, snapshot)
+        val hash = sha256(encodeSnapshot(snapshot).toByteArray(Charsets.UTF_8))
+        if (snapshot.revision == m.revision && m.lastHash != null && hash != m.lastHash) throw IOException("Revision conflict")
+        var language: org.imdtv.iptvtv.data.backup.BSettings? = null
+        if (force || hash != m.lastHash) {
+            val result = backup.mirror(snapshot) {}
+            afterMirror(result)
+            mergeHistory(snapshotHistory(snapshot), m.followerId)
+            problem.value = if (result.failed.isEmpty()) null else context.getString(R.string.set_b_not_copied, result.failed.joinToString())
+            if (result.failed.isEmpty()) language = snapshot.backup.settings
+        }
+        edit { if (it.master?.followerId == m.followerId) it.copy(master = m.copy(lastHash = hash,
+            revision = snapshot.revision, masterIdentity = snapshot.masterIdentity, lastSynced = System.currentTimeMillis())) else it }
+        language?.let(backup::finishLanguage)
+    }
+    private fun snapshotHistory(snapshot: SyncSnapshot) = snapshot.backup.playlists.map {
+        SyncHistory(it.type, it.url, it.name, it.progress)
+    }
+    private val historyLock = Mutex()
+    private suspend fun mergeHistory(history: List<SyncHistory>, id: String) = historyLock.withLock {
+        val key = stringPreferencesKey("sync_seen_$id")
+        val old = prefs.data.first()[key].orEmpty().lineSequence().filter { it.isNotBlank() }.toSet()
+        require(old.size <= 32768)
+        val known = backup.mergeHistory(history, old)
+        // Retain a bounded history of imported versions, keeping ordinary history within a small heap budget.
+        prefs.edit { it[key] = known.toList().takeLast(32768).joinToString("\n") }
+    }
+    private suspend fun exchangeHistory(m: MasterBox, key: ByteArray) {
+        try {
+            val text = sealPacket(key, DrivePacket(m.followerId, history = backup.history(), name = boxName)).toByteArray(Charsets.UTF_8)
+            val (status, answer) = request(m.host, m.port, SyncPath.HISTORY, mapOf("X-Follower" to m.followerId), text)
+            if (status == 403) {
+                edit { state -> if (state.master?.followerId == m.followerId) state.copy(master = state.master.copy(blocked = true)) else state }
+                throw IOException("Pairing no longer allowed")
+            }
+            if (status == 200) {
+                val packet = openPacket(key, answer.first.toString(Charsets.UTF_8))
+                require(packet.pairing == m.followerId && packet.snapshot == null)
+                mergeHistory(packet.history, m.followerId)
+            }
+        } catch (e: CancellationException) { throw e } catch (_: Exception) { problem.value = context.getString(R.string.w3_sync_error) }
+    }
 
     // --- Master ---
 
-    private fun startServer() {
+    @Synchronized private fun startServer() {
         if (server != null) return
         val addr = lanAddress() ?: return Log.w(TAG, "No LAN address; not serving").let { }
         server = runCatching { Server(addr) }.onFailure { Log.w(TAG, "Sync server failed", it) }.getOrNull()
@@ -186,13 +330,25 @@ class SyncManager(
                     pairing.value = null
                     val id = newFollowerId()
                     val key = newSyncKey().hex()
-                    runBlocking { edit { s -> s.copy(followers = s.followers + FollowerBox(id, p.followerName, Secrets.encrypt(key)!!)) } }
+                    runBlocking { edit { s -> s.copy(followers = s.followers + FollowerBox(id, p.followerName, Secrets.encryptRequired(key))) } }
                     reply("200 OK", "$id $key".toByteArray())
+                }
+                SyncPath.HISTORY -> {
+                    val f = runBlocking { current() }.followers.find { it.id == r.headers["x-follower"] } ?: return reply("403 Forbidden")
+                    val key = Secrets.decrypt(f.key)?.unhex() ?: return reply("403 Forbidden")
+                    val size = r.headers["content-length"]?.toIntOrNull()?.takeIf { it in 28..MAX_SYNC_BYTES } ?: return reply("400 Bad Request")
+                    val bytes = ByteArray(size).also { java.io.DataInputStream(inp).readFully(it) }
+                    val packet = openPacket(key, bytes.toString(Charsets.UTF_8))
+                    if (packet.pairing != f.id || packet.snapshot != null) return reply("403 Forbidden")
+                    runBlocking { mergeHistory(packet.history, f.id) }
+                    val answer = runBlocking { sealPacket(key, DrivePacket(f.id, history = backup.history(), name = boxName)) }.toByteArray(Charsets.UTF_8)
+                    reply("200 OK", answer)
                 }
                 SyncPath.SNAPSHOT -> {
                     val f = runBlocking { current() }.followers.find { it.id == r.headers["x-follower"] } ?: return reply("403 Forbidden")
                     val key = Secrets.decrypt(f.key)?.unhex() ?: return reply("403 Forbidden")
-                    val json = runBlocking { encodeSnapshot(backup.syncSnapshot()) }.toByteArray()
+                    val json = runBlocking { encodeSnapshot(stampedSnapshot()) }.toByteArray()
+                    require(json.size <= MAX_SYNC_BYTES)
                     val hash = sha256(json)
                     runBlocking { edit { s -> s.copy(followers = s.followers.map { if (it.id == f.id) it.copy(lastSynced = System.currentTimeMillis()) else it }) } }
                     if (hash == r.headers["x-hash"]) reply("304 Not Modified")
@@ -237,15 +393,15 @@ class SyncManager(
         }
     }
 
-    private suspend fun request(host: String, port: Int, path: SyncPath, headers: Map<String, String>): Pair<Int, Pair<ByteArray, String?>> =
+    private suspend fun request(host: String, port: Int, path: SyncPath, headers: Map<String, String>, data: ByteArray = ByteArray(0)): Pair<Int, Pair<ByteArray, String?>> =
         withContext(Dispatchers.IO) {
             val c = URL("http", host, port, path.path).openConnection() as HttpURLConnection
             try {
                 c.requestMethod = path.method; c.connectTimeout = 5000; c.readTimeout = 30_000; c.useCaches = false
                 headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
-                if (path.method == "POST") { c.doOutput = true; c.setFixedLengthStreamingMode(0); c.outputStream.close() }
+                if (path.method == "POST") { c.doOutput = true; c.setFixedLengthStreamingMode(data.size); c.outputStream.use { it.write(data) } }
                 val code = c.responseCode
-                code to ((if (code == 200) c.inputStream.use { it.readBytes() } else ByteArray(0)) to c.getHeaderField("X-Hash"))
+                code to ((if (code == 200) c.inputStream.use { readSyncLimited(it) } else ByteArray(0)) to c.getHeaderField("X-Hash"))
             } finally { c.disconnect() }
         }
 
@@ -257,15 +413,17 @@ class SyncManager(
         val (status, body) = runCatching { request(m.host, m.port, SyncPath.PAIR, mapOf("X-Name" to boxName, "X-Code" to code)) }.getOrNull() ?: return false
         if (status != 200) return false
         val (id, key) = String(body.first).split(' ').takeIf { it.size == 2 } ?: return false
-        edit { it.copy(master = MasterBox(m.name, m.host, m.port, id, Secrets.encrypt(key)!!)) }
+        if (!id.matches(Regex("[A-Za-z0-9_-]{1,64}")) || !key.matches(Regex("[a-fA-F0-9]{64}"))) return false
+        pullLock.withLock { edit { it.copy(master = MasterBox(m.name, m.host, m.port, id, Secrets.encryptRequired(key))) } }
         problem.value = null
         scope.launch { pull() }
         return true
     }
 
     /** Pulls and mirrors the master's snapshot; quiet when the master can't be reached (the problem shows on its row). [force]: even if unchanged. */
-    suspend fun pull(force: Boolean = false) = pullLock.withLock {
+    suspend fun pull(force: Boolean = false): Unit = withContext(Dispatchers.Default) { pullLock.withLock {
         val m = current().master?.takeIf { current().role == SyncRole.FOLLOWER } ?: return@withLock
+        if (m.blocked) { problem.value = context.getString(R.string.set_b_no_longer_allows, m.name); return@withLock }
         val key = Secrets.decrypt(m.key)?.unhex() ?: return@withLock run { problem.value = context.getString(R.string.set_b_pair_again) }
         pulling.value = true
         try {
@@ -273,43 +431,62 @@ class SyncManager(
             val headers = mapOf("X-Follower" to m.followerId, "X-Hash" to (m.lastHash?.takeIf { !force } ?: ""))
             var at = m
             var notCopied: String? = null
-            val res = runCatching { request(m.host, m.port, SyncPath.SNAPSHOT, headers) }.getOrNull()
-                ?: run {
-                    // The master's address or port changed (DHCP, app restart): find it again by name.
-                    val f = withTimeoutOrNull(8000) { browse().first { l -> l.any { it.name == m.name } }.first { it.name == m.name } }
-                        ?: return@withLock run { problem.value = context.getString(R.string.set_b_unreachable, m.name) }
-                    at = m.copy(host = f.host, port = f.port)
-                    runCatching { request(f.host, f.port, SyncPath.SNAPSHOT, headers) }.getOrNull()
-                        ?: return@withLock run { problem.value = context.getString(R.string.set_b_unreachable, m.name) }
+            var language: org.imdtv.iptvtv.data.backup.BSettings? = null
+            val res = if (!current().via.local || m.host.isBlank()) null else {
+                try { request(m.host, m.port, SyncPath.SNAPSHOT, headers) }
+                catch (e: CancellationException) { throw e }
+                catch (_: IOException) {
+                    val found = withTimeoutOrNull(8000) { browse().first { boxes -> boxes.any { it.name == m.name } }.first { it.name == m.name } }
+                    if (found == null) null else {
+                        at = m.copy(host = found.host, port = found.port)
+                        try { request(found.host, found.port, SyncPath.SNAPSHOT, headers) }
+                        catch (e: CancellationException) { throw e } catch (_: IOException) { null }
+                    }
                 }
+            }
+            if (res == null) {
+                if (!current().via.drive) { problem.value = context.getString(R.string.set_b_unreachable, m.name); return@withLock }
+                pullDrive(m, key, force)
+                return@withLock
+            }
             val (status, body) = res
             when (status) {
                 304 -> Unit
                 200 -> {
                     val t1 = System.currentTimeMillis()
-                    val snap = decodeSnapshot(String(open(key, body.first)))
+                    require(body.first.size in 28..MAX_SYNC_BYTES)
+                    val snap = decodeSnapshot(open(key, body.first).toString(Charsets.UTF_8))
+                    if (snap.revision == m.revision && m.lastHash != null && body.second != m.lastHash) throw IOException("Revision conflict")
+                    validateSnapshot(m, snap)
                     val r = backup.mirror(snap) {}
                     val t2 = System.currentTimeMillis()
                     afterMirror(r)
+                    mergeHistory(snapshotHistory(snap), m.followerId)
                     Log.i(TAG, "Pull ${body.first.size} B: fetch ${t1 - t0} ms, apply ${t2 - t1} ms, after ${System.currentTimeMillis() - t2} ms (guide changed: ${r.guideChanged})")
                     // A playlist left out is tried again when the master changes or on Sync now (a forced pull).
-                    at = at.copy(lastHash = body.second)
+                    at = at.copy(lastHash = body.second, masterIdentity = snap.masterIdentity.ifBlank { at.masterIdentity }, revision = maxOf(at.revision, snap.revision))
+                    if (r.failed.isEmpty()) language = snap.backup.settings
                     if (r.failed.isNotEmpty()) notCopied = context.getString(R.string.set_b_not_copied, r.failed.joinToString())
                 }
-                403 -> return@withLock run { problem.value = context.getString(R.string.set_b_no_longer_allows, m.name) }
+                403 -> return@withLock run {
+                    edit { if (it.master?.followerId == m.followerId) it.copy(master = m.copy(blocked = true)) else it }
+                    problem.value = context.getString(R.string.set_b_no_longer_allows, m.name)
+                }
                 else -> return@withLock run { problem.value = context.getString(R.string.set_b_sync_failed_status, m.name, status) }
             }
-            val done = at.copy(lastSynced = System.currentTimeMillis())
-            edit { s -> if (s.master?.followerId == m.followerId) s.copy(master = done) else s }
             problem.value = notCopied
+            exchangeHistory(at, key)
+            val done = at.copy(lastSynced = System.currentTimeMillis())
+            edit { s -> if (s.master?.followerId == m.followerId) s.copy(master = done.copy(blocked = s.master.blocked)) else s }
+            language?.let(backup::finishLanguage)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            Log.w(TAG, "Sync pull failed", e)
-            problem.value = context.getString(R.string.set_b_sync_failed, e.message ?: e::class.simpleName ?: "")
+            Log.w(TAG, "Sync pull failed (${e::class.simpleName})")
+            problem.value = context.getString(R.string.w3_sync_error)
         } finally {
             pulling.value = false
         }
-    }
+    } }
 }
 
 /** Shown on the master's screen: printable, one line, short. */

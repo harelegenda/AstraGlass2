@@ -15,6 +15,15 @@ import kotlinx.coroutines.flow.asStateFlow
  * the activity's contexts.
  */
 object AppLanguage {
+    private val requested = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val pending = requested.asStateFlow()
+    fun queue(tag: String) { if (tag.isEmpty() || tag in TAGS) requested.value = tag }
+    fun applyPending(activity: Activity) {
+        val tag = requested.value ?: return
+        requested.value = null
+        if (get(activity) != tag) set(activity, tag)
+    }
+
     private val revision = kotlinx.coroutines.flow.MutableStateFlow(0L)
     val changes: kotlinx.coroutines.flow.StateFlow<Long> = revision.asStateFlow()
 

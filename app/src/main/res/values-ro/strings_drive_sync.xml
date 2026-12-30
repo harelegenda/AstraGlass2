@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Salvează copiile în</string>
+    <string name="w3_local">Local</string>
+    <string name="w3_both">Ambele</string>
+    <string name="w3_transport">Sincronizare prin</string>
+    <string name="w3_lan">Rețea de acasă (LAN)</string>
+    <string name="w3_add_cloud">Adaugă dispozitiv prin Drive</string>
+    <string name="w3_pair_cloud">Introdu codul de asociere Drive</string>
+    <string name="w3_cloud_hint">Folosește același cont Google pe ambele dispozitive. Introdu codul pe dispozitivul urmăritor și păstrează-l secret. Formularele de pe telefon necesită aceeași rețea de acasă.</string>
+    <string name="w3_sync_error">Sincronizarea nu s-a încheiat. Verifică legătura și asocierea, apoi încearcă din nou.</string>
+    <string name="w3_backup_error">Stocarea copiilor nu este accesibilă. Verifică legătura, permisiunile și spațiul disponibil.</string>
+    <string name="backup_storage">Stocare</string>
+    <string name="backup_device">Stocarea dispozitivului</string>
+    <string name="backup_usb">Stocare USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Dosarele aplicației sunt șterse la dezinstalare.</string>
+    <string name="backup_no_usb">Niciun dispozitiv USB conectat</string>
+    <string name="backup_smb_setup">Folosește serverul SMB și autentificarea din setările de înregistrare; dosarul copiilor este separat.</string>
+    <string name="backup_loading">Se încarcă…</string>
+    <string name="backup_retry">Reîncearcă</string>
+    <string name="backup_change_folder">Răsfoiește copiile publice</string>
+    <string name="backup_list_error">Nu se pot lista copiile: %1$s</string>
+    <string name="w3_sync_limits">Setările dispozitivului principal le înlocuiesc pe cele ale urmăritorului. Progresul filmelor și serialelor este combinat în ambele sensuri. LAN necesită un dispozitiv principal accesibil. Drive folosește același cont Google și poate citi o copie salvată când principalul este offline. Dispozitivele asociate primesc datele de autentificare ale listelor criptate.</string>
+</resources>

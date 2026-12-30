@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Ruaj kopjet rezervë në</string>
+    <string name="w3_local">Lokalisht</string>
+    <string name="w3_both">Të dyja</string>
+    <string name="w3_transport">Sinkronizo përmes</string>
+    <string name="w3_lan">Rrjeti i shtëpisë (LAN)</string>
+    <string name="w3_add_cloud">Shto pajisje përmes Drive</string>
+    <string name="w3_pair_cloud">Shkruaj kodin e çiftimit Drive</string>
+    <string name="w3_cloud_hint">Përdor të njëjtën llogari Google në të dyja pajisjet. Shkruaj kodin në pajisjen ndjekëse dhe mbaje të fshehtë. Formularët në telefon kërkojnë të njëjtin rrjet shtëpie.</string>
+    <string name="w3_sync_error">Sinkronizimi nuk përfundoi. Kontrollo lidhjen dhe çiftimin, pastaj provo përsëri.</string>
+    <string name="w3_backup_error">Ruajtja e kopjeve nuk është e arritshme. Kontrollo lidhjen, lejet dhe hapësirën e lirë.</string>
+    <string name="backup_storage">Ruajtja</string>
+    <string name="backup_device">Hapësira e pajisjes</string>
+    <string name="backup_usb">Hapësira USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Dosjet e aplikacionit hiqen kur çinstalohet aplikacioni.</string>
+    <string name="backup_no_usb">Nuk ka pajisje USB të lidhur</string>
+    <string name="backup_smb_setup">Përdor serverin SMB dhe hyrjen nga cilësimet e regjistrimit; dosja e kopjeve është e veçantë.</string>
+    <string name="backup_loading">Duke ngarkuar…</string>
+    <string name="backup_retry">Provo përsëri</string>
+    <string name="backup_change_folder">Shfleto kopjet publike</string>
+    <string name="backup_list_error">Kopjet nuk mund të renditen: %1$s</string>
+    <string name="w3_sync_limits">Cilësimet e pajisjes kryesore zëvendësojnë ato të ndjekëses. Përparimi i filmave dhe serialeve bashkohet në të dyja drejtimet. LAN kërkon pajisjen kryesore të arritshme. Drive përdor të njëjtën llogari Google dhe lexon kopjen e ruajtur kur pajisja kryesore është jashtë linje. Pajisjet e çiftuara marrin të dhënat e hyrjes së listave të enkriptuara.</string>
+</resources>

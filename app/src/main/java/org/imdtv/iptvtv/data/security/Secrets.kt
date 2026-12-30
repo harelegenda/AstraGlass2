@@ -34,6 +34,8 @@ object Secrets {
         }.generateKey()
     }
 
+    fun forgetCached(s: String?) { if (s != null) plain.remove(s) }
+
     fun isEncrypted(s: String?) = s?.startsWith(PREFIX) == true
 
     // shortcut: with no AndroidKeyStore (JVM unit tests only; every Android TV box has one) values stay plain.

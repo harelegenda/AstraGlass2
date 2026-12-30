@@ -26,8 +26,10 @@ class CatalogueSyncWorker(context: Context, params: WorkerParameters) : Coroutin
         val refresh = c.settings.settings.first().epgUpdateOnPlaylistChange
         // 30 min early still counts: the periodic run may start a little before the period is up.
         val maxAge = c.settings.settings.first().playlistUpdateHours.hours - 30.minutes
+        org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
         for (p in c.db.providerDao().all()) {
-            runCatching { c.providerRepository.syncIfStale(p.id, maxAge) }
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
+            runCatching { kotlinx.coroutines.withContext(org.imdtv.iptvtv.player.AutomaticCatalogueWork) { c.providerRepository.syncIfStale(p.id, maxAge) } }
                 .onSuccess { if (it != null && (it.channelsChanged || refresh)) EpgRefreshWorker.runForPlaylist(applicationContext, p.id, refresh) }
                 .onFailure { failed = true; Log.w(TAG, "Catalogue sync failed for provider ${p.id}", it) }
         }

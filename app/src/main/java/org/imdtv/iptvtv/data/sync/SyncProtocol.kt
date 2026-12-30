@@ -1,5 +1,6 @@
 package org.imdtv.iptvtv.data.sync
 
+import kotlinx.serialization.json.encodeToStream
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -38,6 +39,7 @@ enum class SyncPath(val method: String, val path: String) {
     PAIR("POST", "/imd-tv/sync/v1/pair"),
     /** Follower sends X-Follower and X-Hash (its last); 304 when unchanged, else the sealed snapshot. */
     SNAPSHOT("GET", "/imd-tv/sync/v1/snapshot"),
+    HISTORY("POST", "/imd-tv/sync/v1/history"),
 }
 
 /** [headers] keys are lower case. */
@@ -67,3 +69,67 @@ class Pairing(val followerName: String, val code: String = newPairCode(), privat
 
 fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 fun String.unhex(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+
+// Bounds include encrypted transport, decompressed JSON and LAN snapshots.
+const val MAX_SYNC_BYTES = 2 * 1024 * 1024
+class SyncSizeException : IllegalArgumentException("Sync exceeds size limit")
+fun readSyncLimited(input: java.io.InputStream): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    while (true) {
+        val n = input.read(buffer)
+        if (n < 0) break
+        if (out.size() + n > MAX_SYNC_BYTES) throw SyncSizeException()
+        out.write(buffer, 0, n)
+    }
+    return out.toByteArray()
+}
+enum class SyncVia(val local: Boolean, val drive: Boolean) { LOCAL(true, false), DRIVE(false, true), BOTH(true, true) }
+interface SyncStore {
+    suspend fun syncFiles(): List<SyncFile>
+    suspend fun readSync(id: String): String
+    suspend fun writeSync(name: String, text: String, id: String?)
+    suspend fun deleteSync(id: String)
+}
+data class SyncFile(val name: String, val id: String, val changed: String)
+@kotlinx.serialization.Serializable
+data class DrivePacket(val pairing: String, val snapshot: SyncSnapshot? = null, val history: List<SyncHistory> = emptyList(), val name: String = "")
+private val packetJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; encodeDefaults = true }
+fun sealPacket(key: ByteArray, packet: DrivePacket): String {
+    val json = encodeSyncBounded(DrivePacket.serializer(), packet, packetJson)
+    require(json.size <= MAX_SYNC_BYTES)
+    val out = java.io.ByteArrayOutputStream()
+    java.util.zip.GZIPOutputStream(out).use { it.write(json) }
+    val encoded = android.util.Base64.encodeToString(seal(key, out.toByteArray()), android.util.Base64.NO_WRAP)
+    require(encoded.length <= MAX_SYNC_BYTES)
+    return encoded
+}
+fun openPacket(key: ByteArray, text: String): DrivePacket {
+    require(text.length <= MAX_SYNC_BYTES)
+    val bytes = android.util.Base64.decode(text, android.util.Base64.NO_WRAP)
+    require(bytes.size in 28..MAX_SYNC_BYTES)
+    val plain = java.util.zip.GZIPInputStream(open(key, bytes).inputStream()).use { readSyncLimited(it) }
+    return packetJson.decodeFromString(DrivePacket.serializer(), plain.toString(Charsets.UTF_8))
+}
+fun syncCode(typed: String): String? = typed.filterNot { it.isWhitespace() || it == '-' }.lowercase(java.util.Locale.ROOT)
+    .takeIf { it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+fun codeId(code: String): String = sha256(code.toByteArray(Charsets.UTF_8)).take(24)
+fun masterFile(id: String) = "astra-sync-$id-master"
+fun boxFile(id: String) = "astra-sync-$id-box"
+
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+internal fun <T> encodeSyncBounded(serializer: kotlinx.serialization.SerializationStrategy<T>, value: T,
+    json: kotlinx.serialization.json.Json): ByteArray {
+    val out = object : java.io.ByteArrayOutputStream() {
+        override fun write(value: Int) {
+            if (size() >= MAX_SYNC_BYTES) throw SyncSizeException()
+            super.write(value)
+        }
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            if (size().toLong() + length > MAX_SYNC_BYTES) throw SyncSizeException()
+            super.write(bytes, offset, length)
+        }
+    }
+    json.encodeToStream(serializer, value, out)
+    return out.toByteArray()
+}

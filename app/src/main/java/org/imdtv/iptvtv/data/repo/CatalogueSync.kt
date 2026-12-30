@@ -62,6 +62,8 @@ class CatalogueSync(
     suspend fun sync(providerId: Long, source: PlaylistSource, loads: suspend (Kind) -> Boolean = { true }, onProgress: (String) -> Unit = {},
                      onKind: (Kind) -> Unit = {}, since: Long? = null): SyncResult {
         suspend fun kind(k: Kind, fetch: suspend () -> KindResult): KindResult {
+            if (kotlinx.coroutines.currentCoroutineContext()[org.imdtv.iptvtv.player.AutomaticCatalogueWork.Key] != null)
+                org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             onKind(k)
             if (!loads(k)) { clear(providerId, k); return KindResult(0, 0, 0) }
             return fetch()

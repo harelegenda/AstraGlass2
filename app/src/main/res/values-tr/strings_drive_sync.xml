@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Yedekleri şuraya kaydet</string>
+    <string name="w3_local">Yerel</string>
+    <string name="w3_both">Her ikisi</string>
+    <string name="w3_transport">Şunun üzerinden eşitle</string>
+    <string name="w3_lan">Ev ağı (LAN)</string>
+    <string name="w3_add_cloud">Drive üzerinden cihaz ekle</string>
+    <string name="w3_pair_cloud">Drive eşleştirme kodunu gir</string>
+    <string name="w3_cloud_hint">İki cihazda da aynı Google hesabını kullanın. Kodu takipçi cihazda girin ve gizli tutun. Telefon formları aynı ev ağını gerektirir.</string>
+    <string name="w3_sync_error">Eşitleme tamamlanamadı. Bağlantıyı ve eşleştirmeyi kontrol edip yeniden deneyin.</string>
+    <string name="w3_backup_error">Yedek depolama alanına erişilemedi. Bağlantıyı, izinleri ve boş alanı kontrol edin.</string>
+    <string name="backup_storage">Depolama</string>
+    <string name="backup_device">Cihaz depolaması</string>
+    <string name="backup_usb">USB depolama</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Uygulama kaldırıldığında uygulama klasörleri silinir.</string>
+    <string name="backup_no_usb">USB depolama bağlı değil</string>
+    <string name="backup_smb_setup">Kayıt ayarlarındaki SMB sunucusu ve oturum bilgilerini kullanır; yedek klasörü ayrıdır.</string>
+    <string name="backup_loading">Yükleniyor…</string>
+    <string name="backup_retry">Yeniden dene</string>
+    <string name="backup_change_folder">Ortak yedeklere göz at</string>
+    <string name="backup_list_error">Yedekler listelenemiyor: %1$s</string>
+    <string name="w3_sync_limits">Ana cihazın ayarları takipçinin ayarlarını değiştirir. Film ve dizi ilerlemesi iki yönde birleştirilir. LAN erişilebilir bir ana cihaz gerektirir. Drive aynı Google hesabını kullanır ve ana cihaz çevrimdışıyken kayıtlı kopyayı okuyabilir. Eşleştirilmiş cihazlar şifrelenmiş oynatma listesi giriş bilgilerini alır.</string>
+</resources>

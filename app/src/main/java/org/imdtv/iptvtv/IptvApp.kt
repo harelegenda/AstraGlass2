@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
@@ -25,6 +26,11 @@ class IptvApp : Application(), coil.ImageLoaderFactory {
         container.providerRepository.removeLogoPack = { id -> container.logoPack.remove(id) }
         startup.launch { container.updater.cleanupInstalledApk() }
         container.startMetadataPrefetch()
+        startup.launch {
+            org.imdtv.iptvtv.player.VodPlaybackWork.active.collect { active ->
+                if (active) coil.Coil.imageLoader(this@IptvApp).memoryCache?.clear()
+            }
+        }
         // Recovery must not wait for metadata, sync or login migration.
         startup.launch {
             runCatching { container.recordingScheduler.rearm { container.recordings.running.value.keys } }

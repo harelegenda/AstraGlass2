@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Salva backup su</string>
+    <string name="w3_local">Locale</string>
+    <string name="w3_both">Entrambi</string>
+    <string name="w3_transport">Sincronizza tramite</string>
+    <string name="w3_lan">Rete domestica (LAN)</string>
+    <string name="w3_add_cloud">Aggiungi dispositivo tramite Drive</string>
+    <string name="w3_pair_cloud">Inserisci codice di abbinamento Drive</string>
+    <string name="w3_cloud_hint">Usa lo stesso account Google su entrambi i dispositivi. Inserisci il codice sul dispositivo seguace e mantienilo segreto. I moduli sul telefono richiedono la stessa rete domestica.</string>
+    <string name="w3_sync_error">Sincronizzazione non completata. Controlla connessione e abbinamento, poi riprova.</string>
+    <string name="w3_backup_error">Archivio backup non accessibile. Controlla connessione, autorizzazioni e spazio disponibile.</string>
+    <string name="backup_storage">Archiviazione</string>
+    <string name="backup_device">Memoria del dispositivo</string>
+    <string name="backup_usb">Memoria USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Le cartelle dell’app vengono rimosse quando viene disinstallata.</string>
+    <string name="backup_no_usb">Nessuna memoria USB collegata</string>
+    <string name="backup_smb_setup">Usa il server SMB e le credenziali delle impostazioni di registrazione; la cartella dei backup è separata.</string>
+    <string name="backup_loading">Caricamento…</string>
+    <string name="backup_retry">Riprova</string>
+    <string name="backup_change_folder">Sfoglia backup pubblici</string>
+    <string name="backup_list_error">Impossibile elencare i backup: %1$s</string>
+    <string name="w3_sync_limits">Le impostazioni del dispositivo principale sostituiscono quelle del seguace. I progressi di film e serie vengono uniti in entrambe le direzioni. La LAN richiede un dispositivo principale raggiungibile. Drive usa lo stesso account Google e legge una copia salvata anche quando il principale è offline. I dispositivi abbinati ricevono le credenziali delle liste cifrate.</string>
+</resources>

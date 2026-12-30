@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Spremi sigurnosne kopije na</string>
+    <string name="w3_local">Lokalno</string>
+    <string name="w3_both">Oboje</string>
+    <string name="w3_transport">Sinhronizacija putem</string>
+    <string name="w3_lan">Kućna mreža (LAN)</string>
+    <string name="w3_add_cloud">Dodaj uređaj putem Drivea</string>
+    <string name="w3_pair_cloud">Unesi Drive kod za uparivanje</string>
+    <string name="w3_cloud_hint">Koristite isti Google račun na oba uređaja. Unesite kod na pratećem uređaju i čuvajte ga u tajnosti. Obrasci na telefonu zahtijevaju istu kućnu mrežu.</string>
+    <string name="w3_sync_error">Sinhronizacija nije dovršena. Provjerite vezu i uparivanje pa pokušajte ponovo.</string>
+    <string name="w3_backup_error">Pristup sigurnosnim kopijama nije uspio. Provjerite vezu, dozvole i slobodan prostor.</string>
+    <string name="w3_sync_limits">Postavke glavnog uređaja zamjenjuju postavke pratećeg uređaja. Napredak filmova i serija spaja se u oba smjera. LAN zahtijeva dostupan glavni uređaj. Drive koristi isti Google račun na oba uređaja i može čitati spremljenu kopiju dok glavni uređaj nije na mreži. Upareni uređaji primaju šifrirane podatke za prijavu na liste.</string>
+</resources>

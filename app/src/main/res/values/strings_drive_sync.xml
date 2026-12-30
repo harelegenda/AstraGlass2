@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Save backups to</string>
+    <string name="w3_local">Local</string>
+    <string name="w3_both">Both</string>
+    <string name="w3_transport">Sync through</string>
+    <string name="w3_lan">Home network (LAN)</string>
+    <string name="w3_add_cloud">Add a box through Drive</string>
+    <string name="w3_pair_cloud">Enter Drive pairing code</string>
+    <string name="w3_cloud_hint">Use the same Google account on both boxes. Enter the pairing code on the follower; keep it private. Phone forms require the same home network.</string>
+    <string name="w3_sync_error">Sync could not finish. Check the connection and pairing, then try again.</string>
+    <string name="w3_backup_error">Backup storage could not be accessed. Check the connection, permissions and available space.</string>
+    <string name="w3_sync_limits">Master settings replace follower settings. Movie and series progress is merged both ways. LAN requires a reachable master. Drive uses the same Google account on both boxes and can read a saved copy while the master is offline. Paired boxes receive playlist logins encrypted.</string>
+</resources>

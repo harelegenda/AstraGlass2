@@ -61,6 +61,7 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () ->
     val folderRow = remember { FocusRequester() }
     // Rows below come and go; focus parks on "Backup folder" (always there) first, or it falls to the group list.
     fun park() = runCatching { folderRow.requestFocus() }
+    val driveRow = remember { FocusRequester() }
     val restoreRow = remember { FocusRequester() }
     fun backToRestore() = runCatching { restoreRow.requestFocus() }
     var refocusRestore by remember { mutableStateOf(false) }
@@ -74,14 +75,20 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () ->
             stringResource(R.string.set_b_backup_media_servers_expl), settings.backupMediaServers) { enabled ->
             vm.update { it.copy(backupMediaServers = enabled) }
         }
-        ChoiceRow(stringResource(R.string.backup_storage), stringResource(R.string.backup_storage_hint), listOf("internal", "usb", "smb", "drive"), target,
+        ChoiceRow(stringResource(R.string.backup_storage), stringResource(R.string.backup_storage_hint), listOf("internal", "usb", "smb"), target,
             { stringResource(when(it) { "usb" -> R.string.backup_usb; "smb" -> R.string.backup_smb; "drive" -> R.string.backup_drive; else -> R.string.backup_device }) }) { next ->
             val drives = org.imdtv.iptvtv.data.backup.backupUsbDirs(context)
             if (next == "usb" && drives.isEmpty()) vm.notice(context.getString(R.string.backup_no_usb))
             else { target = next; vm.backupTarget = next; listing = false; vm.cancelRestore()
                 if (next == "usb" && vm.backupUsbPath == null) vm.backupUsbPath = drives.first().path }
         }
-        if (target == "drive") {
+        ChoiceRow(stringResource(R.string.w3_destination), "", org.imdtv.iptvtv.data.settings.BackupDestination.entries, settings.backupDestination,
+            { stringResource(when (it) {
+                org.imdtv.iptvtv.data.settings.BackupDestination.LOCAL -> R.string.w3_local
+                org.imdtv.iptvtv.data.settings.BackupDestination.DRIVE -> R.string.backup_drive
+                org.imdtv.iptvtv.data.settings.BackupDestination.BOTH -> R.string.w3_both
+            }) }) { destination -> vm.update { it.copy(backupDestination = destination) } }
+        run {
             val connected by vm.driveConnected.collectAsState()
             SettingRow(stringResource(R.string.backup_drive_status),
                 stringResource(if (connected) R.string.backup_drive_connected else R.string.backup_drive_not_connected), null) {}
@@ -91,10 +98,10 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () ->
             }
             SettingRow(stringResource(if (connected) R.string.backup_drive_disconnect else R.string.backup_drive_connect),
                 stringResource(R.string.backup_drive_connect_expl), null,
-                enabled = connected || vm.driveClientConfigured) {
+                Modifier.focusRequester(driveRow), enabled = connected || vm.driveClientConfigured) {
                 if (connected) vm.disconnectDrive() else driveLoginOpen = true
             }
-            if (driveLoginOpen) DriveLoginDialog(vm) { driveLoginOpen = false }
+            if (driveLoginOpen) DriveLoginDialog(vm) { driveLoginOpen = false; runCatching { driveRow.requestFocus() } }
         }
         if (target == "usb") org.imdtv.iptvtv.data.backup.backupUsbDirs(context).forEach { drive ->
             SettingRow(drive.path, if (vm.backupUsbPath == drive.path) "OK" else "", null) { vm.backupUsbPath = drive.path; listing = false }
@@ -135,7 +142,7 @@ fun BackupRows(vm: SettingsViewModel, first: Modifier, onOpenMediaServers: () ->
 }
 
 @Composable
-private fun DriveLoginDialog(vm: SettingsViewModel, onClose: () -> Unit) {
+internal fun DriveLoginDialog(vm: SettingsViewModel, onClose: () -> Unit) {
     val colors = LocalTheme.current.colors
     var deviceCode by remember { mutableStateOf<org.imdtv.iptvtv.data.backup.DriveDeviceCode?>(null) }
     var qr by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
@@ -144,11 +151,7 @@ private fun DriveLoginDialog(vm: SettingsViewModel, onClose: () -> Unit) {
         try {
             val code = vm.requestDriveDeviceCode()
             deviceCode = code
-            val verificationUri = android.net.Uri.parse(code.verificationUrl)
-            val qrUrl = if (verificationUri.getQueryParameter("user_code").isNullOrBlank()) {
-                verificationUri.buildUpon().appendQueryParameter("user_code", code.userCode).build().toString()
-            } else code.verificationUrl
-            qr = withContext(Dispatchers.Default) { qrImage(qrUrl) }
+            qr = withContext(Dispatchers.Default) { qrImage(code.verificationUrl) }
             vm.pollDriveDeviceCode(code)
             onClose()
         } catch (e: CancellationException) {
@@ -169,6 +172,7 @@ private fun DriveLoginDialog(vm: SettingsViewModel, onClose: () -> Unit) {
         Text(stringResource(R.string.backup_drive_open_device), fontSize = 16.sp, color = colors.text,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
         deviceCode?.let {
+            Text(it.verificationUrl, color = colors.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Text(stringResource(R.string.backup_drive_user_code, it.userCode), fontSize = 30.sp,
                 fontWeight = FontWeight.Bold, color = colors.text, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp))
@@ -215,9 +219,9 @@ private fun RestoreForm(b: Backup, vm: SettingsViewModel, park: () -> Unit, onCa
         // The password keyboard has the number row many providers' logins need (as the playlist form).
         EditRow(if (portal) stringResource(R.string.set_b_mac) else stringResource(R.string.set_b_username), if (portal) stringResource(R.string.set_b_mac_example) else stringResource(R.string.set_b_as_given),
             user.ifEmpty { stringResource(R.string.set_b_not_set) }, user, Modifier.focusRequester(firstRow),
-            keyboard = androidx.compose.ui.text.input.KeyboardType.Password) { user = it }
+            keyboard = androidx.compose.ui.text.input.KeyboardType.Password, phoneQrPath = "restoreuser") { user = it }
         EditRow(if (portal) stringResource(R.string.set_b_serial_optional) else stringResource(R.string.set_b_password), stringResource(R.string.set_b_as_given), if (pass.isEmpty()) stringResource(R.string.set_b_not_set) else "••••••", pass,
-            keyboard = androidx.compose.ui.text.input.KeyboardType.Password, secret = true) { pass = it }
+            keyboard = androidx.compose.ui.text.input.KeyboardType.Password, secret = true, phoneQrPath = "restorepassword") { pass = it }
         SettingRow(if (step == asks.size - 1) stringResource(R.string.set_b_next_review) else stringResource(R.string.set_b_next_playlist),
             if (!ready) (if (portal) stringResource(R.string.set_b_enter_mac) else stringResource(R.string.set_b_enter_user_pass)) else stringResource(R.string.set_b_use_login, p.name), null) {
             // The last step swaps these rows out: park focus first, or it falls to the group list (and switches group).

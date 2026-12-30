@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Guardar cópias de segurança em</string>
+    <string name="w3_local">Local</string>
+    <string name="w3_both">Ambos</string>
+    <string name="w3_transport">Sincronizar através de</string>
+    <string name="w3_lan">Rede doméstica (LAN)</string>
+    <string name="w3_add_cloud">Adicionar dispositivo através do Drive</string>
+    <string name="w3_pair_cloud">Introduzir código de emparelhamento do Drive</string>
+    <string name="w3_cloud_hint">Use a mesma conta Google nos dois dispositivos. Introduza o código no seguidor e mantenha-o privado. Os formulários no telemóvel exigem a mesma rede doméstica.</string>
+    <string name="w3_sync_error">Não foi possível concluir a sincronização. Verifique a ligação e o emparelhamento e tente novamente.</string>
+    <string name="w3_backup_error">Armazenamento de cópias inacessível. Verifique a ligação, as permissões e o espaço disponível.</string>
+    <string name="backup_storage">Armazenamento</string>
+    <string name="backup_device">Armazenamento do dispositivo</string>
+    <string name="backup_usb">Armazenamento USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">As pastas da aplicação são removidas ao desinstalá-la.</string>
+    <string name="backup_no_usb">Nenhum armazenamento USB ligado</string>
+    <string name="backup_smb_setup">Usa o servidor SMB e as credenciais das definições de gravação; a pasta de cópias é separada.</string>
+    <string name="backup_loading">A carregar…</string>
+    <string name="backup_retry">Tentar novamente</string>
+    <string name="backup_change_folder">Procurar cópias públicas</string>
+    <string name="backup_list_error">Não é possível listar as cópias: %1$s</string>
+    <string name="w3_sync_limits">As definições do mestre substituem as do seguidor. O progresso de filmes e séries é combinado nos dois sentidos. A LAN exige um mestre acessível. O Drive usa a mesma conta Google e permite ler uma cópia guardada com o mestre offline. Os dispositivos emparelhados recebem as credenciais das listas encriptadas.</string>
+</resources>

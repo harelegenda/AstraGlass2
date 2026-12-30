@@ -198,6 +198,14 @@ class MainActivity : ComponentActivity() {
         }
         vod.onPlayerTitleChanged = app::updatePlayerTitle
         lifecycleScope.launch {
+            org.imdtv.iptvtv.ui.AppLanguage.pending.collect { tag ->
+                if (tag != null) {
+                    kotlinx.coroutines.delay(750)
+                    org.imdtv.iptvtv.ui.AppLanguage.applyPending(this@MainActivity)
+                }
+            }
+        }
+        lifecycleScope.launch {
             app.stack.collect { stack ->
                 val playerScreen = stack.lastOrNull() as? Screen.Player
                 vod.setSeriesPlayerVisible(playerScreen != null && !playerScreen.live && playerScreen.recordingId == null && playerScreen.webRadioStation == null)
@@ -854,6 +862,7 @@ class MainActivity : ComponentActivity() {
         app.cancelSleepTimer()
         frameRateJob?.cancel()
         requestDisplayMode(0)
+        (application as IptvApp).container.let { it.sync.onBackground(it.saveProgressForSync()) }
         super.onStop()
         // Release only playback; RecordingService owns recording connections and locks independently.
         live.onAppBackground()

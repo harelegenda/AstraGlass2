@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Zapisuj kopie zapasowe w</string>
+    <string name="w3_local">Lokalnie</string>
+    <string name="w3_both">Oba</string>
+    <string name="w3_transport">Synchronizuj przez</string>
+    <string name="w3_lan">Sieć domowa (LAN)</string>
+    <string name="w3_add_cloud">Dodaj urządzenie przez Drive</string>
+    <string name="w3_pair_cloud">Wpisz kod parowania Drive</string>
+    <string name="w3_cloud_hint">Używaj tego samego konta Google na obu urządzeniach. Wpisz kod na urządzeniu podrzędnym i zachowaj go w tajemnicy. Formularze w telefonie wymagają tej samej sieci domowej.</string>
+    <string name="w3_sync_error">Synchronizacja nie została ukończona. Sprawdź połączenie i parowanie, a następnie spróbuj ponownie.</string>
+    <string name="w3_backup_error">Brak dostępu do kopii zapasowych. Sprawdź połączenie, uprawnienia i wolne miejsce.</string>
+    <string name="backup_storage">Pamięć</string>
+    <string name="backup_device">Pamięć urządzenia</string>
+    <string name="backup_usb">Pamięć USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Foldery aplikacji są usuwane po jej odinstalowaniu.</string>
+    <string name="backup_no_usb">Nie podłączono pamięci USB</string>
+    <string name="backup_smb_setup">Używa serwera SMB i danych logowania z ustawień nagrywania; folder kopii jest oddzielny.</string>
+    <string name="backup_loading">Wczytywanie…</string>
+    <string name="backup_retry">Ponów</string>
+    <string name="backup_change_folder">Przeglądaj publiczne kopie</string>
+    <string name="backup_list_error">Nie można wyświetlić kopii: %1$s</string>
+    <string name="w3_sync_limits">Ustawienia urządzenia głównego zastępują ustawienia podrzędnego. Postęp filmów i seriali jest scalany w obu kierunkach. LAN wymaga dostępnego urządzenia głównego. Drive używa tego samego konta Google i pozwala odczytać zapisaną kopię, gdy urządzenie główne jest offline. Sparowane urządzenia otrzymują zaszyfrowane dane logowania do list.</string>
+</resources>

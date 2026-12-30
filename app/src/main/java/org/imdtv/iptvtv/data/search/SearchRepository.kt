@@ -187,6 +187,9 @@ class SearchRepository(private val db: AppDatabase) {
 
     private val lock = Mutex()
     private val cache = HashMap<Pair<Long, Kind>, Index>()
+    suspend fun releaseVodCaches() = lock.withLock {
+        cache.keys.removeAll { it.second != Kind.LIVE }
+    }
 
     /** Builds the indexes ahead of the first query (about 4 s for the whole catalogue on a Chromecast). */
     suspend fun warm(providerId: Long, strip: List<String>, kinds: List<Kind> = Kind.entries) =

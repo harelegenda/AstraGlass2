@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Back-ups opslaan op</string>
+    <string name="w3_local">Lokaal</string>
+    <string name="w3_both">Beide</string>
+    <string name="w3_transport">Synchroniseren via</string>
+    <string name="w3_lan">Thuisnetwerk (LAN)</string>
+    <string name="w3_add_cloud">Apparaat via Drive toevoegen</string>
+    <string name="w3_pair_cloud">Drive-koppelcode invoeren</string>
+    <string name="w3_cloud_hint">Gebruik op beide apparaten hetzelfde Google-account. Voer de code in op de volger en houd deze geheim. Telefoonformulieren vereisen hetzelfde thuisnetwerk.</string>
+    <string name="w3_sync_error">Synchronisatie niet voltooid. Controleer de verbinding en koppeling en probeer het opnieuw.</string>
+    <string name="w3_backup_error">Back-upopslag niet toegankelijk. Controleer de verbinding, machtigingen en beschikbare ruimte.</string>
+    <string name="backup_storage">Opslag</string>
+    <string name="backup_device">Apparaatopslag</string>
+    <string name="backup_usb">USB-opslag</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">App-mappen worden verwijderd wanneer de app wordt verwijderd.</string>
+    <string name="backup_no_usb">Geen USB-opslag aangesloten</string>
+    <string name="backup_smb_setup">Gebruikt de SMB-server en aanmelding uit de opname-instellingen; deze back-upmap is apart.</string>
+    <string name="backup_loading">Laden…</string>
+    <string name="backup_retry">Opnieuw proberen</string>
+    <string name="backup_change_folder">Openbare back-ups doorzoeken</string>
+    <string name="backup_list_error">Kan back-ups niet weergeven: %1$s</string>
+    <string name="w3_sync_limits">Instellingen van de master vervangen die van de volger. Voortgang van films en series wordt in beide richtingen samengevoegd. LAN vereist een bereikbare master. Drive gebruikt hetzelfde Google-account en kan een opgeslagen kopie lezen terwijl de master offline is. Gekoppelde apparaten ontvangen versleutelde aanmeldgegevens voor afspeellijsten.</string>
+</resources>

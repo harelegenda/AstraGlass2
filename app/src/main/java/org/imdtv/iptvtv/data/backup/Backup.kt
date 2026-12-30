@@ -7,6 +7,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import org.imdtv.iptvtv.data.settings.*
 import org.imdtv.iptvtv.data.settings.AppSettings
 import org.imdtv.iptvtv.data.settings.AudioDecoder
 import org.imdtv.iptvtv.data.settings.GuideKind
@@ -115,6 +116,11 @@ data class BChannelOrder(val category: String, val channels: List<String>)
 data class BProgress(val kind: String, val remoteId: String, val episode: String, val positionMs: Long, val durationMs: Long,
                      val updatedAt: Long, val completed: Boolean)
 
+/** Portable references contain no local IDs or credentials. */
+@Serializable
+data class BSettingReference(val type: String, val url: String, val playlist: String,
+    val setting: String, val remote: String, val kind: String = "", val value: String = "")
+
 /** [AppSettings] minus lastLiveChannelId (a row id, meaningless after restore). */
 @Serializable
 data class BSettings(
@@ -221,6 +227,25 @@ data class BSettings(
     val epgTimeOffsetMinutes: Int = 0,
     val epgTimeOffsetSeconds: Int = 0,
     val homeSports: List<String> = emptyList(),
+    val homeContentType: String = AppSettings().homeContentType.name,
+    val homeGenres: Set<String> = AppSettings().homeGenres,
+    val pinnedAppPackages: List<String> = AppSettings().pinnedAppPackages,
+    val favoriteWebRadiosJson: String = AppSettings().favoriteWebRadiosJson,
+    val reminderLeadMinutes: Int = AppSettings().reminderLeadMinutes,
+    val onlineSubtitleLanguage: String? = AppSettings().onlineSubtitleLanguage,
+    val tvmazeImages: Boolean = AppSettings().tvmazeImages,
+    val autoTranslateDescriptions: Boolean = AppSettings().autoTranslateDescriptions,
+    val cacheMetadataLocally: Boolean = AppSettings().cacheMetadataLocally,
+    val tmdbEnabled: Boolean = AppSettings().tmdbEnabled,
+    val metadataLanguage: String = AppSettings().metadataLanguage,
+    val metadataCroatian: Boolean = AppSettings().metadataCroatian,
+    val audioDelayMs: Int = AppSettings().audioDelayMs,
+    val bufferSeconds: Int = AppSettings().bufferSeconds,
+    val timeshiftPreset: String = AppSettings().timeshiftPreset.name,
+    val timeshiftConnectionMode: String = AppSettings().timeshiftConnectionMode.name,
+    val autoFrameRateMode: String = AppSettings().autoFrameRateMode.name,
+    val appLanguage: String? = null,
+    val references: List<BSettingReference>? = null,
     /** Names read from a file or snapshot; null means a locally created, complete settings model. */
     @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
     @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
@@ -238,6 +263,23 @@ data class BSettings(
     fun toAppSettings(lastLiveChannelId: Long?, base: AppSettings = AppSettings()): AppSettings {
         val d = AppSettings()
         return base.copy(
+            homeContentType = HomeContentType.entries.find { it.name == homeContentType } ?: base.homeContentType,
+            homeGenres = homeGenres,
+            pinnedAppPackages = pinnedAppPackages,
+            favoriteWebRadiosJson = favoriteWebRadiosJson,
+            reminderLeadMinutes = reminderLeadMinutes,
+            onlineSubtitleLanguage = onlineSubtitleLanguage,
+            tvmazeImages = tvmazeImages,
+            autoTranslateDescriptions = autoTranslateDescriptions,
+            cacheMetadataLocally = cacheMetadataLocally,
+            tmdbEnabled = tmdbEnabled,
+            metadataLanguage = metadataLanguage,
+            metadataCroatian = metadataCroatian,
+            audioDelayMs = audioDelayMs.coerceIn(-1000, 1000),
+            bufferSeconds = bufferSeconds.coerceIn(0, 60),
+            timeshiftPreset = TimeshiftPreset.entries.find { it.name == timeshiftPreset } ?: base.timeshiftPreset,
+            timeshiftConnectionMode = TimeshiftConnectionMode.entries.find { it.name == timeshiftConnectionMode } ?: base.timeshiftConnectionMode,
+            autoFrameRateMode = AutoFrameRateMode.entries.find { it.name == autoFrameRateMode } ?: base.autoFrameRateMode,
             hiddenWebRadioCountries = hiddenWebRadioCountries,
             epgTimeOffsetMinutes = epgTimeOffsetMinutes,
             epgTimeOffsetSeconds = epgTimeOffsetSeconds,
@@ -298,7 +340,7 @@ data class BSettings(
             startEarlyMin = startEarlyMin,
             endLateMin = endLateMin,
             keepAwake = keepAwake,
-            smbServer = smbServer, smbShare = smbShare, smbFolder = smbFolder, smbUser = smbUser,
+            // Network locations and credentials stay on this device.
             playlistUpdateHours = playlistUpdateHours,
             homeSports = homeSports.toSet().intersect(org.imdtv.iptvtv.data.sports.Sport.entries.map { it.key }.toSet()),
             sportsTab = sportsTab, spoilerFree = spoilerFree, sportsReminders = sportsReminders, sports = sports.toSet(), sportsSport = sportsSport, sportsLeagues = sportsLeagues.toSet(),
@@ -326,7 +368,24 @@ data class BSettings(
             headerSize = s.headerSize.name, previewFade = s.previewFade, themeDark = s.themeDark, guideKinds = s.guideOrder.map { it.name },
             removeNameSymbols = s.removeNameSymbols, mergeChannels = s.mergeChannels, mergeAcross = s.mergeAcross, mergeBy = s.mergeBy.name,
             recordingOn = s.recordingOn, recordTo = s.recordTo.name, startEarlyMin = s.startEarlyMin, endLateMin = s.endLateMin,
-            keepAwake = s.keepAwake, smbServer = s.smbServer, smbShare = s.smbShare, smbFolder = s.smbFolder, smbUser = s.smbUser, playlistUpdateHours = s.playlistUpdateHours,
+            keepAwake = s.keepAwake, playlistUpdateHours = s.playlistUpdateHours,
+            homeContentType = s.homeContentType.name,
+            homeGenres = s.homeGenres,
+            pinnedAppPackages = s.pinnedAppPackages,
+            favoriteWebRadiosJson = s.favoriteWebRadiosJson,
+            reminderLeadMinutes = s.reminderLeadMinutes,
+            onlineSubtitleLanguage = s.onlineSubtitleLanguage,
+            tvmazeImages = s.tvmazeImages,
+            autoTranslateDescriptions = s.autoTranslateDescriptions,
+            cacheMetadataLocally = s.cacheMetadataLocally,
+            tmdbEnabled = s.tmdbEnabled,
+            metadataLanguage = s.metadataLanguage,
+            metadataCroatian = s.metadataCroatian,
+            audioDelayMs = s.audioDelayMs,
+            bufferSeconds = s.bufferSeconds,
+            timeshiftPreset = s.timeshiftPreset.name,
+            timeshiftConnectionMode = s.timeshiftConnectionMode.name,
+            autoFrameRateMode = s.autoFrameRateMode.name,
             homeSports = s.homeSports.toList(),
             sportsTab = s.sportsTab, spoilerFree = s.spoilerFree, sportsReminders = s.sportsReminders, sports = s.sports.toList(), sportsSport = s.sportsSport, sportsLeagues = s.sportsLeagues.toList(),
             sportsTeams = s.sportsTeams.toList(), sportsPreviewFade = s.sportsPreviewFade, sportsTeamResults = s.sportsTeamResults, sportsFocusPreview = s.sportsFocusPreview,

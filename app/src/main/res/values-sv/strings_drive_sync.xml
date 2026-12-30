@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Spara säkerhetskopior på</string>
+    <string name="w3_local">Lokalt</string>
+    <string name="w3_both">Båda</string>
+    <string name="w3_transport">Synkronisera via</string>
+    <string name="w3_lan">Hemnätverk (LAN)</string>
+    <string name="w3_add_cloud">Lägg till enhet via Drive</string>
+    <string name="w3_pair_cloud">Ange parkopplingskod för Drive</string>
+    <string name="w3_cloud_hint">Använd samma Google-konto på båda enheterna. Ange koden på följaren och håll den hemlig. Telefonformulär kräver samma hemnätverk.</string>
+    <string name="w3_sync_error">Synkroniseringen kunde inte slutföras. Kontrollera anslutning och parkoppling och försök igen.</string>
+    <string name="w3_backup_error">Säkerhetskopieringslagringen är inte tillgänglig. Kontrollera anslutning, behörigheter och ledigt utrymme.</string>
+    <string name="backup_storage">Lagring</string>
+    <string name="backup_device">Enhetslagring</string>
+    <string name="backup_usb">USB-lagring</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Appens mappar tas bort när appen avinstalleras.</string>
+    <string name="backup_no_usb">Ingen USB-lagring ansluten</string>
+    <string name="backup_smb_setup">Använder SMB-server och inloggning från inspelningsinställningarna; säkerhetskopieringsmappen är separat.</string>
+    <string name="backup_loading">Läser in…</string>
+    <string name="backup_retry">Försök igen</string>
+    <string name="backup_change_folder">Bläddra bland offentliga säkerhetskopior</string>
+    <string name="backup_list_error">Kan inte lista säkerhetskopior: %1$s</string>
+    <string name="w3_sync_limits">Masterns inställningar ersätter följarens. Framsteg i filmer och serier slås samman i båda riktningarna. LAN kräver en nåbar master. Drive använder samma Google-konto och kan läsa en sparad kopia när mastern är offline. Parkopplade enheter får krypterade inloggningsuppgifter till spellistor.</string>
+</resources>

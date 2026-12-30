@@ -37,6 +37,7 @@ class DriveOAuth(
 ) {
     val connected: Flow<Boolean> = settings.driveConnected
     private val refreshLock = Mutex()
+    @Volatile private var generation = 0L
 
     suspend fun requestDeviceCode(): DriveDeviceCode {
         require(clientId.isNotBlank()) { "Google Drive client ID is not configured" }
@@ -58,6 +59,7 @@ class DriveOAuth(
     }
 
     suspend fun pollForToken(deviceCode: DriveDeviceCode) {
+        val started = generation
         val deadline = System.currentTimeMillis() + deviceCode.expiresInSeconds.coerceAtMost(86_400) * 1_000
         var interval = deviceCode.intervalSeconds.coerceAtLeast(1)
         while (true) {
@@ -79,7 +81,7 @@ class DriveOAuth(
                 "expired_token" -> throw IOException("Google Drive authorization expired")
                 "access_denied" -> throw IOException("Google Drive authorization was denied")
                 "" -> {
-                    if (!responseSuccessful(payload)) throw IOException("Google OAuth request failed")
+                    if (!response.isSuccessful || !responseSuccessful(payload)) throw IOException("Google OAuth request failed")
                     val accessToken = payload.optString("access_token")
                     val refreshToken = payload.optString("refresh_token")
                     val expiresIn = payload.optLong("expires_in", 0)
@@ -87,7 +89,11 @@ class DriveOAuth(
                     val previousRefresh = settings.driveTokens()?.refreshToken
                     val durableRefresh = refreshToken.ifBlank { previousRefresh.orEmpty() }
                     if (durableRefresh.isBlank()) throw IOException("Google did not return a refresh token")
-                    settings.saveDriveTokens(durableRefresh, accessToken, expiryAt(expiresIn))
+                    if (GOOGLE_DRIVE_SCOPE !in payload.optString("scope").split(' ')) throw IOException("Google Drive permission was not granted")
+                    refreshLock.withLock {
+                        if (generation != started) throw kotlinx.coroutines.CancellationException()
+                        settings.saveDriveTokens(durableRefresh, accessToken, expiryAt(expiresIn))
+                    }
                     return
                 }
                 else -> throw IOException("Google OAuth request failed: $error")
@@ -103,7 +109,32 @@ class DriveOAuth(
         refresh(stored)
     }
 
-    suspend fun disconnect() = settings.disconnectDrive()
+    suspend fun disconnect() {
+        val token = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+            refreshLock.withLock {
+                generation++
+                val token = settings.driveTokens()?.refreshToken
+                settings.disconnectDrive()
+                token
+            }
+        }
+        if (token != null) try {
+            execute(Request.Builder().url("https://oauth2.googleapis.com/revoke")
+                .post(FormBody.Builder().add("token", token).build()).build()).close()
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: IOException) { }
+    }
+
+    suspend fun authorized(request: Request): Response {
+        val token = getValidAccessToken()
+        val first = execute(request.newBuilder().header("Authorization", "Bearer $token").build())
+        if (first.code != 401) return first
+        first.close()
+        val next = refreshLock.withLock {
+            val stored = settings.driveTokens() ?: throw IOException("Google Drive is not connected")
+            if (stored.accessToken != token) stored.accessToken else refresh(stored)
+        }
+        return execute(request.newBuilder().header("Authorization", "Bearer $next").build())
+    }
 
     private suspend fun refresh(stored: DriveStoredTokens): String {
         val form = FormBody.Builder()
@@ -112,7 +143,15 @@ class DriveOAuth(
             .add("grant_type", "refresh_token")
             .apply { if (clientSecret.isNotBlank()) add("client_secret", clientSecret) }
             .build()
-        val payload = executeJson(Request.Builder().url(TOKEN_URL).post(form).build())
+        val payload = execute(Request.Builder().url(TOKEN_URL).post(form).build()).use { response ->
+            val json = readPayload(response)
+            if (!response.isSuccessful) {
+                if (json.optString("error") == "invalid_grant") { generation++; settings.disconnectDrive() }
+                throw IOException("Google Drive authorization must be renewed")
+            }
+            json
+        }
+        if (payload.has("scope") && GOOGLE_DRIVE_SCOPE !in payload.optString("scope").split(' ')) { generation++; settings.disconnectDrive(); throw IOException("Google Drive permission was removed") }
         val accessToken = payload.optString("access_token")
         val expiresIn = payload.optLong("expires_in", 0)
         if (accessToken.isBlank() || expiresIn <= 0) throw IOException("Google returned an incomplete refresh response")

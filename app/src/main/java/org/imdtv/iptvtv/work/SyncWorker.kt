@@ -14,7 +14,7 @@ import org.imdtv.iptvtv.IptvApp
 /** Sync follower: pulls the master's settings every 6 h (a missing master is quiet: it tries again next time). */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        (applicationContext as IptvApp).container.sync.pull()
+        (applicationContext as IptvApp).container.sync.syncNow()
         return Result.success()
     }
 

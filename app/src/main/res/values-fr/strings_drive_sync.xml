@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Enregistrer les sauvegardes sur</string>
+    <string name="w3_local">Local</string>
+    <string name="w3_both">Les deux</string>
+    <string name="w3_transport">Synchroniser via</string>
+    <string name="w3_lan">Réseau domestique (LAN)</string>
+    <string name="w3_add_cloud">Ajouter un appareil via Drive</string>
+    <string name="w3_pair_cloud">Saisir le code de jumelage Drive</string>
+    <string name="w3_cloud_hint">Utilisez le même compte Google sur les deux appareils. Saisissez le code sur le suiveur et gardez-le secret. Les formulaires mobiles nécessitent le même réseau domestique.</string>
+    <string name="w3_sync_error">La synchronisation a échoué. Vérifiez la connexion et le jumelage, puis réessayez.</string>
+    <string name="w3_backup_error">Stockage des sauvegardes inaccessible. Vérifiez la connexion, les autorisations et l’espace disponible.</string>
+    <string name="backup_storage">Stockage</string>
+    <string name="backup_device">Stockage de l’appareil</string>
+    <string name="backup_usb">Stockage USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Les dossiers de l’application sont supprimés lors de sa désinstallation.</string>
+    <string name="backup_no_usb">Aucun stockage USB connecté</string>
+    <string name="backup_smb_setup">Utilise le serveur SMB et les identifiants des paramètres d’enregistrement ; le dossier de sauvegarde est distinct.</string>
+    <string name="backup_loading">Chargement…</string>
+    <string name="backup_retry">Réessayer</string>
+    <string name="backup_change_folder">Parcourir les sauvegardes publiques</string>
+    <string name="backup_list_error">Impossible de lister les sauvegardes : %1$s</string>
+    <string name="w3_sync_limits">Les réglages du maître remplacent ceux du suiveur. La progression des films et séries est fusionnée dans les deux sens. Le réseau local exige un maître accessible. Drive utilise le même compte Google et permet de lire une copie enregistrée quand le maître est hors ligne. Les appareils jumelés reçoivent les identifiants des listes sous forme chiffrée.</string>
+</resources>

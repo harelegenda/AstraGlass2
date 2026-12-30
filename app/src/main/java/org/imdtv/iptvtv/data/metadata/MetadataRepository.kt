@@ -153,6 +153,7 @@ class MetadataRepository(
     suspend fun reconcilePlatforms(db: org.imdtv.iptvtv.data.db.AppDatabase,
         policy: suspend () -> Pair<Boolean, Boolean>) {
         platformIndex.reconcile(db, policy) { row, hint ->
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             lock.withLock {
                 val legacyId = hint.tvmazeId ?: listOf(hint.imdbId, null).distinct().firstNotNullOfOrNull { imdb ->
                     platformIndex.legacyMazeId(mazeKey(row.name, row.year, imdb, null))
@@ -284,6 +285,7 @@ class MetadataRepository(
         translator.translate(MetadataResult(description.original, emptyList(), description.source, description.language), language).plot
 
     suspend fun prefetch(kind: Kind, title: String, year: Int?, imdbId: String?, options: MetadataOptions) = withContext(Dispatchers.IO) {
+        org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
         if (!options.enabled || options.credential.isBlank()) return@withContext
         try {
             tmdbAdapter(cacheOnly = true).enrichDetail(kind, title, year, imdbId, null, emptyList(), emptyList(), options, descriptionOnly = true)

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Guardar copias en</string>
+    <string name="w3_local">Local</string>
+    <string name="w3_both">Ambos</string>
+    <string name="w3_transport">Sincronizar mediante</string>
+    <string name="w3_lan">Red doméstica (LAN)</string>
+    <string name="w3_add_cloud">Añadir dispositivo mediante Drive</string>
+    <string name="w3_pair_cloud">Introducir código de vinculación de Drive</string>
+    <string name="w3_cloud_hint">Usa la misma cuenta de Google en ambos dispositivos. Introduce el código en el seguidor y mantenlo en secreto. Los formularios del móvil requieren la misma red doméstica.</string>
+    <string name="w3_sync_error">No se pudo completar la sincronización. Comprueba la conexión y la vinculación e inténtalo de nuevo.</string>
+    <string name="w3_backup_error">No se pudo acceder al almacenamiento. Comprueba la conexión, los permisos y el espacio disponible.</string>
+    <string name="backup_storage">Almacenamiento</string>
+    <string name="backup_device">Almacenamiento del dispositivo</string>
+    <string name="backup_usb">Almacenamiento USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Las carpetas de la aplicación se eliminan al desinstalarla.</string>
+    <string name="backup_no_usb">No hay almacenamiento USB conectado</string>
+    <string name="backup_smb_setup">Usa el servidor SMB y las credenciales de grabación; la carpeta de copias es independiente.</string>
+    <string name="backup_loading">Cargando…</string>
+    <string name="backup_retry">Reintentar</string>
+    <string name="backup_change_folder">Explorar copias públicas</string>
+    <string name="backup_list_error">No se pueden listar las copias: %1$s</string>
+    <string name="w3_sync_limits">Los ajustes del maestro sustituyen los del seguidor. El progreso de películas y series se combina en ambos sentidos. La LAN necesita un maestro accesible. Drive usa la misma cuenta de Google en ambos dispositivos y permite leer una copia guardada con el maestro desconectado. Los dispositivos vinculados reciben las credenciales de las listas cifradas.</string>
+</resources>

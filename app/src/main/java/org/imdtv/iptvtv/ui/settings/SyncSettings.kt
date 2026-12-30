@@ -4,6 +4,9 @@ import org.imdtv.iptvtv.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -74,6 +77,8 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
     var limits by remember { mutableStateOf<SyncRole?>(null) }
     var setup by remember { mutableStateOf<SyncRole?>(null) }
     var removing by remember { mutableStateOf<FollowerBox?>(null) }
+    var driveLogin by remember { mutableStateOf(false) }
+    var cloudCode by remember { mutableStateOf<String?>(null) }
     var listing by remember { mutableStateOf(false) }
     var chosen by remember { mutableStateOf<FoundBox?>(null) }
     val masterRow = remember { FocusRequester() }
@@ -93,7 +98,41 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
             Modifier.focusRequester(first)) { r ->
             if (r == SyncRole.OFF) { listing = false; chosen = null; scope.launch { sync.setRole(r) } } else limits = r
         }
+        ChoiceRow(stringResource(R.string.w3_transport), stringResource(R.string.w3_cloud_hint),
+            org.imdtv.iptvtv.data.sync.SyncVia.entries, state.via, {
+                stringResource(when (it) {
+                    org.imdtv.iptvtv.data.sync.SyncVia.LOCAL -> R.string.w3_lan
+                    org.imdtv.iptvtv.data.sync.SyncVia.DRIVE -> R.string.backup_drive
+                    org.imdtv.iptvtv.data.sync.SyncVia.BOTH -> R.string.w3_both
+                })
+            }) { via -> parkFirst(); scope.launch { sync.setVia(via) } }
+        if (state.via.drive) {
+            val connected by vm.driveConnected.collectAsState()
+            SettingRow(stringResource(if (connected) R.string.backup_drive_connected else R.string.backup_drive_connect),
+                stringResource(R.string.backup_drive_connect_expl), null, enabled = !connected && vm.driveClientConfigured) { driveLogin = true }
+            if (state.role == SyncRole.MASTER && connected) {
+                SettingRow(stringResource(R.string.w3_add_cloud), stringResource(R.string.w3_cloud_hint), null, busy = pulling) {
+                    if (!pulling) scope.launch {
+                        try { cloudCode = sync.addByCode() }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { vm.notice(ctx.getString(R.string.w3_sync_error)) }
+                    }
+                }
+                SettingRow(stringResource(R.string.set_b_sync_now), "", null, busy = pulling) { if (!pulling) scope.launch { sync.syncNow() } }
+            }
+            if (state.role == SyncRole.FOLLOWER && connected) {
+                EditRow(stringResource(R.string.w3_pair_cloud), stringResource(R.string.w3_cloud_hint), null, "",
+                    phoneQrPath = "drivepair", phoneFieldSecret = true) { code ->
+                    scope.launch {
+                        try { if (sync.pairByCode(code)) sync.pull(true) else vm.notice(ctx.getString(R.string.w3_sync_error)) }
+                        catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                        catch (_: Exception) { vm.notice(ctx.getString(R.string.w3_sync_error)) }
+                    }
+                }
+            }
+        }
         if (state.role == SyncRole.MASTER) {
+            problem?.let { Text(it, color = muted) }
             SettingsSection(R.string.set_b_followers)
             state.followers.forEach { f ->
                 SettingRow(f.name, f.lastSynced?.let { stringResource(R.string.set_b_last_synced, whenText(it)) } ?: stringResource(R.string.set_b_not_synced), stringResource(R.string.set_b_remove)) { removing = f }
@@ -102,12 +141,12 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
         }
         if (state.role == SyncRole.FOLLOWER) {
             SettingRow(stringResource(R.string.set_b_master), problem ?: m?.lastSynced?.let { stringResource(R.string.set_b_last_synced, whenText(it)) } ?: if (m != null) stringResource(R.string.set_b_not_synced) else stringResource(R.string.set_b_not_paired),
-                (m?.name ?: stringResource(R.string.set_b_choose_box)) + (if (listing) " ▾" else " ›"), Modifier.focusRequester(masterRow)) {
+                (m?.name ?: stringResource(R.string.set_b_choose_box)) + (if (listing) " ▾" else " ›"), Modifier.focusRequester(masterRow), enabled = state.via.local) {
                 if (listing) { chosen = null }
                 listing = !listing
             }
-            if (listing) {
-                val found by remember(listing) { if (listing) sync.browse() else flowOf(emptyList()) }.collectAsState(initial = emptyList())
+            if (listing && state.via.local) {
+                val found by remember(listing) { if (listing && state.via.local) sync.browse() else flowOf(emptyList()) }.collectAsState(initial = emptyList())
                 found.forEach { b ->
                     SettingRow(b.name, stringResource(R.string.set_b_master_on_network), null) {
                         scope.launch {
@@ -117,7 +156,7 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
                 }
                 if (found.isEmpty()) Text(stringResource(R.string.set_b_looking), fontSize = 14.sp, color = muted)
                 chosen?.let { b -> key(b) {
-                    EditRow(stringResource(R.string.set_b_code_shown, b.name), stringResource(R.string.set_b_code_expl), stringResource(R.string.set_b_not_set), "", keyboard = KeyboardType.Number, saveLabel = stringResource(R.string.set_b_pair)) { code ->
+                    EditRow(stringResource(R.string.set_b_code_shown, b.name), stringResource(R.string.set_b_code_expl), stringResource(R.string.set_b_not_set), "", keyboard = KeyboardType.Number, saveLabel = stringResource(R.string.set_b_pair), phoneQrPath = "lanpair", phoneFieldSecret = true) { code ->
                         scope.launch {
                             if (sync.pair(b, code.trim())) { parkMaster(); listing = false; chosen = null; vm.notice(ctx.getString(R.string.set_b_paired, b.name)) }
                             else vm.notice(ctx.getString(R.string.set_b_wrong_code))
@@ -132,16 +171,26 @@ fun SyncPage(vm: SettingsViewModel, modifier: Modifier, first: FocusRequester, o
         }
     }
 
+    if (driveLogin) DriveLoginDialog(vm) { driveLogin = false; parkFirst() }
+    cloudCode?.let { code ->
+        MenuFrame(stringResource(R.string.w3_add_cloud), onDismiss = { cloudCode = null; parkFirst() }) { focus ->
+            Image(remember(code) { qrImage(code) }, contentDescription = stringResource(R.string.w3_pair_cloud),
+                modifier = Modifier.background(Color.White).padding(8.dp).size(170.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+            Text(code, color = LocalTheme.current.colors.text, fontSize = 18.sp)
+            Text(stringResource(R.string.w3_cloud_hint), color = muted)
+            MenuItem(stringResource(R.string.set_b_ok), Modifier.focusRequester(focus)) { cloudCode = null; parkFirst() }
+        }
+    }
     limits?.let { r ->
         MenuFrame(stringResource(R.string.set_b_before_sync), onDismiss = { limits = null }) { f ->
-            ScrollText(stringResource(R.string.set_b_sync_limits), Modifier.focusRequester(f).padding(bottom = 10.dp))
+            ScrollText(stringResource(R.string.w3_sync_limits), Modifier.focusRequester(f).padding(bottom = 10.dp))
             MenuItem(stringResource(R.string.set_b_turn_on), Modifier) { limits = null; setup = r; parkFirst(); listing = false; chosen = null; scope.launch { sync.setRole(r) } }
             MenuItem(stringResource(R.string.set_b_cancel), Modifier) { limits = null }
         }
     }
     setup?.let { r ->
         MenuFrame(if (r == SyncRole.MASTER) stringResource(R.string.set_b_setup_follower) else stringResource(R.string.set_b_pair_master), onDismiss = { setup = null }) { f ->
-            ScrollText(stringResource(if (r == SyncRole.MASTER) R.string.set_b_master_steps else R.string.set_b_follower_steps), Modifier.focusRequester(f).padding(bottom = 10.dp))
+            ScrollText(if (!state.via.local) stringResource(R.string.w3_cloud_hint) else stringResource(if (r == SyncRole.MASTER) R.string.set_b_master_steps else R.string.set_b_follower_steps), Modifier.focusRequester(f).padding(bottom = 10.dp))
             MenuItem(stringResource(R.string.set_b_ok), Modifier) { setup = null }
         }
     }

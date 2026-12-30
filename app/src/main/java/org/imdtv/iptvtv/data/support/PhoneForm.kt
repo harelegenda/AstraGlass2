@@ -43,7 +43,7 @@ class PhoneFormServer(
     val url = "http://$address"
 
     init {
-        if (upload != null) socket.soTimeout = 1000
+        socket.soTimeout = 1000
         Thread({ loop() }, "phone-form").apply { isDaemon = true }.start()
     }
 
@@ -51,7 +51,7 @@ class PhoneFormServer(
 
     private fun loop() {
         while (!socket.isClosed) {
-            if (upload != null && System.currentTimeMillis() >= expiresAt) { stop(); break }
+            if (System.currentTimeMillis() >= expiresAt) { stop(); break }
             try { socket.accept().use { handle(it) } } catch (e: IOException) { /* closed, or a client went away */ }
         }
     }
@@ -67,7 +67,7 @@ class PhoneFormServer(
             out.write(("HTTP/1.1 $status\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\n" +
                 "Cache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray()); out.write(body); out.flush()
         }
-        if (upload != null && System.currentTimeMillis() >= expiresAt) return reply("410 Gone", "")
+        if (System.currentTimeMillis() >= expiresAt) return reply("410 Gone", "")
         if (!head.endsWith("\r\n\r\n")) return reply("400 Bad Request", "")
         when (phoneRequest(head.lineSequence().first(), path)) {
             "GET" -> reply("200 OK", page())
@@ -160,6 +160,7 @@ class PhoneFormServer(
                             require(imported != null || address.isNotEmpty() || fields.any { it.key == "murl" && it.secret && it.value.isNotEmpty() })
                             imported?.let { form["murl"] = it }
                         } else require(imported == null)
+                        require(!socket.isClosed && System.currentTimeMillis() < expiresAt)
                         onSubmit(form)
                         accepted = true
                         reply("200 OK", shell("<p>${esc(doneText)}</p>"))
@@ -180,7 +181,10 @@ class PhoneFormServer(
                     if (count < 0) return reply("400 Bad Request", "")
                     received += count
                 }
-                onSubmit(parseForm(String(body, Charsets.UTF_8)))
+                val form = try { parseForm(String(body, Charsets.UTF_8)) } catch (_: IllegalArgumentException) { return reply("400 Bad Request", "") }
+                if (socket.isClosed || System.currentTimeMillis() >= expiresAt || form["session"] != sessionToken)
+                    return reply("403 Forbidden", "")
+                onSubmit(form - "session")
                 reply("200 OK", shell("<p>${esc(doneText)}</p>"))
                 stop() // one form per QR code
             }
@@ -204,7 +208,7 @@ class PhoneFormServer(
             "<label data-t=\"M3U\">${esc(it.fileLabel)}<input type=\"file\" name=\"playlist\" accept=\".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl\"></label>" +
                 "<label data-t=\"M3U\">${esc(it.choiceLabel)}</label>"
         }.orEmpty()
-        val session = if (upload == null) "" else "<input type=hidden name=session value=\"${esc(sessionToken)}\">"
+        val session = "<input type=hidden name=session value=\"${esc(sessionToken)}\">"
         val encoding = if (upload == null) "" else " enctype=\"multipart/form-data\""
         return shell((error?.let { "<p>${esc(it)}</p>" } ?: "") + "<form method=post$encoding>$session$picker$rows$file<button>${esc(sendLabel)}</button></form>$js")
     }

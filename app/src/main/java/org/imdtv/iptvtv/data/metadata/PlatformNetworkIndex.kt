@@ -261,6 +261,7 @@ class PlatformNetworkIndex(private val directory: File) {
         var after = 0L
         var changed = false
         while (configuration.value == token && token.first) {
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             currentCoroutineContext().ensureActive()
             val batch = db.seriesDao().platformIdentities(after, 100)
             if (batch.isEmpty()) break
@@ -358,6 +359,7 @@ class PlatformNetworkIndex(private val directory: File) {
         val json = Json { ignoreUnknownKeys = true }
         for ((folder, tmdb) in listOf(File(directory, "tmdb") to true, directory to false)) {
         for (file in folder.listFiles().orEmpty()) {
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             ensureActive()
             if (!enabled) return@withContext
             if (file.extension != "json" || file.length() > 2L * 1024 * 1024) continue
@@ -415,6 +417,7 @@ class PlatformNetworkIndex(private val directory: File) {
         try {
             var observedWake = workerWake.value - 1
             while (enabled && policy().first) {
+                org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                 currentCoroutineContext().ensureActive()
                 val wake = workerWake.value
                 if (wake != observedWake) {
@@ -478,6 +481,7 @@ class PlatformNetworkIndex(private val directory: File) {
                 val resolved = resolve(candidates)
                 val recent = recentAttempts(candidates)
                 for (row in batch) {
+                    org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                     currentCoroutineContext().ensureActive()
                     if (requests >= 30 || examined >= 200) break
                     cursor = row.id; examined++

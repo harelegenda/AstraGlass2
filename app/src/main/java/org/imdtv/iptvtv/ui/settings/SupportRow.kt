@@ -157,7 +157,7 @@ fun PhoneFormQr(path: String, title: String, types: List<String>, type: String, 
             server = s
             qr = s?.let { qrImage(it.url) }
             failed = s == null
-            if (playlistUpload != null && s != null) {
+            if (s != null) {
                 delay(10 * 60_000L)
                 gen++
             }

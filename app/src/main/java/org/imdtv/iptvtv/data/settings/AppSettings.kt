@@ -210,7 +210,12 @@ enum class HomeHeaderSize(val labelRes: Int) {
 
 enum class HomeContentType { BOTH, MOVIES_ONLY, SERIES_ONLY }
 
+enum class BackupDestination { LOCAL, DRIVE, BOTH }
+
 data class AppSettings(
+    val backupDestination: BackupDestination = BackupDestination.LOCAL,
+    val backupLocalStorage: String = "internal",
+    val backupUsbPath: String? = null,
     val homeResumePosterSize: HomeResumePosterSize = HomeResumePosterSize.STANDARD,
     val showHomePlatforms: Boolean = true,
     val homeHeaderSize: HomeHeaderSize = HomeHeaderSize.STANDARD,

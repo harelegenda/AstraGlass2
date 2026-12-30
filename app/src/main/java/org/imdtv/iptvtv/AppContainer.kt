@@ -45,6 +45,7 @@ class AppContainer(context: Context) {
     val localPlaylists by lazy { org.imdtv.iptvtv.data.source.LocalPlaylistStore(appContext) }
     val vodPlatforms by lazy {
         org.imdtv.iptvtv.data.repo.VodPlatformRepository(db, metadata.platformIndex, lookupIdentity = identityLookup@{ kind, row, _ ->
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             val s = settings.settings.first()
             val credential = s.tmdbCredential.ifBlank { BuildConfig.TMDB_API_TOKEN }
             if (!s.cacheMetadataLocally || !s.tmdbEnabled || !s.showHomePlatforms || credential.isBlank() ||
@@ -177,6 +178,7 @@ class AppContainer(context: Context) {
         val year: Int?, val remoteId: String, val category: String)
     val metadataPrefetch by lazy {
         org.imdtv.iptvtv.data.metadata.MetadataPrefetch(background, select = {
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             val id = providerRepository.activeProviderId.first()
             val result = mutableListOf<PrefetchTitle>()
             if (id != null && id !in providerRepository.syncing.value) for (kind in listOf(org.imdtv.iptvtv.data.model.Kind.MOVIE, org.imdtv.iptvtv.data.model.Kind.SERIES)) {
@@ -192,6 +194,7 @@ class AppContainer(context: Context) {
             }
             result.distinctBy { Triple(it.kind, it.remoteId, it.name) }.take(250)
         }, fetch = { item ->
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             val s = settings.settings.first()
             if (!s.cacheMetadataLocally) return@MetadataPrefetch
             metadata.prefetch(item.kind, item.name, item.year, item.remoteId.takeIf { Regex("tt\\d+").matches(it) },
@@ -266,10 +269,11 @@ class AppContainer(context: Context) {
         }
     }
 
-    fun driveBackupStorage() = org.imdtv.iptvtv.data.backup.DriveBackupStorage(http, driveOAuth)
+    private val driveStorage by lazy { org.imdtv.iptvtv.data.backup.DriveBackupStorage(http, driveOAuth) }
+    fun driveBackupStorage() = driveStorage
 
     val backup: org.imdtv.iptvtv.data.backup.BackupRepository by lazy {
-        org.imdtv.iptvtv.data.backup.BackupRepository(db, settings, providerRepository)
+        org.imdtv.iptvtv.data.backup.BackupRepository(db, settings, providerRepository, appContext)
     }
 
     val sync: org.imdtv.iptvtv.data.sync.SyncManager by lazy {
@@ -277,7 +281,7 @@ class AppContainer(context: Context) {
             // New playlists get matched by the guide import; the rest only when the matcher's inputs changed.
             if (r.added.isNotEmpty()) org.imdtv.iptvtv.work.EpgRefreshWorker.runNow(appContext)
             else if (r.guideChanged) db.providerDao().ids().forEach { epgMatcher.rematch(it) }
-        }, background)
+        }, background, drive = { driveBackupStorage() })
     }
 
     val updater: org.imdtv.iptvtv.data.update.Updater by lazy { org.imdtv.iptvtv.data.update.Updater(appContext, http, json, prefs, settings) }
@@ -301,6 +305,8 @@ class AppContainer(context: Context) {
     }
     /** First access must be on the main thread. */
     val playerManager: PlayerManager by player
+    fun saveProgressForSync(): kotlinx.coroutines.Job? = if (player.isInitialized()) watchProgress.saveForSync() else null
+
     /** First access on the main thread, like the player (first played movie or episode). */
     val watchProgress by lazy { org.imdtv.iptvtv.player.WatchProgress(playerManager, db.progressDao(), background) { providerRepository.reportProgress(it) } }
 

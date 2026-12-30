@@ -72,6 +72,7 @@ internal class PlatformPreparations(
         }
         try {
             ticket.ready.await()
+            org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
             block()
         } finally {
             synchronized(gate) {
@@ -103,6 +104,7 @@ internal class PlatformPreparations(
                     try {
                         // Revisions of one platform finish in order; screen changes do not cancel them.
                         previous?.job?.join()
+                        org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                         latest = previous?.updates?.value?.catalog ?: store?.read(key.disk())
                         latest?.let { next.updates.value = Update(it.copy(pending = setOf(Kind.MOVIE, Kind.SERIES))) }
                         withSlot(key) {
@@ -112,6 +114,7 @@ internal class PlatformPreparations(
                                 next.updates.value = Update(catalog)
                             }
                         }
+                        org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                         val catalog = latest
                         if (catalog != null && catalog.pending.isEmpty()) {
                             if (token != null) runCatching { store?.write(key.disk(), token, catalog) }

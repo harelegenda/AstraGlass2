@@ -660,6 +660,15 @@ class VodViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        viewModelScope.launch {
+            org.imdtv.iptvtv.player.VodPlaybackWork.active.collect { active ->
+                if (active) {
+                    collectionIndex = null
+                    similarCategory = null
+                    c.search.releaseVodCaches()
+                }
+            }
+        }
         viewModelScope.launch { c.settings.settings.collect(seriesPlayback::setSettings) }
         viewModelScope.launch { c.settings.settings.map { it.vodPreviewMode }.distinctUntilChanged().collect(previewController::setMode) }
         viewModelScope.launch { searchScope.drop(1).collect { cancelPreview() } }

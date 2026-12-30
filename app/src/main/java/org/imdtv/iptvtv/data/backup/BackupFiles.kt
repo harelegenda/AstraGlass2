@@ -76,14 +76,74 @@ class SmbBackupStorage(private val settings: SmbSettings) : BackupStorage {
     override suspend fun read(file: SharedFile) = withContext(Dispatchers.IO) { store.readBackup(file.uri.toString()) }
 }
 
-class DriveBackupStorage(private val http: OkHttpClient, private val oauth: DriveOAuth) : BackupStorage {
+class DriveBackupStorage(private val http: OkHttpClient, private val oauth: DriveOAuth) : BackupStorage, org.imdtv.iptvtv.data.sync.SyncStore {
+    private val folderLock = kotlinx.coroutines.sync.Mutex()
+    private suspend fun folder(name: String): String {
+        folderLock.lock()
+        try {
+            val url = FILES_URL.toHttpUrl().newBuilder().addQueryParameter("q", "trashed = false and mimeType = 'application/vnd.google-apps.folder' and name = '$name'")
+                .addQueryParameter("fields", "files(id)").build()
+            oauth.authorized(Request.Builder().url(url).build()).use { r ->
+                if (!r.isSuccessful) throw IOException("Google Drive: HTTP ${r.code}")
+                val found = parseDriveJson(r.body?.string().orEmpty()).optJSONArray("files")?.optJSONObject(0)?.optString("id")
+                if (!found.isNullOrBlank()) return found
+            }
+            val meta = JSONObject().put("name", name).put("mimeType", "application/vnd.google-apps.folder")
+            return oauth.authorized(Request.Builder().url(FILES_URL).post(meta.toString().toRequestBody(JSON_MEDIA_TYPE)).build()).use { r ->
+                if (!r.isSuccessful) throw IOException("Google Drive: HTTP ${r.code}")
+                parseDriveJson(r.body?.string().orEmpty()).getString("id")
+            }
+        } finally { folderLock.unlock() }
+    }
+    override suspend fun syncFiles(): List<org.imdtv.iptvtv.data.sync.SyncFile> = withContext(Dispatchers.IO) {
+        val out = mutableListOf<org.imdtv.iptvtv.data.sync.SyncFile>()
+        var page: String? = null
+        do {
+            val url = FILES_URL.toHttpUrl().newBuilder().addQueryParameter("q", "trashed = false and name contains 'astra-sync-'")
+                .addQueryParameter("fields", "nextPageToken,files(id,name,modifiedTime)").addQueryParameter("pageSize", "100")
+                .addQueryParameter("orderBy", "modifiedTime desc").apply { page?.let { addQueryParameter("pageToken", it) } }.build()
+            oauth.authorized(Request.Builder().url(url).build()).use { r ->
+                if (!r.isSuccessful) throw IOException("Google Drive: HTTP ${r.code}")
+                val json = parseDriveJson(r.body?.string().orEmpty())
+                val files = json.optJSONArray("files")
+                if (files != null) for (i in 0 until files.length()) {
+                    val f = files.getJSONObject(i)
+                    out += org.imdtv.iptvtv.data.sync.SyncFile(f.getString("name"), f.getString("id"), f.optString("modifiedTime"))
+                }
+                page = json.optString("nextPageToken").takeIf { it.isNotBlank() }
+            }
+        } while (page != null)
+        out
+    }
+    override suspend fun readSync(id: String): String = withContext(Dispatchers.IO) {
+        require(id.matches(Regex("[A-Za-z0-9_-]+")))
+        oauth.authorized(Request.Builder().url("$FILES_URL/$id?alt=media").build()).use { r ->
+            if (!r.isSuccessful) throw IOException("Google Drive: HTTP ${r.code}")
+            r.body?.byteStream()?.use { org.imdtv.iptvtv.data.sync.readSyncLimited(it).toString(Charsets.UTF_8) } ?: throw IOException("Empty sync")
+        }
+    }
+    override suspend fun writeSync(name: String, text: String, id: String?) { withContext(Dispatchers.IO) {
+        require(text.length <= org.imdtv.iptvtv.data.sync.MAX_SYNC_BYTES)
+        val body = if (id == null) MultipartBody.Builder().setType("multipart/related".toMediaType())
+            .addPart(JSONObject().put("name", name).put("parents", org.json.JSONArray().put(folder("AstraFlow Sync"))).toString().toRequestBody(JSON_MEDIA_TYPE))
+            .addPart(text.toRequestBody(JSON_MEDIA_TYPE)).build() else text.toRequestBody(JSON_MEDIA_TYPE)
+        require(id == null || id.matches(Regex("[A-Za-z0-9_-]+")))
+        val request = if (id == null) Request.Builder().url(UPLOAD_URL).post(body)
+            else Request.Builder().url("https://www.googleapis.com/upload/drive/v3/files/$id?uploadType=media").patch(body)
+        oauth.authorized(request.build()).use { if (!it.isSuccessful) throw IOException("Google Drive: HTTP ${it.code}") }
+    } }
+    override suspend fun deleteSync(id: String) { withContext(Dispatchers.IO) {
+        require(id.matches(Regex("[A-Za-z0-9_-]+")))
+        oauth.authorized(Request.Builder().url("$FILES_URL/$id").delete().build()).use { if (!it.isSuccessful && it.code != 404) throw IOException("Google Drive: HTTP ${it.code}") }
+    } }
+
     override suspend fun save(json: String): SharedFile =
         save(backupFileName(LocalDate.now()), json.toByteArray(Charsets.UTF_8))
 
     suspend fun save(name: String, bytes: ByteArray): SharedFile = withContext(Dispatchers.IO) {
         require(isBackupName(name)) { "Invalid backup filename" }
         if (bytes.size > MAX_BACKUP_BYTES) throw IOException("Backup exceeds size limit")
-        val metadata = JSONObject().put("name", name).put("mimeType", "application/json")
+        val metadata = JSONObject().put("name", name).put("mimeType", "application/json").put("parents", org.json.JSONArray().put(folder("AstraFlow Backups")))
             .toString().toRequestBody(JSON_MEDIA_TYPE)
         val related = MultipartBody.Builder()
             .setType("multipart/related".toMediaType())
@@ -91,7 +151,7 @@ class DriveBackupStorage(private val http: OkHttpClient, private val oauth: Driv
             .addPart(bytes.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         val request = authorizedRequest(UPLOAD_URL).post(related).build()
-        http.newCall(request).execute().use { response ->
+        oauth.authorized(request).use { response ->
             if (!response.isSuccessful) throw IOException("Google Drive upload failed (HTTP ${response.code})")
             val result = parseDriveJson(response.body?.string().orEmpty())
             val id = result.optString("id")
@@ -100,7 +160,8 @@ class DriveBackupStorage(private val http: OkHttpClient, private val oauth: Driv
                 result.optString("name").ifBlank { name },
                 driveUri(id),
                 "Google Drive",
-                result.optString("size").toLongOrNull() ?: bytes.size.toLong()
+                result.optString("size").toLongOrNull() ?: bytes.size.toLong(),
+                runCatching { java.time.Instant.parse(result.getString("modifiedTime")).toEpochMilli() }.getOrDefault(System.currentTimeMillis())
             )
         }
     }
@@ -117,7 +178,7 @@ class DriveBackupStorage(private val http: OkHttpClient, private val oauth: Driv
                 .apply { pageToken?.let { addQueryParameter("pageToken", it) } }
                 .build()
             val request = authorizedRequest(url.toString()).get().build()
-            http.newCall(request).execute().use { response ->
+            oauth.authorized(request).use { response ->
                 if (!response.isSuccessful) throw IOException("Google Drive listing failed (HTTP ${response.code})")
                 val payload = parseDriveJson(response.body?.string().orEmpty())
                 val files = payload.optJSONArray("files")
@@ -128,7 +189,8 @@ class DriveBackupStorage(private val http: OkHttpClient, private val oauth: Driv
                     if (isBackupName(name) && id.isNotBlank()) {
                         results += SharedFile(
                             name, driveUri(id), "Google Drive",
-                            item.optString("size").toLongOrNull() ?: 0L
+                            item.optString("size").toLongOrNull() ?: 0L,
+                            runCatching { java.time.Instant.parse(item.getString("modifiedTime")).toEpochMilli() }.getOrDefault(0L)
                         )
                     }
                 }
@@ -148,7 +210,7 @@ class DriveBackupStorage(private val http: OkHttpClient, private val oauth: Driv
             .addQueryParameter("alt", "media")
             .build()
         val request = authorizedRequest(url.toString()).get().build()
-        http.newCall(request).execute().use { response ->
+        oauth.authorized(request).use { response ->
             if (!response.isSuccessful) throw IOException("Google Drive download failed (HTTP ${response.code})")
             val body = response.body ?: throw IOException("Google Drive returned an empty backup")
             if (body.contentLength() > MAX_BACKUP_BYTES) throw IOException("Backup exceeds size limit")
@@ -157,7 +219,7 @@ class DriveBackupStorage(private val http: OkHttpClient, private val oauth: Driv
     }
 
     private suspend fun authorizedRequest(url: String): Request.Builder =
-        Request.Builder().url(url).header("Authorization", "Bearer ${oauth.getValidAccessToken()}")
+        Request.Builder().url(url)
 
     private fun driveUri(fileId: String) = android.net.Uri.Builder().scheme("gdrive").authority(fileId).build()
 
@@ -169,7 +231,7 @@ class DriveBackupStorage(private val http: OkHttpClient, private val oauth: Driv
 
     private companion object {
         const val FILES_URL = "https://www.googleapis.com/drive/v3/files"
-        const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size"
+        const val UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,modifiedTime"
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }

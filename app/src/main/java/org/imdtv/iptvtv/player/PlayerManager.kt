@@ -79,12 +79,31 @@ private val LIVE_CAPTIONS = listOf(
 )
 
 /**
- * Plex/Jellyfin read-ahead (#32): a quarter of the RAM free now, 16–256 MiB, leaving 256 MiB of the heap for Media3's own
+ * Plex/Jellyfin read-ahead (#32): a quarter of the RAM free now, 16Ã¢â‚¬â€œ256 MiB, leaving 256 MiB of the heap for Media3's own
  * buffer (~125 MiB of video) and the app (~60 MiB with a 4K movie open; 192 left only ~15 MiB free on the Chromecast). ART keeps direct buffers on the Java heap: ~200 MiB on a 256 MB heap crashed 4K
  * movies ~40 s in (OOM, 26 Nov).
  */
 internal fun readAheadFor(availRam: Long, maxHeap: Long): Long = minOf(availRam / 4, maxHeap - (256L shl 20)).coerceIn(16L shl 20, 256L shl 20)
 
+
+/** A byte budget, not a reservation. Explicit longer thresholds scale with selected tracks. */
+@OptIn(UnstableApi::class)
+private class VodLoadControl(allocator: DefaultAllocator, private val seconds: Int) : DefaultLoadControl(
+    allocator, maxOf(15_000, seconds * 1_000), maxOf(20_000, seconds * 1_000),
+    maxOf(2_500, seconds * 1_000), maxOf(5_000, seconds * 1_000),
+    -1, seconds > 5, 0, false,
+) {
+    override fun calculateTargetBufferBytes(trackSelections: Array<out ExoTrackSelection?>): Int {
+        if (seconds <= 5) return 24 * 1024 * 1024
+        // Unknown bitrate: conservative 20 Mbit/s estimate; time priority still honors the user.
+        val bitrate = trackSelections.filterNotNull().sumOf {
+            it.selectedFormat.bitrate.takeIf { rate -> rate > 0 }?.toLong()
+                ?: if (MimeTypes.isVideo(it.selectedFormat.sampleMimeType)) 20_000_000L else 512_000L
+        }
+        val required = bitrate * maxOf(15, seconds).toLong() / 8 * 11 / 10
+        return maxOf(24L * 1024 * 1024, required).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+}
 
 /** Keep delegate lifecycles in sync; select the policy without rebuilding the player. */
 @OptIn(UnstableApi::class)
@@ -92,11 +111,14 @@ private class PurposeLoadControl(
     private val normal: DefaultLoadControl,
     private val preview: DefaultLoadControl,
     private val live: DefaultLoadControl,
+    private val vodPolicy: DefaultLoadControl,
+    private val fullVod: () -> Boolean,
     private val fastLive: () -> Boolean,
     private val purpose: () -> PlaybackPurpose,
 ) : LoadControl {
     private val active get() = when {
         purpose() == PlaybackPurpose.VOD_PREVIEW -> preview
+        fullVod() -> vodPolicy
         fastLive() -> live
         else -> normal
     }
@@ -104,6 +126,13 @@ private class PurposeLoadControl(
     // Kotlin delegation leaves Java default methods on LoadControl itself. Media3's
     // back-buffer defaults throw, so forward its current API explicitly (also in debug).
     override fun getAllocator() = normal.allocator
+    private var selected: DefaultLoadControl? = null
+    private var tracks: (() -> Unit)? = null
+    private fun select(): DefaultLoadControl {
+        val policy = active
+        if (selected !== policy) { selected = policy; tracks?.invoke() }
+        return policy
+    }
 
     // ExoPlayer reads these during construction; keep them stable across purpose changes.
     override fun getBackBufferDurationUs(playerId: PlayerId) = normal.getBackBufferDurationUs(playerId)
@@ -113,6 +142,7 @@ private class PurposeLoadControl(
         normal.onPrepared(playerId)
         preview.onPrepared(playerId)
         live.onPrepared(playerId)
+        vodPolicy.onPrepared(playerId)
     }
 
     override fun onTracksSelected(parameters: LoadControl.Parameters, trackGroups: TrackGroupArray,
@@ -120,25 +150,33 @@ private class PurposeLoadControl(
         normal.onTracksSelected(parameters, trackGroups, trackSelections)
         preview.onTracksSelected(parameters, trackGroups, trackSelections)
         live.onTracksSelected(parameters, trackGroups, trackSelections)
+        vodPolicy.onTracksSelected(parameters, trackGroups, trackSelections)
+        tracks = { active.onTracksSelected(parameters, trackGroups, trackSelections) }
+        selected = null
+        select()
     }
 
     override fun onStopped(playerId: PlayerId) {
         normal.onStopped(playerId)
         preview.onStopped(playerId)
         live.onStopped(playerId)
+        vodPolicy.onStopped(playerId)
+        selected = null; tracks = null
     }
 
     override fun onReleased(playerId: PlayerId) {
         normal.onReleased(playerId)
         preview.onReleased(playerId)
         live.onReleased(playerId)
+        vodPolicy.onReleased(playerId)
+        selected = null; tracks = null
     }
 
-    override fun shouldContinueLoading(parameters: LoadControl.Parameters) = active.shouldContinueLoading(parameters)
-    override fun shouldStartPlayback(parameters: LoadControl.Parameters) = active.shouldStartPlayback(parameters)
+    override fun shouldContinueLoading(parameters: LoadControl.Parameters) = select().shouldContinueLoading(parameters)
+    override fun shouldStartPlayback(parameters: LoadControl.Parameters) = select().shouldStartPlayback(parameters)
     override fun shouldContinuePreloading(timeline: androidx.media3.common.Timeline,
         mediaPeriodId: androidx.media3.exoplayer.source.MediaSource.MediaPeriodId,
-        bufferedDurationUs: Long) = active.shouldContinuePreloading(timeline, mediaPeriodId, bufferedDurationUs)
+        bufferedDurationUs: Long) = select().shouldContinuePreloading(timeline, mediaPeriodId, bufferedDurationUs)
 }
 
 enum class PlaybackContentKind { LIVE, CATCH_UP, VOD }
@@ -257,7 +295,7 @@ class PlayerManager(private val context: Context) {
         _previewStatus.value = VodPreviewStatus(id, state)
     }
 
-    /** The mode [player] was built with. A change waits until the player is idle (spec §4.4). */
+    /** The mode [player] was built with. A change waits until the player is idle (spec Ã‚Â§4.4). */
     var audioDecoder: AudioDecoder = AudioDecoder.SOFTWARE
         private set
     private var wantedDecoder = audioDecoder
@@ -362,7 +400,9 @@ class PlayerManager(private val context: Context) {
         val live = DefaultLoadControl.Builder().setAllocator(allocator)
             .setBufferDurationsMs(maxOf(DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, stall),
                 maxOf(DefaultLoadControl.DEFAULT_MAX_BUFFER_MS, stall), liveStart, stall).build()
-        setLoadControl(PurposeLoadControl(normal, preview, live, { mainLive }) { purpose })
+        val vodPolicy = VodLoadControl(allocator, bufferS)
+        setLoadControl(PurposeLoadControl(normal, preview, live, vodPolicy,
+            { fullScreen && vod && currentContentKind == PlaybackContentKind.VOD }, { mainLive }) { purpose })
     }.build()
 
     fun setAudioDecoder(d: AudioDecoder) { wantedDecoder = d; rebuildIfIdle() }
@@ -407,14 +447,18 @@ class PlayerManager(private val context: Context) {
         applySubtitles(player)
     }
 
-    /** Movies and series follow the Subtitles setting, live channels "Subtitles › Live TV". */
+    /** Movies and series follow the Subtitles setting, live channels "Subtitles Ã¢â‚¬Âº Live TV". */
     private fun applySubtitles(p: ExoPlayer) {
         p.trackSelectionParameters = if (vod) subtitleParams(p.trackSelectionParameters, subtitlesOn, subtitleLanguage)
             else if (liveSubtitlesOn) liveSubtitleParams(p.trackSelectionParameters, subtitleLanguage)
             else liveOffParams(p.trackSelectionParameters)
     }
     /** The stream loaded now is a movie/episode (else live). */
-    private var vod = false
+    @Volatile private var vod = false
+        set(value) { field = value; updateVodWork() }
+    private fun updateVodWork() {
+        VodPlaybackWork.update(this, fullScreen && vod && url != null && purpose == PlaybackPurpose.NORMAL && currentContentKind == PlaybackContentKind.VOD)
+    }
     private var isRadio = false
     private var timeshiftSettings = org.imdtv.iptvtv.data.settings.AppSettings()
     private var timeshift: org.imdtv.iptvtv.player.timeshift.HlsTimeshiftEngine? = null
@@ -660,7 +704,7 @@ class PlayerManager(private val context: Context) {
 
     private val handler = Handler(Looper.getMainLooper())
     private var url: String? = null
-        set(v) { field = v; _playingUrl.value = v }
+        set(v) { field = v; _playingUrl.value = v; updateVodWork() }
     private val _playingUrl = MutableStateFlow<String?>(null)
     /** The stream loaded now; null once stopped (including while the app is in the background). */
     val playingUrl: StateFlow<String?> = _playingUrl
@@ -837,7 +881,7 @@ class PlayerManager(private val context: Context) {
                 val artist = mediaMetadata.artist?.toString()?.trim()?.takeIf { it.isNotEmpty() }
                 val title = mediaMetadata.title?.toString()?.trim()?.takeIf { it.isNotEmpty() }
                 val displayTitle = mediaMetadata.displayTitle?.toString()?.trim()?.takeIf { it.isNotEmpty() }
-                _icyTitle.value = if (artist != null && title != null) "$artist – $title" else title ?: displayTitle
+                _icyTitle.value = if (artist != null && title != null) "$artist Ã¢â‚¬â€œ $title" else title ?: displayTitle
             }
 
             override fun onTracksChanged(tracks: Tracks) {
@@ -1167,10 +1211,10 @@ class PlayerManager(private val context: Context) {
                     format.language?.takeIf { it.isNotBlank() && it != "und" }?.let {
                         java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.getDefault())
                     },
-                    format.channelCount.takeIf { it > 0 }?.let { "$it Kanäle" },
+                    format.channelCount.takeIf { it > 0 }?.let { "$it KanÃƒÂ¤le" },
                     format.codecs?.takeIf { it.isNotBlank() }
                         ?: format.sampleMimeType?.substringAfter('/')
-                ).distinct().joinToString(" · ").ifBlank { "Spur ${size + 1}" }
+                ).distinct().joinToString(" Ã‚Â· ").ifBlank { "Spur ${size + 1}" }
                 add(AudioTrackOption(label, group.isTrackSelected(trackIndex)) {
                     player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                         .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
@@ -1604,7 +1648,7 @@ class PlayerManager(private val context: Context) {
         cancelPhpRedirect()
         formatProbe?.cancel(); formatProbe = null
         resolvedAddress = address
-        // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=…") win over the playlist's user agent.
+        // Headers on the link (M3U #EXTVLCOPT or Kodi "url|User-Agent=Ã¢â‚¬Â¦") win over the playlist's user agent.
         val original = org.imdtv.iptvtv.data.source.streamRequest(address, userAgent, login)
         val req = retryRequest ?: automaticAgentRequest(address)
         if (retryRequest == null && resolvePhpRedirect(address, req)) return
@@ -1831,6 +1875,7 @@ class PlayerManager(private val context: Context) {
         this.view?.keepScreenOn = false
         this.view = view
         _fullScreenBound.value = fullScreen
+        updateVodWork()
         view.keepScreenOn = player.isPlaying || timeshift != null
     }
 
@@ -1839,6 +1884,7 @@ class PlayerManager(private val context: Context) {
         if (this.view !== view || this.fullScreen == fullScreen) return
         this.fullScreen = fullScreen
         _fullScreenBound.value = fullScreen
+        updateVodWork()
     }
 
     fun detach(view: PlayerView) {
@@ -1848,6 +1894,7 @@ class PlayerManager(private val context: Context) {
         if (fullScreen || sharedTsIngest != null) view.setKeepContentOnPlayerReset(false)
         fullScreen = false
         _fullScreenBound.value = false
+        updateVodWork()
         view.player = null
         view.keepScreenOn = false
         this.view = null
@@ -1877,7 +1924,7 @@ class PlayerManager(private val context: Context) {
     fun promoteSportsPreview() { sportsPreviewPlayback = false }
     fun markSportsPreview() { sportsPreviewPlayback = true; resume = null }
 
-    /** Releases the provider connection (accounts allow only 1–2) when the app leaves the screen. */
+    /** Releases the provider connection (accounts allow only 1Ã¢â‚¬â€œ2) when the app leaves the screen. */
     fun toBackground() {
         if (sportsPreviewPlayback) { resume = null; stop(); return }
         if (previewSession != null) { previewSession?.let(::stopVodPreview); resume = null; return }
@@ -1998,7 +2045,7 @@ class PlayerManager(private val context: Context) {
 }
 
 /**
- * Subtitle track selection for the Subtitles setting: on → only a track in [language]; off → none. Either way a track
+ * Subtitle track selection for the Subtitles setting: on Ã¢â€ â€™ only a track in [language]; off Ã¢â€ â€™ none. Either way a track
  * the file flags default is not picked by itself (it may be any language), forced tracks still are, and the last
  * title's subtitles-button choice is dropped.
  */

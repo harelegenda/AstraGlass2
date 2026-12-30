@@ -92,6 +92,8 @@ class WatchProgress(private val player: PlayerManager, private val dao: Progress
         snapshot()?.let { enqueue(it) }
     }
 
+    fun saveForSync(): Job? { save(); return pendingWrite }
+
     /** Capture identity, position and duration together, before any asynchronous write or episode change. */
     private fun snapshot(forceCompleted: Boolean = false): ProgressEntity? {
         if (player.playbackOwner.value?.purpose == PlaybackPurpose.VOD_PREVIEW) { clearWatching(); return null }

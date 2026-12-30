@@ -78,6 +78,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
         lookupJobs[kind] = background.launch {
             var attempts = 0
             for (row in seeds) {
+                org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                 ensureActive()
                 if (!index.needsContentLookup(kind, row)) continue
                 lookupGate.lock()
@@ -133,6 +134,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                     val configuration = index.configuration.value
                     if (!configuration.first) { lastInput = input; return@collect }
                     try {
+                        org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                         val items = index.catalogue(db, input.first, input.second)
                         if (index.configuration.value == configuration) {
                             val previous = published.value
@@ -175,6 +177,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
             val indexed = scope.indexedSeries[cat.id].orEmpty()
             val useIndex = cat.kind == Kind.SERIES && cat.id !in scope.namedCategories
             while (true) {
+                org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                 currentCoroutineContext().ensureActive()
                 val batch = if (cat.kind == Kind.MOVIE) db.movieDao().platformCandidates(cat.id, after, 100)
                     else if (!useIndex) db.seriesDao().platformCandidates(cat.id, after, 100)
@@ -245,6 +248,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
                     val indexed = scope.indexedSeries[cat.id].orEmpty()
                     val useIndex = kind == Kind.SERIES && cat.id !in scope.namedCategories
                     while (true) {
+                        org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                         currentCoroutineContext().ensureActive()
                         val batch = if (kind == Kind.MOVIE) db.movieDao().platformCandidates(cat.id, after, 100)
                             else if (!useIndex) db.seriesDao().platformCandidates(cat.id, after, 100)
@@ -328,6 +332,7 @@ class VodPlatformRepository(private val db: AppDatabase, private val index: org.
         for (categoryIds in categories.keys.toList().chunked(400)) {
             var after = 0L
             while (true) {
+                org.imdtv.iptvtv.player.VodPlaybackWork.awaitIdle()
                 currentCoroutineContext().ensureActive()
                 val batch = if (kind == Kind.MOVIE) db.movieDao().platformEditionCandidates(categoryIds, after, batchSize)
                     else db.seriesDao().platformEditionCandidates(categoryIds, after, batchSize)

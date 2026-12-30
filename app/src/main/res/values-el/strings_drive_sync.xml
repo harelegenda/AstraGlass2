@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w3_destination">Αποθήκευση αντιγράφων σε</string>
+    <string name="w3_local">Τοπικά</string>
+    <string name="w3_both">Και τα δύο</string>
+    <string name="w3_transport">Συγχρονισμός μέσω</string>
+    <string name="w3_lan">Οικιακό δίκτυο (LAN)</string>
+    <string name="w3_add_cloud">Προσθήκη συσκευής μέσω Drive</string>
+    <string name="w3_pair_cloud">Εισαγωγή κωδικού σύζευξης Drive</string>
+    <string name="w3_cloud_hint">Χρησιμοποιήστε τον ίδιο λογαριασμό Google και στις δύο συσκευές. Εισαγάγετε τον κωδικό στη συσκευή ακόλουθο και κρατήστε τον μυστικό. Οι φόρμες κινητού απαιτούν το ίδιο οικιακό δίκτυο.</string>
+    <string name="w3_sync_error">Ο συγχρονισμός δεν ολοκληρώθηκε. Ελέγξτε τη σύνδεση και τη σύζευξη και δοκιμάστε ξανά.</string>
+    <string name="w3_backup_error">Δεν είναι δυνατή η πρόσβαση στα αντίγραφα. Ελέγξτε σύνδεση, δικαιώματα και διαθέσιμο χώρο.</string>
+    <string name="backup_storage">Αποθήκευση</string>
+    <string name="backup_device">Χώρος συσκευής</string>
+    <string name="backup_usb">Χώρος USB</string>
+    <string name="backup_smb">SMB / NAS</string>
+    <string name="backup_storage_hint">Οι φάκελοι της εφαρμογής διαγράφονται κατά την απεγκατάσταση.</string>
+    <string name="backup_no_usb">Δεν έχει συνδεθεί χώρος USB</string>
+    <string name="backup_smb_setup">Χρησιμοποιεί τον διακομιστή SMB και τα στοιχεία σύνδεσης των ρυθμίσεων εγγραφής· ο φάκελος αντιγράφων είναι ξεχωριστός.</string>
+    <string name="backup_loading">Φόρτωση…</string>
+    <string name="backup_retry">Επανάληψη</string>
+    <string name="backup_change_folder">Περιήγηση δημόσιων αντιγράφων</string>
+    <string name="backup_list_error">Αδύνατη η εμφάνιση αντιγράφων: %1$s</string>
+    <string name="w3_sync_limits">Οι ρυθμίσεις της κύριας συσκευής αντικαθιστούν εκείνες της συσκευής ακολούθου. Η πρόοδος ταινιών και σειρών συγχωνεύεται αμφίδρομα. Το LAN απαιτεί προσβάσιμη κύρια συσκευή. Το Drive χρησιμοποιεί τον ίδιο λογαριασμό Google και διαβάζει αποθηκευμένα αντίγραφα όταν η κύρια συσκευή είναι εκτός σύνδεσης. Οι συζευγμένες συσκευές λαμβάνουν κρυπτογραφημένα στοιχεία σύνδεσης λιστών.</string>
+</resources>
