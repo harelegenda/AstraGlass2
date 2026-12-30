@@ -103,9 +103,7 @@ class AppContainer(context: Context) {
         org.imdtv.iptvtv.data.remote.RemotePlaylistRepository(deviceIdentity, api::fetch, db, providerRepository,
             ::sourceFor, java.io.File(appContext.cacheDir, "remote-playlists"), sync::withRemoteImportAllowed,
             afterImport = { id ->
-                epgMatcher.rematch(id)
-                if (settings.settings.first().epgUpdateOnPlaylistChange)
-                    org.imdtv.iptvtv.work.EpgRefreshWorker.runNow(appContext)
+                org.imdtv.iptvtv.work.EpgRefreshWorker.runForPlaylist(appContext, id, settings.settings.first().epgUpdateOnPlaylistChange)
             })
     }
     val json: Json = xtreamJson()

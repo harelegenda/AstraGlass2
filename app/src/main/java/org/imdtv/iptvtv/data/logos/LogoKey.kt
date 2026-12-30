@@ -19,6 +19,13 @@ private val MARKS = Regex("""[\p{M}]+""")
 /** "◉", "★" and the like: as spaces, so a trailing one doesn't hide the HD/4K tag before it. */
 private val SYMBOLS = Regex("""[\p{So}]+""")
 private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
+private fun ascii(s: String) = s.all { it < '\u0080' }
+/** [NON_WORD] as "-" for plain names, by hand: these run for every channel, and the regexes took most of a guide match. */
+private fun asciiWords(s: String): String {
+    val out = StringBuilder(s.length); var gap = false
+    for (c in s) if (c in 'a'..'z' || c in '0'..'9') { if (gap && out.isNotEmpty()) out.append('-'); gap = false; out.append(c) } else gap = true
+    return out.toString()
+}
 
 /**
  * The logo key of spec §4.2 (`"UK: Sky Sports Main Event ᵁᴴᴰ"` → `sky-sports-main-event`, uhd);
@@ -37,7 +44,7 @@ fun compactKey(name: String, dropCountry: Boolean = true): String? = logoKey(nam
 
 /** [dropCountry] false for guide-side names: "Comedy Central US" must not become a key a UK channel can match. */
 fun logoKey(name: String, dropCountry: Boolean = true): LogoKey? {
-    var s = Normalizer.normalize(name, Normalizer.Form.NFKC).replace(SYMBOLS, " ")
+    var s = if (ascii(name)) name else Normalizer.normalize(name, Normalizer.Form.NFKC).replace(SYMBOLS, " ")
     for (r in listOf(BuiltinRule.COUNTRY_PREFIX, BuiltinRule.BRACKETS, BuiltinRule.VIP)) s = NameNormaliser.applyBuiltin(r, s)
     var quality: String? = null
     fun dropTail() = TAIL.find(s)?.let { m ->
@@ -52,8 +59,9 @@ fun logoKey(name: String, dropCountry: Boolean = true): LogoKey? {
     dropTail()
     if (dropCountry) COUNTRY_TAIL.find(s)?.let { s = s.substring(0, it.range.first); dropTail() } // "… UK HD" and "… HD UK"
     // "&" as "and": tv-logos spells it out ("sky-cinema-sci-fi-and-horror"), playlists mostly don't (#24).
-    val key = digitsKey(Normalizer.normalize(s.replace(PLUS_ONE, " plus ").replace("&", " and "), Normalizer.Form.NFD).replace(MARKS, "").lowercase()
-        .replace(NON_WORD, "-").trim('-'))
+    val words = (if ('+' in s) s.replace(PLUS_ONE, " plus ") else s).replace("&", " and ")
+    val key = digitsKey(if (ascii(words)) asciiWords(words.lowercase())
+        else Normalizer.normalize(words, Normalizer.Form.NFD).replace(MARKS, "").lowercase().replace(NON_WORD, "-").trim('-'))
     return if (key.isEmpty()) null else LogoKey(key, quality)
 }
 

@@ -143,6 +143,9 @@ data class SearchRow(val id: Long, val name: String, val customName: String?, va
 
 @Dao
 abstract class ChannelDao {
+    @Query("SELECT id, remoteId, name, logo, number, tvgId, streamUrl, categoryId, drmType, drmKey, archiveDays, catchupSource FROM channel WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit")
+    abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredChannel>
+
     @Query(
         """SELECT * FROM channel WHERE categoryId = :categoryId AND hidden = 0 AND mergedInto IS NULL
            ORDER BY sortOrder IS NULL, sortOrder, coalesce(customNumber, number) IS NULL, coalesce(customNumber, number), coalesce(customName, name)"""
@@ -296,6 +299,9 @@ data class CollectionMovieCandidate(
 
 @Dao
 abstract class MovieDao {
+    @Query("SELECT id, remoteId, name, poster, year, rating, streamUrl, categoryId, addedAt FROM movie WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit")
+    abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredMovie>
+
     /** Compact catalogue scan for matching other visible editions of known platform films. */
     @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM movie WHERE categoryId IN (:categories) AND id>:after ORDER BY id LIMIT :limit")
     abstract suspend fun platformEditionCandidates(categories: List<Long>, after: Long, limit: Int): List<PlatformSeriesIdentityRow>
@@ -363,6 +369,9 @@ abstract class MovieDao {
 
 @Dao
 abstract class SeriesDao {
+    @Query("SELECT id, remoteId, name, poster, year, rating, categoryId, addedAt FROM series WHERE +providerId = :providerId AND id > :after ORDER BY id LIMIT :limit")
+    abstract suspend fun stored(providerId: Long, after: Long, limit: Int): List<StoredSeries>
+
     /** Compact scan for other visible editions, including entries not yet in the platform index. */
     @Query("SELECT id,providerId,remoteId,name,year,categoryId,NULL AS categoryName FROM series WHERE categoryId IN (:categories) AND id>:after ORDER BY id LIMIT :limit")
     abstract suspend fun platformEditionCandidates(categories: List<Long>, after: Long, limit: Int): List<PlatformSeriesIdentityRow>
@@ -541,6 +550,7 @@ interface EpgDao {
     @Query("SELECT * FROM epg_link WHERE channelId IN (SELECT id FROM channel WHERE providerId = :providerId)")
     suspend fun links(providerId: Long): List<EpgLinkEntity>
     @Query("SELECT * FROM epg_link WHERE channelId = :channelId") suspend fun link(channelId: Long): EpgLinkEntity?
+    @Query("DELETE FROM epg_link WHERE manual = 0 AND channelId IN (:ids)") suspend fun deleteLinks(ids: List<Long>)
     @Query("DELETE FROM epg_link WHERE channelId = :id") suspend fun deleteLink(id: Long)
     @Query("SELECT * FROM epg_link WHERE channelId IN (:ids)") suspend fun linksFor(ids: List<Long>): List<EpgLinkEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun upsertLinks(list: List<EpgLinkEntity>)
@@ -823,3 +833,7 @@ interface SeriesRuleDao {
     @Query("DELETE FROM series_episode_history WHERE recordingId = :id AND status = 'PLANNED'")
     suspend fun release(id: Long)
 }
+
+data class StoredChannel(val remoteId: String, @androidx.room.Embedded val row: ChannelFromProvider)
+data class StoredMovie(val remoteId: String, @androidx.room.Embedded val row: MovieFromProvider)
+data class StoredSeries(val remoteId: String, @androidx.room.Embedded val row: SeriesFromProvider)

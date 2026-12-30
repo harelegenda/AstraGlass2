@@ -31,7 +31,7 @@ class BackupException(message: String, @androidx.annotation.StringRes val resId:
 data class Backup(
     val version: Int = BACKUP_VERSION,
     val playlists: List<BPlaylist>,
-    val settings: BSettings,
+    @Serializable(with = NamedSettings::class) val settings: BSettings,
     val mediaServers: List<BMediaServer> = emptyList(),
 )
 
@@ -221,10 +221,23 @@ data class BSettings(
     val epgTimeOffsetMinutes: Int = 0,
     val epgTimeOffsetSeconds: Int = 0,
     val homeSports: List<String> = emptyList(),
+    /** Names read from a file or snapshot; null means a locally created, complete settings model. */
+    @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    val named: List<String>? = null,
 ) {
-    fun toAppSettings(lastLiveChannelId: Long?): AppSettings {
+    /** Overlay only the settings actually supplied, preserving explicit false, empty and null values. */
+    fun over(now: AppSettings): BSettings {
+        val supplied = named ?: return this
+        val current = backupJson.encodeToJsonElement(serializer(), of(now)).jsonObject
+        val incoming = backupJson.encodeToJsonElement(serializer(), this).jsonObject.filterKeys { it in supplied && it != "named" }
+        val replaced = RENAMED.filter { (old, new) -> old in supplied && new !in supplied }.map { it.second }.toSet()
+        return backupJson.decodeFromJsonElement(serializer(), kotlinx.serialization.json.JsonObject(current - replaced + incoming))
+    }
+
+    fun toAppSettings(lastLiveChannelId: Long?, base: AppSettings = AppSettings()): AppSettings {
         val d = AppSettings()
-        return AppSettings(
+        return base.copy(
             hiddenWebRadioCountries = hiddenWebRadioCountries,
             epgTimeOffsetMinutes = epgTimeOffsetMinutes,
             epgTimeOffsetSeconds = epgTimeOffsetSeconds,
@@ -323,6 +336,18 @@ data class BSettings(
             epgTimeOffsetSeconds = s.epgTimeOffsetSeconds,
         )
     }
+}
+
+private val RENAMED = listOf("playerClock" to "playerClockMode", "guideLogos" to "guideDisplay", "guideOrder" to "guideKinds")
+
+/** Record field presence for both file backups and nested sync backups, without exporting metadata. */
+internal object NamedSettings : kotlinx.serialization.json.JsonTransformingSerializer<BSettings>(BSettings.serializer()) {
+    override fun transformDeserialize(element: kotlinx.serialization.json.JsonElement) =
+        kotlinx.serialization.json.JsonObject(element.jsonObject + ("named" to kotlinx.serialization.json.JsonArray(
+            element.jsonObject.keys.filter { it != "named" }.map(::JsonPrimitive))))
+
+    override fun transformSerialize(element: kotlinx.serialization.json.JsonElement) =
+        kotlinx.serialization.json.JsonObject(element.jsonObject - "named")
 }
 
 private fun guideKindsOf(names: List<String>) = names.mapNotNull { n -> GuideKind.entries.find { it.name == n } }.distinct()

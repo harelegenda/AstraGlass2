@@ -20,7 +20,7 @@ fun effectiveOffsetMinutes(channel: ChannelEntity, source: EpgSourceEntity): Int
 /**
  * Resolves each channel's EPG link (spec §4.4), first hit wins: manual link (never touched) →
  * exact tvg-id across sources by priority → normalised name equality across sources by priority.
- * Auto links are rewritten on every run.
+ * Only changed automatic links are written.
  */
 class EpgMatcher(
     private val db: AppDatabase,
@@ -92,11 +92,14 @@ class EpgMatcher(
         links += borrowed
         db.withTransaction {
             // A manual link made while matching ran wins over the automatic one computed for that channel.
-            val manualNow = epg.links(providerId).filter { it.manual }.mapTo(HashSet()) { it.channelId }
+            val (manualLinksNow, autoLinks) = epg.links(providerId).partition { it.manual }
+            val manualNow = manualLinksNow.mapTo(HashSet()) { it.channelId }
             // A playlist sync may have removed channels while matching ran outside this transaction.
             val exists = db.channelDao().remoteIds(providerId).mapTo(HashSet()) { it.id }
-            epg.deleteAutoLinks(providerId)
-            links.filter { it.channelId !in manualNow && it.channelId in exists }.chunked(500).forEach { epg.upsertLinks(it) }
+            val want = links.filter { it.channelId !in manualNow && it.channelId in exists }.associateBy { it.channelId }
+            val have = autoLinks.associateBy { it.channelId }
+            (have.keys - want.keys).chunked(900).forEach { epg.deleteLinks(it) }
+            want.values.filter { have[it.channelId] != it }.chunked(500).forEach { epg.upsertLinks(it) }
             epg.refreshEpgLogos(providerId)
         }
         phase("write")

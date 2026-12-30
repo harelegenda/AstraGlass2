@@ -135,7 +135,8 @@ class JellyfinSource(
 
     /** Library [parent]'s items of [type] (only those saved since [since], epoch ms, when given) and how many it holds. */
     private suspend fun all(parent: String, type: String, since: Long?, fetched: (Int, Int?) -> Unit): LibraryPage<JfItem> {
-        fun q(vararg extra: Pair<String, String>) = url("/Users/$userId/Items", "ParentId" to parent, "IncludeItemTypes" to type, "Recursive" to "true", *extra)
+        fun q(vararg extra: Pair<String, String>) = url("/Users/$userId/Items", "ParentId" to parent, "IncludeItemTypes" to type, "Recursive" to "true",
+            "CollapseBoxSetItems" to "false", *extra)
         val filter = listOfNotNull(since?.let { "MinDateLastSaved" to java.time.Instant.ofEpochMilli(it).toString() }).toTypedArray()
         val out = ArrayList<JfItem>()
         while (true) {

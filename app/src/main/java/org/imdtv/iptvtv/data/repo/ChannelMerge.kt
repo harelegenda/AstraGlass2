@@ -32,7 +32,7 @@ private val NUMBER_WORDS = listOf("zero", "one", "two", "three", "four", "five",
 
 // Superscript tags (BBC One ᴿᴬᵂ, Sky Atlantic ᴴᴰ, ⁴ᴷ) get a space before them and become plain letters (RAW, HD, 4K).
 private val SUPER = Regex("""[\u00B2\u00B3\u00B9\u1D2C-\u1D6A\u1D9B-\u1DBF\u2070-\u209F\u2C7D]+""")
-private fun plain(name: String) = java.text.Normalizer.normalize(SUPER.replace(name) { " " + it.value }, java.text.Normalizer.Form.NFKC)
+private fun plain(name: String) = if (name.all { it < '\u00A0' }) name else java.text.Normalizer.normalize(SUPER.replace(name) { " " + it.value }, java.text.Normalizer.Form.NFKC)
 
 // Quality tags, longest first; whole words only (BBC One HD, BT Sport 1 4K, ITV1 HEVC, BBC One ᴿᴬᵂ once plain).
 private val TAG = Regex(
@@ -45,12 +45,17 @@ private val TAG = Regex(
  * quality tags, number words as digits, letters and digits only, lower case. Empty = never merged.
  */
 fun mergeKey(name: String, strip: List<String> = emptyList()): String =
-    TAG.replace(plain(displayName(name, null, strip)), " ").lowercase().split(Regex("""[^\p{L}\p{N}]+"""))
+    TAG.replace(plain(displayName(name, null, strip)), " ").lowercase().split(NOT_WORD)
         .filter { it.isNotEmpty() }.joinToString(" ") { NUMBER_WORDS[it] ?: it }
+
+// Built once: these run for every channel of a playlist, and building one each time took most of a 45 s merge check.
+private val NOT_WORD = Regex("""[^\p{L}\p{N}]+""")
+private val EMPTY_BRACKETS = Regex("""\(\s*\)|\[\s*\]""")
+private val SPACES = Regex("""\s+""")
 
 /** The shown name of a merged channel: [name] without its quality tags (or [name] itself if nothing would be left). */
 fun baseName(name: String): String = TAG.replace(plain(name), "")
-    .replace(Regex("""\(\s*\)|\[\s*\]"""), "").replace(Regex("""\s+"""), " ")
+    .replace(EMPTY_BRACKETS, "").replace(SPACES, " ")
     .trim().trim('-', '|', ':', '_', '/', ' ').ifBlank { name }
 
 /** 4 = 4K / HDR, 3 = 1080 / HEVC / RAW, 2 = HD / 720, 1 = no tag, 0 = SD; the best tag in the name counts. */

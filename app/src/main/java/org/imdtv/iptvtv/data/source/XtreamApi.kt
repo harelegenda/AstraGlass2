@@ -205,9 +205,16 @@ internal fun firstUrl(e: JsonElement?): String? = when (e) {
 internal fun JsonElement?.asObjectOrNull(): JsonObject? = this as? JsonObject
 
 /** Leading 4-digit year of "2019-04-01" / "2019". */
+private val YEAR_PREFIX = Regex("""^(\d{4})(?:$|[-/])""")
+private val YEAR_DMY = Regex("""^\d{1,2}\.\d{1,2}\.(\d{4})$""")
+internal fun quickDouble(s: String): Double? =
+    if (s.isNotEmpty() && s.all { it in '0'..'9' || it in "+-.eE" })
+        try { s.toDouble() } catch (_: NumberFormatException) { null }
+    else s.toDoubleOrNull()
+
 internal fun yearOf(s: String?): Int? {
     val value = s?.trim() ?: return null
-    val year = Regex("""^(\d{4})(?:$|[-/])""").find(value)?.groupValues?.get(1)
-        ?: Regex("""^\d{1,2}\.\d{1,2}\.(\d{4})$""").find(value)?.groupValues?.get(1)
+    val year = YEAR_PREFIX.find(value)?.groupValues?.get(1)
+        ?: YEAR_DMY.find(value)?.groupValues?.get(1)
     return org.imdtv.iptvtv.data.metadata.validMetadataYear(year?.toIntOrNull())
 }

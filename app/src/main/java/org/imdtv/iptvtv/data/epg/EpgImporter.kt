@@ -6,6 +6,7 @@ import org.imdtv.iptvtv.data.security.withLogin
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
+import org.imdtv.iptvtv.data.db.insertRowsBlocking
 import org.imdtv.iptvtv.data.db.AppDatabase
 import org.imdtv.iptvtv.data.db.EpgChannelEntity
 import org.imdtv.iptvtv.data.db.EpgSourceEntity
@@ -30,7 +31,10 @@ class EpgImporter(
     /** Test seam: receives each programme batch. Defaults to inserting it. */
     programmeSink: ((List<ProgrammeEntity>) -> Unit)? = null,
 ) {
-    private val sink: (List<ProgrammeEntity>) -> Unit = programmeSink ?: { db.programmeDao().insertAllBlocking(it) }
+    private val sink: (List<ProgrammeEntity>) -> Unit = programmeSink ?: { rows ->
+        db.insertRowsBlocking("programme", listOf("sourceId", "epgChannelKey", "start", "stop", "title", "desc", "episodeNum", "icon", "gen", "ageRating", "subTitle", "episodeSystem"),
+            rows.map { arrayOf(it.sourceId, it.epgChannelKey, it.start, it.stop, it.title, it.desc, it.episodeNum, it.icon, it.gen, it.ageRating, it.subTitle, it.episodeSystem) })
+    }
 
     /** Returns the number of programmes stored. */
     suspend fun import(source: EpgSourceEntity, daysToKeep: Int, pastDays: Int, batchSize: Int = 2000): Int =
@@ -143,7 +147,7 @@ class EpgImporter(
         }
 
         /** Rule-free normalisation stored on `epg_channel`; EpgMatcher applies the provider's rules itself. */
-        internal fun simpleNormalise(name: String) = name.lowercase().replace(WHITESPACE, " ").trim()
+        internal fun simpleNormalise(name: String) = collapseSpaces(name.lowercase())
         private val WHITESPACE = Regex("""[\s\p{Z}]+""")
     }
 }

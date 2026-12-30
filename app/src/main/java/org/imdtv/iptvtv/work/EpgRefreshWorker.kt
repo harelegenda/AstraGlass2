@@ -31,6 +31,11 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
         System.currentTimeMillis().let { queued -> running.withLock {
             val c = (applicationContext as IptvApp).container
             val settings = c.settings.settings.first()
+            val target = inputData.getLong(MATCH_PROVIDER, -1L)
+            if (target >= 0 && !inputData.getBoolean(REFRESH_GUIDE, true)) {
+                if (c.db.providerDao().get(target) != null) c.epgMatcher.rematch(target)
+                return@withLock Result.success()
+            }
             // Same boundary as the importer, including the full day of offset allowance.
             // Prune before any network operation, even when every source fails or none is due.
             c.db.programmeDao().deleteBefore(EpgImporter.cutoffMillis(System.currentTimeMillis(), settings.epgPastDays))
@@ -45,6 +50,8 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
         lastDays = days
         val mode = settings.guideOrder
         val active = c.providerRepository.activeProviderId.first()
+        val target = inputData.getLong(MATCH_PROVIDER, -1L)
+        var targetMatched = false
         var attempted = 0
         var failed = 0
         val started = System.currentTimeMillis()
@@ -53,7 +60,7 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
         // A restart skips what the stopped run already imported, so it carries on instead of starting over (#66).
         Log.i(EpgImporter.TAG, "Guide refresh started (attempt ${runAttemptCount + 1}${if (overdueOnly) ", overdue guides" else ""})")
         // The active playlist first: it's the guide on screen.
-        for (p in c.db.providerDao().all().sortedBy { it.id != active }) {
+        for (p in c.db.providerDao().all().filter { target < 0 || it.id == target }.sortedBy { it.id != active }) {
             if (p.type.mediaServer) {
                 // No live channels. 0.7.0 could make Plex active, which gave it open-source guide files to import: drop them.
                 c.db.epgDao().sources(p.id).forEach { s ->
@@ -104,14 +111,30 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             }
             val t = System.currentTimeMillis()
             val m = c.epgMatcher.rematch(p.id, mode)
+            if (p.id == target) targetMatched = true
             c.recordings.syncSeries(p.id)
             Log.i(EpgImporter.TAG, "Provider ${p.id}: ${m.matched} matched (${m.borrowed} borrowed), ${m.unmatched} unmatched in ${System.currentTimeMillis() - t} ms")
         }
+        // A requested playlist must be matched even when normal refresh rules skip it.
+        if (target >= 0 && !targetMatched && c.db.providerDao().get(target) != null) c.epgMatcher.rematch(target, mode)
         val retry = if (overdueOnly) retryOverdue(failed, runAttemptCount) else shouldRetry(attempted, failed)
         return if (retry) Result.retry() else Result.success()
     }
 
     companion object {
+        private const val PLAYLIST_REFRESH_TAG = "epg-playlist-refresh"
+        private const val MATCH_PROVIDER = "match-provider"
+        private const val REFRESH_GUIDE = "refresh-guide"
+
+        /** Durable per-playlist requests: append behind a running job so a late catalogue change cannot be lost. */
+        fun runForPlaylist(context: Context, providerId: Long, refresh: Boolean) {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "epg-playlist-$providerId", ExistingWorkPolicy.APPEND_OR_REPLACE,
+                OneTimeWorkRequestBuilder<EpgRefreshWorker>()
+                    .apply { if (refresh) { setConstraints(network); addTag(PLAYLIST_REFRESH_TAG) } }
+                    .setInputData(workDataOf(MATCH_PROVIDER to providerId, REFRESH_GUIDE to refresh)).build())
+        }
+
         private val running = kotlinx.coroutines.sync.Mutex()
         private var lastDays: Pair<Int, Int>? = null
 
@@ -154,7 +177,10 @@ class EpgRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
 
         /** True while a refresh runs (or waits for the network after Update now). */
         fun updating(context: Context): kotlinx.coroutines.flow.Flow<Boolean> =
-            WorkManager.getInstance(context).getWorkInfosFlow(androidx.work.WorkQuery.fromUniqueWorkNames(listOf(NOW, "epg-refresh")))
+            kotlinx.coroutines.flow.combine(
+                WorkManager.getInstance(context).getWorkInfosFlow(androidx.work.WorkQuery.fromUniqueWorkNames(listOf(NOW, "epg-refresh"))),
+                WorkManager.getInstance(context).getWorkInfosByTagFlow(PLAYLIST_REFRESH_TAG),
+            ) { existing, playlists -> existing + playlists }
                 // The periodic job is ENQUEUED between runs, so only a one-off counts while it waits.
                 .map { infos -> infos.any { it.state == WorkInfo.State.RUNNING ||
                     (it.state == WorkInfo.State.ENQUEUED && it.periodicityInfo == null) } }

@@ -451,8 +451,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         try {
             c.providerRepository.update(new, keepPreviousLocalFile = true)
             val r = c.providerRepository.syncNow(new.id) { step -> form.value = form.value.copy(progress = step) }
-            c.epgMatcher.rematch(new.id)
-            if (settings.value.epgUpdateOnPlaylistChange) EpgRefreshWorker.runNow(getApplication())
+            EpgRefreshWorker.runForPlaylist(getApplication(), new.id, settings.value.epgUpdateOnPlaylistChange)
             form.value = FormState(result = r.summary())
         } catch (e: Exception) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { c.providerRepository.update(old) }

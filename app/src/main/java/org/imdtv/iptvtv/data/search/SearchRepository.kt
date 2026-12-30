@@ -27,6 +27,22 @@ data class SearchResults(val channels: Section<ChannelEntity>, val movies: Secti
     companion object { val EMPTY = SearchResults(Section(emptyList(), 0), Section(emptyList(), 0), Section(emptyList(), 0)) }
 }
 
+/** Equal shares of ranked matches; unused places go to the remaining playlists, in playlist order. */
+internal fun <T> share(lists: List<List<T>>, cap: Int): List<T> {
+    val take = IntArray(lists.size)
+    var left = cap
+    while (left > 0) {
+        var added = false
+        for (i in lists.indices) if (left > 0 && take[i] < lists[i].size) {
+            take[i]++
+            left--
+            added = true
+        }
+        if (!added) break
+    }
+    return lists.flatMapIndexed { i, list -> list.take(take[i]) }
+}
+
 /**
  * Name search over the active playlist's visible items (search spec). The folded names are cached per
  * (provider, kind) and rebuilt after any write to the tables they come from (Room's invalidation tracker: a sync,
@@ -182,12 +198,12 @@ class SearchRepository(private val db: AppDatabase) {
         val words = queryWords(if (sports) foldForSports(query) else query)
         if (words.isEmpty()) return@withContext SearchResults.EMPTY
         val ch = find(providerId, Kind.LIVE, strip, words, null, sports)
-        val mv = vod(Kind.MOVIE).flatMap { find(it, Kind.MOVIE, strip, words, null) }
-        val se = vod(Kind.SERIES).flatMap { find(it, Kind.SERIES, strip, words, null) }
+        val mv = vod(Kind.MOVIE).map { find(it, Kind.MOVIE, strip, words, null) }
+        val se = vod(Kind.SERIES).map { find(it, Kind.SERIES, strip, words, null) }
         SearchResults(
             Section(load(ch.take(cap)) { db.channelDao().byIds(it).associateBy { c -> c.id } }, ch.size),
-            Section(load(mv.take(cap)) { db.movieDao().byIds(it).associate { m -> m.id to m.item() } }, mv.size),
-            Section(load(se.take(cap)) { db.seriesDao().byIds(it).associate { s -> s.id to s.item() } }, se.size),
+            Section(load(share(mv, cap)) { db.movieDao().byIds(it).associate { m -> m.id to m.item() } }, mv.sumOf { it.size }),
+            Section(load(share(se, cap)) { db.seriesDao().byIds(it).associate { s -> s.id to s.item() } }, se.sumOf { it.size }),
         )
     }
 

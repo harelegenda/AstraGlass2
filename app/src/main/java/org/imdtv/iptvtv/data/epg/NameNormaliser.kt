@@ -9,12 +9,24 @@ import java.text.Normalizer
  * Applies a provider's enabled name rules in `order`, then lower-cases, collapses whitespace and trims
  * (spec §4.4). Used on both channel names and XMLTV display names so they compare equal.
  */
+internal fun collapseSpaces(s: String): String {
+    val out = StringBuilder(s.length)
+    var gap = false
+    // Same internal characters as the previous [\\s\\p{Z}] expression.
+    for (c in s) if (c in '\t'..'\r' || c == ' ' || Character.isSpaceChar(c)) gap = true else {
+        if (gap && out.isNotEmpty()) out.append(' ')
+        gap = false
+        out.append(c)
+    }
+    return out.toString().trim()
+}
+
 class NameNormaliser(rules: List<NameRuleEntity>) {
 
     private val steps: List<(String) -> String> = rules.filter { it.enabled }.sortedBy { it.order }.mapNotNull(::step)
 
     fun normalise(name: String): String =
-        steps.fold(name) { acc, f -> f(acc) }.lowercase().replace(WHITESPACE, " ").trim()
+        steps.fold(name) { acc, f -> f(acc) }.lowercase().let(::collapseSpaces)
 
     /** Strict matching key: the country is captured before provider rules can remove a prefix. */
     fun channelName(name: String): NormalizedChannelName {
@@ -40,9 +52,9 @@ class NameNormaliser(rules: List<NameRuleEntity>) {
         fun applyBuiltin(rule: BuiltinRule, s: String): String = when (rule) {
             BuiltinRule.COUNTRY_PREFIX -> s.replace(COUNTRY_PREFIX, "")
             BuiltinRule.QUALITY_SUFFIX -> s.replace(QUALITY_TOKEN, " ")
-            BuiltinRule.PLUS_ONE -> s.replace(PLUS_ONE, " ")
+            BuiltinRule.PLUS_ONE -> if ('+' !in s) s else s.replace(PLUS_ONE, " ")
             BuiltinRule.BRACKETS -> s.replace(BRACKETS, " ")
-            BuiltinRule.VIP -> s.replace(VIP, " ")
+            BuiltinRule.VIP -> if (!s.contains("vip", ignoreCase = true)) s else s.replace(VIP, " ")
         }
 
         private val WHITESPACE = Regex("""[\s\p{Z}]+""")

@@ -648,8 +648,10 @@ private val ALIASES = mapOf(
 )
 
 /** Lower case, no accents, no "&"/"FC"/"AFC" and no punctuation: how team names are compared with programme titles. */
-fun normTeam(s: String): String = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-    .replace("&", " and ").replace(Regex("[^a-z0-9' ]"), " ").split(' ').filter { it.isNotEmpty() && it != "fc" && it != "afc" && it != "cf" }.joinToString(" ")
+private val TEAM_MARKS = Regex("\\p{M}+")
+private val TEAM_NOT_NAME = Regex("[^a-z0-9' ]")
+fun normTeam(s: String): String = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(TEAM_MARKS, "")
+    .replace("&", " and ").replace(TEAM_NOT_NAME, " ").split(' ').filter { it.isNotEmpty() && it != "fc" && it != "afc" && it != "cf" }.joinToString(" ")
 
 /** Extra naming rules are opt-in so other competitions retain their matching behaviour. */
 fun regionalTvNames(l: League) = l.id in setOf("soccer/ger.3", "soccer/cro.1", "soccer/bih.1")

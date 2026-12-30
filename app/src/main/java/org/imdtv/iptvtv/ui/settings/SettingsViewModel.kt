@@ -214,8 +214,8 @@ class SettingsViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val r = c.providerRepository.syncNow(id) { show(it) }
-                c.epgMatcher.rematch(id)
-                if (settings.value.epgUpdateOnPlaylistChange) EpgRefreshWorker.runNow(getApplication())
+                val refresh = settings.value.epgUpdateOnPlaylistChange
+                if (r.channelsChanged || refresh) EpgRefreshWorker.runForPlaylist(getApplication(), id, refresh)
                 show(r.summary())
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
