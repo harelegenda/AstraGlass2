@@ -3,6 +3,7 @@ local.properties
 build/
 .gradle/
 .kotlin/
+.vscode/
 
 # Signing keys never go in the repo
 *.jks
